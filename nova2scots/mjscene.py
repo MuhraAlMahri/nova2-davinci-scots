@@ -203,7 +203,6 @@ class Scene:
         for name, layer in sorted(sp.layers.items(), key=lambda kv: kv[1]["from"]):   # orange on top, yellow below
             b = geometry.Box([cx - hx, cy - hy, sp.top_z - layer["to"]], [cx + hx, cy + hy, sp.top_z - layer["from"]])
             g.append(_box_geom(f"sponge_{name}", b, G, COLORS.get(name, "0.9 0.9 0.5 1")))
-        g.append(_box_geom("base_plate", geometry.base_plate_box(cfg), G, COLORS["frame"]))
         for b in geometry.frame_boxes(cfg):
             g.append(_box_geom(b.name.replace(" ", "_"), b, G, COLORS["frame"]))
         lc = t.load_cells

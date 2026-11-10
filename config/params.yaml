@@ -73,18 +73,17 @@ task:
     layers:                     # from the top surface down (mm); hand measurement, Nov 2026
       orange: {from: 0.0, to: 10.0}
       yellow: {from: 10.0, to: 30.0}
-  frame:                        # black frame around the sponge, standing on the base plate
+  frame:                        # flat black plate (3 cm) with an open window; nothing else rises above z = 30
     origin_xy: [150.0, 170.0]   # front-right outer corner: 15 cm from the right edge, 17 cm from the front edge
                                 # (measured, Nov 2026; 14 cm from the back agrees, 22 cm from the left says x = 170)
     outer_xy: [220.0, 200.0]    # measured, Nov 2026
-    wall: 20.0                  # mm, wall thickness (estimate) # TBD
-    z: [30.0, 100.0]            # mm, walls from the plate top up to (estimate) # TBD top
-    plate_z: [0.0, 30.0]        # base plate, 3 cm thick (measured, Nov 2026)
+    rim: 20.0                   # mm, plate width around the window (window = outer - 2 rim) (estimate) # TBD
+    plate_z: [0.0, 30.0]        # 3 cm thick (measured, Nov 2026)
   load_cells:                   # 8 bar load cells, 2 per side, under the sponge edges. The exposed parts between the
                                 # sponge and the frame wall are KEEP-OUTS (fragile; contact spoils the force readings)
     pair_width: 50.0            # mm, each side's pair spans 5 cm along the side (measured, Nov 2026)
     bar_thickness: 10.0         # mm (measured, Nov 2026)
-    bar_top_z: 60.0             # mm (measured, Nov 2026); housings 3 cm high on the plate: z 30..60
+    bar_top_z: 60.0             # mm (measured, Nov 2026); housings 3 cm high on the plate rim: z 30..60
     housing_height: 30.0        # mm (measured, Nov 2026)
     under_sponge: 10.0          # mm, how far a bar reaches under the sponge edge (viewer only; estimate)
   camera_pole:                  # clamped to the table's back edge
@@ -97,7 +96,7 @@ task:
     size: [90.0, 25.0, 25.0]    # mm, D435 body (spec)
     arm_z: 300.0                # mm, arm clamp height (measured, Nov 2026)
     offset: 90.0                # mm, camera hangs this far in front of the pole toward the sponge (measured, approx.)
-    underside_z: 280.0          # mm, camera underside (measured, Nov 2026; could be 310) # TBD confirm
+    underside_z: 280.0          # mm, camera underside (measured, Nov 2026, +-3 cm: could be 310) # TBD to confirm
     look_at: [260.0, 270.0, 90.0]   # mm, optical axis aims at the sponge top centre (estimate)
   workspace:                    # tip workspace box above the frame (both arms); same box relative to the sponge as before
     x: [180.0, 340.0]

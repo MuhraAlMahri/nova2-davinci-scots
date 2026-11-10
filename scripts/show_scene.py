@@ -106,7 +106,7 @@ def main():
              ("overview", set(), "overview"),
              ("overview_overlays", {"keepout", "zones", "workspace"},
               "overlays: inflated keep-outs (red), slow / sponge zone (green / blue), workspace (purple)"),
-             ("rig", set(), "rig: sponge (orange 10 / yellow 20 mm) on 8 load cells, frame, base plate"),
+             ("rig", set(), "rig: sponge (orange 10 / yellow 20 mm) on 8 load cells, frame plate with open window"),
              ("rig_top", set(), "rig from above"),
              ("rig_overlays", {"keepout", "zones"}, "rig with inflated keep-outs and zones"),
              ("depth_camera", set(), "depth camera view")]

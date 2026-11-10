@@ -78,12 +78,12 @@ def test_segment_closest_and_clearances(cfg):
     c = clearances(cfg, tips, shafts)
     assert c["tip_tip"] == pytest.approx(90.0)
     assert c["shaft_shaft"] == pytest.approx(90.0 - 2 * cfg.instrument.shaft_radius)
-    assert c["keepout"]["right"]["frame back"] == pytest.approx(np.hypot(350 - 325, 150 - 100))
+    assert c["keepout"]["right"]["frame back"] == pytest.approx(np.hypot(350 - 325, 150 - 30))
 
 
 def test_tbd_entries_are_listed(cfg):
     keys = [k for _, k, _ in config.tbd_entries()]
-    for key in ("task.frame.wall", "robots.right_base_xy", "task.camera.underside_z", "timing.tau"):
+    for key in ("task.frame.rim", "robots.right_base_xy", "task.camera.underside_z", "timing.tau"):
         assert key in keys
 
 
@@ -93,10 +93,10 @@ def test_measured_rig_geometry(cfg):
     names = [b.name for b in w.keepouts]
     assert not any("clamp" in n for n in names)
     sp = geometry.Box([220, 235, 60], [300, 305, 90])                           # sponge 8 x 7 x 3 cm, bottom z 60
-    inner = geometry.frame_inner(cfg)
-    for b in geometry.load_cell_boxes(cfg):                                      # exposed parts: sponge edge -> wall
+    f = cfg.task.frame
+    for b in geometry.load_cell_boxes(cfg):                                      # exposed parts: sponge edge -> plate edge
         assert b.hi[2] == 60.0 and b.lo[2] == 30.0
-        assert np.all(b.lo >= [inner.lo[0], inner.lo[1], 0]) and np.all(b.hi <= [inner.hi[0], inner.hi[1], 100])
+        assert np.all(b.lo[:2] >= f.origin_xy) and np.all(b.hi[:2] <= np.add(f.origin_xy, f.outer_xy))
         overlap = np.minimum(b.hi, sp.hi) - np.maximum(b.lo, sp.lo)
         assert np.any(overlap <= 1e-9)                                           # not under the sponge
     f = cfg.task.frame
@@ -115,3 +115,10 @@ def test_sanity_checks_in_teleop_start_pose(cfg):
     for arm, key in (("right", "knife_tip_to_O"), ("left", "gripper_tip_to_O")):
         tip = geometry.base_pose(cfg, arm)[:3, 3] + Arm(cfg, arm).tip(Arm(cfg, arm).q_start)
         assert abs(np.linalg.norm(tip) - sc[key]) <= sc.tolerance
+
+
+def test_nothing_but_load_cells_above_the_plate(cfg):
+    """The frame is a flat 3 cm plate: below the sponge top only the load cells (z <= 60) rise above z = 30."""
+    rig = geometry.frame_boxes(cfg) + geometry.load_cell_boxes(cfg, exposed=False)
+    assert max(b.hi[2] for b in rig) == 60.0 < cfg.task.sponge.top_z
+    assert all(b.hi[2] <= 30.0 for b in geometry.frame_boxes(cfg))

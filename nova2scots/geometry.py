@@ -127,38 +127,34 @@ def build_world(cfg, arm="right"):
 
 
 def frame_inner(cfg):
-    """The opening inside the frame walls (x, y; z = the walls' height range)."""
+    """The open window of the frame plate (x, y; z = the plate)."""
     f = cfg.task.frame
-    lo = np.array([f.origin_xy[0] + f.wall, f.origin_xy[1] + f.wall, f.z[0]])
-    hi = np.array([f.origin_xy[0] + f.outer_xy[0] - f.wall, f.origin_xy[1] + f.outer_xy[1] - f.wall, f.z[1]])
-    return Box(lo, hi, "frame opening")
+    lo = np.array([f.origin_xy[0] + f.rim, f.origin_xy[1] + f.rim, f.plate_z[0]])
+    hi = np.array([f.origin_xy[0] + f.outer_xy[0] - f.rim, f.origin_xy[1] + f.outer_xy[1] - f.rim, f.plate_z[1]])
+    return Box(lo, hi, "frame window")
 
 
 def frame_boxes(cfg):
-    """The black frame walls: a rectangular ring = 4 bars (on the base plate)."""
+    """The frame: a flat plate with an open window = 4 bars, z = plate_z (nothing rises above it)."""
     f = cfg.task.frame
     x0, y0 = f.origin_xy
     x1, y1 = x0 + f.outer_xy[0], y0 + f.outer_xy[1]
-    w, (z0, z1) = f.wall, f.z
+    w, (z0, z1) = f.rim, f.plate_z
     return [Box([x0, y0, z0], [x1, y0 + w, z1], "frame front"),
             Box([x0, y1 - w, z0], [x1, y1, z1], "frame back"),
             Box([x0, y0 + w, z0], [x0 + w, y1 - w, z1], "frame right"),
             Box([x1 - w, y0 + w, z0], [x1, y1 - w, z1], "frame left")]
 
 
-def base_plate_box(cfg):
-    f = cfg.task.frame
-    return Box([f.origin_xy[0], f.origin_xy[1], f.plate_z[0]],
-               [f.origin_xy[0] + f.outer_xy[0], f.origin_xy[1] + f.outer_xy[1], f.plate_z[1]], "base plate")
-
-
 def load_cell_boxes(cfg, exposed=True):
-    """One box per side: the load-cell pair (bars + housings) between the sponge edge and the frame wall,
-    pair_width wide, centred on the side. exposed=False also includes the part under the sponge (viewer)."""
+    """One box per side: the load-cell pair (bars on their housings) from the sponge edge out to the plate's outer
+    edge (the housings stand on the rim), pair_width wide, centred on the side, z 30..60. exposed=False also
+    includes the part under the sponge (viewer)."""
     t, lc = cfg.task, cfg.task.load_cells
     cx, cy = t.sponge.center_xy
     hx, hy = t.sponge.size_xy[0] / 2.0, t.sponge.size_xy[1] / 2.0
-    inner = frame_inner(cfg)
+    f = cfg.task.frame
+    inner = Box([*f.origin_xy, 0], [f.origin_xy[0] + f.outer_xy[0], f.origin_xy[1] + f.outer_xy[1], 0])
     under = 0.0 if exposed else lc.under_sponge
     z0, z1 = lc.bar_top_z - lc.housing_height, lc.bar_top_z
     w = lc.pair_width / 2.0
