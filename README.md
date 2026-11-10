@@ -99,6 +99,14 @@ cd ~/DOBOT/nova2-davinci-scots
    supervisor events), `servoj_commands.txt` (every command that was streamed);
 5. the replay in the MuJoCo viewer (close the window to quit).
 
+![Block 3: swap at t = 15 s](docs/images/block3_t15.jpg)
+
+Result (2026-11-10 config, fake controllers): task time 29.5 s (12.5 s plan x 2.4 under the cap); minimum
+tip-tip 71.0 mm (threshold 46), shaft-shaft 30.5 mm (20), shaft-camera 54.7 mm, shaft-pole 138.6 mm, every
+tip >= 85 mm from the real keep-outs; supervisor NOMINAL throughout, no monitor failures, the SCOTS filter
+changed no command; 3152 ServoJ commands streamed. Known: in the teleop START pose (not used here) the model's
+shafts touch (-1.4 mm), tied to the estimated base y (600 mm, TBD).
+
 Options: `--no-viewer` (no window), `--no-video`, `--robot sim` (simulated tip plants instead of the fake
 controllers, faster than real time), `--backend numpy|pfaces`. Edit `config/params.yaml` and rerun: the
 controllers and the plan are recomputed when the values they depend on change.
