@@ -1,0 +1,186 @@
+#-----------------------------------------------------------------------
+# File: gb_fp.mem
+# Date: 06.11.2023
+# Author: M. Khaled
+# Description: This file describes the memory buffers needed by the kernels.
+#-----------------------------------------------------------------------
+
+# kernel function 0: abstract
+abstract { 
+
+	# argument 0.0: XU_bags_process
+	XU_bags_process {
+    MemConfig             = "pfaces_rw_global";
+		isRangeScalable			  = "true";
+	}
+
+	# argument 0.1: XU_bags_local
+	XU_bags_local {
+    MemConfig             = "pfaces_rw_global";
+		isRangeScalable			  = "true";
+		isNewOrResident			  = "false";
+		residentFuncIdx			  = "0";
+		residentFuncArgIdx		= "0";
+		requiresSubBuffering 	= "true";
+	}
+
+	# argument 0.2: RO_bag
+	RO_bag {
+    MemConfig           	= "pfaces_ro_constant";
+	}
+}
+
+
+# kernel function 1: synthesize
+synthesize { 
+
+	# argument 1.0: XU_bags_process
+	XU_bags_process {
+    MemConfig             = "pfaces_rw_global";
+		isRangeScalable			  = "true";
+		isNewOrResident			  = "false";
+		residentFuncIdx			  = "0";
+		residentFuncArgIdx		= "0";
+	}
+
+	# argument 1.1: XU_bags_local
+	XU_bags_local {
+    MemConfig             = "pfaces_rw_global";
+		isRangeScalable			  = "true";
+		isNewOrResident			  = "false";
+		residentFuncIdx			  = "0";
+		residentFuncArgIdx		= "0";
+		requiresSubBuffering 	= "true";
+	}
+
+	# argument 1.2: RO_bag
+	RO_bag {
+    MemConfig           	= "pfaces_ro_constant";
+		isNewOrResident			  = "false";
+		residentFuncIdx			  = "0";
+		residentFuncArgIdx		= "2";
+	}
+}
+
+
+# kernel function 2: check
+check { 
+
+	# argument 2.0: XU_bags_process
+	XU_bags_process {
+    MemConfig             = "pfaces_rw_global";
+		isRangeScalable			  = "true";
+		isNewOrResident			  = "false";
+		residentFuncIdx			  = "0";
+		residentFuncArgIdx		= "0";
+	}
+
+	# argument 2.1: XU_bags_local
+	XU_bags_local {
+    MemConfig             = "pfaces_rw_global";
+		isRangeScalable			  = "true";
+		isNewOrResident			  = "false";
+		residentFuncIdx			  = "0";
+		residentFuncArgIdx		= "0";
+		requiresSubBuffering 	= "true";
+	}
+
+	# argument 2.2: RO_bag
+	RO_bag {
+    MemConfig           	= "pfaces_ro_constant";
+		isNewOrResident			  = "false";
+		residentFuncIdx			  = "0";
+		residentFuncArgIdx		= "2";
+	}
+
+	# argument 2.3: global_result
+	global_result {
+    MemConfig             = "pfaces_rw_global";
+    HostDoWrite           = "true";
+    HostDoRead            = "true";
+    deviceMultiple        = "true";
+    requiresSubBuffering  = "true";
+    equalSubBufferSizes   = "true";
+	}
+}
+
+# kernel function 3: set_flags
+set_flags { 
+
+	# argument 3.0: XU_bags_process
+	XU_bags_process {
+    MemConfig             = "pfaces_rw_global";
+		isRangeScalable			  = "true";
+		isNewOrResident			  = "false";
+		residentFuncIdx			  = "0";
+		residentFuncArgIdx		= "0";
+	}
+
+	# argument 3.1: XU_bags_local
+	XU_bags_local {
+    MemConfig             = "pfaces_rw_global";
+		isRangeScalable			  = "true";
+		isNewOrResident			  = "false";
+		residentFuncIdx			  = "0";
+		residentFuncArgIdx		= "0";
+		requiresSubBuffering 	= "true";
+	}
+
+	# argument 3.2: dynamic_sets
+	dynamic_sets {
+    MemConfig          	  = "pfaces_ro_constant";
+	}
+}
+
+# kernel function 4: explore_controls
+explore_controls {
+
+	# argument 4.0: XU_bags_process
+	XU_bags {
+    MemConfig             = "pfaces_rw_global";
+		isRangeScalable			  = "true";
+		isNewOrResident			  = "false";
+		residentFuncIdx			  = "0";
+		residentFuncArgIdx		= "0";
+	}
+
+	# argument 4.1: explorer_scratchpad
+	explorer_scratchpad {
+    MemConfig          	  = "pfaces_rw_global";
+	}  
+
+	# argument 4.2: explorer_config
+	explorer_config {
+    MemConfig          	  = "pfaces_ro_constant";
+	}  
+
+	# argument 4.3: found_admissible_control
+	found_admissible_control {
+    MemConfig          	  = "pfaces_rw_global";
+	}  
+}
+
+# kernel function 5: explore_controls_post_update
+explore_controls_post_update
+{
+	# argument 5.0: explorer_scratchpad
+	explorer_scratchpad {
+    MemConfig             = "pfaces_rw_global";
+		isNewOrResident			  = "false";
+		residentFuncIdx			  = "4";
+		residentFuncArgIdx		= "1";
+	}
+}
+
+# kernel function 5: explore_controls_init
+explore_controls_init
+{
+	# argument 5.0: explorer_scratchpad
+	explorer_scratchpad {
+    MemConfig             = "pfaces_rw_global";
+		isNewOrResident			  = "false";
+		residentFuncIdx			  = "4";
+		residentFuncArgIdx		= "1";
+	}
+}
+

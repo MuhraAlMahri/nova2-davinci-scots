@@ -1,0 +1,179 @@
+"""
+Playback of an executed run: mp4 video (3D view + clearance plots with a time cursor), clearance figure, and the
+interactive MuJoCo viewer replay.
+
+    write_video(cfg, scene, traj, series, summary, controllers, path)
+    plot_clearances(cfg, series, summary, path)
+    play_interactive(cfg, scene, traj, controllers)
+"""
+
+import shutil
+import subprocess
+import time
+
+import numpy as np
+
+from .geometry import arm_offset
+from .mjscene import ARMS
+from .render import TIP_RGBA, Renderer, add_box, add_polyline, add_sphere, certified_slice
+
+PLAN_RGBA = {"right": (1.0, 0.55, 0.55, 0.9), "left": (0.55, 0.7, 1.0, 0.9)}
+CERT_RGBA = {"right": (0.9, 0.2, 0.2, 0.10), "left": (0.2, 0.4, 0.95, 0.10)}
+PANEL_W = 520
+
+
+def ffmpeg_exe():
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return shutil.which("ffmpeg")
+
+
+def overlay_geoms(cfg, controllers, traj, k, plan_height):
+    """Planned paths (light), executed paths up to sample k (solid), goals, certified slices at the plan height."""
+    paths = [(traj["ref"][a], PLAN_RGBA[a]) for a in ARMS]
+    paths += [(traj["tips"][a][: k + 1], TIP_RGBA[a]) for a in ARMS if k > 0]
+    goals = [(np.asarray(cfg.tasks.swap[f"goal_{a}"], float), 2.5, PLAN_RGBA[a]) for a in ARMS]
+    boxes = []
+    for a in ARMS:
+        boxes += [(lo, hi, CERT_RGBA[a]) for lo, hi in certified_slice(controllers[a], arm_offset(cfg, a), plan_height)]
+    return paths, goals, boxes
+
+
+def plot_panel(cfg, series, summary, width=PANEL_W, height=720):
+    """Clearance plots as an image + a function mapping time -> cursor x and the axes' pixel spans."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    t = series["t"]
+    fig, axes = plt.subplots(3, 1, figsize=(width / 100, height / 100), dpi=100, sharex=True)
+    ax = axes[0]
+    ax.plot(t, series["tip_tip"], color="#7b2d8b", lw=1.6, label="tip - tip")
+    ax.axhline(summary["tip_tip_threshold_mm"], color="#7b2d8b", ls="--", lw=0.9, label="tip threshold")
+    ax.plot(t, series["shaft_shaft"], color="#2e7d32", lw=1.6, label="shaft - shaft")
+    ax.axhline(summary["shaft_threshold_mm"], color="#2e7d32", ls="--", lw=0.9, label="shaft threshold")
+    ax.set_title("between the arms (mm)", fontsize=9)
+    ax.legend(fontsize=6.5, loc="upper right", ncol=2)
+    ax = axes[1]
+    for a, color in (("right", "#c62828"), ("left", "#1565c0")):
+        m = np.min(np.vstack(list(series["keepout"][a].values())), axis=0)
+        ax.plot(t, m, color=color, lw=1.6, label=f"{a} tip - nearest keep-out")
+    ax.plot(t, series["shaft_camera"], color="#555", lw=1.2, label="shaft - camera")
+    ax.plot(t, series["shaft_pole"], color="#999", lw=1.2, label="shaft - pole")
+    ax.axhline(0.0, color="k", lw=0.8)
+    ax.set_title("to the rig (mm, real geometry)", fontsize=9)
+    ax.legend(fontsize=6.5, loc="upper right")
+    ax = axes[2]
+    for a, color in (("right", "#c62828"), ("left", "#1565c0")):
+        p, w = series["tips"][a], 10                                   # 0.2 s window (feedback is not tick-aligned)
+        v = np.r_[np.zeros(w), np.linalg.norm(p[w:] - p[:-w], axis=1) / (t[w:] - t[:-w])]
+        ax.plot(t, v, color=color, lw=1.2, label=f"{a} tip speed")
+    cap = cfg.safety.hardware_speed_cap
+    ax.axhline(cap, color="k", ls=":", lw=0.9, label=f"fake / real controllers: cap {cap:g} per axis")
+    ax.axhline(cap * np.sqrt(2), color="k", ls=":", lw=0.6, alpha=0.5)
+    ax.set_title("tip speed (mm/s)", fontsize=9)
+    ax.set_xlabel("time (s)", fontsize=8)
+    ax.legend(fontsize=6.5, loc="upper right")
+    for ax in axes:
+        ax.tick_params(labelsize=7)
+        ax.grid(alpha=0.3)
+    fig.tight_layout()
+    fig.canvas.draw()
+    img = np.asarray(fig.canvas.buffer_rgba())[:, :, :3].copy()
+    spans = [(ax.bbox.y0, ax.bbox.y1) for ax in axes]
+    x_of = lambda tt: axes[0].transData.transform((tt, 0))[0]          # noqa: E731
+    plt.close(fig)
+    return img, x_of, [(height - y1, height - y0) for y0, y1 in spans]
+
+
+def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, view="task", log=print):
+    import cv2
+    fps = fps or cfg.viewer.fps
+    W, H = cfg.viewer.width, cfg.viewer.height
+    W3 = W - PANEL_W + 240 if W > 1100 else W                            # 3D view width
+    r = Renderer(scene, W3, H)
+    panel, x_of, spans = plot_panel(cfg, series, summary, PANEL_W, H)
+    t = series["t"]
+    frames = np.arange(0.0, t[-1] + 1e-9, 1.0 / fps)
+    exe = ffmpeg_exe()
+    size = (W3 + PANEL_W, H)
+    if exe:
+        proc = subprocess.Popen([exe, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24",
+                                 "-s", f"{size[0]}x{size[1]}", "-r", str(fps), "-i", "-", "-c:v", "libx264",
+                                 "-pix_fmt", "yuv420p", "-crf", "23", str(path)], stdin=subprocess.PIPE)
+        put = lambda img: proc.stdin.write(img.tobytes())                # noqa: E731
+    else:                                                                # no ffmpeg: OpenCV's mp4v
+        vw = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
+        put = lambda img: vw.write(img[:, :, ::-1])                       # noqa: E731
+    plan_h = float(np.median(np.r_[traj["ref"]["right"][:, 2], traj["ref"]["left"][:, 2]]))
+    start = time.monotonic()
+    for i, tt in enumerate(frames):
+        k = int(min(np.searchsorted(t, tt), len(t) - 1))
+        for a in ARMS:
+            scene.set_arm(a, traj["q"][a][k], traj["theta"][a][k])
+        scene.forward()
+        paths, goals, boxes = overlay_geoms(cfg, controllers, traj, k, plan_h)
+        modes = " | ".join(f"{a}: {traj['mode'][a][k]}" for a in ARMS)
+        labels = [f"t = {tt:5.1f} s   {summary['robot']}",
+                  f"{modes}",
+                  f"tip-tip {series['tip_tip'][k]:5.1f} mm   shaft-shaft {series['shaft_shaft'][k]:5.1f} mm",
+                  "light: plan, solid: executed; shaded: certified cells at the plan height (red right, blue left);",
+                  "thin red boxes: inflated keep-outs"]
+        img = r.render(view, overlays={"keepout_wire"}, paths=paths, spheres=goals, boxes=boxes, labels=labels)
+        side = panel.copy()
+        x = int(round(x_of(tt)))
+        for y0, y1 in spans:
+            cv2.line(side, (x, int(y0)), (x, int(y1)), (220, 0, 0), 1)
+        put(np.ascontiguousarray(np.hstack([img, side])))
+        if i % (fps * 10) == 0 and i:
+            log(f"    video {tt:5.1f} / {t[-1]:.1f} s")
+    if exe:
+        proc.stdin.close()
+        proc.wait()
+    else:
+        vw.release()
+    r.close()
+    return len(frames), time.monotonic() - start, size
+
+
+def plot_clearances(cfg, series, summary, path):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    panel, _, _ = plot_panel(cfg, series, summary, 900, 900)
+    plt.imsave(path, panel)
+
+
+def play_interactive(cfg, scene, traj, series, controllers, speed=1.0):
+    """Replay in the MuJoCo viewer window (close it to finish). Overlays: keys 3 / 4 / 5."""
+    import mujoco.viewer
+    t = series["t"]
+    plan_h = float(np.median(np.r_[traj["ref"]["right"][:, 2], traj["ref"]["left"][:, 2]]))
+    with mujoco.viewer.launch_passive(scene.model, scene.data) as v:
+        v.opt.geomgroup[3] = 1
+        v.cam.lookat[:] = np.array([260.0, 300.0, 150.0]) * 1e-3
+        v.cam.distance, v.cam.azimuth, v.cam.elevation = 1.0, 68.0, -32.0
+        while v.is_running():
+            t0 = time.monotonic()
+            for k in range(len(t)):
+                if not v.is_running():
+                    return
+                for a in ARMS:
+                    scene.set_arm(a, traj["q"][a][k], traj["theta"][a][k])
+                scene.forward()
+                paths, goals, boxes = overlay_geoms(cfg, controllers, traj, k, plan_h)
+                with v.lock():
+                    v.user_scn.ngeom = 0
+                    for pts, rgba in paths:
+                        add_polyline(v.user_scn, pts, rgba, 3.0, max_segments=300)
+                    for p, rad, rgba in goals:
+                        add_sphere(v.user_scn, p, rad, rgba)
+                    for lo, hi, rgba in boxes:
+                        add_box(v.user_scn, lo, hi, rgba)
+                v.sync()
+                sleep = t0 + t[k] / speed - time.monotonic()
+                if sleep > 0:
+                    time.sleep(sleep)
+            time.sleep(1.0)                                                # then loop the replay
+

@@ -1,0 +1,174 @@
+"""
+The runtime loop: operator -> SCOTS filter -> robot, watched by the monitors and the supervisor.
+
+Every stream tick (1/stream_hz): read both arms, run all monitors, update each arm's supervisor,
+command the robot. Every delta: run the SCOTS filter on the delay-predicted tip p_hat (the input is
+then held for delta, as in the abstraction).
+
+Mode actions per arm:
+    NOMINAL / DEGRADED   certified input nearest u_N (DEGRADED: also capped)
+    BACKUP_RETRACT       certified input nearest (0, 0, +v_retract), capped at v_retract, until the
+                         tip is above the slow zone, the retract is blocked, or 5 s; outside the
+                         domain (no certificate) a plain +z retract (assumption ledger: free space above)
+    BACKUP_HOLD/RECOVERY hold (nothing streamed; the position-controlled Dobot holds)
+
+Copied from rob8501_safe_teleop/safe_teleop/runtime.py (this group, 2026-11); adapted: robot state carries the measured wrist angles (tip and shaft use them), the wrist monitor, and per-arm geometry.
+"""
+
+import time
+
+import numpy as np
+
+from . import monitors as mon
+from .arm import Arm
+from .config import derived
+from .geometry import arm_offset, build_arm_world
+from .safety_filter import BoundaryHysteresis, filter_command
+from .supervisor import Mode, Supervisor
+
+RETRACT_TIMEOUT = 5.0
+
+
+class ArmState:
+    def __init__(self, cfg, name, ctrl):
+        self.name, self.ctrl = name, ctrl
+        self.arm = Arm(cfg, name)
+        self.world = build_arm_world(cfg, name)
+        self.offset = arm_offset(cfg, name)
+        self.predictor = mon.Predictor(cfg.timing.tau)
+        self.supervisor = Supervisor(cfg, name)
+        self.u = None
+        self.next_decision = 0.0
+        self.p_pred = None
+        self.results = {}
+        self.retract_since = None
+        self.filter = None
+        f = cfg.get("filter") or {}
+        self.hysteresis = (BoundaryHysteresis(f.get("release_distance", 10.0), f.get("deadband", 1.0))
+                           if f.get("hysteresis", True) else None)
+
+
+class Runtime:
+    def __init__(self, cfg, controllers, robot, teleop, camera=None, force=None, sponge_at_synthesis=None):
+        """teleop(now) -> {arm: TeleopSample}; camera(now) -> (stamp, (cx, cy, top) or None);
+        force(now) -> newtons or None."""
+        self.cfg, self.robot = cfg, robot
+        self.teleop, self.camera, self.force = teleop, camera, force
+        self.arms = {a: ArmState(cfg, a, c) for a, c in controllers.items()}
+        self.dt = 1.0 / cfg.timing.stream_hz
+        self.delta = cfg.timing.delta
+        top = cfg.task.sponge.top_z
+        self.retract_z = top + max(derived(cfg, a).slow_zone_height for a in ("right", "left")) + 10.0
+        self.sponge_synth = sponge_at_synthesis or (*cfg.task.sponge.center_xy, top)
+        self.last_tick = 0.0
+        self.log = []
+        self.injected_tick_duration = None    # fault injection: pretend the last tick took this long
+        self.gate_results = []
+        # Simulated time: the deadline monitor sees 0 compute time (unless injected) so results do not
+        # depend on this PC's load; the real compute time is still logged (compute_s). False on hardware.
+        self.simulated_time = True
+
+    def tick(self, now):
+        t_start = time.perf_counter()
+        cfg = self.cfg
+        states = self.robot.state()
+        teleop = self.teleop(now) or {}
+        cam_stamp, sponge = self.camera(now) if self.camera else (now, None)
+        f = self.force(now) if self.force else None
+        if self.injected_tick_duration is not None:
+            tick_duration = self.injected_tick_duration
+        else:
+            tick_duration = 0.0 if self.simulated_time else self.last_tick
+        p_hats = {name: a.predictor.predict(states[name][0], now) for name, a in self.arms.items()}
+        # two-arm and shared monitors (world frame). Two-arm checks use the delay-predicted tips (the
+        # motion still in flight) and the current commands (braking distance at the closing speed).
+        shared = [mon.force(f, cfg), mon.camera(now, cam_stamp, sponge, self.sponge_synth, cfg)]
+        if len(self.arms) == 2:
+            R, L = self.arms["right"], self.arms["left"]
+            pr, pl = p_hats["right"] - R.offset, p_hats["left"] - L.offset
+            ahead_r, ahead_l = p_hats["right"] - states["right"][0], p_hats["left"] - states["left"][0]
+            sr = [s - R.offset + ahead_r for s in R.arm.shaft(states["right"][1], states["right"][3])]
+            sl = [s - L.offset + ahead_l for s in L.arm.shaft(states["left"][1], states["left"][3])]
+            ur = R.u if R.u is not None else np.zeros(3)
+            ul = L.u if L.u is not None else np.zeros(3)
+            shared += [mon.tip_separation(pr, pl, cfg, ur, ul), mon.shafts(sr, sl, cfg, ur, ul)]
+        shared += self.gate_results               # a command refused by last tick's gate -> HOLD now
+        self.gate_results = []
+        pending = []
+        for name, a in self.arms.items():
+            p_meas, q, _, theta = states[name]
+            sample = teleop.get(name)
+            decision = now >= a.next_decision - 1e-9
+            p_hat = p_hats[name]
+            if decision:
+                a.results["domain"] = mon.domain(a.ctrl, p_hat)
+                if a.p_pred is not None:
+                    a.results["residual"] = mon.residual(p_hat, a.p_pred, cfg)
+            fresh = mon.freshness(now, sample.stamp if sample else None, tick_duration, cfg)
+            results = shared + list(a.results.values()) + [fresh, mon.wrist(theta, cfg)]
+            in_slow = a.world.cap_at(p_hat) < a.world.free_cap
+            retract_done = False
+            if a.supervisor.mode == Mode.BACKUP_RETRACT:
+                a.retract_since = now if a.retract_since is None else a.retract_since
+                blocked = a.filter is not None and a.u is None          # no certified upward input here
+                retract_done = p_hat[2] >= self.retract_z or blocked or now - a.retract_since > RETRACT_TIMEOUT
+            else:
+                a.retract_since = None
+            before = a.supervisor.mode
+            d = a.supervisor.update(now, results, sample.seq if sample else None, in_slow, retract_done)
+            changed = d.mode != before
+            if decision or changed:
+                a.filter = None
+                if d.mode in (Mode.NOMINAL, Mode.DEGRADED):
+                    uN = sample.u if sample else np.zeros(3)
+                    a.filter = filter_command(a.ctrl, p_hat, uN, d.cap, a.hysteresis)
+                    a.u = a.filter.u                      # None -> hold; the domain monitor reports it
+                elif d.mode == Mode.BACKUP_RETRACT:
+                    if a.hysteresis is not None:
+                        a.hysteresis.reset()
+                    v = cfg.speed_zones.backup_retract
+                    if a.ctrl.in_domain(p_hat):
+                        a.filter = filter_command(a.ctrl, p_hat, [0.0, 0.0, v], cap=v)
+                        a.u = a.filter.u
+                        if a.u is not None and a.u[2] <= 0.0:
+                            a.u = None              # a retract never moves down (toward the sponge): hold instead
+                    else:
+                        a.u = np.array([0.0, 0.0, v]) if p_hat[2] < self.retract_z else None
+                else:
+                    a.u = None
+                if decision:
+                    a.next_decision = now + self.delta
+            pending.append((name, a, d, decision, sample, p_meas, p_hat, results))
+        if len(self.arms) == 2:
+            # Predictive gate: check the two-arm monitors WITH the commands about to be sent. Without it
+            # the first command after a recovery is sent before any monitor sees it, and repeated
+            # recoveries ratchet the tips together.
+            ur = R.u if R.u is not None else np.zeros(3)
+            ul = L.u if L.u is not None else np.zeros(3)
+            gate = [mon.tip_separation(pr, pl, cfg, ur, ul), mon.shafts(sr, sl, cfg, ur, ul)]
+            if not all(g.ok for g in gate):
+                for _, a, *_ in pending:
+                    a.u = None
+                self.gate_results = [g for g in gate if not g.ok]
+        for name, a, d, decision, sample, p_meas, p_hat, results in pending:
+            states_name = states[name]
+            if decision:
+                a.p_pred = p_hat + self.delta * (a.u if a.u is not None else 0.0)
+            self.robot.command(name, a.u, self.dt)
+            a.predictor.record(now, a.u if a.u is not None else np.zeros(3), self.dt)
+            failed = [r.name for r in results if not r.ok]
+            self.log.append(dict(t=now, arm=name, mode=d.mode.value, p=p_meas.copy(), p_hat=p_hat.copy(),
+                                 q=np.array(states_name[1], float), theta=np.array(states_name[3], float),
+                                 uN=(sample.u.copy() if sample else np.zeros(3)),
+                                 u=(a.u.copy() if a.u is not None else np.full(3, np.nan)),
+                                 modified=bool(a.filter.modified) if (a.filter is not None and decision) else False,
+                                 decision=decision, n_safe=a.filter.n_safe if a.filter is not None else 0,
+                                 failed=",".join(failed), force=f if f is not None else np.nan,
+                                 compute_s=self.last_tick,
+                                 **{f"m_{r.name}": r.value for r in results}))
+        self.robot.advance(self.dt)
+        self.last_tick = time.perf_counter() - t_start
+        return self.log[-len(self.arms):]
+
+    def transitions(self):
+        return {name: a.supervisor.transitions for name, a in self.arms.items()}

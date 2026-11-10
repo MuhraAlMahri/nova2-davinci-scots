@@ -81,3 +81,17 @@ def tbd_entries(path=CONFIG_PATH):
         if "# TBD" in line:
             out.append((number, ".".join(k for _, k in stack), line.strip()))
     return out
+
+
+def validate(cfg):
+    """Configuration errors that must stop synthesis (raises ValueError listing all of them)."""
+    sp = cfg.task.sponge
+    problems = []
+    if sp.d_max >= sp.thickness - 3.0:
+        problems.append(f"d_max {sp.d_max} mm >= sponge thickness {sp.thickness} mm - 3 mm: the tip could reach "
+                        "the load cells under the sponge")
+    for arm in ("right", "left"):
+        if derived(cfg, arm).usable_depth <= 0:
+            problems.append(f"{arm}: d_max {sp.d_max} mm <= depth inflation: no certified depth")
+    if problems:
+        raise ValueError("invalid configuration:\n  " + "\n  ".join(problems))

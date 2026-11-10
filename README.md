@@ -4,8 +4,9 @@ SCOTS-driven collaborative motion for two Dobot Nova 2 arms carrying da Vinci-st
 (right: knife, left: gripper): the two instrument tips move autonomously and together under controllers
 synthesized with SCOTS / pFaces, with a supervisor and runtime monitors as the safety layer.
 
-**Status:** Block 1 (instrument kinematics from the PDF) and Block 2 (simulation scene and viewer) are built
-and tested. Nothing commands a robot:
+**Status:** Block 1 (instrument kinematics from the PDF), Block 2 (simulation scene and viewer) and Block 3
+(simulation of task a, the side swap, through the safety runtime and the fake Nova 2 controllers) are built and
+tested. Nothing commands a robot:
 dry run is the default, and the real-robot path (later blocks) refuses to run without `--hardware` and a
 typed confirmation. Private repository; the upstream projects below are private and unlicensed.
 
@@ -35,8 +36,17 @@ nova2scots/arm.py         Nova 2 + instrument: tip from joints AND measured wris
 nova2scots/geometry.py    rig keep-outs (raw / inflated per arm), workspace, speed zones, base frames
 nova2scots/mjscene.py     MuJoCo scene: both arms (Dobot URDF), both instruments (PDF chain), rig, overlays
 nova2scots/render.py      offscreen views, overlays, tip paths, labels
-nova2scots/clearance.py   tip-tip, shaft-shaft, shaft-pole and tip-keep-out distances
+nova2scots/clearance.py   tip-tip, shaft-shaft, shaft-pole, shaft-camera and tip-keep-out distances
+nova2scots/synthesis.py   SCOTS safety controllers (pFaces gb_fp.cmem, or the numpy fixed point), cached
+nova2scots/controller.py  certified inputs per cell
+nova2scots/plan.py        prioritized space-time reach-avoid planning (leader 3D, follower 4D), plan checks
+nova2scots/safety_filter.py, monitors.py, supervisor.py, runtime.py   the safety layer (from rob8501)
+nova2scots/robot_io.py    simulated arms / fake or real Nova 2 controllers (ServoJ over the robot protocol)
+nova2scots/fake.py        starts the fake Nova 2 controllers (third_party)
+nova2scots/simrun.py      runs a plan through the safety runtime and evaluates it
+nova2scots/playback.py    video, clearance plot, interactive replay
 nova2scots/vendor/        Nova 2 kinematics (copied, see provenance note)
+pfaces/gb_fp/             pFaces-SymControl kernel (MIT)
 scripts/                  one script per block; setup_assets.sh fetches the third-party files
 tests/                    pytest
 docs/                     the kinematics PDF and notes
@@ -55,14 +65,43 @@ cd ~/DOBOT/nova2-davinci-scots
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt  # numpy, pyyaml, mujoco, opencv-python-headless, matplotlib, pytest
 bash scripts/setup_assets.sh               # Nova 2 meshes + fake Nova 2 controllers -> third_party/
-.venv/bin/python -m pytest -q              # 24 tests
+.venv/bin/python -m pytest -q              # 31 tests
 ```
+
+Not installed by these steps: `python3-venv` and `git` (apt line above); a display for the viewer window (else
+`--no-viewer`, MuJoCo then renders with EGL); pFaces (optional, `~/pFaces-1.4-Ubuntu22.04` or `PFACES=<binary>`;
+without it the numpy synthesis is used); access to the private fork when no local clone exists.
 
 `setup_assets.sh` copies the Nova 2 URDF and meshes from a local `DOBOT_6Axis_ROS2_V3` checkout (or clones
 Dobot's public repository) and the fake Nova 2 controllers from a local clone of the giakhuyendihoc fork,
 branch `in_progress` (default `~/DOBOT/nova2-dual-arm-teleop-giakhuyen`; set `NOVA2_FORK=<path>` for
 another; without a local clone it clones the fork, which needs access to that private repository). Without
 the meshes the viewer draws the arms as simple links; everything else works the same.
+
+**Simulation (Block 3), one command:**
+
+```bash
+cd ~/DOBOT/nova2-davinci-scots
+.venv/bin/python scripts/run_sim.py --task swap
+```
+
+1. safety controllers for both arms: loaded from `results/cache/`, or synthesized (pFaces if installed, ~2 s per
+   arm, checked against numpy; without pFaces the numpy fixed point, same result);
+2. the two-arm plan: loaded, or planned (leader 3D and follower 4D space-time reach-avoid; ~1 s with pFaces,
+   ~70 s with numpy) and checked (tips, shafts, pole, camera, keep-outs, joints, every input certified);
+3. the fake Nova 2 controllers start on 127.0.0.2 / 127.0.0.3 and the plan is streamed in real time as ServoJ
+   commands through the safety runtime (SCOTS filter, monitors, predictive two-arm gate, supervisor): the same
+   path as the real robots, dry run. Under the 10 mm/s hardware tip-speed cap the 12.5 s plan runs 2.4x slower
+   (~32 s);
+4. outputs in `results/sim/swap/`: `video.mp4` (3D view with planned / executed tip paths, certified cells,
+   keep-outs + clearance plots over time), `clearances.png`, `summary.md` / `summary.json` (task time, minimum
+   margin to each keep-out, tip-tip / shaft-shaft / shaft-pole / shaft-camera distances, monitor and
+   supervisor events), `servoj_commands.txt` (every command that was streamed);
+5. the replay in the MuJoCo viewer (close the window to quit).
+
+Options: `--no-viewer` (no window), `--no-video`, `--robot sim` (simulated tip plants instead of the fake
+controllers, faster than real time), `--backend numpy|pfaces`. Edit `config/params.yaml` and rerun: the
+controllers and the plan are recomputed when the values they depend on change.
 
 **Scene (Block 2):**
 

@@ -50,3 +50,63 @@ class Arm:
         T_tcp = self.T_tcp(theta)
         T[:3, :3], T[:3, 3] = self.R_flange @ T_tcp[:3, :3], p_tip
         return kin.ik(T, seed, tcp=T_tcp)
+
+    def singularity_ok(self, q):
+        s = self.cfg.reach
+        j5 = abs((q[4] + 90.0) % 180.0 - 90.0)
+        return abs(q[2]) >= s.j3_min and j5 >= s.j5_min and kin.conditioning(q) <= s.cond_max
+
+
+def check_workspace(cfg, arm, box, step=10.0):
+    """Sweep the tip over `box` (this arm's base frame) and report the points without a singularity-safe IK.
+    Returns (ok_fraction, bad_points, n_points). Serpentine order: each IK starts next to the last solution
+    (one continuous branch, as the robot would move). From rob8501 safe_teleop/arm.py."""
+    a = Arm(cfg, arm)
+    lo, hi = box.lo, box.hi
+    xs, ys, zs = (np.arange(lo[i], hi[i] + 1e-6, step) for i in range(3))
+    seed = a.ik(np.clip(a.tip(a.q_start), lo, hi), a.q_start)
+    seed = a.q_start if seed is None else seed
+    bad, n = [], 0
+    for iz, z in enumerate(zs):
+        for iy, y in enumerate(ys if iz % 2 == 0 else ys[::-1]):
+            for x in (xs if (iy + iz) % 2 == 0 else xs[::-1]):
+                n += 1
+                q = a.ik([x, y, z], seed)
+                if q is None or not a.singularity_ok(q):
+                    bad.append((x, y, z))
+                else:
+                    seed = q
+    return 1.0 - len(bad) / n, np.array(bad).reshape(-1, 3), n
+
+
+def reach_keepouts(cfg, arm):
+    """Keep-out boxes (WORLD frame) over the workspace points where this arm has no singularity-safe IK, grouped
+    in y bands and grown by one sample step. Cached in results/cache/reach_<arm>.json (keyed by the inputs).
+    From rob8501 safe_teleop/arm.py."""
+    import hashlib
+    import json
+    from .config import ROOT
+    from .geometry import Box, base_pose, world_in_arm
+
+    r = cfg.reach
+    box = world_in_arm(cfg, arm).workspace
+    key = json.dumps([box.lo.tolist(), box.hi.tolist(), cfg.arms[arm].start_joints_deg, dict(cfg.instrument),
+                      cfg.arms[arm].instrument_e, dict(r)], sort_keys=True, default=str)
+    digest = hashlib.sha1(key.encode()).hexdigest()[:12]
+    cache = ROOT / "results" / "cache" / f"reach_{arm}.json"
+    if cache.exists():
+        data = json.loads(cache.read_text())
+        if data.get("key") == digest:
+            return [Box(b[0], b[1], b[2]) for b in data["boxes"]], data["safe_fraction"]
+    frac, bad, _ = check_workspace(cfg, arm, box, r.step)
+    boxes = []
+    if len(bad):
+        bad = bad + base_pose(cfg, arm)[:3, 3]                     # back to world
+        for k, y0 in enumerate(np.arange(bad[:, 1].min(), bad[:, 1].max() + r.band, r.band)):
+            sel = bad[(bad[:, 1] >= y0) & (bad[:, 1] < y0 + r.band)]
+            if len(sel):
+                boxes.append(Box(sel.min(0) - r.step, sel.max(0) + r.step, f"reach {arm} {k}"))
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    cache.write_text(json.dumps({"key": digest, "safe_fraction": frac,
+                                 "boxes": [[b.lo.tolist(), b.hi.tolist(), b.name] for b in boxes]}))
+    return boxes, frac

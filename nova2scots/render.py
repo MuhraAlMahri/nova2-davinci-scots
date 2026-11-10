@@ -23,6 +23,7 @@ VIEWS = {
     "front": ((260.0, 380.0, 120.0), 2.1, 90.0, -8.0),        # from the front edge (operator side), looking +y
     "top": ((260.0, 330.0, 0.0), 1.9, 90.0, -89.9),           # x right, y up (back at the top of the image)
     "rig": ((260.0, 270.0, 70.0), 0.6, 62.0, -38.0),
+    "task": ((262.0, 290.0, 125.0), 0.62, 58.0, -30.0),        # the swap above the sponge
     "rig_top": ((260.0, 300.0, 60.0), 0.75, 90.0, -89.9),
 }
 # plus the model camera "depth_camera" (the camera on the pole, looking down at the sponge)
@@ -52,42 +53,27 @@ class Renderer:
         return view                                     # a model camera name, e.g. "depth_camera"
 
     def _line(self, a, b, rgba, width):
-        scn = self.r.scene
-        if scn.ngeom >= scn.maxgeom:
-            return
-        g = scn.geoms[scn.ngeom]
-        mujoco.mjv_initGeom(g, mujoco.mjtGeom.mjGEOM_LINE, np.zeros(3), np.zeros(3), np.zeros(9), np.asarray(rgba, np.float32))
-        mujoco.mjv_connector(g, mujoco.mjtGeom.mjGEOM_LINE, width, np.asarray(a, float) * MM, np.asarray(b, float) * MM)
-        scn.ngeom += 1
+        add_line(self.r.scene, a, b, rgba, width)
 
     def _sphere(self, p, radius_mm, rgba):
-        scn = self.r.scene
-        if scn.ngeom >= scn.maxgeom:
-            return
-        g = scn.geoms[scn.ngeom]
-        mujoco.mjv_initGeom(g, mujoco.mjtGeom.mjGEOM_SPHERE, np.full(3, radius_mm * MM), np.asarray(p, float) * MM,
-                            np.eye(3).ravel(), np.asarray(rgba, np.float32))
-        scn.ngeom += 1
+        add_sphere(self.r.scene, p, radius_mm, rgba)
 
     def polyline(self, points, rgba, width=3.0):
-        pts = np.asarray(points, float)
-        if len(pts) > 600:                                          # keep the scene small
-            pts = pts[np.linspace(0, len(pts) - 1, 600).astype(int)]
-        for a, b in zip(pts[:-1], pts[1:]):
-            self._line(a, b, rgba, width)
+        add_polyline(self.r.scene, points, rgba, width)
 
-    def render(self, view="overview", overlays=(), paths=(), segments=(), spheres=(), labels=(), tips=True):
+    def render(self, view="overview", overlays=(), paths=(), segments=(), spheres=(), labels=(), tips=True, boxes=()):
         overlays = set(overlays)
         for name, group in GROUP.items():
             if name in ("robot", "rig"):
                 continue
             self.opt.geomgroup[group] = int(name in overlays)
         self.r.update_scene(self.scene.data, self._camera(view), self.opt)
-        if "keepout" in overlays:
+        if "keepout" in overlays or "keepout_wire" in overlays:
+            alpha = 0.9 if "keepout" in overlays else 0.35
             for b in self.wire:
                 c = box_corners(b)
                 for i, j in EDGES:
-                    self._line(c[i], c[j], (0.85, 0.1, 0.05, 0.9), 1.5)
+                    self._line(c[i], c[j], (0.85, 0.1, 0.05, alpha), 1.5 if alpha > 0.5 else 1.0)
         if tips:                                                    # tip markers: right red, left blue
             for arm in ARMS:
                 self._sphere(self.scene.tip(arm), 3.0, TIP_RGBA[arm])
@@ -97,6 +83,8 @@ class Renderer:
             self._line(a, b, rgba, 2.0)
         for p, radius, rgba in spheres:
             self._sphere(p, radius, rgba)
+        for lo, hi, rgba in boxes:
+            add_box(self.r.scene, lo, hi, rgba)
         img = self.r.render().copy()
         draw_labels(img, labels)
         return img
@@ -118,3 +106,67 @@ def draw_labels(img, labels, origin=(12, 12), scale=0.6, line=24):
     for k, text in enumerate(labels):
         cv2.putText(img, text, (x0 + 8, y0 + 22 + k * line), font, scale, (245, 245, 245), 1, cv2.LINE_AA)
     return img
+
+
+# ---------------------------------------------------------------- scene geoms (offscreen renderer or interactive viewer)
+def _new_geom(scn):
+    if scn.ngeom >= scn.maxgeom:
+        return None
+    g = scn.geoms[scn.ngeom]
+    scn.ngeom += 1
+    return g
+
+
+def add_line(scn, a, b, rgba, width=2.0):
+    g = _new_geom(scn)
+    if g is None:
+        return
+    mujoco.mjv_initGeom(g, mujoco.mjtGeom.mjGEOM_LINE, np.zeros(3), np.zeros(3), np.zeros(9), np.asarray(rgba, np.float32))
+    mujoco.mjv_connector(g, mujoco.mjtGeom.mjGEOM_LINE, width, np.asarray(a, float) * MM, np.asarray(b, float) * MM)
+
+
+def add_polyline(scn, points, rgba, width=3.0, max_segments=600):
+    pts = np.asarray(points, float)
+    if len(pts) > max_segments:                                     # keep the scene small
+        pts = pts[np.linspace(0, len(pts) - 1, max_segments).astype(int)]
+    for a, b in zip(pts[:-1], pts[1:]):
+        add_line(scn, a, b, rgba, width)
+
+
+def add_sphere(scn, p, radius_mm, rgba):
+    g = _new_geom(scn)
+    if g is not None:
+        mujoco.mjv_initGeom(g, mujoco.mjtGeom.mjGEOM_SPHERE, np.full(3, radius_mm * MM), np.asarray(p, float) * MM,
+                            np.eye(3).ravel(), np.asarray(rgba, np.float32))
+
+
+def add_box(scn, lo, hi, rgba):
+    g = _new_geom(scn)
+    if g is not None:
+        lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+        mujoco.mjv_initGeom(g, mujoco.mjtGeom.mjGEOM_BOX, (hi - lo) / 2 * MM, (hi + lo) / 2 * MM, np.eye(3).ravel(),
+                            np.asarray(rgba, np.float32))
+
+
+def certified_slice(ctrl, offset, z_world, thickness=1.0):
+    """The safety controller's certified cells (domain) at the height z_world, as merged flat boxes (world, mm):
+    where that arm's tip may be with at least one certified input."""
+    k = int(round((z_world + offset[2] - ctrl.lb[2]) / ctrl.eta[2]))
+    if not 0 <= k < ctrl.steps[2]:
+        return []
+    dom = ctrl.domain.reshape(ctrl.steps, order="F")[:, :, k]          # [ix, iy]
+    half = ctrl.eta[:2] / 2
+    out = []
+    for iy in range(dom.shape[1]):
+        ix = 0
+        while ix < dom.shape[0]:
+            if dom[ix, iy]:
+                start = ix
+                while ix < dom.shape[0] and dom[ix, iy]:
+                    ix += 1
+                lo = ctrl.lb[:2] + np.array([start, iy]) * ctrl.eta[:2] - half - offset[:2]
+                hi = ctrl.lb[:2] + np.array([ix - 1, iy]) * ctrl.eta[:2] + half - offset[:2]
+                out.append((np.r_[lo, z_world - thickness / 2], np.r_[hi, z_world + thickness / 2]))
+            else:
+                ix += 1
+    return out

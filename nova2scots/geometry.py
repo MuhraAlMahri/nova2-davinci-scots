@@ -210,3 +210,17 @@ def arm_offset(cfg, arm):
 
 def world_in_arm(cfg, arm, world=None):
     return (world or build_world(cfg, arm)).shift(arm_offset(cfg, arm))
+
+
+def build_arm_world(cfg, arm):
+    """The geometry one arm's controllers are synthesized for, in THAT arm's base frame: the task keep-outs plus
+    this arm's reach / singularity limits (grown by one cell and one free-speed step; tip and camera errors do
+    not apply to them). From rob8501 safe_teleop/geometry.py."""
+    from .arm import reach_keepouts
+    world = build_world(cfg, arm)
+    reach, frac = reach_keepouts(cfg, arm)
+    grow = cfg.grid.eta_x + cfg.speed_zones.free * cfg.timing.delta
+    world.keepouts = world.keepouts + reach
+    world.avoid = world.avoid + [b.inflate(grow, b.name) for b in reach]
+    world.info = dict(world.info, reach_safe_fraction=frac, reach_boxes=len(reach))
+    return world.shift(arm_offset(cfg, arm))

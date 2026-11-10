@@ -118,6 +118,9 @@ timing:
   delta: 0.1                    # s, SCOTS sampling period
   stream_hz: 50.0               # Hz, ServoJ stream (t = 0.02 s)
   tau: 0.20                     # s, command-to-motion delay # TBD (docs: ~0.08 controller, ~0.16 chain)
+  loop_deadline: 0.015          # s, a control tick longer than this is a missed deadline
+  teleop_max_age: 0.10          # s, a nominal command (plan reference) older than this -> hold
+  camera_max_age: 0.5           # s, depth frame older than this -> degraded (no camera in the simulation)
 model:
   w_max: 8.0                    # mm/s, tracking error bound # TBD
   b_decel: 100.0                # mm/s^2, deceleration after a stop command # TBD
@@ -129,6 +132,35 @@ speed_zones:
   free: 30.0                    # mm/s
   slow: 20.0                    # mm/s, slow zone above the sponge
   sponge: 10.0                  # mm/s, inside the sponge
+  degraded_cap: 10.0            # mm/s, supervisor DEGRADED mode cap (runtime, not in SCOTS)
+  backup_retract: 10.0          # mm/s, backup retract speed along +z
+
+safety:
+  dry_run: true                 # hard default; real arms need --hardware and a typed confirmation (later block)
+  hardware_speed_cap: 10.0      # mm/s, absolute tip-speed cap in the robot I/O (real AND fake controllers)
+
+filter:                         # minimal-intervention filter (runtime, does not change the certificate)
+  hysteresis: true              # anti-chatter at boundaries (safety_filter.py)
+  release_distance: 10.0        # mm
+  deadband: 1.0                 # mm/s
+
+monitors:                       # (rob8501 values)
+  force_max: 3.0                # N, load-cell force -> backup (no load cells in the simulation)
+  force_release: 0.3            # N
+  tip_separation_R: 30.0        # mm, R_sep: min tip-to-tip distance (plus both tip errors)
+  shaft_min_distance: 20.0      # mm, shaft-shaft, shaft-pole and shaft-camera surface distance -> hold
+  residual_max: 6.0             # mm, |measured - predicted tip motion| per delta -> degraded
+  sponge_drift_max: 5.0         # mm
+  recovery_dwell: 0.5           # s
+  wrist_straight_max_deg: 3.0   # deg, |measured wrist pitch/yaw| while commanded straight (task a) -> tracking
+                                # error (DEGRADED); 3 deg moves the knife tip ~2.3 mm # TBD with instrument_state.py
+
+reach:                          # singularity-safe workspace check (the reach limits become keep-outs)
+  step: 10.0                    # mm, sample spacing
+  band: 30.0                    # mm, y bands of the reach keep-out boxes
+  j3_min: 15.0                  # deg, |J3| (elbow) at least this
+  j5_min: 10.0                  # deg, J5 at least this far from 0 / 180
+  cond_max: 60.0                # Jacobian condition number (m / rad units)
 
 # ------------------------------------------------------------------ simulation viewer (block 2)
 viewer:
@@ -145,3 +177,21 @@ tasks:
     goal_right: [305.0, 340.0, 150.0]
     start_left: [305.0, 325.0, 150.0]     # gripper tip
     goal_left: [215.0, 290.0, 150.0]      # lanes ~50 mm apart in y: an exact exchange crosses the shafts
+    goal_tolerance: 10.0                  # mm, half-size of the goal box (>= 5 cells per axis, else the reach stalls)
+    plan:                                 # prioritized space-time planning (rob8501 coop_plan/coop.yaml)
+      leader: right                       # planned first (3D); the follower avoids it in space-time (4D)
+      delta: 0.5                          # s, planning step; u_max * delta must exceed eta + delta * w_max
+      eta_x: 5.0                          # mm, planning grid (as the safety controllers)
+      u_max: 20.0                         # mm/s, inputs {-u_max, 0, u_max}^3; below the 30 mm/s runtime cap
+      horizon: 18.0                       # s, follower time axis
+      band_z: [125.0, 170.0]              # mm, planning band: above the slow zone, below the workspace top
+      band_xy: {x: [180.0, 340.0], y: [215.0, 350.0]}   # sponge centre + (-80..80, -55..80): 40 mm deeper toward
+                                          # the front than rob8501, room for the 63.5 mm separation budget (8 mm CAD tips)
+      slices_per_box: 2                   # leader occupancy merged over this many time slices (pFaces: <= 50 boxes)
+      leader_delay: 8.0                   # s the leader holds at its start so the follower can step aside first
+                                          # (4 s in rob8501 with 3 mm tips; with the 63.5 mm budget of 8 mm CAD tips
+                                          # 6 s has no solution: the follower must pass in front of the parked leader)
+    execute:
+      gain: 2.0                           # 1/s, position feedback on the plan reference
+      lookahead: true                     # aim tau ahead on the plan (compensates the command delay)
+      settle: 1.5                         # s after the plan ends
