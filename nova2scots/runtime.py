@@ -12,7 +12,8 @@ Mode actions per arm:
                          domain (no certificate) a plain +z retract (assumption ledger: free space above)
     BACKUP_HOLD/RECOVERY hold (nothing streamed; the position-controlled Dobot holds)
 
-Copied from rob8501_safe_teleop/safe_teleop/runtime.py (this group, 2026-11); adapted: robot state carries the measured wrist angles (tip and shaft use them), the wrist monitor, and per-arm geometry.
+Copied from rob8501_safe_teleop/safe_teleop/runtime.py (this group, 2026-11); adapted: robot state carries the measured wrist angles (tip and shaft use them), the wrist monitor, per-arm geometry, the feedback-age monitor and
+(two-arm plans) the schedule monitor.
 """
 
 import time
@@ -105,7 +106,13 @@ class Runtime:
                 if a.p_pred is not None:
                     a.results["residual"] = mon.residual(p_hat, a.p_pred, cfg)
             fresh = mon.freshness(now, sample.stamp if sample else None, tick_duration, cfg)
-            results = shared + list(a.results.values()) + [fresh, mon.wrist(theta, cfg)]
+            results = shared + list(a.results.values()) + [fresh, mon.wrist(theta, cfg),
+                                                            mon.feedback(self.robot.now() - states[name][2], cfg)]
+            if sample is not None and getattr(sample, "ref", None) is not None:
+                results.append(mon.schedule(p_meas, sample.ref, cfg))
+            health = getattr(self.robot, "health_monitors", None)        # live I/O: robot status, wrist read-back age
+            if health is not None:
+                results += health(name, now)
             in_slow = a.world.cap_at(p_hat) < a.world.free_cap
             retract_done = False
             if a.supervisor.mode == Mode.BACKUP_RETRACT:
@@ -121,8 +128,11 @@ class Runtime:
                 a.filter = None
                 if d.mode in (Mode.NOMINAL, Mode.DEGRADED):
                     uN = sample.u if sample else np.zeros(3)
-                    a.filter = filter_command(a.ctrl, p_hat, uN, d.cap, a.hysteresis)
-                    a.u = a.filter.u                      # None -> hold; the domain monitor reports it
+                    if np.all(np.isfinite(uN)) and np.all(np.isfinite(p_hat)):
+                        a.filter = filter_command(a.ctrl, p_hat, uN, d.cap, a.hysteresis)
+                        a.u = a.filter.u                  # None -> hold; the domain monitor reports it
+                    else:
+                        a.u = None                        # a NaN command or state: hold (never "the nearest" input)
                 elif d.mode == Mode.BACKUP_RETRACT:
                     if a.hysteresis is not None:
                         a.hysteresis.reset()

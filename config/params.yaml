@@ -120,6 +120,9 @@ timing:
   tau: 0.20                     # s, command-to-motion delay # TBD (docs: ~0.08 controller, ~0.16 chain)
   loop_deadline: 0.015          # s, a control tick longer than this is a missed deadline
   teleop_max_age: 0.10          # s, a nominal command (plan reference) older than this -> hold
+  wrist_max_age: 0.35          # s, wrist read-back (/instrument/<arm>/joint_states, 10 Hz in the fork's locked mode) older
+                                # than this -> hold (live I/O: the tip is unknown up to 42 mm with an unknown wrist)
+  feedback_max_age: 0.05        # s, robot state feedback older than this -> hold (Nova 2 / fake: every 8 ms)
   camera_max_age: 0.5           # s, depth frame older than this -> degraded (no camera in the simulation)
 model:
   w_max: 8.0                    # mm/s, tracking error bound # TBD
@@ -154,6 +157,8 @@ monitors:                       # (rob8501 values)
   recovery_dwell: 0.5           # s
   wrist_straight_max_deg: 3.0   # deg, |measured wrist pitch/yaw| while commanded straight (task a) -> tracking
                                 # error (DEGRADED); 3 deg moves the knife tip ~2.3 mm # TBD with instrument_state.py
+  schedule_max_dev: 12.0        # mm, tip vs its point on the two-arm plan -> degraded (per arm); the shared plan clock
+                                # slows from 12 mm COMBINED deviation and stops at tasks.<task>.execute.schedule_pause_dev
 
 reach:                          # singularity-safe workspace check (the reach limits become keep-outs)
   step: 10.0                    # mm, sample spacing
@@ -189,9 +194,33 @@ tasks:
                                           # the front than rob8501, room for the 63.5 mm separation budget (8 mm CAD tips)
       slices_per_box: 2                   # leader occupancy merged over this many time slices (pFaces: <= 50 boxes)
       leader_delay: 8.0                   # s the leader holds at its start so the follower can step aside first
-                                          # (4 s in rob8501 with 3 mm tips; with the 63.5 mm budget of 8 mm CAD tips
-                                          # 6 s has no solution: the follower must pass in front of the parked leader)
+                                          # (4 s in rob8501 with 3 mm tips). Sweep with 8 mm CAD tips (2026-11-10): no
+                                          # plan at 4 / 4.5 / 5.5 s; 5, 6, 7, 8 s pass every check (5 s: 9.5 s plan,
+                                          # 3.1 s with both arms moving; 8 s: 12.5 s, 2.1 s). Kept at 8 s until the
+                                          # lab-day tip check (3 mm tips: 3 s, 7.5 s plan, 4.0 s both moving)
     execute:
       gain: 2.0                           # 1/s, position feedback on the plan reference
       lookahead: true                     # aim tau ahead on the plan (compensates the command delay)
       settle: 1.5                         # s after the plan ends
+      schedule_pause_dev: 24.0            # mm, plan clock stopped when the two tips' deviations from their plan points
+                                          # add up to this (= the plan's tip-tip slack, 70 vs 46 mm); it slows linearly
+                                          # from monitors.schedule_max_dev (12 mm combined)
+
+faults:                           # fault injection: scripts/run_sim.py --task swap --inject <scenario> (or all)
+                                  # kind: into_sponge | toward_other | freeze_feedback | slow | stall; t: [t0, t1] in PLAN
+                                  # time (s of the 12.5 s swap plan), stretched with the run (x2.4 on the fake controllers).
+                                  # The plan: knife waits until 8 s; gripper moves 0-1.6, 4-8 (passes the knife at 7-8 s,
+                                  # 70 mm) and 10.4-12.5 s.
+  unsafe_command:                 # operator-style commands the SCOTS filter / monitors must stop
+    - {kind: into_sponge, arm: right, t: [0.5, 7.5]}       # knife driven at full speed at the bottom of the sponge (long
+                                                           # enough to reach the certified depth limit at 10 mm/s)
+    - {kind: toward_other, arm: right, t: [9.0, 11.0]}     # knife driven at full speed at the gripper tip
+  stale_feedback:
+    - {kind: freeze_feedback, arm: left, t: [5.0, 5.8]}    # gripper feedback frozen while it moves toward the knife
+  slow_tracking:
+    - {kind: slow, arm: left, t: [3.75, 8.3], value: 0.5}  # gripper executes half of every command
+  missed_deadline:
+    - {kind: stall, t: [6.25, 6.33], value: 0.04}          # every control tick takes 40 ms (deadline 15 ms)
+  arms_converge:
+    - {kind: toward_other, arm: right, t: [6.7, 7.9]}      # both driven at each other at their closest point
+    - {kind: toward_other, arm: left, t: [6.7, 7.9]}

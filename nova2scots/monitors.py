@@ -13,8 +13,14 @@ value, its threshold and the response the supervisor must take when it fails.
     7 camera         frame age -> DEGRADED;  sponge drift           -> BACKUP + resynthesis
     8 wrist          measured wrist pitch / yaw away from straight while commanded straight (task a)
                      -> DEGRADED (tracking error of the instrument)
+    9 feedback       age of the arm's state feedback (port 30004) > feedback_max_age -> HOLD
+   10 schedule       tip vs its point on the two-arm plan (plan clock) > schedule_max_dev -> DEGRADED
+                     (the shared plan clock also slows / stops, so the other arm waits)
+   11 robot_status   live arms (nova2scots/live.py): feedback mode not 5/7, error flag or not enabled -> HOLD
+   12 wrist_age      live instruments: wrist read-back older than timing.wrist_max_age -> HOLD
 
-Copied from rob8501_safe_teleop/safe_teleop/monitors.py (this group, 2026-11); adapted: per-arm tip errors, shaft radius from the instrument config, the camera body as a shaft obstacle, and the wrist-straight monitor (8).
+Copied from rob8501_safe_teleop/safe_teleop/monitors.py (this group, 2026-11); adapted: per-arm tip errors, shaft radius from the instrument config, the camera body as a shaft obstacle, the wrist-straight monitor (8), feedback age (9) and schedule
+deviation (10) for two-arm plans (Block 4).
 """
 
 from dataclasses import dataclass
@@ -45,6 +51,7 @@ class MonitorResult:
 
 
 def _result(name, bad, value, threshold, response, note=""):
+    """Write `bad` so that a NaN value is bad (e.g. `not d >= thr`): NaN comparisons are False."""
     return MonitorResult(name, not bad, float(value), float(threshold), response if bad else Response.NONE, note)
 
 
@@ -91,7 +98,7 @@ def tip_separation(p_right_world, p_left_world, cfg, u_right=None, u_left=None):
                       zero if u_left is None else u_left)
     threshold = cfg.monitors.tip_separation_R + eps + prediction_margin(cfg) + braking(c, cfg)
     d = float(np.linalg.norm(np.asarray(p_right_world) - np.asarray(p_left_world)))
-    return _result("tip_separation", d < threshold, d, threshold, Response.HOLD,
+    return _result("tip_separation", not d >= threshold, d, threshold, Response.HOLD,      # (NaN fails)
                    f"closing {c:.0f} mm/s" if c > 0 else "")
 
 
@@ -120,7 +127,7 @@ def shafts(shaft_right, shaft_left, cfg, u_right=None, u_left=None):
         cases.append((f"{side} shaft-camera", segment_box(*shaft, cam) - r, braking(float(np.max(np.abs(u))), cfg)))
     which, d, extra = min(cases, key=lambda c: c[1] - c[2])
     threshold = m.shaft_min_distance + prediction_margin(cfg) + extra
-    return _result("shafts", d < threshold, d, threshold, Response.HOLD, which.split()[-1] if " " in which else which)
+    return _result("shafts", not d >= threshold, d, threshold, Response.HOLD, which.split()[-1] if " " in which else which)
 
 
 def freshness(now, teleop_stamp, tick_duration, cfg):
@@ -136,7 +143,7 @@ def freshness(now, teleop_stamp, tick_duration, cfg):
 def residual(p_meas, p_pred, cfg):
     """6. Tracking residual: measured tip vs the tip predicted from the commands (model p_dot = u + w)."""
     e = float(np.linalg.norm(np.asarray(p_meas) - np.asarray(p_pred)))
-    return _result("residual", e > cfg.monitors.residual_max, e, cfg.monitors.residual_max, Response.DEGRADED)
+    return _result("residual", not e <= cfg.monitors.residual_max, e, cfg.monitors.residual_max, Response.DEGRADED)
 
 
 def camera(now, frame_stamp, sponge_now, sponge_synth, cfg):
@@ -157,7 +164,24 @@ def wrist(theta_rad, cfg, commanded=(0.0, 0.0, 0.0)):
     """8. Measured wrist pitch / yaw (instrument_state.py) vs the commanded wrist (straight in task a)."""
     err = float(np.degrees(np.max(np.abs(np.asarray(theta_rad, float)[1:] - np.asarray(commanded, float)[1:]))))
     lim = cfg.monitors.wrist_straight_max_deg
-    return _result("wrist", err > lim, err, lim, Response.DEGRADED, "wrist not straight" if err > lim else "")
+    bad = not err <= lim                                              # NaN (no valid read-back) fails
+    return _result("wrist", bad, err, lim, Response.DEGRADED, "wrist not straight" if bad else "")
+
+
+def feedback(age_s, cfg):
+    """9. Robot state feedback age: a frozen feedback stream means the measured tip is no longer the tip."""
+    lim = cfg.timing.feedback_max_age
+    return _result("feedback", not age_s <= lim, age_s, lim, Response.HOLD, "feedback stale" if not age_s <= lim else "")
+
+
+def schedule(p_meas, p_ref, cfg):
+    """10. Deviation from the arm's point on the two-arm plan at the current plan-clock time (base frame, mm).
+    The plan's space-time separation assumes both arms are on schedule; the shared plan clock slows down
+    from this deviation and stops at tasks.<task>.execute.schedule_pause_dev, so a lagging arm is waited for."""
+    e = float(np.linalg.norm(np.asarray(p_meas, float) - np.asarray(p_ref, float)))
+    lim = cfg.monitors.schedule_max_dev
+    bad = not e <= lim
+    return _result("schedule", bad, e, lim, Response.DEGRADED, "behind / off the plan" if bad else "")
 
 
 class Predictor:

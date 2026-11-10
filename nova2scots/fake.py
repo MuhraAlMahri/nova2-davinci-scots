@@ -39,21 +39,33 @@ class FakeControllers:
         self.proc = None
 
     def __enter__(self):
+        for ip in IPS.values():                       # never talk to a leftover controller from an earlier run
+            try:
+                socket.create_connection((ip, PORTS["dashboard"]), timeout=0.3).close()
+            except OSError:
+                continue
+            self.log = None
+            raise RuntimeError(f"something is already listening on {ip}:{PORTS['dashboard']} (a leftover fake controller? "
+                               f"pkill -f nova2_slave_control.fake_robot)")
         env = dict(os.environ, PYTHONPATH=str(THIRD_PARTY), PYTHONDONTWRITEBYTECODE="1")   # not ROS's copies
         self.log = open(self.workdir / "fake_robot.log", "w")
         self.proc = subprocess.Popen([sys.executable, "-m", "nova2_slave_control.fake_robot", "--config", str(self.robots)],
                                      cwd=THIRD_PARTY, env=env, stdout=self.log, stderr=subprocess.STDOUT)
         deadline = time.monotonic() + 10.0
         for ip in IPS.values():
-            while True:
-                try:
-                    socket.create_connection((ip, PORTS["dashboard"]), timeout=0.5).close()
-                    break
-                except OSError:
-                    if self.proc.poll() is not None or time.monotonic() > deadline:
-                        self.__exit__(None, None, None)
-                        raise RuntimeError(f"fake controllers did not start (log: {self.workdir / 'fake_robot.log'})")
-                    time.sleep(0.1)
+            for port in (PORTS["dashboard"], PORTS["feedback"]):     # (the motion port takes one client: not probed)
+                while True:
+                    try:
+                        socket.create_connection((ip, port), timeout=0.5).close()
+                        break
+                    except OSError:
+                        if self.proc.poll() is not None or time.monotonic() > deadline:
+                            self.__exit__(None, None, None)
+                            raise RuntimeError(f"fake controllers did not start (log: {self.workdir / 'fake_robot.log'})")
+                        time.sleep(0.1)
+        if self.proc.poll() is not None:              # ours died (e.g. could not bind): the ports answer for someone else
+            self.__exit__(None, None, None)
+            raise RuntimeError(f"fake controllers exited (log: {self.workdir / 'fake_robot.log'})")
         return self
 
     def __exit__(self, *exc):

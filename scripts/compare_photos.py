@@ -46,7 +46,8 @@ def main():
             img = cv2.imread(str(Path(photo).expanduser()))
             if img is None:
                 raise SystemExit(f"cannot read {photo}")
-            img = draw_labels(img.copy()[:, :, ::-1], [f"photo: {Path(photo).name}"], scale=0.6 * img.shape[0] / H)[:, :, ::-1]
+            img = np.ascontiguousarray(panel(img, H)[:, :, ::-1])            # BGR -> RGB, contiguous for putText
+            img = np.ascontiguousarray(draw_labels(img, [f"photo: {Path(photo).name}"])[:, :, ::-1])
         else:
             img = np.full((H, 540, 3), 235, np.uint8)
             cv2.putText(img, f"no --{view} photo given", (40, H // 2), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (90, 90, 90), 2)

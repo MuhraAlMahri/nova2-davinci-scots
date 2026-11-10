@@ -49,7 +49,10 @@ class SafetyController:
 
     def cell(self, p):
         """Flat index (dimension 0 fastest, as in pFaces) of the cell whose centre is nearest p."""
-        k = np.floor((np.asarray(p, float) - self.lb) / self.eta + 0.5).astype(int)
+        p = np.asarray(p, float)
+        if not np.all(np.isfinite(p)):
+            return None                                   # a NaN / inf tip is in no cell: outside the domain
+        k = np.floor((p - self.lb) / self.eta + 0.5).astype(int)
         if np.any(k < 0) or np.any(k >= self.steps):
             return None
         return int(k[0] + self.steps[0] * (k[1] + self.steps[1] * k[2]))
@@ -71,7 +74,8 @@ class SafetyController:
 
 def config_hash(cfg):
     """Hash of the config values a controller depends on (resynthesis needed when it changes)."""
-    keys = ("instrument", "arms", "robots", "tip_error", "task", "errors", "timing", "model", "grid",
-            "speed_zones", "reach")
-    blob = json.dumps({k: cfg[k] for k in keys}, sort_keys=True, default=str)
+    keys = ("instrument", "arms", "robots", "tip_error", "task", "errors", "model", "grid", "speed_zones", "reach")
+    blob = {k: cfg[k] for k in keys}
+    blob["timing"] = {k: cfg.timing[k] for k in ("delta", "tau")}      # the runtime-only timing values do not matter
+    blob = json.dumps(blob, sort_keys=True, default=str)
     return hashlib.sha1(blob.encode()).hexdigest()[:16]

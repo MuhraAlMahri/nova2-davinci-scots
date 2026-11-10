@@ -7,6 +7,7 @@ simulated tip plants (offline, faster than real time), and evaluate it.
     summary = evaluate(cfg, plan, result)
 """
 
+import gc
 import time
 from types import SimpleNamespace
 
@@ -21,64 +22,154 @@ from .plan import ARMS, PlanOperator
 from .robot_io import DryRunRobot, HardwareRobot
 from .runtime import Runtime
 
-SETTLE_MM = 3.0           # "arrived": tip within this of the plan's end point (the plan ends inside the goal box)
+END_DWELL = 1.0          # s, a fault run continues this long after it finished and recovered (the end state is judged at rest)
 
 
-def execute(cfg, plan, controllers, robot="fake", task_name="swap", log=print):
-    """plan: {"t", "right", "left" (world refs, 50 Hz), "q_right", "q_left" (joints along the plan)}."""
+def settle_mm(cfg, task_name="swap"):
+    """"Arrived": tip within this of the plan's end point. The SCOTS filter picks inputs on the eta_u grid, so a
+    per-axis error below eta_u / (2 gain) gives a zero input and the arm stops there: up to sqrt(3) x that."""
+    return float(np.sqrt(3.0) * cfg.grid.eta_u / (2.0 * cfg.tasks[task_name].execute.gain))
+
+
+class PlanClock:
+    """One schedule clock for both arms. The plan's space-time separation holds only while both arms are on
+    schedule, so the clock stops while either arm is not NOMINAL / DEGRADED (hold, retract, recovery) and slows
+    linearly with the COMBINED deviation of both tips from their plan points: rate 1 up to
+    monitors.schedule_max_dev, 0 at tasks.<task>.execute.schedule_pause_dev (= the plan's tip-tip slack), so the
+    schedule never advances while the two deviations together could use up the slack. A non-finite deviation stops
+    it. Coordination, not safety: the monitors stay the safety net."""
+
+    def __init__(self, cfg, task):
+        self.s, self.rate = 0.0, 1.0
+        self.slow, self.pause = float(cfg.monitors.schedule_max_dev), float(task.execute.schedule_pause_dev)
+        if not self.pause > self.slow:
+            raise ValueError("tasks.<task>.execute.schedule_pause_dev must exceed monitors.schedule_max_dev")
+
+    def update(self, modes, deviations, dt):
+        dev = float(np.sum(deviations)) if len(deviations) else 0.0
+        if any(m not in ("NOMINAL", "DEGRADED") for m in modes) or not np.isfinite(dev):
+            self.rate = 0.0
+        else:
+            self.rate = float(np.clip((self.pause - dev) / (self.pause - self.slow), 0.0, 1.0))
+        self.s += self.rate * dt
+        return self.s
+
+
+def time_scale(cfg, task_name, robot):
+    """Run-time stretch of the plan: on the fake controllers (and the real arms) robot_io caps every tip command at
+    safety.hardware_speed_cap, so BOTH schedules are stretched by the same factor (paths and relative timing
+    unchanged, so the space-time avoidance still holds)."""
+    if robot != "fake":
+        return 1.0
+    return max(1.0, 1.2 * cfg.tasks[task_name].plan.u_max / float(cfg.safety.hardware_speed_cap))
+
+
+def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), log=print):
+    """plan: {"t", "right", "left" (world refs, 50 Hz), "q_right", "q_left" (joints along the plan)}.
+    faults: nova2scots.faults.Fault list in run time (faults.scenario(cfg, name, time_scale(...))), empty = nominal."""
+    from . import faults as fl
     task = cfg.tasks[task_name]
     ex, pl = task.execute, task.plan
+    faults = list(faults)
     starts = {a: plan[a][0] for a in ARMS}
-    fake = None
-    scale = 1.0
-    if robot == "fake":
-        from .fake import FakeControllers
-        fake = FakeControllers(cfg, {a: plan[f"q_{a}"][0] for a in ARMS}).__enter__()
-        rob = HardwareRobot(cfg, list(ARMS), fake=True)
-        # robot_io caps every tip command at safety.hardware_speed_cap (as on the real arms): stretch BOTH schedules
-        # by the same factor (paths and relative timing unchanged, so the space-time avoidance still holds)
-        scale = max(1.0, 1.2 * pl.u_max / float(cfg.safety.hardware_speed_cap))
-    else:
-        rob = DryRunRobot(cfg, {a: starts[a] + arm_offset(cfg, a) for a in ARMS})
-    u_max = min(pl.u_max, float(cfg.safety.hardware_speed_cap)) if robot == "fake" else pl.u_max
-    t = np.asarray(plan["t"]) * scale
-    lead = cfg.timing.tau if ex.lookahead else 0.0
-    ops = {a: PlanOperator(t, plan[a], arm_offset(cfg, a), ex.gain, u_max, ex.settle, lead=lead) for a in ARMS}
-    seq = {"n": 0}
-
-    def nominal(now):
-        seq["n"] += 1
-        states = rob.state()
-        return {a: SimpleNamespace(u=ops[a].command(states[a][0], now), stamp=now, seq=seq["n"]) for a in ARMS}
-
-    rt = Runtime(cfg, controllers, rob, nominal)
-    rt.simulated_time = robot != "fake"
     hz = cfg.timing.stream_hz
-    steps = int(round((t[-1] + ex.settle + 0.5) * hz))
-    log(f"  streaming {'to the fake Nova 2 controllers in real time' if robot == 'fake' else 'to the simulated arms'}: "
-        f"{steps / hz:.1f} s" + (f" (plan x{scale:.1f}: hardware tip-speed cap {cfg.safety.hardware_speed_cap:g} mm/s)"
-                                 if scale > 1 else ""))
-    t_wall = time.monotonic()
-    late = 0
-    try:
-        for k in range(steps):
-            now = k / hz
-            if robot == "fake":
-                sleep = t_wall + now - time.monotonic()
-                if sleep > 0:
-                    time.sleep(sleep)
-                else:
-                    late += 1
-            rt.tick(now)
-            if all(op.done for op in ops.values()):
-                break
+    clock_now = {"t": 0.0}
+    fake = base = None
+    late, error, finished_since = 0, None, None
+    truth, plan_s = [], []
+    try:                                                    # everything after the fake start: never leak the process
+        if robot == "fake":
+            from .fake import FakeControllers
+            fake = FakeControllers(cfg, {a: plan[f"q_{a}"][0] for a in ARMS}).__enter__()
+            base = HardwareRobot(cfg, list(ARMS), fake=True)
+        else:
+            base = DryRunRobot(cfg, {a: starts[a] + arm_offset(cfg, a) for a in ARMS})
+        scale = time_scale(cfg, task_name, robot)
+        rob = fl.FaultyRobot(base, faults, lambda: clock_now["t"]) if faults else base
+        u_max = min(pl.u_max, float(cfg.safety.hardware_speed_cap)) if robot == "fake" else pl.u_max
+        t = np.asarray(plan["t"]) * scale
+        lead = cfg.timing.tau if ex.lookahead else 0.0
+        ops = {a: PlanOperator(t, plan[a], arm_offset(cfg, a), ex.gain, u_max, ex.settle, lead=lead) for a in ARMS}
+        offsets = {a: arm_offset(cfg, a) for a in ARMS}
+        clock = PlanClock(cfg, task)
+        seq = {"n": 0}
+        dev = {a: 0.0 for a in ARMS}
+
+        def nominal(now):
+            seq["n"] += 1
+            stall = fl.stall_seconds(faults, now)
+            if stall and robot == "fake":
+                time.sleep(stall)                           # a real slow tick (the runtime times its own ticks)
+            states = rob.state()
+            out = {}
+            for a in ARMS:
+                ref = ops[a].reference(clock.s)[0]
+                dev[a] = float(np.linalg.norm(states[a][0] - ref))
+                out[a] = SimpleNamespace(u=ops[a].command(states[a][0], clock.s, clock.rate), stamp=now, seq=seq["n"], ref=ref)
+            if faults:
+                u = fl.command_faults(faults, now, states, offsets, {a: out[a].u for a in ARMS}, u_max, cfg)
+                for a in ARMS:
+                    out[a].u = u[a]
+            return out
+
+        rt = Runtime(cfg, controllers, rob, nominal)
+        rt.simulated_time = robot != "fake"
+        t_last_fault = max((f.t1 for f in faults), default=0.0)
+        max_s = max(t[-1] + ex.settle, t_last_fault) + 0.5 + (40.0 if faults else 0.0)
+        steps = int(round(max_s * hz))
+        log(f"  streaming {'to the fake Nova 2 controllers in real time' if robot == 'fake' else 'to the simulated arms'}: "
+            f"plan {t[-1] + ex.settle:.1f} s" + (f" (plan x{scale:.1f}: hardware tip-speed cap {cfg.safety.hardware_speed_cap:g} mm/s)"
+                                                if scale > 1 else "") + (f", at most {max_s:.0f} s with the faults" if faults else ""))
+        # No garbage-collector pauses inside the 50 Hz loop: a full collection over earlier runs' data took > 15 ms (a
+        # missed deadline -> HOLD) at the same point of every batch. Collect now, pause the collector until the end.
+        gc.collect()
+        gc.disable()
+        t_wall = time.monotonic()
+        k = k_prev = 0
+        try:
+            while k < steps:
+                now = k / hz
+                clock_now["t"] = now
+                injected = (fl.stall_seconds(faults, now) or None) if robot != "fake" else None
+                if robot == "fake":
+                    lateness = time.monotonic() - (t_wall + now)
+                    if lateness < 0:
+                        time.sleep(-lateness)
+                    elif lateness > 1.0 / hz:               # behind by a whole tick or more: skip to the current tick
+                        late += 1                           # (no burst of catch-up commands), and a tick this late is
+                        k = int((time.monotonic() - t_wall) * hz)   # a missed deadline for the freshness monitor
+                        now = k / hz
+                        clock_now["t"] = now
+                        injected = max(lateness, rt.last_tick)
+                rt.injected_tick_duration = injected
+                rt.tick(now)
+                if faults:
+                    truth.append(base.state())              # the arms' TRUE state (the runtime may see a faulted one)
+                plan_s.append(clock.s)
+                clock.update([rt.arms[a].supervisor.mode.value for a in ARMS], list(dev.values()), (k - k_prev + 1) / hz)
+                k_prev = k + 1
+                k += 1
+                recovered = all(rt.arms[a].supervisor.mode.value in ("NOMINAL", "DEGRADED") for a in ARMS)
+                finished = all(op.done for op in ops.values()) and now >= t_last_fault and recovered
+                finished_since = (finished_since if finished_since is not None else now) if finished else None
+                if finished and (not faults or now - finished_since >= END_DWELL):
+                    break                                   # (a run that never recovers stops at max_s, holding)
+        except Exception as e:                              # reported in the summary / fault table, never hidden
+            error = f"{type(e).__name__}: {e}"
+            log(f"  ERROR during streaming: {error}")
+            if not faults:
+                raise
     finally:
-        rob.stop() if robot == "fake" else None
+        gc.enable()
+        if robot == "fake" and base is not None:
+            base.stop()
         if fake:
             fake.__exit__(None, None, None)
-    return SimpleNamespace(log=rt.log, transitions=rt.transitions(), sent=getattr(rob, "sent", []), scale=scale,
+    return SimpleNamespace(log=rt.log, transitions=rt.transitions(), sent=getattr(base, "sent", []), scale=scale,
                            t_plan=t, robot=robot, late_ticks=late, wall_s=time.monotonic() - t_wall,
-                           ref={a: plan[a] for a in ARMS})
+                           ref={a: plan[a] for a in ARMS}, plan_s=np.array(plan_s), faults=faults, error=error,
+                           truth=truth, final_modes={a: rt.arms[a].supervisor.mode.value for a in ARMS},
+                           rejected=getattr(base, "rejected", {}), replies=getattr(base, "replies", {}))
 
 
 def evaluate(cfg, plan, result, task_name="swap"):
@@ -89,9 +180,15 @@ def evaluate(cfg, plan, result, task_name="swap"):
     rows = {a: v[:n] for a, v in rows.items()}
     t = np.array([r["t"] for r in rows["right"]])
     arms = {a: Arm(cfg, a) for a in ARMS}
-    tips = {a: np.array([r["p"] for r in rows[a]]) - arm_offset(cfg, a) for a in ARMS}
-    q = {a: np.array([r["q"] for r in rows[a]]) for a in ARMS}
-    theta = {a: np.array([r["theta"] for r in rows[a]]) for a in ARMS}
+    truth = getattr(result, "truth", None)
+    if truth and len(truth) >= n:       # fault runs: judge the arms' TRUE state, not what a faulted feedback showed
+        tips = {a: np.array([truth[k][a][0] for k in range(n)]) - arm_offset(cfg, a) for a in ARMS}
+        q = {a: np.array([truth[k][a][1] for k in range(n)], float) for a in ARMS}
+        theta = {a: np.array([truth[k][a][3] for k in range(n)], float) for a in ARMS}
+    else:
+        tips = {a: np.array([r["p"] for r in rows[a]]) - arm_offset(cfg, a) for a in ARMS}
+        q = {a: np.array([r["q"] for r in rows[a]]) for a in ARMS}
+        theta = {a: np.array([r["theta"] for r in rows[a]]) for a in ARMS}
     base = {a: base_pose(cfg, a)[:3, 3] for a in ARMS}
     keep_names = [b.name for b in geometry.build_world(cfg).keepouts]
     series = {"t": t, "tip_tip": [], "shaft_shaft": [], "shaft_pole": [], "shaft_camera": [],
@@ -111,13 +208,15 @@ def evaluate(cfg, plan, result, task_name="swap"):
     for a in ARMS:
         series["keepout"][a] = {k: np.array(v) for k, v in series["keepout"][a].items()}
     series["tips"] = tips
-    # schedule deviation; task time = both tips within SETTLE_MM of the plan's end points and staying there
-    ref = {a: np.column_stack([np.interp(t, result.t_plan, result.ref[a][:, i]) for i in range(3)]) for a in ARMS}
+    # schedule deviation; task time = both tips within settle_mm of the plan's end points and staying there
+    s_plan = np.asarray(getattr(result, "plan_s", t))[:n]                    # plan-clock time of each sample
+    ref = {a: np.column_stack([np.interp(s_plan, result.t_plan, result.ref[a][:, i]) for i in range(3)]) for a in ARMS}
     dev = {a: float(np.max(np.linalg.norm(tips[a] - ref[a], axis=1))) for a in ARMS}
     goal = {a: np.asarray(task[f"goal_{a}"], float) for a in ARMS}
     err = {a: np.linalg.norm(tips[a] - goal[a], axis=1) for a in ARMS}
     end = {a: np.linalg.norm(tips[a] - result.ref[a][-1], axis=1) for a in ARMS}
-    inside = (end["right"] <= SETTLE_MM) & (end["left"] <= SETTLE_MM)
+    settle = settle_mm(cfg, task_name)
+    inside = (end["right"] <= settle) & (end["left"] <= settle)
     done = next((t[k] for k in range(n) if inside[k:].all()), None)
     events = []
     for a, trs in result.transitions.items():
@@ -154,6 +253,8 @@ def evaluate(cfg, plan, result, task_name="swap"):
         "monitor_failures": failures,
         "filter_modified_fraction": round(float(np.mean([r["modified"] for r in decisions])), 3) if decisions else 0.0,
         "servoj_commands_streamed": len(result.sent),
+        "controller_replies": dict(getattr(result, "replies", {}) or {}),
+        "controller_rejections": {a: len(v) for a, v in (getattr(result, "rejected", {}) or {}).items()},
         "late_ticks": result.late_ticks,
     }
     return summary, series, {"tips": tips, "q": q, "theta": theta, "ref": ref,

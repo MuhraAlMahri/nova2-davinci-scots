@@ -5,6 +5,8 @@ Simulation of both Nova 2 + da Vinci arms doing a task, through the same command
     python scripts/run_sim.py --task swap              # fake Nova 2 controllers, video, summary, then the viewer
     python scripts/run_sim.py --task swap --no-viewer  # no window (e.g. over ssh)
     python scripts/run_sim.py --task swap --robot sim  # simulated tip plants instead (no fake controllers, fast)
+    python scripts/run_sim.py --task swap --inject arms_converge   # one fault-injection scenario (config: faults.*)
+    python scripts/run_sim.py --task swap --inject all --no-viewer # every scenario + results/sim/fault_table.md
 
 Steps: (1) safety controllers for both arms: loaded from results/cache, or synthesized (pFaces if installed, else
 numpy); (2) the two-arm plan: loaded or planned (prioritized space-time reach-avoid) and checked; (3) streamed in
@@ -23,17 +25,17 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import nova2scots  # noqa: E402,F401  (OpenGL backend before MuJoCo loads)
-from nova2scots import config, fake, plan as planning, simrun, synthesis  # noqa: E402
+from nova2scots import config, fake, faults as fl, plan as planning, simrun, synthesis  # noqa: E402
 from nova2scots.mjscene import ARMS, Scene  # noqa: E402
 
 
-def summary_md(cfg, s, info, out):
+def summary_md(cfg, s, info, out, write=True):
     k = s["min_keepout_margin_mm"]
     names = list(k["right"])
     lines = [f"# Simulation: task {info['task']} ({time.strftime('%Y-%m-%d %H:%M')})", "",
              f"- Robot: {s['robot']}; nothing was sent to a real arm.",
              f"- Controllers: {info['controllers']}; plan: {info['plan']}.",
-             f"- **Task time: {s['task_time_s']} s** (both tips settled within {simrun.SETTLE_MM:g} mm of the plan's end);"
+             f"- **Task time: {s['task_time_s']} s** (both tips settled within {simrun.settle_mm(cfg, info['task']):.1f} mm of the plan's end);"
              f" plan {s['plan_duration_s']} s, run x{s['time_scale']} slower under the "
              f"{cfg.safety.hardware_speed_cap:g} mm/s hardware tip-speed cap.",
              f"- Final error to the plan end: right {s['final_error_to_plan_end_mm']['right']} mm, left "
@@ -58,10 +60,48 @@ def summary_md(cfg, s, info, out):
     lines += [f"- Monitor failures: {len(s['monitor_failures'])}" + ("" if not s["monitor_failures"] else ":")]
     lines += [f"  - {n}: first at t = {v['first_t']} s, {v['ticks']} ticks" for n, v in s["monitor_failures"].items()]
     lines += [f"- SCOTS filter changed {100 * s['filter_modified_fraction']:.1f} % of the nominal commands.",
-              f"- ServoJ commands streamed: {s['servoj_commands_streamed']}; late control ticks: {s['late_ticks']}.", "",
+              f"- ServoJ commands streamed: {s['servoj_commands_streamed']}; late control ticks: {s['late_ticks']}.",
+              f"- Controller replies read: {s.get('controller_replies') or '-'}; rejected commands: "
+              f"{s.get('controller_rejections') or '-'}.", "",
               "Files: `video.mp4`, `clearances.png`, `summary.json`, `servoj_commands.txt`."]
-    (out / "summary.md").write_text("\n".join(lines) + "\n")
+    if write:
+        (out / "summary.md").write_text("\n".join(lines) + "\n")
     return "\n".join(lines)
+
+
+def merge_rows(rows):
+    """Keep the rows of earlier --inject runs (results/sim/faults/rows.json) and replace the ones just run."""
+    path = config.ROOT / "results" / "sim" / "faults" / "rows.json"
+    old = json.loads(path.read_text()) if path.exists() else []
+    new = {r["scenario"]: r for r in old}
+    new.update({r["scenario"]: r for r in rows})
+    return [new[n] for n in fl.SCENARIOS if n in new]
+
+
+def run_one(cfg, args, p, ctrls, robot, out, info, faults):
+    """Execute (optionally with faults), evaluate, write the plot / video / summary. Returns the fault row, or
+    (scene, traj, series) for a nominal run."""
+    from nova2scots import playback
+    out.mkdir(parents=True, exist_ok=True)
+    result = simrun.execute(cfg, p, ctrls, robot=robot, task_name=args.task, faults=faults)
+    summary, series, traj = simrun.evaluate(cfg, p, result, args.task)
+    traj["ref"] = {a: p[a] for a in ARMS}
+    (out / "servoj_commands.txt").write_text("".join(f"{t:.3f} {a} {cmd}\n" for t, a, cmd in result.sent))
+    print("4/5 video, plot, summary")
+    scene = Scene(cfg)
+    playback.plot_clearances(cfg, series, summary, out / "clearances.png", faults, traj["mode"])
+    if not args.no_video:
+        n, secs, size = playback.write_video(cfg, scene, traj, series, summary, ctrls, out / "video.mp4", faults=faults)
+        print(f"  video: {n} frames {size[0]}x{size[1]} in {secs:.0f} s -> {out / 'video.mp4'}")
+    if faults:
+        row = fl.assess(cfg, info["scenario"], faults, summary, series, result)
+        (out / "summary.json").write_text(json.dumps(dict(summary, **info, fault=row), indent=1, default=float))
+        (out / "summary.md").write_text(fl.fault_table([row]) + "\n" + summary_md(cfg, summary, info, out, write=False))
+        return row
+    (out / "summary.json").write_text(json.dumps(dict(summary, **info), indent=1, default=float))
+    print()
+    print(summary_md(cfg, summary, info, out))
+    return scene, traj, series
 
 
 def main():
@@ -72,10 +112,11 @@ def main():
     ap.add_argument("--backend", choices=("auto", "pfaces", "numpy"), default="auto", help="synthesis backend")
     ap.add_argument("--no-viewer", action="store_true", help="do not open the MuJoCo window at the end")
     ap.add_argument("--no-video", action="store_true")
+    ap.add_argument("--inject", choices=fl.SCENARIOS + ("all",),
+                    help="fault injection scenario (faults.<name> in the config); 'all' runs every one and writes "
+                         "results/sim/fault_table.md")
     args = ap.parse_args()
     cfg = config.load()
-    out = config.ROOT / "results" / "sim" / args.task
-    out.mkdir(parents=True, exist_ok=True)
     t_all = time.monotonic()
 
     print("1/5 safety controllers (SCOTS safety, both arms)")
@@ -100,27 +141,42 @@ def main():
     if robot == "fake" and not fake.available():
         print("  fake Nova 2 controllers not installed (bash scripts/setup_assets.sh): using the simulated arms")
         robot = "sim"
-    print(f"3/5 execution through the safety runtime ({'fake Nova 2 controllers' if robot == 'fake' else 'simulated arms'}, dry run)")
-    result = simrun.execute(cfg, p, ctrls, robot=robot, task_name=args.task)
-    summary, series, traj = simrun.evaluate(cfg, p, result, args.task)
-    traj["ref"] = {a: p[a] for a in ARMS}
-    (out / "servoj_commands.txt").write_text("".join(f"{t:.3f} {a} {cmd}\n" for t, a, cmd in result.sent))
-
-    print("4/5 video, plot, summary")
-    from nova2scots import playback
-    scene = Scene(cfg)
-    playback.plot_clearances(cfg, series, summary, out / "clearances.png")
-    if not args.no_video:
-        n, secs, size = playback.write_video(cfg, scene, traj, series, summary, ctrls, out / "video.mp4")
-        print(f"  video: {n} frames {size[0]}x{size[1]} in {secs:.0f} s -> {out / 'video.mp4'}")
     info = {"task": args.task, "controllers": "; ".join(srcs), "plan": f"{p['source']} ({p['report']['backend']})"}
-    (out / "summary.json").write_text(json.dumps(dict(summary, **info), indent=1, default=float))
-    print()
-    print(summary_md(cfg, summary, info, out))
+    if args.inject:
+        names = fl.SCENARIOS if args.inject == "all" else (args.inject,)
+        rows = []
+        for i, name in enumerate(names):
+            print(f"3/5 [{i + 1}/{len(names)}] fault injection '{name}' ({'fake Nova 2 controllers' if robot == 'fake' else 'simulated arms'}, dry run)")
+            out = config.ROOT / "results" / "sim" / "faults" / name
+            faults = fl.scenario(cfg, name, simrun.time_scale(cfg, args.task, robot))
+            row = run_one(cfg, args, p, ctrls, robot, out, dict(info, scenario=name), faults)
+            rows.append(row)
+            print(f"  -> {'ends safe' if row['ends_safe'] else 'DOES NOT END SAFE'}; reaction "
+                  f"{row['reaction_s']} s; monitors {list(row['monitors_fired']) or 'none'}")
+            if not row["ends_safe"]:
+                print(f"\nSTOPPED: scenario '{name}' did not end safe: {row['checks']}"
+                      + (f"; error {row['error']}" if row["error"] else ""))
+                break
+        nominal_json = config.ROOT / "results" / "sim" / args.task / "summary.json"
+        nominal = json.loads(nominal_json.read_text()) if nominal_json.exists() else None
+        table = config.ROOT / "results" / "sim" / "fault_table.md"
+        (config.ROOT / "results" / "sim" / "faults" / "rows.json").write_text(
+            json.dumps(merge_rows(rows), indent=1, default=float))
+        table.write_text(fl.fault_table(merge_rows(rows), nominal))
+        print()
+        print(table.read_text())
+        print(f"(total {time.monotonic() - t_all:.0f} s) table: {table}")
+        if not all(r["ends_safe"] for r in rows):
+            raise SystemExit(1)
+        return
+    print(f"3/5 execution through the safety runtime ({'fake Nova 2 controllers' if robot == 'fake' else 'simulated arms'}, dry run)")
+    out = config.ROOT / "results" / "sim" / args.task
+    scene, traj, series = run_one(cfg, args, p, ctrls, robot, out, info, ())
     print(f"\n(total {time.monotonic() - t_all:.0f} s) outputs in {out}")
 
     if not args.no_viewer:
         import os
+        from nova2scots import playback
         if os.environ.get("DISPLAY"):
             print("5/5 replay in the MuJoCo viewer (close the window to quit)")
             playback.play_interactive(cfg, scene, traj, series, ctrls)

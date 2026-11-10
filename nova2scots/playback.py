@@ -41,13 +41,18 @@ def overlay_geoms(cfg, controllers, traj, k, plan_height):
     return paths, goals, boxes
 
 
-def plot_panel(cfg, series, summary, width=PANEL_W, height=720):
-    """Clearance plots as an image + a function mapping time -> cursor x and the axes' pixel spans."""
+MODE_LEVEL = {"NOMINAL": 0, "DEGRADED": 1, "RECOVERY": 2, "BACKUP_HOLD": 3, "BACKUP_RETRACT": 4}
+
+
+def plot_panel(cfg, series, summary, width=PANEL_W, height=720, faults=(), modes=None):
+    """Clearance plots (+ supervisor modes) as an image + a function mapping time -> cursor x and the axes'
+    pixel spans. faults: shaded windows; modes: {arm: [mode per sample]}."""
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     t = series["t"]
-    fig, axes = plt.subplots(3, 1, figsize=(width / 100, height / 100), dpi=100, sharex=True)
+    fig, axes = plt.subplots(4 if modes else 3, 1, figsize=(width / 100, height / 100), dpi=100, sharex=True,
+                             gridspec_kw={"height_ratios": [3, 3, 3, 1.6] if modes else [1, 1, 1]})
     ax = axes[0]
     ax.plot(t, series["tip_tip"], color="#7b2d8b", lw=1.6, label="tip - tip")
     ax.axhline(summary["tip_tip_threshold_mm"], color="#7b2d8b", ls="--", lw=0.9, label="tip threshold")
@@ -73,8 +78,21 @@ def plot_panel(cfg, series, summary, width=PANEL_W, height=720):
     ax.axhline(cap, color="k", ls=":", lw=0.9, label=f"fake / real controllers: cap {cap:g} per axis")
     ax.axhline(cap * np.sqrt(2), color="k", ls=":", lw=0.6, alpha=0.5)
     ax.set_title("tip speed (mm/s)", fontsize=9)
-    ax.set_xlabel("time (s)", fontsize=8)
     ax.legend(fontsize=6.5, loc="upper right")
+    if modes:
+        ax = axes[3]
+        for a, color, off in (("right", "#c62828", 0.08), ("left", "#1565c0", -0.08)):
+            ax.step(t, [MODE_LEVEL[m] + off for m in modes[a]], where="post", color=color, lw=1.4, label=a)
+        ax.set_yticks(list(MODE_LEVEL.values()), ["NOM", "DEGR", "RECOV", "HOLD", "RETR"])
+        ax.set_ylim(-0.5, 4.5)
+        ax.set_title("supervisor mode", fontsize=9)
+        ax.legend(fontsize=6.5, loc="upper right", ncol=2)
+    axes[-1].set_xlabel("time (s)", fontsize=8)
+    for ax in axes:
+        for f in faults:
+            ax.axvspan(f.t0, min(f.t1, t[-1]), color="#ff9800", alpha=0.18, lw=0)
+    if faults:
+        axes[0].text(0.01, 0.97, "shaded: fault active", transform=axes[0].transAxes, fontsize=6.5, va="top", color="#e65100")
     for ax in axes:
         ax.tick_params(labelsize=7)
         ax.grid(alpha=0.3)
@@ -87,13 +105,13 @@ def plot_panel(cfg, series, summary, width=PANEL_W, height=720):
     return img, x_of, [(height - y1, height - y0) for y0, y1 in spans]
 
 
-def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, view="task", log=print):
+def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, view="task", log=print, faults=()):
     import cv2
     fps = fps or cfg.viewer.fps
     W, H = cfg.viewer.width, cfg.viewer.height
     W3 = W - PANEL_W + 240 if W > 1100 else W                            # 3D view width
     r = Renderer(scene, W3, H)
-    panel, x_of, spans = plot_panel(cfg, series, summary, PANEL_W, H)
+    panel, x_of, spans = plot_panel(cfg, series, summary, PANEL_W, H, faults, traj.get("mode"))
     t = series["t"]
     frames = np.arange(0.0, t[-1] + 1e-9, 1.0 / fps)
     exe = ffmpeg_exe()
@@ -120,6 +138,11 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
                   f"tip-tip {series['tip_tip'][k]:5.1f} mm   shaft-shaft {series['shaft_shaft'][k]:5.1f} mm",
                   "light: plan, solid: executed; shaded: certified cells at the plan height (red right, blue left);",
                   "thin red boxes: inflated keep-outs"]
+        active = [f.describe().split(", t =")[0] for f in faults if f.t0 <= tt < f.t1]
+        if active:
+            labels.insert(1, "FAULT: " + "; ".join(active))
+        elif faults:
+            labels.insert(1, "fault windows: " + ", ".join(f"{f.t0:g}-{f.t1:g} s" for f in faults) + " (shaded in the plots)")
         img = r.render(view, overlays={"keepout_wire"}, paths=paths, spheres=goals, boxes=boxes, labels=labels)
         side = panel.copy()
         x = int(round(x_of(tt)))
@@ -137,11 +160,11 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
     return len(frames), time.monotonic() - start, size
 
 
-def plot_clearances(cfg, series, summary, path):
+def plot_clearances(cfg, series, summary, path, faults=(), modes=None):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
-    panel, _, _ = plot_panel(cfg, series, summary, 900, 900)
+    panel, _, _ = plot_panel(cfg, series, summary, 900, 1000 if modes else 900, faults, modes)
     plt.imsave(path, panel)
 
 

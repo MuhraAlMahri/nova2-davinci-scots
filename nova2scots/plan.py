@@ -43,7 +43,10 @@ ARMS = ("right", "left")
 
 def plan_hash(cfg, task="swap"):
     """Everything a plan depends on: the safety config (controllers) and the task section."""
-    return hashlib.sha1((config_hash(cfg) + json.dumps(cfg.tasks[task], sort_keys=True)).encode()).hexdigest()[:16]
+    task_cfg = {k: v for k, v in dict(cfg.tasks[task]).items() if k != "execute"}     # execution settings: runtime only
+    used = {k: cfg.monitors[k] for k in ("tip_separation_R", "shaft_min_distance")}   # the plan checks use these
+    blob = json.dumps([task_cfg, used], sort_keys=True, default=str)
+    return hashlib.sha1((config_hash(cfg) + blob).encode()).hexdigest()[:16]
 
 
 def separation_inflation(cfg, task):
@@ -397,10 +400,11 @@ class PlanOperator:
         return np.array([np.interp(now, self.t, self.ref[:, i]) for i in range(3)]), \
             np.array([np.interp(now, self.t, self.vel[:, i]) if now <= self.t[-1] else 0.0 for i in range(3)])
 
-    def command(self, p, now):
+    def command(self, p, now, rate=1.0):
+        """now: plan-clock time; rate: plan-clock speed (0 = schedule stopped: no feed-forward, hold the point)."""
         self._now = now
-        p_ref, v_ref = self.reference(now + self.lead)
-        u = v_ref + self.gain * (p_ref - np.asarray(p, float))
+        p_ref, v_ref = self.reference(now + self.lead * rate)
+        u = rate * v_ref + self.gain * (p_ref - np.asarray(p, float))
         n = np.max(np.abs(u))
         return u * (self.u_max / n) if n > self.u_max else u
 

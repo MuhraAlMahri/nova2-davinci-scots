@@ -71,6 +71,10 @@ class SimRobot:
     def advance(self, dt):
         self.t += dt
 
+    def now(self):
+        """The clock of the state stamps (feedback-age monitor)."""
+        return self.t
+
     def stop(self):
         pass
 
@@ -135,6 +139,14 @@ class HardwareRobot:
             if "{5}" not in mode.replace(" ", ""):
                 raise RuntimeError(f"{a} arm must be enabled and idle (mode 5): {mode}")
         self.motion = {a: socket.create_connection((self.ip[a], 30003), timeout=3.0) for a in arms}
+        # The controller answers EVERY motion command ("code,{},<command>;"). The replies must be read: unread, they
+        # fill our receive buffer, the controller's reply send stalls and it drops the connection (seen on the fake
+        # controller: connection reset after ~25 s of streaming). Non-zero codes are rejections.
+        self.replies = {a: 0 for a in arms}
+        self.rejected = {a: [] for a in arms}
+        self.motion_lost = {a: False for a in arms}
+        for a in arms:
+            threading.Thread(target=self._drain, args=(a,), daemon=True).start()
         self.p_ref = {a: self.arms[a].tip(np.array(self.q[a])) for a in arms}
         self.sent = []                                    # (monotonic time, arm, command) for the dry-run log
         self.q_ref = {a: np.array(self.q[a]) for a in arms}
@@ -147,7 +159,16 @@ class HardwareRobot:
             return s.recv(4096).decode(errors="ignore")
 
     def _feedback(self, arm):
-        with socket.create_connection((self.ip[arm], 30004), timeout=3.0) as s:
+        deadline = time.monotonic() + 3.0
+        while True:                                       # the controller may still be starting: retry until the deadline
+            try:
+                s = socket.create_connection((self.ip[arm], 30004), timeout=3.0)
+                break
+            except OSError:
+                if time.monotonic() > deadline or self.stop_event.is_set():
+                    return
+                time.sleep(0.05)
+        with s:
             buf = b""
             while not self.stop_event.is_set():
                 buf += s.recv(self.PACKET * 4)
@@ -158,11 +179,35 @@ class HardwareRobot:
                     if struct.unpack_from("<b", pkt, 1029)[0]:
                         self.stop()
 
+    def _drain(self, arm):
+        sock, buf = self.motion[arm], b""
+        sock.settimeout(0.5)
+        while not self.stop_event.is_set():
+            try:
+                data = sock.recv(4096)
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            if not data:
+                break
+            buf += data
+            while b";" in buf:
+                reply, buf = buf.split(b";", 1)
+                self.replies[arm] += 1
+                text = reply.decode(errors="ignore").strip()
+                if not text.startswith("0,"):
+                    self.rejected[arm].append(text[:120])
+        if not self.stop_event.is_set():
+            self.motion_lost[arm] = True
+
     def state(self):
         return {a: (self.arms[a].tip(np.array(self.q[a]), self.theta[a]), np.array(self.q[a]), self.stamp[a],
                     self.theta[a].copy()) for a in self.arms}
 
     def command(self, arm, u, dt):
+        if self.motion_lost[arm]:
+            raise ConnectionError(f"{arm}: the controller closed the motion connection")
         if u is None:
             return
         u = np.asarray(u, float)
@@ -182,6 +227,9 @@ class HardwareRobot:
 
     def advance(self, dt):
         pass
+
+    def now(self):
+        return time.monotonic()
 
     def stop(self):
         for a in self.arms:
