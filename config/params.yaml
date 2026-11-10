@@ -1,0 +1,37 @@
+# nova2-davinci-scots: every parameter lives here. Units: mm, rad (angles in rad unless the key says _deg),
+# s, mm/s. Measured / sourced values say where they come from. Blocks add their sections as they are built.
+
+instrument:                     # PDF Table 1 (O. Abdelshafi Mohamed, Nov 2026, docs/instrument_kinematics.pdf), CAD
+  a: 20.68                      # mm, lateral mount offset (right +y0, left -y0)
+  b: 31.85                      # mm, depth mount offset (+z0)
+  c: 571.5                      # mm, main shaft length (+z1)
+  d: 9.0                        # mm, wrist pitch-to-yaw link (+z3)
+  wrist_limits_deg:             # davinci_instrument_control orientation_kinematics.py (fork in_progress)
+    roll: 300.0
+    pitch: 65.0
+    yaw: 87.5
+
+arms:
+  right:
+    ip: 192.168.5.2             # nova2-dual-arm-teleop robots.yaml
+    instrument: knife
+    instrument_e: 26.6          # mm, yaw-to-tip link, knife (PDF Table 1)
+    tcp_status: cad             # cad | verified (scripts/check_tcp.py on lab day)
+  left:
+    ip: 192.168.5.1
+    instrument: gripper
+    instrument_e: 9.6           # mm, yaw-to-tip link, gripper (PDF Table 1)
+    tcp_status: cad
+
+tip_error:                      # allowance for the real tip vs the computed tip (enters every inflation)
+  cad: 8.0                      # mm, CAD tip, not verified on the robot (proposal, see README "Tip error allowance")
+  verified: 3.0                 # mm, after the lab-day pivot + touch check (right pivot RMS 2.2, max 3.1 mm)
+
+reference_measurements:         # NOT used for planning or safety; kept to compare with the CAD tips
+  right_tcp_2026_10_09:         # nova2-dual-arm-teleop fork in_progress, config/tcp/right_tcp.yaml (tool_calibration
+                                # --axis touch): "jaw tip with wrist straight and jaws closed" = a GRIPPER on the right
+    offset: [-587.7854, 18.433, 27.7307, -180.0, -89.8387, -179.8619]
+    tip_rms: 2.165
+    tip_max: 3.14
+  left_turned_box_hypothesis:   # rob8501_safe_teleop (2026-11-06): right calibration with the box turned 180 deg about z
+    offset: [587.7854, -18.433, 27.7307]
