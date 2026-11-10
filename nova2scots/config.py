@@ -1,5 +1,16 @@
-"""Load config/params.yaml (plain dicts)."""
+"""
+Load config/params.yaml and derive the safety quantities.
 
+    cfg = load()                  # dict with attribute access: cfg.timing.delta == cfg["timing"]["delta"]
+    tip_error(cfg, "right")       # mm, CAD or verified allowance for that arm
+    derived(cfg, "right")         # inflation terms and zone sizes for that arm (mm)
+    tbd_entries()                 # [(line number, key path, line)] of every "# TBD" value
+
+derived() is adapted from rob8501_safe_teleop/safe_teleop/config.py (this group, 2026-11): the single
+errors.tip_calibration there is replaced by the per-arm tip_error allowance.
+"""
+
+import re
 from pathlib import Path
 
 import yaml
@@ -8,11 +19,65 @@ ROOT = Path(__file__).resolve().parent.parent
 CONFIG_PATH = ROOT / "config" / "params.yaml"
 
 
+class Node(dict):
+    """dict with attribute access, recursively."""
+
+    def __getattr__(self, key):
+        try:
+            return self[key]
+        except KeyError as error:
+            raise AttributeError(key) from error
+
+    __setattr__ = dict.__setitem__
+
+
+def _wrap(value):
+    if isinstance(value, dict):
+        return Node({k: _wrap(v) for k, v in value.items()})
+    if isinstance(value, list):
+        return [_wrap(v) for v in value]
+    return value
+
+
 def load(path=CONFIG_PATH):
     with open(path, encoding="utf-8") as stream:
-        return yaml.safe_load(stream)
+        return _wrap(yaml.safe_load(stream))
 
 
 def tip_error(cfg, arm):
     """Tip-error allowance (mm) for an arm: the CAD allowance until its TCP is verified on the robot."""
     return cfg["tip_error"]["verified" if cfg["arms"][arm]["tcp_status"] == "verified" else "cad"]
+
+
+def stopping_distance(v, tau, b):
+    """Distance covered after a slow-down command at speed v: delay, then constant deceleration."""
+    return v * tau + v * v / (2.0 * b)
+
+
+def derived(cfg, arm):
+    """Inflation terms and zone sizes for one arm (mm); formulas as in rob8501 (README block 1)."""
+    z, dt, eta = cfg.speed_zones, cfg.timing.delta, cfg.grid.eta_x
+    base = tip_error(cfg, arm) + cfg.errors.camera_pose + eta
+    out = Node()
+    out.inflation = base + z.free * dt                      # keep-outs: anywhere in the cell + one step at free speed
+    out.inflation_depth = base + z.sponge * dt              # depth limit: only the sponge speed is allowed there
+    out.slow_zone_height = out.inflation + stopping_distance(z.free, cfg.timing.tau, cfg.model.b_decel)
+    out.sponge_zone_margin = stopping_distance(z.slow, cfg.timing.tau, cfg.model.b_decel)
+    out.usable_depth = cfg.task.sponge.d_max - out.inflation_depth
+    return out
+
+
+def tbd_entries(path=CONFIG_PATH):
+    """Every config line marked '# TBD', with its dotted key path."""
+    stack, out = [], []
+    for number, line in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
+        match = re.match(r"^(\s*)([\w]+):", line)
+        if not match:
+            continue
+        indent = len(match.group(1))
+        while stack and stack[-1][0] >= indent:
+            stack.pop()
+        stack.append((indent, match.group(2)))
+        if "# TBD" in line:
+            out.append((number, ".".join(k for _, k in stack), line.strip()))
+    return out

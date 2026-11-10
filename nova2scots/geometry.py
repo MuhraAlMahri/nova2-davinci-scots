@@ -1,0 +1,171 @@
+"""
+Task geometry: workspace box, keep-out boxes (raw and inflated), speed zones, robot base frames.
+
+Every keep-out is an axis-aligned box in the world frame (= right base frame, mm). Inflation depends on
+the arm (its tip-error allowance), so build_world takes the arm. The left base frame is the world shifted
+by robots.base_distance along x; a non-zero robots.left_base_yaw_deg is drawn by the viewer but refused by
+the planning frames until base registration is implemented.
+
+Adapted from rob8501_safe_teleop/safe_teleop/geometry.py (this group, 2026-11): Box / Zone / World
+unchanged; build_world per arm; base_pose added; the matplotlib plots dropped (the viewer draws instead).
+"""
+
+from dataclasses import dataclass
+
+import numpy as np
+
+from .config import derived
+
+
+@dataclass
+class Box:
+    lo: np.ndarray
+    hi: np.ndarray
+    name: str = ""
+
+    def __post_init__(self):
+        self.lo = np.asarray(self.lo, float)
+        self.hi = np.asarray(self.hi, float)
+
+    def inflate(self, d, name=None):
+        d = np.broadcast_to(np.asarray(d, float), (3,))
+        return Box(self.lo - d, self.hi + d, name or self.name)
+
+    def shift(self, offset):
+        return Box(self.lo + offset, self.hi + offset, self.name)
+
+    def contains(self, p):
+        p = np.asarray(p, float)
+        return np.all((p >= self.lo) & (p <= self.hi), axis=-1)
+
+    def distance(self, p):
+        """Signed distance (mm): > 0 outside the box, < 0 inside (depth of penetration)."""
+        p = np.asarray(p, float)
+        outside = np.maximum(np.maximum(self.lo - p, p - self.hi), 0.0)
+        out = np.linalg.norm(outside, axis=-1)
+        inside = np.min(np.minimum(p - self.lo, self.hi - p), axis=-1)
+        return np.where(out > 0.0, out, -np.maximum(inside, 0.0))
+
+    def as_pfaces(self):
+        return ",".join(f"{{{lo:.4f},{hi:.4f}}}" for lo, hi in zip(self.lo, self.hi))
+
+    def volume(self):
+        return float(np.prod(np.maximum(self.hi - self.lo, 0.0)))
+
+
+@dataclass
+class Zone:
+    box: Box          # cells whose centre lies in this box get the cap (true zone + cell/motion margins)
+    cap: float        # mm/s, max |u|_inf allowed
+    true_box: Box = None   # the zone itself (what the guarantee refers to)
+
+
+@dataclass
+class World:
+    workspace: Box
+    keepouts: list    # raw boxes (true geometry, used for margins in the evaluation)
+    avoid: list       # inflated boxes (given to SCOTS)
+    zones: list       # strictest first
+    free_cap: float
+    sponge_top: Box   # sponge volume (for plots / evaluation)
+    depth_limit_z: float
+    info: dict
+
+    def cap_at(self, p, true_zones=False):
+        """Speed cap (mm/s) for points p (..., 3): the strictest zone containing p. true_zones=False
+        uses the cell-centre boxes the controller was built with; True uses the zones themselves."""
+        p = np.asarray(p, float)
+        cap = np.full(p.shape[:-1], self.free_cap)
+        for zone in reversed(self.zones):
+            cap = np.where((zone.true_box if true_zones else zone.box).contains(p), zone.cap, cap)
+        return cap
+
+    def shift(self, offset):
+        offset = np.asarray(offset, float)
+        return World(self.workspace.shift(offset), [b.shift(offset) for b in self.keepouts],
+                     [b.shift(offset) for b in self.avoid], [Zone(z.box.shift(offset), z.cap, z.true_box.shift(offset)) for z in self.zones],
+                     self.free_cap, self.sponge_top.shift(offset), self.depth_limit_z + offset[2], self.info)
+
+
+def build_world(cfg, arm="right"):
+    """World-frame geometry from the config, keep-outs inflated for `arm`'s allowance."""
+    t, d = cfg.task, derived(cfg, arm)
+    eta, dt, zones = cfg.grid.eta_x, cfg.timing.delta, cfg.speed_zones
+    sp = t.sponge
+    cx, cy = sp.center_xy
+    hx, hy = sp.size_xy[0] / 2.0, sp.size_xy[1] / 2.0
+    ws = Box([t.workspace.x[0], t.workspace.y[0], t.workspace.z[0]],
+             [t.workspace.x[1], t.workspace.y[1], t.workspace.z[1]], "workspace")
+    zlo = ws.lo[2] - 50.0                                  # boxes reach below the workspace floor
+    keep = frame_boxes(cfg) + clamp_boxes(cfg)
+    px, py = t.camera_pole.center_xy
+    r = t.camera_pole.radius
+    keep.append(Box([px - r, py - r, t.camera_pole.z[0]], [px + r, py + r, t.camera_pole.z[1]], "camera pole"))
+    ix, iy = t.frame.inner_xy[0] / 2.0, t.frame.inner_xy[1] / 2.0
+    depth_z = sp.top_z - sp.d_max
+    depth = Box([cx - ix, cy - iy, zlo], [cx + ix, cy + iy, depth_z], "depth limit")
+    avoid = [b.inflate(d.inflation, b.name) for b in keep] + [depth.inflate(d.inflation_depth, "depth limit")]
+    keep.append(depth)
+    # zones: a cell centre inside the box gets the cap; laterally grown by half a cell plus one step at
+    # the outer speed (the tip may sit anywhere in the cell and moves between samples)
+    m_slow = eta / 2.0 + zones.free * dt
+    m_sponge = eta / 2.0 + zones.slow * dt
+    lat = t.slow_zone_lateral_margin
+    slow = Box([cx - hx - lat - m_slow, cy - hy - lat - m_slow, zlo],
+               [cx + hx + lat + m_slow, cy + hy + lat + m_slow, sp.top_z + d.slow_zone_height + eta / 2.0], "slow zone")
+    sponge = Box([cx - hx - m_sponge, cy - hy - m_sponge, zlo],
+                 [cx + hx + m_sponge, cy + hy + m_sponge, sp.top_z + d.sponge_zone_margin + eta / 2.0], "sponge zone")
+    slow_true = Box([cx - hx - lat, cy - hy - lat, zlo], [cx + hx + lat, cy + hy + lat, sp.top_z + d.slow_zone_height],
+                    "slow zone")
+    sponge_true = Box([cx - hx, cy - hy, zlo], [cx + hx, cy + hy, sp.top_z + d.sponge_zone_margin], "sponge zone")
+    sponge_volume = Box([cx - hx, cy - hy, sp.top_z - sp.thickness], [cx + hx, cy + hy, sp.top_z], "sponge")
+    return World(ws, keep, avoid, [Zone(sponge, zones.sponge, sponge_true), Zone(slow, zones.slow, slow_true)],
+                 zones.free, sponge_volume, depth_z, dict(d))
+
+
+def frame_boxes(cfg):
+    """The black frame: a rectangular ring = 4 bars."""
+    t = cfg.task
+    cx, cy = t.sponge.center_xy
+    ox, oy = t.frame.outer_xy[0] / 2.0, t.frame.outer_xy[1] / 2.0
+    ix, iy = t.frame.inner_xy[0] / 2.0, t.frame.inner_xy[1] / 2.0
+    fz = t.frame.z
+    return [Box([cx - ox, cy - oy, fz[0]], [cx + ox, cy - iy, fz[1]], "frame -y"),
+            Box([cx - ox, cy + iy, fz[0]], [cx + ox, cy + oy, fz[1]], "frame +y"),
+            Box([cx - ox, cy - iy, fz[0]], [cx - ix, cy + iy, fz[1]], "frame -x"),
+            Box([cx + ix, cy - iy, fz[0]], [cx + ox, cy + iy, fz[1]], "frame +x")]
+
+
+def clamp_boxes(cfg):
+    """Four clamp bars, one per side, from the frame's inner edge over the sponge edge."""
+    t = cfg.task
+    cx, cy = t.sponge.center_xy
+    hx, hy = t.sponge.size_xy[0] / 2.0, t.sponge.size_xy[1] / 2.0
+    ix, iy = t.frame.inner_xy[0] / 2.0, t.frame.inner_xy[1] / 2.0
+    w, ov, cz = t.clamps.width / 2.0, t.clamps.overlap, t.clamps.z
+    return [Box([cx + hx - ov, cy - w, cz[0]], [cx + ix, cy + w, cz[1]], "clamp +x"),
+            Box([cx - ix, cy - w, cz[0]], [cx - hx + ov, cy + w, cz[1]], "clamp -x"),
+            Box([cx - w, cy + hy - ov, cz[0]], [cx + w, cy + iy, cz[1]], "clamp +y"),
+            Box([cx - w, cy - iy, cz[0]], [cx + w, cy - hy + ov, cz[1]], "clamp -y")]
+
+
+def base_pose(cfg, arm):
+    """4x4 pose of an arm's base in the world frame (mm)."""
+    T = np.eye(4)
+    if arm == "left":
+        yaw = np.radians(cfg.robots.left_base_yaw_deg)
+        T[:3, :3] = [[np.cos(yaw), -np.sin(yaw), 0], [np.sin(yaw), np.cos(yaw), 0], [0, 0, 1]]
+        T[:3, 3] = [cfg.robots.base_distance, 0.0, 0.0]
+    T[2, 3] += cfg.robots.base_z
+    return T
+
+
+def arm_offset(cfg, arm):
+    """World -> arm base frame translation (mm). Planning frames are translations only for now."""
+    if arm == "left" and abs(cfg.robots.left_base_yaw_deg) > 1e-9:
+        raise NotImplementedError("left_base_yaw_deg != 0: base registration (rotated frames) is not implemented yet")
+    return -base_pose(cfg, arm)[:3, 3]
+
+
+def world_in_arm(cfg, arm, world=None):
+    return (world or build_world(cfg, arm)).shift(arm_offset(cfg, arm))

@@ -1,5 +1,7 @@
 # nova2-davinci-scots: every parameter lives here. Units: mm, rad (angles in rad unless the key says _deg),
 # s, mm/s. Measured / sourced values say where they come from. Blocks add their sections as they are built.
+# "# TBD" = placeholder, not measured yet: edit the value and rerun (python scripts/show_tbd.py lists them).
+# World frame = RIGHT robot base frame (x toward the left robot, z up).
 
 instrument:                     # PDF Table 1 (O. Abdelshafi Mohamed, Nov 2026, docs/instrument_kinematics.pdf), CAD
   a: 20.68                      # mm, lateral mount offset (right +y0, left -y0)
@@ -10,6 +12,11 @@ instrument:                     # PDF Table 1 (O. Abdelshafi Mohamed, Nov 2026, 
     roll: 300.0
     pitch: 65.0
     yaw: 87.5
+  shaft_radius: 4.0             # mm (8 mm da Vinci shaft)
+  shaft_exposed: 381.5          # mm, tip to instrument housing along the shaft (robots.yaml tool_design)
+  housing:                      # instrument box + sterile adapter around frame {1} (viewer only)
+    size: [60.0, 70.0]          # mm, across the shaft: x1 (= flange z) and y1 # TBD tape
+    z: [-60.0, 165.0]           # mm, extent along the shaft axis z1 (165 + 381.5 exposed + d + e ~ c + d + e) # TBD tape
 
 arms:
   right:
@@ -17,11 +24,18 @@ arms:
     instrument: knife
     instrument_e: 26.6          # mm, yaw-to-tip link, knife (PDF Table 1)
     tcp_status: cad             # cad | verified (scripts/check_tcp.py on lab day)
+    start_joints_deg: [-37.0, -13.0, -65.0, 51.0, 32.0, -35.0]  # teleop start (robots.yaml); fixes the tool orientation
   left:
     ip: 192.168.5.1
     instrument: gripper
     instrument_e: 9.6           # mm, yaw-to-tip link, gripper (PDF Table 1)
     tcp_status: cad
+    start_joints_deg: [37.0, 13.0, 65.0, -51.0, -32.0, 35.0]
+
+robots:
+  base_distance: 1040.0         # mm, left base along +x of the right base (tape, 2026-10-22) # TBD registration
+  left_base_yaw_deg: 0.0        # deg, left base yaw in the world frame (both bases face -y) # TBD registration
+  base_z: 0.0                   # mm, robot base plane = table top # TBD
 
 tip_error:                      # allowance for the real tip vs the computed tip (enters every inflation)
   cad: 8.0                      # mm, CAD tip, not verified on the robot (proposal, see README "Tip error allowance")
@@ -35,3 +49,73 @@ reference_measurements:         # NOT used for planning or safety; kept to compa
     tip_max: 3.14
   left_turned_box_hypothesis:   # rob8501_safe_teleop (2026-11-06): right calibration with the box turned 180 deg about z
     offset: [587.7854, -18.433, 27.7307]
+
+# ------------------------------------------------------------------ block 2: task scene (world frame, mm)
+task:
+  sponge:
+    center_xy: [520.0, -330.0]  # TBD camera
+    size_xy: [100.0, 80.0]      # TBD tape
+    top_z: 90.0                 # top surface # TBD camera
+    thickness: 30.0             # hand measurement, Nov 2026
+    d_max: 25.0                 # mm, allowed depth below the top (task b); must exceed the depth inflation
+    layers:                     # from the top surface down (mm); hand measurement, Nov 2026
+      orange: {from: 0.0, to: 10.0}
+      yellow: {from: 10.0, to: 30.0}
+  frame:                        # black rigid frame around the sponge (rectangular ring)
+    outer_xy: [170.0, 150.0]    # TBD tape
+    inner_xy: [110.0, 90.0]     # TBD tape
+    z: [40.0, 100.0]            # TBD tape
+  clamps:                       # four metal bars pressing the sponge edges, one per side
+    width: 20.0                 # TBD tape
+    overlap: 12.0               # how far each bar reaches over the sponge edge # TBD tape
+    z: [90.0, 106.0]            # TBD tape
+  rig_base:                     # plate the frame stands on (viewer only; below the workspace)
+    z: [0.0, 40.0]              # TBD tape
+  camera_pole:
+    center_xy: [520.0, -470.0]  # TBD tape
+    radius: 15.0                # TBD tape
+    z: [0.0, 900.0]             # TBD tape
+  camera:                       # depth camera on an arm from the pole, looking down at the sponge
+    position: [520.0, -330.0, 700.0]   # mm, optical centre # TBD camera extrinsics
+    size: [90.0, 25.0, 25.0]    # mm (RealSense D4xx class) # TBD
+    arm_z: 720.0                # mm, height of the horizontal bar from the pole to the camera # TBD
+  workspace:                    # tip workspace box above the frame (both arms, world frame)
+    x: [440.0, 600.0]
+    y: [-420.0, -250.0]
+    z: [55.0, 170.0]            # top 170: above ~175 the right arm stretches (J3 -> 0) near x 600 (rob8501 block 1)
+  slow_zone_lateral_margin: 20.0  # mm, slow zone extends this far beyond the sponge footprint
+
+# inflation terms (the tip error per arm comes from tip_error / arms.<arm>.tcp_status)
+errors:
+  camera_pose: 5.0              # mm, camera-to-robot / sponge pose error # TBD
+timing:
+  delta: 0.1                    # s, SCOTS sampling period
+  stream_hz: 50.0               # Hz, ServoJ stream (t = 0.02 s)
+  tau: 0.20                     # s, command-to-motion delay # TBD (docs: ~0.08 controller, ~0.16 chain)
+model:
+  w_max: 8.0                    # mm/s, tracking error bound # TBD
+  b_decel: 100.0                # mm/s^2, deceleration after a stop command # TBD
+grid:
+  eta_x: 5.0                    # mm, state cell size
+  eta_u: 10.0                   # mm/s, input step
+  u_max: 30.0                   # mm/s, largest input per axis
+speed_zones:
+  free: 30.0                    # mm/s
+  slow: 20.0                    # mm/s, slow zone above the sponge
+  sponge: 10.0                  # mm/s, inside the sponge
+
+# ------------------------------------------------------------------ simulation viewer (block 2)
+viewer:
+  nova2_description: third_party/nova2_description   # URDF + STL meshes (scripts/setup_assets.sh); without
+                                                     # them the arms are drawn as simple links
+  width: 1280                   # px, video / screenshot size
+  height: 720
+  fps: 25                       # video frame rate (playback in real time)
+
+# ------------------------------------------------------------------ tasks (world frame, mm)
+tasks:
+  swap:                         # task (a): the tips swap sides above the sponge (rob8501 coop_plan/coop.yaml)
+    start_right: [475.0, -275.0, 150.0]   # knife tip
+    goal_right: [565.0, -260.0, 150.0]
+    start_left: [565.0, -275.0, 150.0]    # gripper tip
+    goal_left: [475.0, -310.0, 150.0]     # lanes ~50 mm apart in y: an exact exchange crosses the shafts

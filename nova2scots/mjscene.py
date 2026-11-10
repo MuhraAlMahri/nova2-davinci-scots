@@ -1,0 +1,297 @@
+"""
+MuJoCo scene for kinematic playback: both Nova 2 arms, both instruments, the sponge rig and the overlays.
+
+    scene = Scene(cfg)                                    # builds the MJCF from the config (no files written)
+    scene.set_arm("right", q_deg, theta_rad=(0, 0, 0))    # joints (deg, as the Nova 2) and wrist angles (rad)
+    scene.forward()
+    scene.tip("right")                                    # tip position, world frame, mm
+    scene.shaft("right")                                  # (tip, housing end of the exposed shaft), world, mm
+
+Kinematic only (no dynamics): qpos is set and mj_kinematics places the bodies.
+
+Arms. Bodies, joints and meshes come from Dobot's nova2_robot.urdf (third_party/nova2_description, fetched
+by scripts/setup_assets.sh). Without it the links are drawn as capsules between the joint origins (the
+kinematics are the same either way: the joint origins are also in nova2scots/vendor/kinematics.py).
+
+Instruments. Each instrument is the PDF chain (docs/instrument_kinematics.pdf, eq. 1): frame {1} fixed to
+the flange (Link6) by 0T1 (eq. 8), then three hinges: roll theta1 about z1 at {1}; pitch theta2 about x2 at
+{2} = {1} + c z1; yaw theta3 about y3 at {3} = {2} + d z3; tip site at {4} = {3} + e z4. So the MuJoCo tip
+equals flange_pose(q) @ flange_to_tip(arm, theta) (tests/test_scene.py).
+
+Overlays live in geom groups that the renderer (and the interactive viewer, keys 0-5) can switch:
+    0 robots + instruments   1 rig (sponge, frame, clamps, pole, camera, table)
+    3 inflated keep-outs (what SCOTS avoids)   4 workspace box   5 speed zones
+"""
+
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+import mujoco
+import numpy as np
+
+from . import geometry, instrument as ins
+from .config import ROOT, tip_error
+
+ARMS = ins.ARMS
+MM = 1e-3
+GROUP = {"robot": 0, "rig": 1, "keepout": 3, "workspace": 4, "zones": 5}
+COLORS = {
+    "robot": "0.82 0.84 0.90 1", "robot_dark": "0.25 0.27 0.30 1",
+    "housing": "0.15 0.35 0.65 1", "shaft": "0.55 0.57 0.60 1", "wrist": "0.30 0.30 0.32 1",
+    "knife": "0.85 0.86 0.90 1", "gripper": "0.20 0.20 0.22 1",
+    "orange": "1.0 0.50 0.05 1", "yellow": "1.0 0.86 0.15 1",
+    "frame": "0.06 0.06 0.07 1", "clamp": "0.70 0.72 0.76 1", "pole": "0.35 0.36 0.38 1",
+    "camera": "0.12 0.12 0.14 1", "rig_base": "0.55 0.50 0.45 1",
+    "keepout": "0.90 0.15 0.10 0.07", "workspace": "0.55 0.25 0.75 0.06",
+    "slow": "0.15 0.65 0.25 0.07", "sponge_zone": "0.15 0.45 0.85 0.10",
+}
+
+
+def _quat(R):
+    q = np.zeros(4)
+    mujoco.mju_mat2Quat(q, np.asarray(R, float).reshape(9))
+    return q
+
+
+def _fmt(v):
+    return " ".join(f"{x:.9g}" for x in np.ravel(v))
+
+
+def _rpy_matrix(r, p, y):
+    """URDF rpy (fixed axes x, y, z): R = Rz(y) Ry(p) Rx(r)."""
+    cr, sr, cp, sp, cy, sy = np.cos(r), np.sin(r), np.cos(p), np.sin(p), np.cos(y), np.sin(y)
+    Rx = np.array([[1, 0, 0], [0, cr, -sr], [0, sr, cr]])
+    Ry = np.array([[cp, 0, sp], [0, 1, 0], [-sp, 0, cp]])
+    Rz = np.array([[cy, -sy, 0], [sy, cy, 0], [0, 0, 1]])
+    return Rz @ Ry @ Rx
+
+
+def read_urdf(path):
+    """[(link, joint origin xyz (m), R (3x3), axis)] for joint1..joint6, plus the base link name."""
+    root = ET.parse(path).getroot()
+    chain = []
+    for j in root.findall("joint"):
+        if j.get("type") != "revolute":
+            continue
+        o = j.find("origin")
+        xyz = np.array([float(v) for v in o.get("xyz").split()])
+        rpy = [float(v) for v in o.get("rpy").split()]
+        axis = np.array([float(v) for v in j.find("axis").get("xyz").split()])
+        chain.append((j.find("child").get("link"), xyz, _rpy_matrix(*rpy), axis))
+    return chain
+
+
+def description_dir(cfg):
+    d = Path(cfg.viewer.nova2_description)
+    return d if d.is_absolute() else ROOT / d
+
+
+def _box_geom(name, box, group, rgba, extra=""):
+    c, h = (box.lo + box.hi) / 2 * MM, np.maximum((box.hi - box.lo) / 2, 0.05) * MM
+    return (f'<geom name="{name}" type="box" pos="{_fmt(c)}" size="{_fmt(h)}" rgba="{rgba}" group="{group}" '
+            f'material="matte" contype="0" conaffinity="0" {extra}/>')
+
+
+class Scene:
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.geo = {a: ins.Geometry.from_config(cfg, a) for a in ARMS}
+        self.overlay_arm = max(ARMS, key=lambda a: tip_error(cfg, a))
+        desc = description_dir(cfg)
+        urdf = desc / "nova2_robot.urdf"
+        self.has_meshes = urdf.exists() and all((desc / "meshes" / f"{n}.STL").exists()
+                                                for n in ("base_link", "Link1", "Link2", "Link3", "Link4", "Link5", "Link6"))
+        if self.has_meshes:
+            self.chain = read_urdf(urdf)
+        else:                                           # same joint origins, from the vendored kinematics
+            from .vendor.kinematics import _JOINTS
+            self.chain = [(f"Link{i + 1}", np.array(xyz), _rpy_matrix(*rpy), np.array([0.0, 0.0, 1.0]))
+                          for i, (xyz, rpy) in enumerate(_JOINTS)]
+        self.xml = self._mjcf(desc)
+        self.model = mujoco.MjModel.from_xml_string(self.xml)
+        self.data = mujoco.MjData(self.model)
+        m = self.model
+        self.qadr = {a: [m.jnt_qposadr[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, f"{a}_joint{i}")]
+                         for i in range(1, 7)] for a in ARMS}
+        self.wadr = {a: [m.jnt_qposadr[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, f"{a}_{n}")]
+                         for n in ("roll", "pitch", "yaw")] for a in ARMS}
+        self.site = {a: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, f"{a}_tip") for a in ARMS}
+        self.flange_body = {a: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, f"{a}_Link6") for a in ARMS}
+        self.inst_body = {a: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, f"{a}_inst1") for a in ARMS}
+        for a in ARMS:
+            self.set_arm(a, cfg.arms[a].start_joints_deg)
+        self.forward()
+
+    # ------------------------------------------------------------------ MJCF
+    def _arm_xml(self, arm, mesh):
+        cfg = self.cfg
+        T = geometry.base_pose(cfg, arm)
+        out = [f'<body name="{arm}_base" pos="{_fmt(T[:3, 3] * MM)}" quat="{_fmt(_quat(T[:3, :3]))}">']
+        if mesh:
+            out.append(f'<geom type="mesh" mesh="base_link" material="robot" group="0" contype="0" conaffinity="0"/>')
+        else:
+            out.append(f'<geom type="cylinder" size="0.065 0.07" pos="0 0 0.07" material="robot" group="0" contype="0" conaffinity="0"/>')
+        closes = 1
+        for i, (link, xyz, R, axis) in enumerate(self.chain):
+            out.append(f'<body name="{arm}_{link}" pos="{_fmt(xyz)}" quat="{_fmt(_quat(R))}">')
+            out.append(f'<joint name="{arm}_joint{i + 1}" type="hinge" axis="{_fmt(axis)}" range="-6.3 6.3" limited="false"/>')
+            if mesh:
+                mat = "robot_dark" if link in ("Link1", "Link6") else "robot"
+                out.append(f'<geom type="mesh" mesh="{link}" material="{mat}" group="0" contype="0" conaffinity="0"/>')
+            elif i + 1 < len(self.chain):
+                nxt = self.chain[i + 1][1]
+                if np.linalg.norm(nxt) > 1e-6:
+                    out.append(f'<geom type="capsule" fromto="0 0 0 {_fmt(nxt)}" size="0.045" material="robot" group="0" contype="0" conaffinity="0"/>')
+                out.append('<geom type="sphere" size="0.05" material="robot_dark" group="0" contype="0" conaffinity="0"/>')
+            closes += 1
+        out.append(self._instrument_xml(arm))
+        out.append("</body>" * closes)
+        return "\n".join(out)
+
+    def _instrument_xml(self, arm):
+        """Child of Link6 (= the Nova 2 flange frame {0} of the PDF)."""
+        cfg, g = self.cfg, self.geo[arm]
+        I = cfg.instrument
+        T = ins.T01(arm, g)
+        r = I.shaft_radius * MM
+        hz, hs = I.housing.z, I.housing.size
+        shaft_start = hz[1] * MM
+        kind = cfg.arms[arm].instrument
+        e = g.e * MM
+        if kind == "knife":                                          # flat blade along z4
+            tip_geoms = (f'<geom type="box" pos="0 0 {e / 2:.6f}" size="0.0035 0.0006 {e / 2:.6f}" rgba="{COLORS["knife"]}" '
+                         f'group="0" contype="0" conaffinity="0"/>')
+        else:                                                        # two closed jaws along z4
+            tip_geoms = "".join(f'<geom type="box" pos="{s * 0.0012:.6f} 0 {e / 2:.6f}" size="0.0011 0.0022 {e / 2:.6f}" '
+                                f'rgba="{COLORS["gripper"]}" group="0" contype="0" conaffinity="0"/>' for s in (-1, 1))
+        return f'''
+<body name="{arm}_inst1" pos="{_fmt(T[:3, 3] * MM)}" quat="{_fmt(_quat(T[:3, :3]))}">
+  <geom name="{arm}_housing" type="box" pos="0 0 {(hz[0] + hz[1]) / 2 * MM:.6f}" size="{hs[0] / 2 * MM:.6f} {hs[1] / 2 * MM:.6f} {(hz[1] - hz[0]) / 2 * MM:.6f}" rgba="{COLORS["housing"]}" group="0" contype="0" conaffinity="0"/>
+  <body name="{arm}_roll">
+    <joint name="{arm}_roll" type="hinge" axis="0 0 1" limited="false"/>
+    <geom name="{arm}_shaft" type="cylinder" fromto="0 0 {shaft_start:.6f} 0 0 {g.c * MM:.6f}" size="{r:.6f}" rgba="{COLORS["shaft"]}" group="0" contype="0" conaffinity="0"/>
+    <body name="{arm}_pitch" pos="0 0 {g.c * MM:.6f}">
+      <joint name="{arm}_pitch" type="hinge" axis="1 0 0" limited="false"/>
+      <geom type="capsule" fromto="0 0 0 0 0 {g.d * MM:.6f}" size="{r * 0.8:.6f}" rgba="{COLORS["wrist"]}" group="0" contype="0" conaffinity="0"/>
+      <body name="{arm}_yaw" pos="0 0 {g.d * MM:.6f}">
+        <joint name="{arm}_yaw" type="hinge" axis="0 1 0" limited="false"/>
+        {tip_geoms}
+        <site name="{arm}_tip" pos="0 0 {e:.6f}" size="0.002" rgba="1 0 0 1" group="0"/>
+      </body>
+    </body>
+  </body>
+</body>'''
+
+    def _rig_xml(self):
+        cfg, t = self.cfg, self.cfg.task
+        g = []
+        sp = t.sponge
+        cx, cy = sp.center_xy
+        hx, hy = sp.size_xy[0] / 2, sp.size_xy[1] / 2
+        layers = sorted(sp.layers.items(), key=lambda kv: kv[1]["from"])
+        for name, layer in layers:                                   # orange on top, yellow below
+            b = geometry.Box([cx - hx, cy - hy, sp.top_z - layer["to"]], [cx + hx, cy + hy, sp.top_z - layer["from"]])
+            g.append(_box_geom(f"sponge_{name}", b, GROUP["rig"], COLORS.get(name, "0.9 0.9 0.5 1")))
+        for b in geometry.frame_boxes(cfg):
+            g.append(_box_geom(b.name.replace(" ", "_"), b, GROUP["rig"], COLORS["frame"]))
+        for b in geometry.clamp_boxes(cfg):
+            g.append(_box_geom(b.name.replace(" ", "_"), b, GROUP["rig"], COLORS["clamp"]))
+        ox, oy = t.frame.outer_xy[0] / 2, t.frame.outer_xy[1] / 2
+        rb = t.rig_base.z
+        g.append(_box_geom("rig_base", geometry.Box([cx - ox, cy - oy, rb[0]], [cx + ox, cy + oy, rb[1]]),
+                           GROUP["rig"], COLORS["rig_base"]))
+        # inside the frame, under the sponge: a support block from the rig base up to the sponge bottom
+        ix, iy = t.frame.inner_xy[0] / 2, t.frame.inner_xy[1] / 2
+        if sp.top_z - sp.thickness > rb[1]:
+            g.append(_box_geom("sponge_support", geometry.Box([cx - ix, cy - iy, rb[1]], [cx + ix, cy + iy, sp.top_z - sp.thickness]),
+                               GROUP["rig"], COLORS["rig_base"]))
+        p = t.camera_pole
+        px, py = p.center_xy
+        g.append(f'<geom name="camera_pole" type="cylinder" fromto="{_fmt(np.array([px, py, p.z[0]]) * MM)} '
+                 f'{_fmt(np.array([px, py, p.z[1]]) * MM)}" size="{p.radius * MM:.6f}" rgba="{COLORS["pole"]}" '
+                 f'group="{GROUP["rig"]}" contype="0" conaffinity="0"/>')
+        cam = t.camera
+        cpos = np.array(cam.position, float)
+        g.append(f'<geom name="camera_arm" type="capsule" fromto="{_fmt(np.array([px, py, cam.arm_z]) * MM)} '
+                 f'{_fmt(np.array([cpos[0], cpos[1], cam.arm_z]) * MM)}" size="0.008" rgba="{COLORS["pole"]}" '
+                 f'group="{GROUP["rig"]}" contype="0" conaffinity="0"/>')
+        g.append(f'<geom name="camera_mount" type="capsule" fromto="{_fmt(np.array([cpos[0], cpos[1], cam.arm_z]) * MM)} '
+                 f'{_fmt((cpos + [0, 0, cam.size[2] / 2]) * MM)}" size="0.006" rgba="{COLORS["pole"]}" '
+                 f'group="{GROUP["rig"]}" contype="0" conaffinity="0"/>')
+        g.append(f'<geom name="camera" type="box" pos="{_fmt(cpos * MM)}" size="{_fmt(np.array(cam.size) / 2 * MM)}" '
+                 f'rgba="{COLORS["camera"]}" group="{GROUP["rig"]}" contype="0" conaffinity="0"/>')
+        g.append(f'<camera name="depth_camera" pos="{_fmt(cpos * MM - [0, 0, cam.size[2] / 2 * MM + 0.004])}" xyaxes="1 0 0 0 1 0" fovy="58"/>')
+        return "\n".join(g)
+
+    def _overlay_xml(self):
+        """Inflated keep-outs of the arm with the larger allowance (both, while both TCPs are CAD), workspace, zones."""
+        g = []
+        w = geometry.build_world(self.cfg, self.overlay_arm)
+        for k, b in enumerate(w.avoid):
+            g.append(_box_geom(f"avoid_{k}", b, GROUP["keepout"], COLORS["keepout"]))
+        g.append(_box_geom("workspace", w.workspace, GROUP["workspace"], COLORS["workspace"]))
+        g.append(_box_geom("slow_zone", w.zones[1].true_box, GROUP["zones"], COLORS["slow"]))
+        g.append(_box_geom("sponge_zone", w.zones[0].true_box, GROUP["zones"], COLORS["sponge_zone"]))
+        return "\n".join(g)
+
+    def _mjcf(self, desc):
+        mesh = self.has_meshes
+        assets = ""
+        if mesh:
+            assets = "\n".join(f'<mesh name="{n}" file="{desc / "meshes" / (n + ".STL")}"/>'
+                               for n in ("base_link", "Link1", "Link2", "Link3", "Link4", "Link5", "Link6"))
+        bz = self.cfg.robots.base_z * MM
+        return f'''<mujoco model="nova2_davinci_scots">
+<compiler angle="radian"/>
+<option gravity="0 0 0"/>
+<visual>
+  <global offwidth="{max(1920, self.cfg.viewer.width)}" offheight="{max(1080, self.cfg.viewer.height)}" azimuth="-120" elevation="-25"/>
+  <quality shadowsize="4096" offsamples="8"/>
+  <headlight ambient="0.32 0.32 0.32" diffuse="0.38 0.38 0.38" specular="0.05 0.05 0.05"/>
+  <map znear="0.005" zfar="20"/>
+</visual>
+<asset>
+  <texture name="grid" type="2d" builtin="checker" rgb1="0.95 0.95 0.94" rgb2="0.86 0.86 0.85" width="512" height="512" mark="edge" markrgb="0.75 0.75 0.75"/>
+  <material name="table" texture="grid" texrepeat="12 12" reflectance="0.0" emission="0.12" specular="0" shininess="0"/>
+  <material name="matte" specular="0" shininess="0"/>
+  <material name="robot" rgba="{COLORS["robot"]}" specular="0.3" shininess="0.4"/>
+  <material name="robot_dark" rgba="{COLORS["robot_dark"]}" specular="0.3" shininess="0.4"/>
+  <texture name="sky" type="skybox" builtin="gradient" rgb1="0.97 0.98 1.0" rgb2="0.80 0.84 0.90" width="256" height="256"/>
+  {assets}
+</asset>
+<worldbody>
+  <light name="key" pos="0.5 0.6 2.2" dir="0 -0.3 -1" diffuse="0.45 0.45 0.45" castshadow="true"/>
+  <light name="fill" pos="0.5 -1.8 1.5" dir="0 0.8 -0.6" diffuse="0.25 0.25 0.25" castshadow="false"/>
+  <geom name="table" type="plane" pos="0.52 -0.25 {bz:.6f}" size="1.1 0.75 0.01" material="table" group="{GROUP["rig"]}" contype="0" conaffinity="0"/>
+  {self._rig_xml()}
+  {self._overlay_xml()}
+  {self._arm_xml("right", mesh)}
+  {self._arm_xml("left", mesh)}
+</worldbody>
+</mujoco>'''
+
+    # ------------------------------------------------------------------ pose
+    def set_arm(self, arm, q_deg, theta_rad=(0.0, 0.0, 0.0)):
+        self.data.qpos[self.qadr[arm]] = np.radians(np.asarray(q_deg, float))
+        self.data.qpos[self.wadr[arm]] = np.asarray(theta_rad, float)
+
+    def forward(self):
+        mujoco.mj_kinematics(self.model, self.data)
+        mujoco.mj_camlight(self.model, self.data)                  # model cameras (depth_camera) follow
+
+    def tip(self, arm):
+        return self.data.site_xpos[self.site[arm]] / MM
+
+    def flange(self, arm):
+        """Flange (Link6) pose, world frame, mm."""
+        T = np.eye(4)
+        b = self.flange_body[arm]
+        T[:3, :3] = self.data.xmat[b].reshape(3, 3)
+        T[:3, 3] = self.data.xpos[b] / MM
+        return T
+
+    def shaft(self, arm):
+        """(tip, housing end) of the exposed shaft, world frame, mm."""
+        b = self.inst_body[arm]
+        R, p = self.data.xmat[b].reshape(3, 3), self.data.xpos[b] / MM
+        return self.tip(arm), p + R[:, 2] * self.cfg.instrument.housing.z[1]
