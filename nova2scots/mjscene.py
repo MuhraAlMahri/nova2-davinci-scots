@@ -19,7 +19,7 @@ the flange (Link6) by 0T1 (eq. 8), then three hinges: roll theta1 about z1 at {1
 equals flange_pose(q) @ flange_to_tip(arm, theta) (tests/test_scene.py).
 
 Overlays live in geom groups that the renderer (and the interactive viewer, keys 0-5) can switch:
-    0 robots + instruments   1 rig (sponge, frame, clamps, pole, camera, table)
+    0 robots + instruments   1 rig (table, stands, sponge, frame, load cells, pole, camera)
     3 inflated keep-outs (what SCOTS avoids)   4 workspace box   5 speed zones
 """
 
@@ -40,8 +40,9 @@ COLORS = {
     "housing": "0.15 0.35 0.65 1", "shaft": "0.55 0.57 0.60 1", "wrist": "0.30 0.30 0.32 1",
     "knife": "0.85 0.86 0.90 1", "gripper": "0.20 0.20 0.22 1",
     "orange": "1.0 0.50 0.05 1", "yellow": "1.0 0.86 0.15 1",
-    "frame": "0.06 0.06 0.07 1", "clamp": "0.70 0.72 0.76 1", "pole": "0.35 0.36 0.38 1",
-    "camera": "0.12 0.12 0.14 1", "rig_base": "0.55 0.50 0.45 1",
+    "frame": "0.06 0.06 0.07 1", "lc_housing": "0.22 0.23 0.25 1", "lc_bar": "0.75 0.77 0.80 1",
+    "pole": "0.35 0.36 0.38 1", "camera": "0.12 0.12 0.14 1",
+    "table_top": "0.45 0.70 0.88 1", "leg": "0.80 0.80 0.82 1",
     "keepout": "0.90 0.15 0.10 0.07", "workspace": "0.55 0.25 0.75 0.06",
     "slow": "0.15 0.65 0.25 0.07", "sponge_zone": "0.15 0.45 0.85 0.10",
 }
@@ -184,43 +185,55 @@ class Scene:
 
     def _rig_xml(self):
         cfg, t = self.cfg, self.cfg.task
+        G = GROUP["rig"]
         g = []
+        # sponge table (corner at O, top at z = 0) on four legs, and a stand under each robot, down to the floor
+        tx, ty = t.table.size_xy
+        floor = -t.table.height
+        g.append(_box_geom("table_top", geometry.Box([0, 0, -25], [tx, ty, 0]), G, COLORS["table_top"]))
+        for i, (x, y) in enumerate(((25, 25), (tx - 25, 25), (25, ty - 25), (tx - 25, ty - 25))):
+            g.append(_box_geom(f"table_leg{i}", geometry.Box([x - 15, y - 15, floor], [x + 15, y + 15, -25]), G, COLORS["leg"]))
+        for arm in ARMS:
+            c = geometry.base_pose(cfg, arm)[:3, 3]
+            g.append(_box_geom(f"{arm}_stand", geometry.Box([c[0] - 110, c[1] - 110, floor], [c[0] + 110, c[1] + 110, c[2]]),
+                               G, COLORS["table_top"]))
         sp = t.sponge
         cx, cy = sp.center_xy
         hx, hy = sp.size_xy[0] / 2, sp.size_xy[1] / 2
-        layers = sorted(sp.layers.items(), key=lambda kv: kv[1]["from"])
-        for name, layer in layers:                                   # orange on top, yellow below
+        for name, layer in sorted(sp.layers.items(), key=lambda kv: kv[1]["from"]):   # orange on top, yellow below
             b = geometry.Box([cx - hx, cy - hy, sp.top_z - layer["to"]], [cx + hx, cy + hy, sp.top_z - layer["from"]])
-            g.append(_box_geom(f"sponge_{name}", b, GROUP["rig"], COLORS.get(name, "0.9 0.9 0.5 1")))
+            g.append(_box_geom(f"sponge_{name}", b, G, COLORS.get(name, "0.9 0.9 0.5 1")))
+        g.append(_box_geom("base_plate", geometry.base_plate_box(cfg), G, COLORS["frame"]))
         for b in geometry.frame_boxes(cfg):
-            g.append(_box_geom(b.name.replace(" ", "_"), b, GROUP["rig"], COLORS["frame"]))
-        for b in geometry.clamp_boxes(cfg):
-            g.append(_box_geom(b.name.replace(" ", "_"), b, GROUP["rig"], COLORS["clamp"]))
-        ox, oy = t.frame.outer_xy[0] / 2, t.frame.outer_xy[1] / 2
-        rb = t.rig_base.z
-        g.append(_box_geom("rig_base", geometry.Box([cx - ox, cy - oy, rb[0]], [cx + ox, cy + oy, rb[1]]),
-                           GROUP["rig"], COLORS["rig_base"]))
-        # inside the frame, under the sponge: a support block from the rig base up to the sponge bottom
-        ix, iy = t.frame.inner_xy[0] / 2, t.frame.inner_xy[1] / 2
-        if sp.top_z - sp.thickness > rb[1]:
-            g.append(_box_geom("sponge_support", geometry.Box([cx - ix, cy - iy, rb[1]], [cx + ix, cy + iy, sp.top_z - sp.thickness]),
-                               GROUP["rig"], COLORS["rig_base"]))
+            g.append(_box_geom(b.name.replace(" ", "_"), b, G, COLORS["frame"]))
+        lc = t.load_cells
+        for b in geometry.load_cell_boxes(cfg, exposed=False):        # housing (lower part) + bar (top 10 mm)
+            n = b.name.replace(" ", "_")
+            housing = geometry.Box(b.lo, [b.hi[0], b.hi[1], lc.bar_top_z - lc.bar_thickness])
+            bar = geometry.Box([b.lo[0], b.lo[1], lc.bar_top_z - lc.bar_thickness], b.hi)
+            g.append(_box_geom(f"{n}_housing", housing, G, COLORS["lc_housing"]))
+            g.append(_box_geom(f"{n}_bar", bar, G, COLORS["lc_bar"]))
         p = t.camera_pole
         px, py = p.center_xy
+        h = p.plate / 2
+        g.append(_box_geom("pole_plate", geometry.Box([px - h, py - h, 0], [px + h, py + h, 8]), G, COLORS["pole"]))
         g.append(f'<geom name="camera_pole" type="cylinder" fromto="{_fmt(np.array([px, py, p.z[0]]) * MM)} '
                  f'{_fmt(np.array([px, py, p.z[1]]) * MM)}" size="{p.radius * MM:.6f}" rgba="{COLORS["pole"]}" '
-                 f'group="{GROUP["rig"]}" contype="0" conaffinity="0"/>')
+                 f'material="matte" group="{G}" contype="0" conaffinity="0"/>')
         cam = t.camera
-        cpos = np.array(cam.position, float)
+        cpos, R = geometry.camera_pose(cfg)
+        top = cpos + [0.0, 0.0, cam.size[2] / 2]                      # top of the body (approx., it is tilted)
         g.append(f'<geom name="camera_arm" type="capsule" fromto="{_fmt(np.array([px, py, cam.arm_z]) * MM)} '
-                 f'{_fmt(np.array([cpos[0], cpos[1], cam.arm_z]) * MM)}" size="0.008" rgba="{COLORS["pole"]}" '
-                 f'group="{GROUP["rig"]}" contype="0" conaffinity="0"/>')
-        g.append(f'<geom name="camera_mount" type="capsule" fromto="{_fmt(np.array([cpos[0], cpos[1], cam.arm_z]) * MM)} '
-                 f'{_fmt((cpos + [0, 0, cam.size[2] / 2]) * MM)}" size="0.006" rgba="{COLORS["pole"]}" '
-                 f'group="{GROUP["rig"]}" contype="0" conaffinity="0"/>')
-        g.append(f'<geom name="camera" type="box" pos="{_fmt(cpos * MM)}" size="{_fmt(np.array(cam.size) / 2 * MM)}" '
-                 f'rgba="{COLORS["camera"]}" group="{GROUP["rig"]}" contype="0" conaffinity="0"/>')
-        g.append(f'<camera name="depth_camera" pos="{_fmt(cpos * MM - [0, 0, cam.size[2] / 2 * MM + 0.004])}" xyaxes="1 0 0 0 1 0" fovy="58"/>')
+                 f'{_fmt(np.array([cpos[0], cpos[1], cam.arm_z]) * MM)}" size="0.006" rgba="{COLORS["pole"]}" '
+                 f'material="matte" group="{G}" contype="0" conaffinity="0"/>')
+        if cam.arm_z > top[2]:
+            g.append(f'<geom name="camera_mount" type="capsule" fromto="{_fmt(np.array([cpos[0], cpos[1], cam.arm_z]) * MM)} '
+                     f'{_fmt(top * MM)}" size="0.005" rgba="{COLORS["pole"]}" material="matte" group="{G}" contype="0" conaffinity="0"/>')
+        q = _fmt(_quat(R))
+        g.append(f'<geom name="camera" type="box" pos="{_fmt(cpos * MM)}" quat="{q}" size="{_fmt(np.array(cam.size) / 2 * MM)}" '
+                 f'rgba="{COLORS["camera"]}" material="matte" group="{G}" contype="0" conaffinity="0"/>')
+        lens = cpos - R[:, 2] * (cam.size[2] / 2 + 4)                 # just outside the front face
+        g.append(f'<camera name="depth_camera" pos="{_fmt(lens * MM)}" quat="{q}" fovy="58"/>')
         return "\n".join(g)
 
     def _overlay_xml(self):
@@ -240,7 +253,6 @@ class Scene:
         if mesh:
             assets = "\n".join(f'<mesh name="{n}" file="{desc / "meshes" / (n + ".STL")}"/>'
                                for n in ("base_link", "Link1", "Link2", "Link3", "Link4", "Link5", "Link6"))
-        bz = self.cfg.robots.base_z * MM
         return f'''<mujoco model="nova2_davinci_scots">
 <compiler angle="radian"/>
 <option gravity="0 0 0"/>
@@ -252,7 +264,7 @@ class Scene:
 </visual>
 <asset>
   <texture name="grid" type="2d" builtin="checker" rgb1="0.95 0.95 0.94" rgb2="0.86 0.86 0.85" width="512" height="512" mark="edge" markrgb="0.75 0.75 0.75"/>
-  <material name="table" texture="grid" texrepeat="12 12" reflectance="0.0" emission="0.12" specular="0" shininess="0"/>
+  <material name="table" texture="grid" texrepeat="12 12" reflectance="0.0" emission="0.0" specular="0" shininess="0"/>
   <material name="matte" specular="0" shininess="0"/>
   <material name="robot" rgba="{COLORS["robot"]}" specular="0.3" shininess="0.4"/>
   <material name="robot_dark" rgba="{COLORS["robot_dark"]}" specular="0.3" shininess="0.4"/>
@@ -260,9 +272,9 @@ class Scene:
   {assets}
 </asset>
 <worldbody>
-  <light name="key" pos="0.5 0.6 2.2" dir="0 -0.3 -1" diffuse="0.45 0.45 0.45" castshadow="true"/>
-  <light name="fill" pos="0.5 -1.8 1.5" dir="0 0.8 -0.6" diffuse="0.25 0.25 0.25" castshadow="false"/>
-  <geom name="table" type="plane" pos="0.52 -0.25 {bz:.6f}" size="1.1 0.75 0.01" material="table" group="{GROUP["rig"]}" contype="0" conaffinity="0"/>
+  <light name="key" pos="0.8 -0.6 2.0" dir="-0.25 0.35 -1" diffuse="0.40 0.40 0.40" castshadow="true"/>
+  <light name="fill" pos="0.26 -1.5 1.2" dir="0 0.8 -0.5" diffuse="0.25 0.25 0.25" castshadow="false"/>
+  <geom name="floor" type="plane" pos="0.26 0.3 {-self.cfg.task.table.height * MM:.6f}" size="1.6 1.4 0.01" material="table" group="{GROUP["rig"]}" contype="0" conaffinity="0"/>
   {self._rig_xml()}
   {self._overlay_xml()}
   {self._arm_xml("right", mesh)}

@@ -55,7 +55,7 @@ cd ~/DOBOT/nova2-davinci-scots
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt  # numpy, pyyaml, mujoco, opencv-python-headless, matplotlib, pytest
 bash scripts/setup_assets.sh               # Nova 2 meshes + fake Nova 2 controllers -> third_party/
-.venv/bin/python -m pytest -q              # 21 tests
+.venv/bin/python -m pytest -q              # 23 tests
 ```
 
 `setup_assets.sh` copies the Nova 2 URDF and meshes from a local `DOBOT_6Axis_ROS2_V3` checkout (or clones
@@ -71,11 +71,16 @@ the meshes the viewer draws the arms as simple links; everything else works the 
 .venv/bin/python scripts/show_scene.py --interactive  # MuJoCo window: drag to rotate, scroll to zoom,
                                                       # keys 3 / 4 / 5 toggle keep-outs / workspace / zones
 .venv/bin/python scripts/show_tbd.py                  # the placeholder (TBD) values to measure
+.venv/bin/python scripts/compare_photos.py --front <photo> --top <photo>   # render | photo side by side
 ```
 
-Placeholders: the frame, clamps, rig base, camera pole and camera, the sponge pose, the base registration and
-the timing/model constants are marked `# TBD` in `config/params.yaml`. Edit them and rerun; the scene, the
-keep-outs and (next block) the controllers follow the config.
+World frame (Nov 2026): origin at the sponge table's front corner on the knife-arm side, on the table top; x along
+the front edge toward the gripper arm, y toward the back (camera pole), z up. Seen from the front the knife arm is
+on the left. The rig was measured by hand in Nov 2026 (`measured` / `estimate` in the config comments);
+`show_scene.py` prints the sanity checks (tip -> origin distances, box spacing, exposed shaft) against the model.
+Still placeholders (`# TBD`): the robot base positions (registration), the frame wall thickness and height, the
+camera height, the instrument box size, the timing/model constants. Edit them and rerun; the scene, the keep-outs
+and (next block) the controllers follow the config.
 
 Rendering: MuJoCo uses GLFW when a display is available (`$DISPLAY`), otherwise EGL; set `MUJOCO_GL=egl`
 or `osmesa` to force one. A sourced ROS 2 is fine (its pytest plugins are disabled in `pytest.ini`).
@@ -85,8 +90,8 @@ or `osmesa` to force one. A sourced ROS 2 is fine (its pytest plugins are disabl
 What the scene shows: both Nova 2 arms from Dobot's URDF meshes at the swap start (tips by IK with the
 held tool orientation); each instrument as the PDF chain (housing, 8 mm shaft, roll / pitch / yaw joints,
 knife blade on the right, gripper jaws on the left) driven by the wrist angles; the sponge (orange 10 mm on
-top, yellow 20 mm below), the black frame, the four clamps, the rig base, the camera pole with the depth
-camera; optional overlays of the inflated keep-outs, the speed zones and the workspace.
+top, yellow 20 mm below) on the eight load-cell bars (their exposed parts are keep-outs), the black frame on its
+base plate, the table and robot stands, the camera pole with the RealSense D435 aimed at the sponge; optional overlays of the inflated keep-outs, the speed zones and the workspace.
 
 ## Block 1: instrument kinematics
 

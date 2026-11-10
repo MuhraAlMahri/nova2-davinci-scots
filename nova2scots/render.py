@@ -19,10 +19,11 @@ TIP_RGBA = {"right": (0.85, 0.1, 0.1, 1.0), "left": (0.1, 0.35, 0.9, 1.0)}
 
 # free cameras: (lookat world mm, distance m, azimuth deg, elevation deg)
 VIEWS = {
-    "overview": ((520.0, -200.0, 250.0), 2.0, -115.0, -22.0),
-    "front": ((520.0, -250.0, 250.0), 1.9, 90.0, -12.0),
-    "top": ((520.0, -250.0, 0.0), 2.0, 90.0, -89.0),
-    "rig": ((520.0, -320.0, 110.0), 0.55, -120.0, -32.0),
+    "overview": ((260.0, 380.0, 60.0), 2.4, 62.0, -24.0),
+    "front": ((260.0, 380.0, 120.0), 2.1, 90.0, -8.0),        # from the front edge (operator side), looking +y
+    "top": ((260.0, 330.0, 0.0), 1.9, 90.0, -89.9),           # x right, y up (back at the top of the image)
+    "rig": ((260.0, 270.0, 70.0), 0.6, 62.0, -38.0),
+    "rig_top": ((260.0, 300.0, 60.0), 0.75, 90.0, -89.9),
 }
 # plus the model camera "depth_camera" (the camera on the pole, looking down at the sponge)
 EDGES = [(0, 1), (1, 3), (3, 2), (2, 0), (4, 5), (5, 7), (7, 6), (6, 4), (0, 4), (1, 5), (2, 6), (3, 7)]

@@ -1,10 +1,12 @@
 """
 Task geometry: workspace box, keep-out boxes (raw and inflated), speed zones, robot base frames.
 
-Every keep-out is an axis-aligned box in the world frame (= right base frame, mm). Inflation depends on
-the arm (its tip-error allowance), so build_world takes the arm. The left base frame is the world shifted
-by robots.base_distance along x; a non-zero robots.left_base_yaw_deg is drawn by the viewer but refused by
-the planning frames until base registration is implemented.
+Every keep-out is an axis-aligned box in the world frame (origin at the sponge table's front corner on the
+knife side, see config/params.yaml, mm). Inflation depends on the arm (its tip-error allowance), so
+build_world takes the arm. The base frames are parallel to the world: the right base at
+robots.right_base_xy, the left base robots.base_distance further along x; a non-zero
+robots.left_base_yaw_deg is drawn by the viewer but refused by the planning frames until base registration
+is implemented.
 
 Adapted from rob8501_safe_teleop/safe_teleop/geometry.py (this group, 2026-11): Box / Zone / World
 unchanged; build_world per arm; base_pose added; the matplotlib plots dropped (the viewer draws instead).
@@ -97,13 +99,14 @@ def build_world(cfg, arm="right"):
     ws = Box([t.workspace.x[0], t.workspace.y[0], t.workspace.z[0]],
              [t.workspace.x[1], t.workspace.y[1], t.workspace.z[1]], "workspace")
     zlo = ws.lo[2] - 50.0                                  # boxes reach below the workspace floor
-    keep = frame_boxes(cfg) + clamp_boxes(cfg)
+    keep = frame_boxes(cfg) + load_cell_boxes(cfg)
     px, py = t.camera_pole.center_xy
     r = t.camera_pole.radius
     keep.append(Box([px - r, py - r, t.camera_pole.z[0]], [px + r, py + r, t.camera_pole.z[1]], "camera pole"))
-    ix, iy = t.frame.inner_xy[0] / 2.0, t.frame.inner_xy[1] / 2.0
+    keep.append(camera_box(cfg))
+    inner = frame_inner(cfg)
     depth_z = sp.top_z - sp.d_max
-    depth = Box([cx - ix, cy - iy, zlo], [cx + ix, cy + iy, depth_z], "depth limit")
+    depth = Box([inner.lo[0], inner.lo[1], zlo], [inner.hi[0], inner.hi[1], depth_z], "depth limit")
     avoid = [b.inflate(d.inflation, b.name) for b in keep] + [depth.inflate(d.inflation_depth, "depth limit")]
     keep.append(depth)
     # zones: a cell centre inside the box gets the cap; laterally grown by half a cell plus one step at
@@ -123,40 +126,82 @@ def build_world(cfg, arm="right"):
                  zones.free, sponge_volume, depth_z, dict(d))
 
 
+def frame_inner(cfg):
+    """The opening inside the frame walls (x, y; z = the walls' height range)."""
+    f = cfg.task.frame
+    lo = np.array([f.origin_xy[0] + f.wall, f.origin_xy[1] + f.wall, f.z[0]])
+    hi = np.array([f.origin_xy[0] + f.outer_xy[0] - f.wall, f.origin_xy[1] + f.outer_xy[1] - f.wall, f.z[1]])
+    return Box(lo, hi, "frame opening")
+
+
 def frame_boxes(cfg):
-    """The black frame: a rectangular ring = 4 bars."""
-    t = cfg.task
-    cx, cy = t.sponge.center_xy
-    ox, oy = t.frame.outer_xy[0] / 2.0, t.frame.outer_xy[1] / 2.0
-    ix, iy = t.frame.inner_xy[0] / 2.0, t.frame.inner_xy[1] / 2.0
-    fz = t.frame.z
-    return [Box([cx - ox, cy - oy, fz[0]], [cx + ox, cy - iy, fz[1]], "frame -y"),
-            Box([cx - ox, cy + iy, fz[0]], [cx + ox, cy + oy, fz[1]], "frame +y"),
-            Box([cx - ox, cy - iy, fz[0]], [cx - ix, cy + iy, fz[1]], "frame -x"),
-            Box([cx + ix, cy - iy, fz[0]], [cx + ox, cy + iy, fz[1]], "frame +x")]
+    """The black frame walls: a rectangular ring = 4 bars (on the base plate)."""
+    f = cfg.task.frame
+    x0, y0 = f.origin_xy
+    x1, y1 = x0 + f.outer_xy[0], y0 + f.outer_xy[1]
+    w, (z0, z1) = f.wall, f.z
+    return [Box([x0, y0, z0], [x1, y0 + w, z1], "frame front"),
+            Box([x0, y1 - w, z0], [x1, y1, z1], "frame back"),
+            Box([x0, y0 + w, z0], [x0 + w, y1 - w, z1], "frame right"),
+            Box([x1 - w, y0 + w, z0], [x1, y1 - w, z1], "frame left")]
 
 
-def clamp_boxes(cfg):
-    """Four clamp bars, one per side, from the frame's inner edge over the sponge edge."""
-    t = cfg.task
+def base_plate_box(cfg):
+    f = cfg.task.frame
+    return Box([f.origin_xy[0], f.origin_xy[1], f.plate_z[0]],
+               [f.origin_xy[0] + f.outer_xy[0], f.origin_xy[1] + f.outer_xy[1], f.plate_z[1]], "base plate")
+
+
+def load_cell_boxes(cfg, exposed=True):
+    """One box per side: the load-cell pair (bars + housings) between the sponge edge and the frame wall,
+    pair_width wide, centred on the side. exposed=False also includes the part under the sponge (viewer)."""
+    t, lc = cfg.task, cfg.task.load_cells
     cx, cy = t.sponge.center_xy
     hx, hy = t.sponge.size_xy[0] / 2.0, t.sponge.size_xy[1] / 2.0
-    ix, iy = t.frame.inner_xy[0] / 2.0, t.frame.inner_xy[1] / 2.0
-    w, ov, cz = t.clamps.width / 2.0, t.clamps.overlap, t.clamps.z
-    return [Box([cx + hx - ov, cy - w, cz[0]], [cx + ix, cy + w, cz[1]], "clamp +x"),
-            Box([cx - ix, cy - w, cz[0]], [cx - hx + ov, cy + w, cz[1]], "clamp -x"),
-            Box([cx - w, cy + hy - ov, cz[0]], [cx + w, cy + iy, cz[1]], "clamp +y"),
-            Box([cx - w, cy - iy, cz[0]], [cx + w, cy - hy + ov, cz[1]], "clamp -y")]
+    inner = frame_inner(cfg)
+    under = 0.0 if exposed else lc.under_sponge
+    z0, z1 = lc.bar_top_z - lc.housing_height, lc.bar_top_z
+    w = lc.pair_width / 2.0
+    return [Box([cx + hx - under, cy - w, z0], [inner.hi[0], cy + w, z1], "load cells +x"),
+            Box([inner.lo[0], cy - w, z0], [cx - hx + under, cy + w, z1], "load cells -x"),
+            Box([cx - w, cy + hy - under, z0], [cx + w, inner.hi[1], z1], "load cells +y"),
+            Box([cx - w, inner.lo[1], z0], [cx + w, cy - hy + under, z1], "load cells -y")]
+
+
+def camera_pose(cfg):
+    """(centre, R) of the depth camera body, world mm: hung `offset` from the pole toward the sponge, underside
+    at underside_z, optical axis (camera -z, as in MuJoCo) aimed at look_at, long side horizontal."""
+    cam, pole = cfg.task.camera, cfg.task.camera_pole
+    target = np.asarray(cam.look_at, float)
+    pole_xy = np.asarray(pole.center_xy, float)
+    d = target[:2] - pole_xy
+    xy = pole_xy + cam.offset * d / np.linalg.norm(d)
+    centre = np.array([xy[0], xy[1], cam.underside_z + cam.size[2] / 2.0])
+    f = target - centre
+    f /= np.linalg.norm(f)
+    x = np.cross(f, [0.0, 0.0, 1.0])
+    x /= np.linalg.norm(x)
+    z = -f
+    y = np.cross(z, x)
+    return centre, np.column_stack([x, y, z])
+
+
+def camera_box(cfg):
+    """Axis-aligned bounding box of the (tilted) camera body: a keep-out for tips and shafts."""
+    centre, R = camera_pose(cfg)
+    half = np.abs(R) @ (np.asarray(cfg.task.camera.size, float) / 2.0)
+    return Box(centre - half, centre + half, "camera")
 
 
 def base_pose(cfg, arm):
     """4x4 pose of an arm's base in the world frame (mm)."""
     T = np.eye(4)
+    x, y = cfg.robots.right_base_xy
+    T[:3, 3] = [x, y, cfg.robots.base_z]
     if arm == "left":
         yaw = np.radians(cfg.robots.left_base_yaw_deg)
         T[:3, :3] = [[np.cos(yaw), -np.sin(yaw), 0], [np.sin(yaw), np.cos(yaw), 0], [0, 0, 1]]
-        T[:3, 3] = [cfg.robots.base_distance, 0.0, 0.0]
-    T[2, 3] += cfg.robots.base_z
+        T[0, 3] += cfg.robots.base_distance
     return T
 
 

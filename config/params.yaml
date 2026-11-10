@@ -1,7 +1,11 @@
 # nova2-davinci-scots: every parameter lives here. Units: mm, rad (angles in rad unless the key says _deg),
 # s, mm/s. Measured / sourced values say where they come from. Blocks add their sections as they are built.
 # "# TBD" = placeholder, not measured yet: edit the value and rerun (python scripts/show_tbd.py lists them).
-# World frame = RIGHT robot base frame (x toward the left robot, z up).
+# "measured, Nov 2026" = iPhone Measure app, +-1 cm per reading unless noted; "estimate" = from photos / reasoning.
+# WORLD FRAME (Nov 2026): origin O = front corner of the sponge table on the RIGHT-ARM (knife) side, on the table
+# top; x along the front edge toward the LEFT-ARM (gripper) side, y toward the back (camera pole side), z up.
+# Seen from the front: knife arm on the left, gripper arm on the right. The Nova 2 base frames are parallel to
+# it (the left base lies along +x of the right base, and the sponge is at -y of both bases).
 
 instrument:                     # PDF Table 1 (O. Abdelshafi Mohamed, Nov 2026, docs/instrument_kinematics.pdf), CAD
   a: 20.68                      # mm, lateral mount offset (right +y0, left -y0)
@@ -13,10 +17,11 @@ instrument:                     # PDF Table 1 (O. Abdelshafi Mohamed, Nov 2026, 
     pitch: 65.0
     yaw: 87.5
   shaft_radius: 4.0             # mm (8 mm da Vinci shaft)
-  shaft_exposed: 381.5          # mm, tip to instrument housing along the shaft (robots.yaml tool_design)
-  housing:                      # instrument box + sterile adapter around frame {1} (viewer only)
+  housing:                      # instrument box + sterile adapter around frame {1}; its z1 top ends the exposed shaft
     size: [60.0, 70.0]          # mm, across the shaft: x1 (= flange z) and y1 # TBD tape
-    z: [-60.0, 165.0]           # mm, extent along the shaft axis z1 (165 + 381.5 exposed + d + e ~ c + d + e) # TBD tape
+    z: [-100.0, 207.0]          # mm, along the shaft axis z1 # TBD box length. Top 207 = c + d + e_knife - 400: ~40 cm
+                                # exposed shaft below each box (measured, Nov 2026; gripper 383 mm); bottom -100: box
+                                # centres 56 cm apart in the teleop start pose (measured, Nov 2026)
 
 arms:
   right:
@@ -32,10 +37,14 @@ arms:
     tcp_status: cad
     start_joints_deg: [37.0, 13.0, 65.0, -51.0, -32.0, 35.0]
 
-robots:
-  base_distance: 1040.0         # mm, left base along +x of the right base (tape, 2026-10-22) # TBD registration
-  left_base_yaw_deg: 0.0        # deg, left base yaw in the world frame (both bases face -y) # TBD registration
-  base_z: 0.0                   # mm, robot base plane = table top # TBD
+robots:                         # base positions in the world frame (Nova 2 base frame origin = mounting face)
+  right_base_xy: [-230.0, 600.0]   # mm (estimate) # TBD lab day. x: bases symmetric about the sponge centre
+                                   # (260 - 980/2); y: from the sanity checks below (knife / gripper tip -> O in the
+                                   # teleop start pose give y = 589 / 609); "level with the sponge" (y = 270) puts
+                                   # the start tips 6 cm in front of the table and no swap target is reachable
+  base_distance: 980.0          # mm, left base along +x of the right base (measured approx., Nov 2026, centre to centre) # TBD registration
+  left_base_yaw_deg: 0.0        # deg, left base yaw relative to the world # TBD registration
+  base_z: 0.0                   # mm, robot stands as high as the sponge table (estimate from photo) # TBD
 
 tip_error:                      # allowance for the real tip vs the computed tip (enters every inflation)
   cad: 8.0                      # mm, CAD tip, not verified on the robot (proposal, see README "Tip error allowance")
@@ -50,40 +59,58 @@ reference_measurements:         # NOT used for planning or safety; kept to compa
   left_turned_box_hypothesis:   # rob8501_safe_teleop (2026-11-06): right calibration with the box turned 180 deg about z
     offset: [587.7854, -18.433, 27.7307]
 
-# ------------------------------------------------------------------ block 2: task scene (world frame, mm)
+# ------------------------------------------------------------------ task scene (world frame, mm)
 task:
+  table:                        # sponge table, corner at O
+    size_xy: [610.0, 510.0]     # measured, Nov 2026
+    height: 750.0               # mm, floor to table top (viewer only; estimate) # TBD
   sponge:
-    center_xy: [520.0, -330.0]  # TBD camera
-    size_xy: [100.0, 80.0]      # TBD tape
-    top_z: 90.0                 # top surface # TBD camera
-    thickness: 30.0             # hand measurement, Nov 2026
+    center_xy: [260.0, 270.0]   # assumed centred in the frame (26 cm from the right edge, 27 cm from the front)
+    size_xy: [80.0, 70.0]       # measured, Nov 2026
+    top_z: 90.0                 # resting on the load-cell bars: bottom z 60, top z 90 (measured, Nov 2026)
+    thickness: 30.0             # measured, Nov 2026
     d_max: 25.0                 # mm, allowed depth below the top (task b); must exceed the depth inflation
     layers:                     # from the top surface down (mm); hand measurement, Nov 2026
       orange: {from: 0.0, to: 10.0}
       yellow: {from: 10.0, to: 30.0}
-  frame:                        # black rigid frame around the sponge (rectangular ring)
-    outer_xy: [170.0, 150.0]    # TBD tape
-    inner_xy: [110.0, 90.0]     # TBD tape
-    z: [40.0, 100.0]            # TBD tape
-  clamps:                       # four metal bars pressing the sponge edges, one per side
-    width: 20.0                 # TBD tape
-    overlap: 12.0               # how far each bar reaches over the sponge edge # TBD tape
-    z: [90.0, 106.0]            # TBD tape
-  rig_base:                     # plate the frame stands on (viewer only; below the workspace)
-    z: [0.0, 40.0]              # TBD tape
-  camera_pole:
-    center_xy: [520.0, -470.0]  # TBD tape
-    radius: 15.0                # TBD tape
-    z: [0.0, 900.0]             # TBD tape
-  camera:                       # depth camera on an arm from the pole, looking down at the sponge
-    position: [520.0, -330.0, 700.0]   # mm, optical centre # TBD camera extrinsics
-    size: [90.0, 25.0, 25.0]    # mm (RealSense D4xx class) # TBD
-    arm_z: 720.0                # mm, height of the horizontal bar from the pole to the camera # TBD
-  workspace:                    # tip workspace box above the frame (both arms, world frame)
-    x: [440.0, 600.0]
-    y: [-420.0, -250.0]
-    z: [55.0, 170.0]            # top 170: above ~175 the right arm stretches (J3 -> 0) near x 600 (rob8501 block 1)
+  frame:                        # black frame around the sponge, standing on the base plate
+    origin_xy: [150.0, 170.0]   # front-right outer corner: 15 cm from the right edge, 17 cm from the front edge
+                                # (measured, Nov 2026; 14 cm from the back agrees, 22 cm from the left says x = 170)
+    outer_xy: [220.0, 200.0]    # measured, Nov 2026
+    wall: 20.0                  # mm, wall thickness (estimate) # TBD
+    z: [30.0, 100.0]            # mm, walls from the plate top up to (estimate) # TBD top
+    plate_z: [0.0, 30.0]        # base plate, 3 cm thick (measured, Nov 2026)
+  load_cells:                   # 8 bar load cells, 2 per side, under the sponge edges. The exposed parts between the
+                                # sponge and the frame wall are KEEP-OUTS (fragile; contact spoils the force readings)
+    pair_width: 50.0            # mm, each side's pair spans 5 cm along the side (measured, Nov 2026)
+    bar_thickness: 10.0         # mm (measured, Nov 2026)
+    bar_top_z: 60.0             # mm (measured, Nov 2026); housings 3 cm high on the plate: z 30..60
+    housing_height: 30.0        # mm (measured, Nov 2026)
+    under_sponge: 10.0          # mm, how far a bar reaches under the sponge edge (viewer only; estimate)
+  camera_pole:                  # clamped to the table's back edge
+    center_xy: [360.0, 480.0]   # x: 36 cm from the right edge (estimate from photo, +-3 cm); y: its ~6 cm base plate
+                                # starts 8 cm behind the frame's back edge (measured, Nov 2026) and reaches the back edge
+    radius: 15.0                # ~3 cm diameter (estimate)
+    z: [0.0, 400.0]             # total height 40 cm (measured, Nov 2026)
+    plate: 60.0                 # mm, square base plate (estimate)
+  camera:                       # Intel RealSense D435 on an arm clamped to the pole, looking down at the sponge
+    size: [90.0, 25.0, 25.0]    # mm, D435 body (spec)
+    arm_z: 300.0                # mm, arm clamp height (measured, Nov 2026)
+    offset: 90.0                # mm, camera hangs this far in front of the pole toward the sponge (measured, approx.)
+    underside_z: 280.0          # mm, camera underside (measured, Nov 2026; could be 310) # TBD confirm
+    look_at: [260.0, 270.0, 90.0]   # mm, optical axis aims at the sponge top centre (estimate)
+  workspace:                    # tip workspace box above the frame (both arms); same box relative to the sponge as before
+    x: [180.0, 340.0]
+    y: [180.0, 350.0]
+    z: [55.0, 170.0]            # top 170: higher up the right arm stretches (J3 -> 0) (rob8501 block 1)
   slow_zone_lateral_margin: 20.0  # mm, slow zone extends this far beyond the sponge footprint
+
+sanity_checks:                  # measured, Nov 2026 (current arm pose = assumed teleop start pose); scripts/show_scene.py
+  knife_tip_to_O: 390.0         # mm
+  gripper_tip_to_O: 380.0       # mm
+  housings_apart: 560.0         # mm, instrument boxes (centre to centre)
+  exposed_shaft: 400.0          # mm, below each box
+  tolerance: 20.0               # mm, +-1 cm per reading, two readings
 
 # inflation terms (the tip error per arm comes from tip_error / arms.<arm>.tcp_status)
 errors:
@@ -115,7 +142,7 @@ viewer:
 # ------------------------------------------------------------------ tasks (world frame, mm)
 tasks:
   swap:                         # task (a): the tips swap sides above the sponge (rob8501 coop_plan/coop.yaml)
-    start_right: [475.0, -275.0, 150.0]   # knife tip
-    goal_right: [565.0, -260.0, 150.0]
-    start_left: [565.0, -275.0, 150.0]    # gripper tip
-    goal_left: [475.0, -310.0, 150.0]     # lanes ~50 mm apart in y: an exact exchange crosses the shafts
+    start_right: [215.0, 325.0, 150.0]    # knife tip (sponge centre + (-45, +55, +60), as before)
+    goal_right: [305.0, 340.0, 150.0]
+    start_left: [305.0, 325.0, 150.0]     # gripper tip
+    goal_left: [215.0, 290.0, 150.0]      # lanes ~50 mm apart in y: an exact exchange crosses the shafts

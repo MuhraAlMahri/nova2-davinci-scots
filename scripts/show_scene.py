@@ -39,6 +39,26 @@ def place(cfg, scene, pose):
     return q
 
 
+def sanity(cfg):
+    """The hand measurements of config sanity_checks vs the model in the teleop start pose."""
+    sc = cfg.get("sanity_checks")
+    if not sc:
+        return
+    s = Scene(cfg)                                           # teleop start joints (Scene default)
+    tips = {a: s.tip(a) for a in ARMS}
+    box = {a: s.data.xpos[s.inst_body[a]] / 1e-3 + s.data.xmat[s.inst_body[a]].reshape(3, 3)[:, 2]
+           * np.mean(cfg.instrument.housing.z) for a in ARMS}
+    rows = [("knife tip -> O", np.linalg.norm(tips["right"]), sc.knife_tip_to_O),
+            ("gripper tip -> O", np.linalg.norm(tips["left"]), sc.gripper_tip_to_O),
+            ("instrument boxes apart", np.linalg.norm(box["right"] - box["left"]), sc.housings_apart),
+            ("exposed shaft, knife", np.linalg.norm(np.subtract(*s.shaft("right"))), sc.exposed_shaft),
+            ("exposed shaft, gripper", np.linalg.norm(np.subtract(*s.shaft("left"))), sc.exposed_shaft)]
+    print(f"sanity checks (teleop start pose; tolerance {sc.tolerance:.0f} mm):")
+    for name, model, measured in rows:
+        flag = "ok" if abs(model - measured) <= sc.tolerance else "MISMATCH"
+        print(f"  {name:24s} model {model:6.1f} mm   measured {measured:6.1f} mm   {flag}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pose", choices=("swap", "teleop"), default="swap")
@@ -54,11 +74,13 @@ def main():
               f"tip {np.round(scene.tip(a), 1).tolist()} mm (world)")
     c = clearances(cfg, {a: scene.tip(a) for a in ARMS}, {a: scene.shaft(a) for a in ARMS})
     print(f"clearances: tip-tip {c['tip_tip']:.1f} mm, shaft-shaft {c['shaft_shaft']:.1f} mm, "
-          f"shaft-pole right {c['shaft_pole']['right']:.1f} / left {c['shaft_pole']['left']:.1f} mm")
+          f"shaft-pole right {c['shaft_pole']['right']:.1f} / left {c['shaft_pole']['left']:.1f} mm, "
+          f"shaft-camera right {c['shaft_camera']['right']:.1f} / left {c['shaft_camera']['left']:.1f} mm")
     for a in ARMS:
         name, d = min(c["keepout"][a].items(), key=lambda kv: kv[1])
         print(f"  {a} tip: nearest keep-out '{name}' {d:.1f} mm (raw geometry; inflated by "
               f"{geometry.build_world(cfg, a).info['inflation']:.0f} mm for SCOTS)")
+    sanity(cfg)
     tbd = config.tbd_entries()
     print(f"{len(tbd)} config values are placeholders (# TBD): python scripts/show_tbd.py")
 
@@ -79,11 +101,13 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     W, H = cfg.viewer.width, cfg.viewer.height
     r = Renderer(scene, W, H)
-    shots = [("overview", set(), "overview"),
+    shots = [("front", set(), "front: from the front edge (operator side), looking toward the camera pole"),
+             ("top", set(), "top: x to the right (knife arm left, gripper arm right), back of the table up"),
+             ("overview", set(), "overview"),
              ("overview_overlays", {"keepout", "zones", "workspace"},
               "overlays: inflated keep-outs (red), slow / sponge zone (green / blue), workspace (purple)"),
-             ("front", set(), "front (operator side)"),
-             ("rig", set(), "rig: sponge (orange 10 mm / yellow 20 mm), frame, 4 clamps, camera pole"),
+             ("rig", set(), "rig: sponge (orange 10 / yellow 20 mm) on 8 load cells, frame, base plate"),
+             ("rig_top", set(), "rig from above"),
              ("rig_overlays", {"keepout", "zones"}, "rig with inflated keep-outs and zones"),
              ("depth_camera", set(), "depth camera view")]
     images = []

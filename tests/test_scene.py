@@ -73,15 +73,45 @@ def test_shaft_segment_is_on_the_instrument_axis(cfg, scene):
 def test_segment_closest_and_clearances(cfg):
     d, c1, c2 = segment_closest([0, 0, 0], [10, 0, 0], [5, 3, -1], [5, 3, 1])
     assert d == pytest.approx(3.0) and np.allclose(c1, [5, 0, 0]) and np.allclose(c2, [5, 3, 0])
-    tips = {"right": np.array([475.0, -275.0, 150.0]), "left": np.array([565.0, -275.0, 150.0])}
+    tips = {"right": np.array([215.0, 325.0, 150.0]), "left": np.array([305.0, 325.0, 150.0])}
     shafts = {a: (tips[a], tips[a] + [0, 0, 300.0]) for a in tips}
     c = clearances(cfg, tips, shafts)
     assert c["tip_tip"] == pytest.approx(90.0)
     assert c["shaft_shaft"] == pytest.approx(90.0 - 2 * cfg.instrument.shaft_radius)
-    assert c["keepout"]["right"]["frame +y"] == pytest.approx(50.0)               # 150 - frame top 100
+    assert c["keepout"]["right"]["frame back"] == pytest.approx(np.hypot(350 - 325, 150 - 100))
 
 
 def test_tbd_entries_are_listed(cfg):
     keys = [k for _, k, _ in config.tbd_entries()]
-    for key in ("task.frame.outer_xy", "task.clamps.width", "task.camera_pole.center_xy", "timing.tau"):
+    for key in ("task.frame.wall", "robots.right_base_xy", "task.camera.underside_z", "timing.tau"):
         assert key in keys
+
+
+def test_measured_rig_geometry(cfg):
+    """Nov 2026 measurements: frame, sponge on the load cells, load-cell keep-outs, camera aimed at the sponge."""
+    w = geometry.build_world(cfg)
+    names = [b.name for b in w.keepouts]
+    assert not any("clamp" in n for n in names)
+    sp = geometry.Box([220, 235, 60], [300, 305, 90])                           # sponge 8 x 7 x 3 cm, bottom z 60
+    inner = geometry.frame_inner(cfg)
+    for b in geometry.load_cell_boxes(cfg):                                      # exposed parts: sponge edge -> wall
+        assert b.hi[2] == 60.0 and b.lo[2] == 30.0
+        assert np.all(b.lo >= [inner.lo[0], inner.lo[1], 0]) and np.all(b.hi <= [inner.hi[0], inner.hi[1], 100])
+        overlap = np.minimum(b.hi, sp.hi) - np.maximum(b.lo, sp.lo)
+        assert np.any(overlap <= 1e-9)                                           # not under the sponge
+    f = cfg.task.frame
+    assert (f.origin_xy[0] + f.outer_xy[0] / 2, f.origin_xy[1] + f.outer_xy[1] / 2) == tuple(cfg.task.sponge.center_xy)
+    centre, R = geometry.camera_pose(cfg)
+    aim = np.asarray(cfg.task.camera.look_at) - centre
+    assert np.allclose(-R[:, 2], aim / np.linalg.norm(aim)) and np.allclose(R.T @ R, np.eye(3))
+    assert centre[2] - cfg.task.camera.size[2] / 2 == pytest.approx(cfg.task.camera.underside_z)
+    assert np.hypot(*(centre[:2] - cfg.task.camera_pole.center_xy)) == pytest.approx(cfg.task.camera.offset)
+    assert np.allclose(geometry.base_pose(cfg, "left")[:3, 3] - geometry.base_pose(cfg, "right")[:3, 3], [980, 0, 0])
+
+
+def test_sanity_checks_in_teleop_start_pose(cfg):
+    """The hand-measured tip -> O distances fit the model in the teleop start pose (bases y = 600 estimate)."""
+    sc = cfg.sanity_checks
+    for arm, key in (("right", "knife_tip_to_O"), ("left", "gripper_tip_to_O")):
+        tip = geometry.base_pose(cfg, arm)[:3, 3] + Arm(cfg, arm).tip(Arm(cfg, arm).q_start)
+        assert abs(np.linalg.norm(tip) - sc[key]) <= sc.tolerance

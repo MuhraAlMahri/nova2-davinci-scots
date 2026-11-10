@@ -2,7 +2,8 @@
 Clearances between the instruments and the rig (world frame, mm), used by the viewer and the run summary.
 
     c = clearances(cfg, tips={"right": p, "left": p}, shafts={"right": (tip, end), "left": (tip, end)})
-    c["tip_tip"], c["shaft_shaft"], c["keepout"]["right"]["clamp +x"], c["shaft_pole"]["left"]
+    c["tip_tip"], c["shaft_shaft"], c["keepout"]["right"]["load cells +x"], c["shaft_pole"]["left"],
+    c["shaft_camera"]["right"]
 
 keepout = signed distance of each tip to each RAW keep-out box (the real geometry, not inflated: > 0 is
 clear, < 0 inside); shaft_* = surface distances (shaft radius subtracted).
@@ -38,6 +39,12 @@ def segment_closest(p1, q1, p2, q2):
     return float(np.linalg.norm(c1 - c2)), c1, c2
 
 
+def segment_box(p, q, box, n=400):
+    """Distance (mm) from segment p-q to an axis-aligned box, sampled every |pq|/n (shafts: < 1.5 mm steps)."""
+    pts = np.asarray(p, float) + np.linspace(0.0, 1.0, n + 1)[:, None] * (np.asarray(q, float) - p)
+    return float(np.max([0.0, box.distance(pts).min()]))
+
+
 def clearances(cfg, tips, shafts):
     r = cfg.instrument.shaft_radius
     pole = cfg.task.camera_pole
@@ -46,5 +53,6 @@ def clearances(cfg, tips, shafts):
     out = {"tip_tip": float(np.linalg.norm(np.asarray(tips["right"]) - tips["left"])),
            "shaft_shaft": segment_closest(*shafts["right"], *shafts["left"])[0] - 2 * r,
            "keepout": {a: {b.name: float(b.distance(tips[a])) for b in keep} for a in tips},
-           "shaft_pole": {a: segment_closest(*shafts[a], *pole_seg)[0] - r - pole.radius for a in shafts}}
+           "shaft_pole": {a: segment_closest(*shafts[a], *pole_seg)[0] - r - pole.radius for a in shafts},
+           "shaft_camera": {a: segment_box(*shafts[a], geometry.camera_box(cfg)) - r for a in shafts}}
     return out
