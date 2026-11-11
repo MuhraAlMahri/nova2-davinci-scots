@@ -1,0 +1,73 @@
+{
+ "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
+ "task_time_s": 89.8,
+ "plan_duration_s": 13.5,
+ "time_scale": 6.79,
+ "executed_duration_s": 93.16,
+ "final_error_to_plan_end_mm": {
+  "right": 2.5,
+  "left": 2.3
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 2.5,
+  "left": 2.3
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 2.5,
+  "left": 2.4
+ },
+ "min_tip_tip_mm": 68.8,
+ "tip_tip_threshold_mm": 46.0,
+ "min_shaft_shaft_mm": 35.7,
+ "min_shaft_pole_mm": 138.3,
+ "min_shaft_camera_mm": 39.1,
+ "shaft_threshold_mm": 20.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "frame front": 187.4,
+   "frame back": 130.5,
+   "frame right": 137.6,
+   "frame left": 138.2,
+   "load cells +x": 107.3,
+   "load cells -x": 104.4,
+   "load cells +y": 100.0,
+   "load cells -y": 136.0,
+   "camera pole": 140.2,
+   "camera": 119.0,
+   "depth limit": 95.0
+  },
+  "left": {
+   "frame front": 145.9,
+   "frame back": 132.4,
+   "frame right": 132.7,
+   "frame left": 137.6,
+   "load cells +x": 100.9,
+   "load cells -x": 100.0,
+   "load cells +y": 100.0,
+   "load cells -y": 102.2,
+   "camera pole": 173.4,
+   "camera": 133.9,
+   "depth limit": 95.0
+  }
+ },
+ "modes": [
+  "NOMINAL"
+ ],
+ "supervisor_events": [],
+ "monitor_failures": {},
+ "filter_modified_fraction": 0.0,
+ "servoj_commands_streamed": 9318,
+ "controller_replies": {
+  "right": 4659,
+  "left": 4659
+ },
+ "controller_rejections": {
+  "right": 0,
+  "left": 0
+ },
+ "late_ticks": 0,
+ "task": "swap",
+ "controllers": "right cache (pfaces); left cache (pfaces); first run +10 mm at 5 mm/s",
+ "plan": "cache + 10 mm, re-checked (pfaces)"
+}

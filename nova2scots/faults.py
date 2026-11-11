@@ -38,7 +38,7 @@ class Fault:
 
     def describe(self):
         who = f"{self.arm} ({'knife' if self.arm == 'right' else 'gripper'})" if self.arm else "both arms"
-        span = f"t = {self.t0:g}-{self.t1:g} s"
+        span = f"t = {self.t0:.1f}-{self.t1:.1f} s"
         return {"into_sponge": f"{who}: operator command at full speed into the sponge, {span}",
                 "toward_other": f"{who}: operator command at full speed toward the other tip, {span}",
                 "freeze_feedback": f"{who}: state feedback frozen, {span}",

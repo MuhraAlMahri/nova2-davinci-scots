@@ -1,53 +1,53 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 31.82,
- "plan_duration_s": 12.5,
- "time_scale": 2.4,
- "executed_duration_s": 34.9,
+ "task_time_s": 47.74,
+ "plan_duration_s": 13.5,
+ "time_scale": 3.39,
+ "executed_duration_s": 51.52,
  "final_error_to_plan_end_mm": {
-  "right": 2.8,
-  "left": 2.0
+  "right": 1.2,
+  "left": 1.2
  },
  "final_error_to_task_goal_mm": {
-  "right": 8.5,
-  "left": 12.2
+  "right": 1.2,
+  "left": 1.2
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 4.9,
-  "left": 4.9
+  "right": 2.4,
+  "left": 2.4
  },
- "min_tip_tip_mm": 71.0,
+ "min_tip_tip_mm": 70.7,
  "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 31.5,
- "min_shaft_pole_mm": 137.3,
- "min_shaft_camera_mm": 54.7,
+ "min_shaft_shaft_mm": 35.6,
+ "min_shaft_pole_mm": 137.2,
+ "min_shaft_camera_mm": 39.8,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
    "frame front": 180.6,
-   "frame back": 120.7,
+   "frame back": 120.5,
    "frame right": 128.2,
-   "frame left": 131.2,
-   "load cells +x": 99.4,
+   "frame left": 128.5,
+   "load cells +x": 98.6,
    "load cells -x": 94.9,
    "load cells +y": 90.0,
    "load cells -y": 128.8,
-   "camera pole": 136.7,
-   "camera": 127.9,
+   "camera pole": 139.3,
+   "camera": 128.3,
    "depth limit": 85.0
   },
   "left": {
-   "frame front": 136.0,
+   "frame front": 136.1,
    "frame back": 122.6,
-   "frame right": 122.2,
+   "frame right": 122.5,
    "frame left": 128.2,
-   "load cells +x": 91.4,
+   "load cells +x": 91.3,
    "load cells -x": 90.0,
    "load cells +y": 90.0,
    "load cells -y": 92.0,
-   "camera pole": 145.6,
-   "camera": 130.9,
+   "camera pole": 172.7,
+   "camera": 142.6,
    "depth limit": 85.0
   }
  },
@@ -58,19 +58,19 @@
  ],
  "supervisor_events": [
   {
-   "t": 12.06,
+   "t": 17.04,
    "arm": "left",
    "event": "NOMINAL -> BACKUP_HOLD",
    "reason": "feedback (feedback stale)"
   },
   {
-   "t": 14.42,
+   "t": 20.2,
    "arm": "left",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 14.44,
+   "t": 20.22,
    "arm": "left",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
@@ -78,12 +78,20 @@
  ],
  "monitor_failures": {
   "left: feedback": {
-   "first_t": 12.06,
-   "ticks": 93
+   "first_t": 17.04,
+   "ticks": 133
   }
  },
  "filter_modified_fraction": 0.0,
- "servoj_commands_streamed": 3373,
+ "servoj_commands_streamed": 4995,
+ "controller_replies": {
+  "right": 2577,
+  "left": 2418
+ },
+ "controller_rejections": {
+  "right": 0,
+  "left": 0
+ },
  "late_ticks": 0,
  "task": "swap",
  "controllers": "right cache (pfaces); left cache (pfaces)",
@@ -92,15 +100,15 @@
  "fault": {
   "scenario": "stale_feedback",
   "injected": [
-   "left (gripper): state feedback frozen, t = 12-13.92 s"
+   "left (gripper): state feedback frozen, t = 16.9706-19.6859 s"
   ],
   "fault_window_s": [
-   12.0,
-   13.92
+   16.970562748479455,
+   19.68585278823617
   ],
   "monitors_fired": {
    "feedback": {
-    "t": 12.06,
+    "t": 17.04,
     "arm": "left"
    }
   },
@@ -109,36 +117,36 @@
   "filter_modified_fraction": 0.0,
   "mode_changes": [
    {
-    "t": 12.06,
+    "t": 17.04,
     "arm": "left",
     "event": "NOMINAL -> BACKUP_HOLD",
     "reason": "feedback (feedback stale)"
    },
    {
-    "t": 14.42,
+    "t": 20.2,
     "arm": "left",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 14.44,
+    "t": 20.22,
     "arm": "left",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    }
   ],
   "later_mode_changes": 0,
-  "reaction_s": 0.06,
-  "min_tip_tip_mm": 71.0,
-  "min_shaft_mm": 31.5,
-  "min_shaft_shaft_mm": 31.5,
+  "reaction_s": 0.069,
+  "min_tip_tip_mm": 70.7,
+  "min_shaft_mm": 35.6,
+  "min_shaft_shaft_mm": 35.6,
   "min_keepout_mm": 85.0,
   "limits": {
    "tip_tip": 46.0,
    "shaft": 20.0,
    "keepout": 0.0
   },
-  "task_time_s": 31.82,
+  "task_time_s": 47.74,
   "final_modes": {
    "right": "NOMINAL",
    "left": "NOMINAL"

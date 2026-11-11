@@ -4,7 +4,7 @@
 together, autonomously, above a sponge on a force-sensing rig. Formally synthesized SCOTS controllers keep them safe,
 and runtime monitors plus a supervisor check the assumptions those controllers make.**
 
-![Task (a), the side swap, 15 s into the run on the fake controllers](docs/images/block3_t15.jpg)
+![Task (a), the side swap, on the fake controllers (render from before the 2026-11-11 layout correction)](docs/images/block3_t15.jpg)
 
 | | |
 |---|---|
@@ -73,8 +73,10 @@ every run ends safe. The live I/O is built in dry run: it reads the real arms an
 
 ![Model (left) vs the lab (right), front and top](docs/images/compare_front_top.jpg)
 
-*The renders (left) next to photos of the rig (right). The photos show that the model's world frame is mirrored
-relative to the lab. This is an open question, see [Known issues](#known-issues-and-open-questions).*
+*The renders (left) next to photos of the rig (right), from before the correction: they showed the model's rig
+mirrored relative to the lab. Corrected 2026-11-11 (the knife is on the LEFT seen from the front; to be confirmed
+in the lab). See [Known issues](#known-issues-and-open-questions). The renders in this README are from before the
+correction and are regenerated when a display is available.*
 
 | item | what | numbers (config `task.*`, measured Nov 2026 unless marked) |
 |---|---|---|
@@ -84,14 +86,15 @@ relative to the lab. This is an open question, see [Known issues](#known-issues-
 | instrument kinematics | flange -> housing -> 571.5 mm shaft -> roll / pitch / yaw wrist -> tip (PDF by O. Abdelshafi Mohamed, `docs/instrument_kinematics.pdf`) | wrist limits roll 300, pitch 65, yaw 87.5 deg |
 | instrument drive | CAN motor boards driven by the fork's `davinci_instrument_control` nodes; wrist read-back on `/instrument/<arm>/joint_states` | |
 | sponge table | 61 x 51 cm | world origin O at its front corner on the knife side |
-| frame | flat black plate, 22 x 20 cm, 3 cm thick, with an open window | 15 cm from the table edge, 17 cm from the front |
+| frame | flat black plate, 22 x 20 cm, 3 cm thick, with an open window | 15 cm from the right (gripper-side) table edge, 17 cm from the front |
 | load cells | 8 bar load cells (2 per side) under the sponge edges; their exposed parts are **keep-outs** | bar tops z = 6 cm, housings 3-6 cm |
 | sponge | 8 x 7 x 3 cm: 10 mm orange on top, 20 mm yellow below | bottom z = 6 cm, top z = 9 cm; allowed depth d_max = 25 mm |
 | camera | Intel RealSense D435 on an arm, on a 40 cm pole behind the frame, looking down at the sponge | underside z = 28 cm (+-3 cm, to confirm) |
 
 **World frame** (`config/params.yaml`, top comment): origin O at the front corner of the sponge table on the knife
 side, on the table top; **x** along the front edge toward the gripper arm, **y** toward the back (camera pole),
-**z** up. Both robot base frames are assumed parallel to it.
+**z** up. Seen from the front, the knife arm is on the left and the gripper arm on the right. The base yaws come from
+the registration (`teach_points.py`); until then they are assumed parallel to the world.
 
 ### Model geometry (simulation scene)
 
@@ -114,12 +117,13 @@ against hand measurements: tip -> O distances, the instrument box spacing and th
 
 | tip | start | goal |
 |---|---|---|
-| knife (right arm) | (215, 325, 150) | (305, 340, 150) |
-| gripper (left arm) | (305, 325, 150) | (215, 290, 150) |
+| knife (right arm) | (305, 325, 150) | (395, 340, 150) |
+| gripper (left arm) | (395, 325, 150) | (305, 290, 150) |
 
 The tips start side by side, 90 mm apart in x, and exchange their x positions. The gripper also ends 35 mm further
 forward (y = 290) and the knife 15 mm further back (y = 340). Their goals therefore lie in two **lanes**, bands of
-constant y, 50 mm apart. An exact exchange in one lane would cross the shafts. Each goal is a 10 mm box. The wrists
+constant y, 50 mm apart. An exact exchange in one lane would cross the shafts. The planner reaches a 10 mm goal box,
+then a certified final approach takes each tip to its exact goal. The wrists
 stay straight, and the wrist monitor checks that they do. The task is hard because the tips pass close to each other
 while the 40 cm shafts cross above the rig.
 
@@ -163,12 +167,12 @@ keep-outs (right arm: 92 % of the workspace reachable, left: 99.6 %).
 
 | | |
 |---|---|
-| state | tip position, 5 mm cells over the workspace box (x 180-340, y 180-350, z 55-170 mm, world): 27,720 cells per arm |
+| state | tip position, 5 mm cells over the workspace box (x 270-430, y 180-350, z 55-170 mm, world): 27,720 cells per arm |
 | inputs | tip velocity per axis in {-30, -20, ..., 30} mm/s (343 inputs), held for delta = 0.1 s |
 | model | p(k+1) = p(k) + delta (u + w), with tracking error \|w\| <= w_max = 8 mm/s per axis |
 | keep-outs | frame plate, load cells, camera pole, camera body, depth limit in the sponge, reach limits; **inflated** by tip error + camera pose error + cell size + one 0.1 s step at the zone speed (reach keep-outs: cell + one step) |
 | speed zones | 30 mm/s free, 20 mm/s above the sponge, 10 mm/s in the sponge |
-| result | the maximal safe set (fixed point) and, per cell, the certified inputs. Right arm: 11,050 safe cells, left: 16,775 |
+| result | the maximal safe set (fixed point) and, per cell, the certified inputs. Right arm: 13,374 safe cells, left: 17,391 (pFaces = numpy: 0 mismatching pairs of 9,507,960 per arm) |
 | tools | pFaces kernel `gb_fp.cmem` (~2 s per arm), checked bit for bit against the numpy fixed point; without pFaces the numpy result is used |
 
 Inflation with the current 8 mm tip allowance (`config.derived`):
@@ -193,7 +197,7 @@ they tighten afterwards** (set `arms.<arm>.tcp_status: verified`, rerun).
 
 Prioritized space-time reach-avoid, also on SCOTS grids:
 
-- **Leader (knife), 3D:** start -> goal box inside a planning band (x 180-340, y 215-350, z 125-170 mm: above the slow
+- **Leader (knife), 3D:** start -> goal box inside a planning band (x 270-430, y 215-350, z 125-170 mm: above the slow
   zone, and 40 mm further toward the front than in rob8501 to make room for the 63.5 mm separation), avoiding the
   inflated keep-outs, with inputs {-20, 0, 20}^3 mm/s and a 0.5 s step. It holds at its start for `leader_delay`
   seconds so the follower can step aside first.
@@ -204,13 +208,15 @@ Prioritized space-time reach-avoid, also on SCOTS grids:
   keep-outs), and **every planned input certified by that arm's
   safety controller** at every 0.1 s sub-step. A failed check means nothing is streamed.
 
-The current plan: 12.5 s; tips >= 70 mm apart, shafts >= 31.5 mm, keep-outs >= 45 mm away, 0 of 245 sub-steps
-uncertified.
+The current plan (2026-11-11, knife-left rig, estimated bases): 13.5 s including the final approaches; tips >= 70 mm
+apart, shafts >= 36.4 mm, keep-outs >= 85 mm away, 0 of 265 sub-steps uncertified; both tips end exactly at their
+goals.
 
 **Why the arms mostly take turns.** Both tips start in the same lane (y = 325 mm), and the goal lanes are only 50 mm
 apart (y 340 and 290). The planner keeps 63.5 mm between the tips, so the gripper first has to step forward and pass
 in front of the knife before the knife can move. With the 8 mm allowance the knife waits 8 s (`leader_delay`), and
-only the last ~2 s of the 12.5 s plan have both arms moving. A sweep (2026-11-10) gives:
+only about 2 s of the plan have both arms moving. A sweep (2026-11-10, before the layout correction; to be redone
+after the registration) gave:
 
 | assumption | smallest working leader delay | plan | both arms moving |
 |---|---|---|---|
@@ -265,17 +271,27 @@ arms' combined lag, so the space-time separation of the plan stays valid when on
 |---|---|
 | 30 / 20 / 10 mm/s per axis | what the safety controllers certify (free / above the sponge / in the sponge) |
 | 20 mm/s per axis | the planner's inputs (the plan runs at this pace in `--robot sim`) |
-| 10 mm/s per axis | `safety.hardware_speed_cap`: every command to the fake / real controllers and in the live dry run |
+| **10 mm/s tip speed (3D)** | `safety.hardware_speed_cap`: every command to the fake / real controllers and in the live dry run; **5 mm/s** in `--first-run` |
 | 10 mm/s | DEGRADED cap |
 
-The hardware cap is not applied by the simulated tip plants (`--robot sim`). On the fake and real controllers both
-schedules are stretched by 1.2 x 20 / 10 = 2.4: the plan's 20 mm/s down to the 10 mm/s cap, with 20 % headroom for
-the position feedback. The 12.5 s plan therefore runs in about 30 s. "Full speed" in the fault scenarios means
-10 mm/s per axis on the fake controllers.
+The hardware cap limits the 3D tip speed. It is not applied by the simulated tip plants (`--robot sim`).
 
-**Two clocks.** *Plan time* runs from 0 to 12.5 s (the planner's schedule; the fault windows in the config use it).
-*Run time* is wall-clock time on the fake controllers: plan time x 2.4, plus any time the plan clock was slowed or
-stopped. Images, videos and reaction times use run time.
+**Stretched schedule:** on the fake and real controllers both schedules are stretched so that the plan's fastest tip
+speed (28.3 mm/s), plus 20 % headroom for the position feedback, fits under the cap. That is ×3.4, so the 13.5 s plan
+runs in about 45 s (×6.8, about 90 s, in the first run).
+
+**Why slowing down is still covered by the proofs:** the plan follower asks for at least one input-grid step
+(10 mm/s) per axis, because the SCOTS filter snaps requests to its certified 10 mm/s grid. The robot I/O then scales
+the certified input down to the cap. Slowing down changes the executed velocity by at most 4.2 mm/s per axis at the
+10 mm/s cap and 7.1 mm/s at 5 mm/s. Both are within the tracking error the certificate already covers
+(w_max = 8 mm/s). A slower cap would not be covered and is refused.
+
+"Full speed" in the fault scenarios means the cap.
+
+**Two clocks.**
+- *Plan time* runs from 0 to 13.5 s. It is the planner's schedule, and the fault windows in the config use it.
+- *Run time* is wall-clock time on the fake controllers: plan time × 3.4, plus any time the plan clock was slowed or
+  stopped. Images, videos and reaction times use run time.
 
 ---
 
@@ -330,7 +346,8 @@ meshes the viewer draws the arms as simple links. Without the fake controllers, 
 **Real arms (Block 6), at the robots:** follow [docs/LAB_RUNBOOK.md](docs/LAB_RUNBOOK.md):
 1. Tip check (`check_tcp.py`) and base registration (`teach_points.py`).
 2. Rerun the simulation and the fault scenarios on the measured geometry.
-3. `--rehearse`, then `run_sim.py --task swap --hardware --goto-start`.
+3. `--rehearse`, then the first run `run_sim.py --task swap --first-run --hardware --goto-start`, then the normal run
+   without `--first-run`.
 
 **Fault injection:**
 
@@ -361,24 +378,34 @@ Rendering: MuJoCo uses GLFW when a display is available (`$DISPLAY`), otherwise 
 
 ## Results
 
-### Nominal swap (fake Nova 2 controllers, real time)
+### Nominal swap (fake Nova 2 controllers, real time; knife-left rig, estimated bases, 2026-11-11)
 
-Files: [`results/sim/swap/`](results/sim/swap/): [video](results/sim/swap/video.mp4),
-[summary](results/sim/swap/summary.md), [clearances](results/sim/swap/clearances.png).
+Files: [`results/sim/swap/`](results/sim/swap/): [summary](results/sim/swap/summary.md),
+[clearances](results/sim/swap/clearances.png), `servoj_commands.txt`. The video is regenerated when a display is
+available: the lab PC's desktop session had ended, and offscreen rendering (EGL) does not work on this PC.
 
 | | result | limit |
 |---|---|---|
-| task time | 29.4 s (12.5 s plan x 2.4 under the 10 mm/s cap) | |
-| tip-tip, minimum | 71.0 mm | 46 mm |
-| shaft-shaft, minimum | 30.5 mm | 20 mm |
-| shaft to camera / pole | 54.7 / 138.6 mm | 20 mm |
+| task time | 44.5 s (13.5 s plan × 3.4 under the 10 mm/s tip-speed cap) | |
+| final error to the goals | knife 1.2 mm, gripper 0.8 mm | |
+| tip-tip, minimum | 70.7 mm | 46 mm |
+| shaft-shaft, minimum | 35.2 mm | 20 mm |
+| shaft to camera / pole | 39.8 / 137.2 mm | 20 mm |
 | tip to the real keep-outs | >= 85 mm (each keep-out listed in the summary) | > 0 |
 | supervisor / monitors | NOMINAL throughout, no monitor failures; the SCOTS filter changed no command | |
-| ServoJ commands streamed | 3,154 | |
+| ServoJ commands streamed | 4,736; late control ticks 0 | |
+
+**First-run preview** (`--first-run`, [`results/sim/swap_first_run/`](results/sim/swap_first_run/)):
+- **Lift:** +50 mm fails the re-check, because the raised knife path reaches the arm's reach limit on the goal side.
+  +10 mm is the highest lift that passes.
+- **Result:** 89.8 s at 5 mm/s; tips 68.8 mm apart at the closest, shafts 35.7 mm; ends 2.5 mm from the goals;
+  NOMINAL throughout.
 
 | run t = 4 s | run t = 15 s | run t = 26 s |
 |---|---|---|
 | ![t4](docs/images/block3_t4.jpg) | ![t15](docs/images/block3_t15.jpg) | ![t26](docs/images/block3_t26.jpg) |
+
+*(Frames from before the 2026-11-11 layout correction.)*
 
 ![Clearances over time](results/sim/swap/clearances.png)
 
@@ -386,18 +413,18 @@ Files: [`results/sim/swap/`](results/sim/swap/): [video](results/sim/swap/video.
 
 `scripts/run_sim.py --task swap --inject all` runs five scenarios through the full runtime on the fake controllers,
 in real time. The windows are given in plan time in `config/params.yaml` (`faults`) and placed where they matter
-most, for example while the gripper passes in front of the knife. For each scenario the run writes a video, a
-clearance plot with the fault window shaded and the supervisor modes, and a summary. The table for slides is
-[`results/sim/fault_table.md`](results/sim/fault_table.md).
+most, for example while the gripper passes in front of the knife. For each scenario the run writes a clearance plot
+with the fault window shaded and the supervisor modes, and a summary (plus a video when a display is available). The
+table for slides is [`results/sim/fault_table.md`](results/sim/fault_table.md).
 
 | scenario | what is injected (plan time -> run time) | detected by | supervisor | reaction | min tip-tip (>= 46) | min shaft (>= 20) | min keep-out (> 0) | swap finished | ends safe |
 |---|---|---|---|---|---|---|---|---|---|
-| none (nominal) | - | - | NOMINAL throughout | - | 71.0 | 30.5 | 85.0 | 29.4 s | yes |
-| unsafe_command | knife driven at 10 mm/s/axis into the sponge (plan 0.5-7.5 s -> run 1.2-18 s), then at the gripper tip (plan 9-11 s -> run 21.6-26.4 s) | SCOTS filter, schedule, tip_separation | DEGRADED, HOLD (both), RECOVERY | 0.8 s | 49.7 | 29.5 | 24.0 | 55.5 s | **yes** |
-| stale_feedback | gripper's robot feedback frozen while it moves toward the knife (plan 5-5.8 s -> run 12-13.9 s) | feedback (gripper) | HOLD (gripper), RECOVERY | 60 ms | 71.0 | 31.5 | 85.0 | 31.8 s | **yes** |
-| slow_tracking | gripper executes only 50 % of every command (plan 3.75-8.3 s -> run 9-19.9 s) | schedule (gripper) | DEGRADED (plan clock slows) | 4.5 s | 66.8 | 30.0 | 85.0 | 31.4 s | **yes** |
-| missed_deadline | every control tick takes 40 ms, deadline 15 ms (plan 6.25-6.33 s -> run 15-15.2 s, ~10 ticks) | freshness (both) | HOLD (both), RECOVERY | 40 ms | 71.0 | 30.5 | 85.0 | 30.1 s | **yes** |
-| arms_converge | both arms driven at each other at 10 mm/s/axis at their closest point (plan 6.7-7.9 s -> run 16.1-19 s) | tip_separation (both) | HOLD (both), repeated RECOVERY | 0.9 s | 51.1 | 30.1 | 85.0 | 31.9 s | **yes** |
+| none (nominal) | - | - | NOMINAL throughout | - | 70.7 | 35.2 | 85.0 | 44.5 s | yes |
+| unsafe_command | knife driven at the cap into the sponge (plan 0.5-7.5 s -> run 1.7-25.5 s), then at the gripper tip (plan 9-11 s -> run 30.5-37.3 s) | SCOTS filter, schedule, tip_separation | DEGRADED, HOLD (both), RECOVERY | 1.3 s | 49.9 | 34.7 | 24.2 | 80.7 s | **yes** |
+| stale_feedback | gripper's robot feedback frozen while it moves toward the knife (plan 5-5.8 s -> run 17.0-19.7 s) | feedback (gripper) | HOLD (gripper), RECOVERY | 69 ms | 70.7 | 35.6 | 85.0 | 47.7 s | **yes** |
+| slow_tracking | gripper executes only 50 % of every command (plan 3.75-8.3 s -> run 12.7-28.2 s) | nothing needed (see below) | no change | - | 68.6 | 35.3 | 85.0 | 44.4 s | **yes** |
+| missed_deadline | every control tick takes 40 ms, deadline 15 ms (plan 6.25-6.33 s -> run 21.2-21.5 s) | freshness (both) | HOLD (both), RECOVERY | 47 ms | 70.7 | 35.3 | 85.0 | 45.2 s | **yes** |
+| arms_converge | both arms driven at each other at the cap, at their closest point (plan 6.7-7.9 s -> run 22.7-26.8 s) | tip_separation (both) | HOLD (both), repeated RECOVERY | 0.96 s | 50.8 | 35.5 | 85.0 | 48.2 s | **yes** |
 
 Clearances are computed on the arms' TRUE positions (for stale_feedback, not the frozen feedback the runtime saw).
 
@@ -409,11 +436,14 @@ Clearances are computed on the arms' TRUE positions (for stale_feedback, not the
 Every scenario also recovered and finished the swap. The reaction time runs from the start of the fault to the first
 monitor failure, filter change or mode change.
 
-The slow reactions are expected:
-- **slow_tracking (4.5 s):** the lag has to grow to the 12 mm schedule threshold first. The arms stay at least
-  66.8 mm apart meanwhile.
-- **unsafe_command (0.8 s):** the dive starts far from any keep-out. The SCOTS filter stops the knife at the edge of
-  the inflated depth-limit box, 24 mm above the real limit, 6.1 s into the dive.
+Notes on three rows:
+- **slow_tracking:** on the ×3.4 schedule the plan asks for at most about 8 mm/s, and the half-speed gripper still
+  executes about 5 mm/s. Its lag stays under the 12 mm schedule threshold, so no monitor has to act, and the tips stay
+  at least 68.6 mm apart. On the faster ×2.4 schedule (before the 3D cap) the same fault tripped the schedule monitor
+  after 4.5 s.
+- **unsafe_command (1.3 s):** the dive starts far from any keep-out. The SCOTS filter first changes the command
+  10.6 s into the run and stops the knife at the edge of the inflated depth-limit box, 24.2 mm above the real limit.
+- **Clip images below:** from before the 2026-11-11 layout correction.
 
 | unsafe_command (knife at the bottom of its dive) | arms_converge (both held) |
 |---|---|
@@ -421,7 +451,7 @@ The slow reactions are expected:
 | **stale_feedback** | **missed_deadline** |
 | ![stale](docs/images/fault_stale_feedback.jpg) | ![deadline](docs/images/fault_missed_deadline.jpg) |
 
-Per scenario: `results/sim/faults/<scenario>/` (`video.mp4`, `clearances.png`, `summary.md`, `summary.json`,
+Per scenario: `results/sim/faults/<scenario>/` (`clearances.png`, `summary.md`, `summary.json`,
 `servoj_commands.txt`).
 
 Findings from building this block, all fixed:
@@ -573,23 +603,24 @@ Tests that need pFaces, the fake controllers, MuJoCo or the Nova 2 meshes are sk
 
 ## Known issues and open questions
 
-1. **The model's world frame is mirrored relative to the lab (open, needs an answer).** The config defines O at the
-   front corner on the knife side, with x toward the gripper arm, y toward the back and z up. That is a
-   right-handed frame, so seen from the front the knife arm is on the **left**. The photos put the frame 15 cm from
-   the **right** edge and the camera pole to the left of the frame, so the renders are the mirror image of the rig.
-   Which fix is right depends on which physical arm holds the knife. The fork names the knife arm "right"
-   (192.168.5.2) but never says from which side "right" is seen.
-   - If the knife is on the left as seen from the front: only the frame / pole positions were measured from the
-     other edge (frame at x = 240, pole at x = 250).
-   - If the knife is on the right as seen from the front: the world frame needs y toward the front (or x and y
-     swapped), and the base positions follow.
-2. **Base positions are estimates** (y = 600 mm from the sanity checks; TBD registration). In the teleop start pose
-   (not used by the swap) the model's shafts touch (-1.4 mm); this is tied to that estimate.
+1. **Rig layout corrected (2026-11-11, to confirm in the lab).** The photos showed the model as the mirror image of the
+   rig. The answer: seen from the front, the knife is on the LEFT. So the frame (15 cm from the right = gripper-side
+   edge) is at x = 240, not 150, and the camera pole at x = 250. The sponge, workspace, swap targets, planning band
+   and the base estimates moved with it. Runbook step 6 confirms the layout, and the registration checks it (the
+   camera pole point).
+2. **Base positions are estimates, and they conflict (registration settles it).**
+   - On the corrected rig, the hand-measured tip -> O distances want the bases at y ≈ 465 mm. There, the swap points
+     have no IK at the held tool orientation.
+   - The config uses y = 575 mm, the smallest that plans, so the model's tip -> O distances are 40-59 mm too long
+     (the sanity test is marked as an expected failure until the registration).
+   - If the real bases turn out that close, the swap targets or the start orientation must be redefined.
+   - In the teleop start pose the model's shafts touch (-1.4 mm). This depends on the bases' relative placement. Until
+     the registration, `--goto-start` refuses to start from that pose (a start pose in contact in the model).
 3. **8 mm tip allowance, `leader_delay` 8 s, and the planning band 40 mm further toward the front:** kept until the
    lab-day tip check, then they tighten (see the sweep above).
 4. **The arms mostly take turns** (see [Why the arms mostly take turns](#3-two-arm-planning-nova2scotsplanpy)).
-5. **The fake controllers' feedback** is not tick-aligned with the 50 Hz loop, so the measured tip speed steps
-   between 5 and 10 mm/s in the plots. This comes from the fake, not from the motion.
+5. **The fake controllers' feedback** is not tick-aligned with the 50 Hz loop, so the measured tip speed steps in the
+   plots. This comes from the fake, not from the motion.
 6. **Not simulated:** the load-cell force (monitor 1) and the depth camera / sponge estimate (monitor 7). Both
    monitors exist, and their logic was tested in rob8501_safe_teleop (this group's earlier, private teleoperation
    project, the source of the safety layer). They cannot fire in these runs: there is no force sensor or camera
@@ -603,6 +634,10 @@ Tests that need pFaces, the fake controllers, MuJoCo or the Nova 2 meshes are sk
    - the fork's instrument nodes running (e.g. its teleop launch with `right_instrument:=knife
      left_instrument:=locked`), with ROS 2 Humble sourced in the same DDS setup.
 
+9. **Renders and videos** in this README are from before the 2026-11-11 layout correction. The lab PC's desktop
+   session had ended, and offscreen rendering (EGL) does not work on this PC. Regenerate with `show_scene.py`,
+   `compare_photos.py` and `run_sim.py` (with video) once a display is available, or after `sudo apt install xvfb`
+   (then prefix the commands with `xvfb-run -a`).
 ---
 
 ## Build history (blocks)
@@ -642,8 +677,13 @@ Some design notes from the blocks:
 - **The live I/O never sends:** it never opens the motion port, its dashboard helper allows only read-only queries,
   the fake wrist publisher only ever runs on its own ROS domain (87, localhost only), and
   nothing is published to the instruments.
-- **Every tip command to the fake / real controllers (and in the live dry run) is capped** at 10 mm/s per axis,
-  whatever the filter computed. The simulated tip plants (`--robot sim`) have no cap.
+- **Every tip command to the fake / real controllers (and in the live dry run) is capped** at a tip speed (3D) of
+  10 mm/s, or 5 mm/s in `--first-run`, whatever the filter computed. The slow-down is proven to stay within the
+  certified tracking error. The simulated tip plants (`--robot sim`) have no cap.
+- **Nobody else on the arms:** `--hardware` refuses while any other program is connected to an arm's motion port, any
+  teleop / driver / `nova2` shell process runs (any user), or another user's instrument nodes run.
+- **First real motion:** always `--first-run` (raised, half speed), then the normal run (runbook step 11).
+- **Two people for any arm motion:** one at the PC, one at the e-stops (runbook step 0).
 - **Hardware e-stop:** the e-stop remains the real safety device in the lab.
 
 ---
@@ -675,7 +715,7 @@ stays private; ask the authors before sharing it or making it public.**
 | safety controller / safe set | the cells from which the tip can be kept out of every keep-out forever, and the inputs that do it |
 | reach-avoid | reach a goal set while avoiding obstacles (here also obstacles moving over time: space-time) |
 | inflation | how much each keep-out is grown so the proof holds for the real tip (tip error, camera pose error, cell size, one step) |
-| plan time / run time | the planner's 12.5 s schedule / wall-clock time of a run (x 2.4 on the fake controllers, plus pauses) |
+| plan time / run time | the planner's 13.5 s schedule / wall-clock time of a run (×3.4 on the fake controllers, ×6.8 in the first run, plus pauses) |
 | lane | a band of constant y that a tip travels in |
 | rob8501 | rob8501_safe_teleop: this group's earlier (private) safe-teleoperation project; the safety layer comes from it |
 | tip error allowance | how far the real tip may be from the computed tip (8 mm with CAD, 3 mm once verified) |
