@@ -56,13 +56,21 @@ class PlanClock:
         return self.s
 
 
-def time_scale(cfg, task_name, robot):
+def plan_peak_speed(plan):
+    """Fastest 3D tip speed (mm/s) anywhere in the plan's references."""
+    t = np.asarray(plan["t"], float)
+    return max(float(np.max(np.linalg.norm(np.gradient(np.asarray(plan[a], float), t, axis=0), axis=1))) for a in ARMS)
+
+
+def time_scale(cfg, task_name, robot, plan=None):
     """Run-time stretch of the plan: on the fake controllers (and the real arms) robot_io caps every tip command at
-    safety.hardware_speed_cap, so BOTH schedules are stretched by the same factor (paths and relative timing
-    unchanged, so the space-time avoidance still holds)."""
+    safety.hardware_speed_cap (the 3D tip speed), so BOTH schedules are stretched by the same factor (paths and
+    relative timing unchanged, so the space-time avoidance still holds): the plan's fastest tip speed x 1.2 (headroom
+    for the position feedback) must fit under the cap. Without the plan: the worst case, sqrt(3) u_max."""
     if robot == "sim":
         return 1.0
-    return max(1.0, 1.2 * cfg.tasks[task_name].plan.u_max / float(cfg.safety.hardware_speed_cap))
+    peak = plan_peak_speed(plan) if plan is not None else np.sqrt(3.0) * cfg.tasks[task_name].plan.u_max
+    return max(1.0, 1.2 * peak / float(cfg.safety.hardware_speed_cap))
 
 
 def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), log=print, confirmation="",
@@ -93,9 +101,9 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
             base, fake, wrist = _real_path(cfg, plan, robot, confirmation, goto, log)
         else:
             base = DryRunRobot(cfg, {a: starts[a] + arm_offset(cfg, a) for a in ARMS})
-        scale = time_scale(cfg, task_name, robot)
+        scale = time_scale(cfg, task_name, robot, plan)
         rob = fl.FaultyRobot(base, faults, lambda: clock_now["t"]) if faults else base
-        u_max = min(pl.u_max, float(cfg.safety.hardware_speed_cap)) if robot != "sim" else pl.u_max
+        u_max = min(pl.u_max, float(cfg.safety.hardware_speed_cap)) if robot != "sim" else pl.u_max   # (per axis)
         t = np.asarray(plan["t"]) * scale
         lead = cfg.timing.tau if ex.lookahead else 0.0
         ops = {a: PlanOperator(t, plan[a], arm_offset(cfg, a), ex.gain, u_max, ex.settle, lead=lead) for a in ARMS}
@@ -198,6 +206,15 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
         for ip in IPS.values():                            # REHEARSAL HARNESS: the operator does this in nova2
             live_enable(ip)
         log("  [rehearsal] fake controllers enabled by the harness (on the lab arms: the operator, in nova2)")
+    conflicts, warnings = hardware.other_programs({a: cfg.arms[a].ip for a in ARMS})
+    for w in warnings:
+        log(f"  note: {w}")
+    if conflicts:
+        if robot == "hardware":
+            raise PermissionError("Hardware motion refused, other programs use the arms / instruments:\n    "
+                                  + "\n    ".join(conflicts))
+        for c in conflicts:
+            log(f"  [rehearsal] on the real arms this would be REFUSED: {c}")
     if robot == "hardware":
         from .fake_wrist import FAKE_ROS_DOMAIN
         if os.environ.get("ROS_DOMAIN_ID") == FAKE_ROS_DOMAIN:

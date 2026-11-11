@@ -78,6 +78,10 @@ def main():
                 procs.append(wrist_proc)
         else:
             ips, require_marker = {a: cfg.arms[a].ip for a in ARMS}, True
+            from nova2scots import hardware
+            conflicts, warnings = hardware.other_programs(ips)
+            for m in conflicts + warnings:                 # this dry run only reads; a real run would refuse these
+                print(f"  note: {m}")
         robot = live.LiveRobot(cfg, ips, require_marker=require_marker, wrist=not args.no_wrist)
         if robot.wrist is not None and not robot.wrist.available:
             print(f"  wrist read-back unavailable: {robot.wrist.error}")
@@ -99,7 +103,7 @@ def main():
             from nova2scots.plan import PlanOperator
             from nova2scots.simrun import PlanClock, time_scale
             ex = cfg.tasks.swap.execute
-            t_plan = np.asarray(plan["t"]) * time_scale(cfg, "swap", "fake")   # stretched under the hardware cap
+            t_plan = np.asarray(plan["t"]) * time_scale(cfg, "swap", "fake", plan)   # stretched under the hardware cap
             ops = {a: PlanOperator(t_plan, plan[a], arm_offset(cfg, a), ex.gain,
                                    float(cfg.safety.hardware_speed_cap), ex.settle, lead=cfg.timing.tau) for a in ARMS}
             clock = PlanClock(cfg, cfg.tasks.swap)

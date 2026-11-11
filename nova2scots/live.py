@@ -285,9 +285,9 @@ class LiveRobot:
             return
         cap = float(self.cfg.safety.hardware_speed_cap)
         u = np.asarray(u, float)
-        n = np.max(np.abs(u))
+        n = float(np.linalg.norm(u))
         if n > cap:
-            u = u * (cap / n)
+            u = u * (cap / n)                           # cap on the tip speed (3D), as on the real arms
         q_meas = self.readers[arm].latest["q"]
         th = self.theta(arm)
         if arm not in self.p_ref:

@@ -41,12 +41,15 @@ STREAM_HZ = 50.0
 ARMS = ("right", "left")
 
 
+PLAN_VERSION = 2          # 2: final approach from the goal-box edge to the goal centre
+
+
 def plan_hash(cfg, task="swap"):
     """Everything a plan depends on: the safety config (controllers) and the task section."""
     task_cfg = {k: v for k, v in dict(cfg.tasks[task]).items() if k != "execute"}     # execution settings: runtime only
     used = {k: cfg.monitors[k] for k in ("tip_separation_R", "shaft_min_distance")}   # the plan checks use these
     blob = json.dumps([task_cfg, used], sort_keys=True, default=str)
-    return hashlib.sha1((config_hash(cfg) + blob).encode()).hexdigest()[:16]
+    return hashlib.sha1((config_hash(cfg) + blob + f"v{PLAN_VERSION}").encode()).hexdigest()[:16]
 
 
 def separation_inflation(cfg, task):
@@ -314,6 +317,7 @@ def plan_task(cfg, task_name="swap", backend="auto", log=print):
     lp = {"p": np.vstack([np.repeat(starts[lead][None], n_hold + 1, 0), leg["p"][1:]]),
           "u": np.vstack([np.zeros((n_hold, 3)), leg["u"]]),
           "t": np.r_[np.arange(n_hold + 1) * pl.delta, n_hold * pl.delta + leg["t"][1:]]}
+    lp = with_approach(lp, goals[lead])                     # before the follower: its occupancy includes the approach
     boxes, infl = occupancy_boxes(cfg, task, lp, arm_offset(cfg, follow))
     F = ReachProblem(cfg, task, follow, starts[follow], goals[follow], extra_avoid=boxes, with_time=True)
     log(f"  follower ({follow}): 4D space-time reach-avoid, {F.n_x} cells x 27 inputs, {len(F.avoid)} avoid boxes ...")
@@ -323,7 +327,38 @@ def plan_task(cfg, task_name="swap", backend="auto", log=print):
     fp = F.rollout()
     if fp is None:
         raise RuntimeError(f"{follow}: start is not in its space-time reach-avoid domain (cannot avoid the leader)")
+    fp = {k: (np.asarray(v)[:, :3] if k == "p" else np.asarray(v)) for k, v in fp.items()}
+    fp = with_approach(fp, goals[follow])
     return {lead: lp, follow: fp}, report
+
+
+def approach(p_end, goal, t_end, step_speed=10.0, dt=0.1):
+    """Final approach from the reach plan's end (the first cell inside the goal box, i.e. near its edge) to the goal
+    centre, with inputs on the safety controllers' grid (step_speed per axis, each axis stopping when it arrives),
+    so plan.check certifies it like every other segment. Returns {p, u, t} to append (without the first node)."""
+    p = np.asarray(p_end, float).copy()
+    steps = np.round((np.asarray(goal, float) - p) / (step_speed * dt)).astype(int)    # whole 1 mm steps per axis
+    nodes, us, ts, t = [], [], [], float(t_end)
+    while np.any(steps != 0):
+        u = np.sign(steps) * step_speed
+        n = int(np.min(np.abs(steps[steps != 0])))                       # until the next axis arrives
+        p = p + u * n * dt
+        t = t + n * dt
+        steps = steps - np.sign(steps) * n
+        nodes.append(p.copy())
+        us.append(u)
+        ts.append(round(t, 6))
+    if not nodes:
+        return None
+    return {"p": np.array(nodes), "u": np.array(us), "t": np.array(ts)}
+
+
+def with_approach(path, goal):
+    tail = approach(path["p"][-1], goal, path["t"][-1])
+    if tail is None:
+        return path
+    return {"p": np.vstack([path["p"], tail["p"]]), "u": np.vstack([path["u"], tail["u"]]),
+            "t": np.r_[path["t"], tail["t"]]}
 
 
 # ------------------------------------------------------------------ checks before anything moves

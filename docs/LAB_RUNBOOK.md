@@ -7,9 +7,13 @@ from switching the controllers on to switching them off. Do the steps in order a
 > - Steps 1-9 move the arms only through the teleop fork's `nova2` UI (`~/nova2-dual-arm-teleop`): Recover, Enable,
 >   Go to start, drag mode. The fork's full guides are its `docs/operation.md` and `docs/calibration.md`.
 > - This project's measuring tools (`teach_points.py`, `check_tcp.py`, `run_live.py`) only **read** the robots.
-> - **Step 11 is the SCOTS run on the real arms** (`run_sim.py --task swap --hardware`), the same flow as the Franka
->   setup: plan and check offline, then stream to the robots. It refuses to start until steps 6-10 are done (tips
->   verified, bases registered, a clean dry run), and it asks for a typed confirmation every time.
+> - **Step 11 is the SCOTS run on the real arms**, the same flow as the Franka setup: plan and check offline, then
+>   stream to the robots.
+>   - It refuses to start until steps 6-10 are done (tips verified, bases registered, a clean dry run).
+>   - It refuses while any other program holds the arms or the instruments.
+>   - It asks for a typed confirmation every time.
+>   - The first real run is always the cautious one (`--first-run`: raised, half speed).
+> - **Two people for any arm motion** (step 0).
 
 ---
 
@@ -20,7 +24,10 @@ from switching the controllers on to switching them off. Do the steps in order a
 | **Operator** | at the PC | runs `nova2` and the terminals, says every motion out loud before confirming it |
 | **Safety person** | standing at the arms | **one hand near the hardware e-stops** whenever an arm is enabled; watches the instrument tips, shafts and the rig |
 
-- Never work alone with enabled arms.
+- **Two people for ANY arm motion, no exceptions:** one at the PC (operator), one at the e-stops (safety person).
+  This includes `nova2` Go to start, jogging, drag mode, the calibration tools, `--goto-start` and every SCOTS run. If
+  the safety person has to leave, the operator stops the motion first (STOP ALL).
+- Never work alone with enabled arms, even without motion.
 - Each arm has its own hardware e-stop, and each cuts power to **only its own arm** (alarm 116).
 - In `nova2`, **STOP** (`Ctrl+S`) stops the selected arm. **STOP ALL** (`Ctrl+E`) stops both and disables them
   (brakes on).
@@ -30,13 +37,33 @@ from switching the controllers on to switching them off. Do the steps in order a
 ## 1. Before power-on (checklist)
 
 - [ ] Workspace clear: no people, cables or tools in the arms' reach.
-- [ ] Sponge rig in its measured place: frame 15 cm from the table edge and 17 cm from the front, sponge on the load
-      cells, camera pole and camera fixed.
-- [ ] Instruments mounted in their boxes, with the **knife on the right arm** and the gripper on the left; shafts not
-      touching anything.
+- [ ] Sponge rig in its measured place: frame 15 cm from the **gripper-side** (right) table edge and 17 cm from the
+      front, sponge on the load cells, camera pole and camera fixed.
+- [ ] Instruments mounted in their boxes, with the **knife on the right arm** (seen from the front: on the LEFT) and
+      the gripper on the left arm (seen from the front: on the right); shafts not touching anything.
 - [ ] Instrument CAN cable plugged into the PC (USB-CAN adapter); instrument boards still **off**.
 - [ ] Both hardware e-stops released and within reach of the safety person.
-- [ ] Nobody else on this PC is driving the arms (the robots are one user at a time).
+- [ ] Nobody else is using the arms or the instruments: see [1a](#1a-nobody-else-on-the-arms-before-every-session-and-every-motion).
+
+### 1a. Nobody else on the arms (before every session, and again before every motion)
+
+The arms take **one** driving program at a time. If two programs drive the same arm, one is dropped mid-motion, or
+both command the arm at once. The instruments likewise take one gripper node per arm.
+
+1. **People:** ask in the team chat, or in person, that nobody uses the arms for the session. Teammates' code may
+   run on other PCs on the robot network.
+2. **This PC:**
+   ```bash
+   who                                                  # other users logged in? Check with them.
+   ps -eo user,pid,args | grep -E "command_server|teleop_bridge|nova2_tui|nova2_shell|_gripper_node|console_publisher" | grep -v grep
+   ss -tn state established | grep 192.168.5.          # :30003 = something is driving an arm
+   ```
+   The `ps` and `ss` lines must show **nothing**, except your own `*_gripper_node`s after step 8. If another user's
+   programs show up, they stop them; never kill another user's processes yourself.
+3. **Automatic check:** `run_sim.py --hardware` runs the same checks before it connects. It **refuses** if any program
+   is connected to an arm's motion port, any teleop / driver / `nova2` shell process is running (any user), or another
+   user's instrument nodes are running. Other logged-in users are reported. `run_live.py --robots lab` reports the
+   same as notes.
 
 ---
 
@@ -103,15 +130,16 @@ here gives clearly different numbers, write them down too.
 
 ---
 
-## 6. Answer the open question (1 minute, no motion)
+## 6. Confirm the layout (1 minute, no motion)
 
-Stand at the **front of the table (operator side), facing the robots**, and write down:
+Stand at the **front of the table (operator side), facing the robots**. The config now assumes (2026-11-11) the
+following; tick each that holds:
 
-- [ ] The **knife** is on my **left** / **right** (circle one).
-- [ ] The frame is 15 cm from my **left** / **right** table edge.
+- [ ] The **knife** is on my **LEFT**, the gripper on my right.
+- [ ] The frame is 15 cm from my **right** table edge (gripper side), 17 cm from the front.
+- [ ] The camera pole stands to the **left** of the frame centre (knife side).
 
-The simulation model is currently the mirror image of the photos, and this answer decides the fix (README, "Known
-issues", item 1). Send it back together with the results below.
+If any box is wrong, stop after step 7b and send the registration report: it will show where the rig really is.
 
 ---
 
@@ -285,7 +313,8 @@ The exact code path of the real run, against the fake controllers and a fake wri
 once after step 7d, to see what the real run will print:
 
 ```bash
-.venv/bin/python scripts/run_sim.py --task swap --rehearse --goto-start --no-viewer
+.venv/bin/python scripts/run_sim.py --task swap --first-run --rehearse --goto-start --no-viewer   # as in 11a
+.venv/bin/python scripts/run_sim.py --task swap --rehearse --goto-start --no-viewer               # as in 11b
 ```
 
 **What to expect:**
@@ -295,48 +324,72 @@ once after step 7d, to see what the real run will print:
   refuses and lists why each candidate failed.
 - It streams the swap. Results go to `results/rehearsal/`.
 
-## 11. The SCOTS swap on the real arms
+## 11. The SCOTS swap on the real arms: first run, then the normal run
 
 **Only when all of these hold:**
 - [ ] 7a: both arms `PASS` and written;
 - [ ] 7b: `OK` and written;
 - [ ] 7d: simulation and all five fault scenarios safe;
 - [ ] step 9: a clean live dry run;
-- [ ] step 10: a rehearsal with an empty refusal list.
+- [ ] step 10: a rehearsal with an empty refusal list;
+- [ ] 1a: nobody else on the arms or the instruments.
 
-**Setup:**
-1. Arms enabled at the teleop start pose (step 5), speed low.
-2. Both instrument nodes in locked mode (step 8).
-3. Sponge rig exactly as registered.
-4. **Close `nova2`'s teleop.** The motion port takes one client per arm.
-5. The safety person stands at the e-stops.
+**Setup (for both runs):**
+1. Two people: operator at the PC, safety person at the e-stops.
+2. Arms enabled at the teleop start pose (step 5), speed low.
+3. Both instrument nodes in locked mode (step 8).
+4. Sponge rig exactly as registered.
+5. **Close `nova2`'s teleop.** The motion port takes one client per arm; the run refuses otherwise.
+
+### 11a. First run (cautious): the swap raised and at half speed
 
 ```bash
 cd ~/DOBOT/nova2-davinci-scots
+.venv/bin/python scripts/run_sim.py --task swap --first-run --no-viewer                          # preview, fake controllers
+.venv/bin/python scripts/run_sim.py --task swap --first-run --hardware --goto-start --no-viewer   # the real arms
+```
+
+`--first-run` takes the same checked swap and raises it by up to **50 mm**, in the air above the rig. The raised plan
+gets its own safety controllers and **the full plan check again**. If the full 50 mm fails a check (for example the
+arm's reach limit), it steps down 10 mm at a time and **says which lift it uses**; with the current estimates that is
+**+10 mm**. The tip speed is capped at **5 mm/s** (half), so the swap takes about 1.5 minutes.
+
+Watch for:
+- the tips following the preview video;
+- no instrument or shaft coming near the camera, the pole or the other arm;
+- the arms holding still at the end.
+
+Results: `results/hardware/swap_first_run_<time>/`. **Send them before the normal run.** Go back to the teleop start
+pose with `nova2` → Go to start.
+
+### 11b. Normal run (only after 11a went as expected)
+
+```bash
 .venv/bin/python scripts/run_sim.py --task swap --hardware --goto-start --no-viewer
 ```
 
-**What happens:**
-1. It prints the gate checks (all must pass, or it refuses), the plan's clearances, and how to stop.
-2. Type the phrase it shows: `I AM AT THE E-STOP AND THE WORKSPACE IS CLEAR`.
-3. **Move to the plan start:** first a slow joint move (≤ 5°/s per joint, one arm after the other) along a path
-   checked against the rig and the other arm. It stops on any feedback, alarm or connection problem.
+**What happens (both runs):**
+1. **Checks:** nobody else on the arms (1a), every gate (tips, registration, arms enabled, wrist read-back). It
+   refuses on any failure.
+2. **Typed phrase:** `I AM AT THE E-STOP AND THE WORKSPACE IS CLEAR`.
+3. **Move to the plan start:** a slow move (≤ 5°/s per joint, ≤ the tip-speed cap at the tips and shaft ends, one arm
+   after the other), along a path checked against the rig and the other arm. It stops on any feedback, alarm or
+   connection problem.
 4. **The swap**, streamed at 50 Hz through the full safety runtime:
    - the SCOTS filter and every monitor, including the live wrist read-back and the robot status;
    - the predictive two-arm gate;
-   - a 10 mm/s per-axis tip cap;
-   - about 30 s.
-5. **Results** in `results/hardware/swap_<time>/`: video, clearance plot, summary, every command sent.
+   - the tip-speed cap (10 mm/s; 5 mm/s on the first run);
+   - about 46 s (the first run about 1.5 min).
+5. **Results** in `results/hardware/swap_<time>/`: video (when a display is available), clearance plot, summary,
+   every command sent.
 
 **Stopping:**
 - **Hardware e-stop:** the safety person, any time.
-- **`Ctrl+C`** in the terminal: streaming stops, and `ResetRobot()` stops the motion. The arms hold.
+- **`Ctrl+C`** in the terminal: streaming stops, and `ResetRobot()` stops the motion. The arms hold. This also
+  works during the move to the start.
 - **A monitor HOLD:** the arms stop and hold, then recover when the cause clears.
 
-**After the run:**
-- Arms back with `nova2` → Go to start.
-- Send the `results/hardware/...` folder.
-- On the first run, watch the tip paths against the video of the same plan in `results/sim/swap/video.mp4`.
+**After each run:** arms back with `nova2` → Go to start, then send the `results/hardware/...` folder.
 
 ## 12. Shutdown
 

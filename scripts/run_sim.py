@@ -131,14 +131,15 @@ def real_arm_run(cfg, args, p, ctrls, info, t_all):
                                       cwd=config.ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT))
         time.sleep(1.0)
     c = p["report"]["checks"]
-    print(f"  plan: {c['duration_s']:.1f} s (x{simrun.time_scale(cfg, args.task, robot):.1f} under the "
+    print(f"  plan: {c['duration_s']:.1f} s (x{simrun.time_scale(cfg, args.task, robot, p):.1f} under the "
           f"{cfg.safety.hardware_speed_cap:g} mm/s cap); tips >= {c['min_tip_separation']:.0f} mm, shafts >= "
           f"{c['min_shaft_distance']:.0f} mm, keep-outs >= {c['min_keepout_margin']:.0f} mm; every input certified")
     print(f"  {'the arms will first move slowly to the plan start (--goto-start)' if args.goto_start else 'the arms must already be at the plan start'}")
     print("  STOP: hardware e-stop, or Ctrl+C here (the arms stop and hold)")
     phrase = args.phrase if (robot == "rehearsal" and args.phrase) else input(f'  type "{CONFIRM_PHRASE}" to start: ')
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    out = config.ROOT / "results" / ("hardware" if args.hardware else "rehearsal") / f"{args.task}_{stamp}"
+    name = args.task + ("_first_run" if args.first_run else "")
+    out = config.ROOT / "results" / ("hardware" if args.hardware else "rehearsal") / f"{name}_{stamp}"
     try:
         scene, traj, series = run_one(cfg, args, p, ctrls, robot, out, info, (), confirmation=phrase)
     except (RuntimeError, PermissionError, ConnectionError) as e:
@@ -167,6 +168,10 @@ def main():
                     help="with --hardware / --rehearse: first move the arms slowly (5 deg/s, model-checked path) to the "
                          "plan start")
     ap.add_argument("--phrase", help=argparse.SUPPRESS)          # rehearsal tests only: the typed confirmation
+    ap.add_argument("--first-run", action="store_true",
+                    help="the cautious first real-arm run: the same checked swap shifted up safety.first_run.lift_mm "
+                         "(50 mm, re-checked against everything) under half the tip-speed cap (5 mm/s); works with "
+                         "every robot (preview it on the fake controllers first)"),
     ap.add_argument("--inject", choices=fl.SCENARIOS + ("all",),
                     help="fault injection scenario (faults.<name> in the config); 'all' runs every one and writes "
                          "results/sim/fault_table.md")
@@ -192,6 +197,30 @@ def main():
           f"{c['min_shaft_distance']:.1f} mm, keep-outs >= {c['min_keepout_margin']:.1f} mm, "
           f"{c['uncertified_substeps']} of {c['substeps']} sub-steps uncertified")
 
+    if args.first_run:
+        if args.inject:
+            raise SystemExit("--first-run is for the real-arm run (and its preview), not for fault injection")
+        from nova2scots import firstrun
+        fr = cfg.safety.first_run
+        print(f"2b/5 FIRST RUN: the plan raised up to +{fr.lift_mm:g} mm, tip-speed cap {fr.speed_cap:g} mm/s; safety "
+              "controllers for the raised workspace, then the full plan check again")
+
+        def synth(c):
+            out = {}
+            for a in ARMS:
+                out[a], i = synthesis.load_or_synthesize(c, a, args.backend, log=lambda *x: None)
+            return out
+        try:
+            cfg_fr, ctrls_fr, p = firstrun.best_first_run(cfg, p, synth)
+        except RuntimeError as error:
+            raise SystemExit(f"first run refused, nothing streamed: {error}")
+        srcs.append(f"first run +{cfg_fr.first_run_active['lift_mm']:g} mm at {cfg_fr.first_run_active['speed_cap']:g} mm/s")
+        c = p["report"]["checks"]
+        print(f"  {p['source']}: tips >= {c['min_tip_separation']:.1f} mm, shafts >= {c['min_shaft_distance']:.1f} mm, "
+              f"keep-outs >= {c['min_keepout_margin']:.1f} mm, {c['uncertified_substeps']} of {c['substeps']} "
+              "sub-steps uncertified")
+        cfg, ctrls = cfg_fr, ctrls_fr
+
     robot = args.robot
     if args.hardware or args.rehearse:
         if args.inject:
@@ -207,7 +236,7 @@ def main():
         for i, name in enumerate(names):
             print(f"3/5 [{i + 1}/{len(names)}] fault injection '{name}' ({'fake Nova 2 controllers' if robot == 'fake' else 'simulated arms'}, dry run)")
             out = config.ROOT / "results" / "sim" / "faults" / name
-            faults = fl.scenario(cfg, name, simrun.time_scale(cfg, args.task, robot))
+            faults = fl.scenario(cfg, name, simrun.time_scale(cfg, args.task, robot, p))
             row = run_one(cfg, args, p, ctrls, robot, out, dict(info, scenario=name), faults)
             rows.append(row)
             print(f"  -> {'ends safe' if row['ends_safe'] else 'DOES NOT END SAFE'}; reaction "
@@ -229,7 +258,7 @@ def main():
             raise SystemExit(1)
         return
     print(f"3/5 execution through the safety runtime ({'fake Nova 2 controllers' if robot == 'fake' else 'simulated arms'}, dry run)")
-    out = config.ROOT / "results" / "sim" / args.task
+    out = config.ROOT / "results" / "sim" / (args.task + ("_first_run" if args.first_run else ""))
     scene, traj, series = run_one(cfg, args, p, ctrls, robot, out, info, ())
     print(f"\n(total {time.monotonic() - t_all:.0f} s) outputs in {out}")
 

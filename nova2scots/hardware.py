@@ -241,3 +241,60 @@ def _live_checks(cfg, robot):
         if robot.motion_lost[a] or robot.stop_event.is_set():
             robot.stop()
             raise RuntimeError(f"move stopped: {a} motion connection lost or the robot was stopped")
+
+
+# ------------------------------------------------------------------ nobody else on the arms (read-only checks)
+CONFLICT_PROGRAMS = ("command_server", "teleop_bridge", "arm_teleop_bridge", "nova2_driver", "nova2_tui", "nova2_shell",
+                     "go_teleop_start", "servo_probe", "keyboard_teleop", "console_publisher", "teleop.launch")
+GRIPPER_NODES = ("right_gripper_node", "left_gripper_node")
+
+
+def other_programs(ips, me=None):
+    """(conflicts, warnings) before streaming to the arms at `ips`, from read-only `ps`, `ss` and `who`:
+    conflicts: a connection to an arm's motion port (it takes ONE client: connecting would drop the other program),
+               any teleop / driver / nova2-shell process (any user), instrument nodes of another user;
+    warnings:  other logged-in users, other connections to the arms (feedback / dashboard readers)."""
+    import getpass
+    import subprocess
+    me = me or getpass.getuser()
+    conflicts, warnings = [], []
+    ports = {"30003": "motion", "30004": "feedback", "29999": "dashboard"}
+    try:
+        ss = subprocess.run(["ss", "-tn", "state", "established"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired) as e:
+        ss = ""
+        conflicts.append(f"cannot list network connections ({e})")
+    for line in ss.splitlines():
+        cols = line.split()
+        if len(cols) < 4:
+            continue
+        peer = cols[-1] if ":" in cols[-1] else cols[3]
+        host, _, port = peer.rpartition(":")
+        if host in ips.values() and port in ports:
+            arm = next(a for a, ip in ips.items() if ip == host)
+            msg = f"a program is connected to the {arm} arm's {ports[port]} port ({host}:{port})"
+            (conflicts if port == "30003" else warnings).append(msg)
+    try:
+        ps = subprocess.run(["ps", "-eo", "user:32,pid,args"], capture_output=True, text=True, timeout=5).stdout
+    except (OSError, subprocess.TimeoutExpired) as e:
+        ps = ""
+        conflicts.append(f"cannot list processes ({e})")
+    for line in ps.splitlines()[1:]:
+        parts = line.split(None, 2)
+        if len(parts) < 3 or "ros2 run" in parts[2] and "/bin/ros2" in parts[2]:
+            continue                                    # (the `ros2 run` wrapper; the program itself is listed too)
+        user, pid, args = parts
+        prog = next((p for p in CONFLICT_PROGRAMS if p in args), None)
+        if prog:
+            conflicts.append(f"{prog} is running (user {user}, pid {pid}): another program drives the arms")
+        grip = next((g for g in GRIPPER_NODES if g in args), None)
+        if grip and user != me:
+            conflicts.append(f"{grip} of user {user} (pid {pid}) commands the instrument: start your own (runbook step 8)")
+    try:
+        who = subprocess.run(["who"], capture_output=True, text=True, timeout=5).stdout
+        others = sorted({ln.split()[0] for ln in who.splitlines() if ln.split() and ln.split()[0] != me})
+        if others:
+            warnings.append(f"other users logged in on this PC: {', '.join(others)} (check with them before starting)")
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return conflicts, warnings

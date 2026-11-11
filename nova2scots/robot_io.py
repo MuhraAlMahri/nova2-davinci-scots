@@ -316,9 +316,9 @@ class HardwareRobot:
         if u is None:
             return
         u = np.asarray(u, float)
-        n = np.max(np.abs(u))
+        n = float(np.linalg.norm(u))
         if n > self.cap:
-            u = u * (self.cap / n)                      # independent cap, whatever the filter sent
+            u = u * (self.cap / n)                      # independent cap on the TIP SPEED (3D), whatever the filter sent
         th = self.theta(arm)
         p_meas = self.arms[arm].tip(np.array(self.q[arm]), th)
         self.p_ref[arm] = clamp_reference(self.p_ref[arm] + u * dt, p_meas, self.lead)

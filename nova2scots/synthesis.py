@@ -1,7 +1,7 @@
 """
 SCOTS-style safety synthesis with pFaces (gb_fp kernel), plus an independent numpy implementation.
 
-    ctrl, info = load_or_synthesize(cfg, "right")    # cached in results/cache/controllers/right.npz
+    ctrl, info = load_or_synthesize(cfg, "right")    # cached in results/cache/controllers/right_<config hash>.npz
 
 Copied from rob8501_safe_teleop/safe_teleop/synthesis.py (this group, 2026-11); added: load_or_synthesize
 (cache keyed by the config hash; backend pFaces when installed, else numpy; both are compared when pFaces runs).
@@ -226,8 +226,8 @@ def load_or_synthesize(cfg, arm, backend="auto", log=print):
     """The safety controller of one arm for the current config: from the cache, or synthesized now.
     backend: "auto" (pFaces if installed, else numpy), "pfaces" or "numpy". Returns (controller, info)."""
     from .controller import SafetyController, config_hash
-    path = CACHE / "controllers" / f"{arm}.npz"
     h = config_hash(cfg)
+    path = CACHE / "controllers" / f"{arm}_{h}.npz"           # one file per config: e.g. normal and --first-run coexist
     if path.exists():
         ctrl = SafetyController.load(path)
         if ctrl.meta.get("config_hash") == h:

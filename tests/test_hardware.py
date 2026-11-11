@@ -95,8 +95,10 @@ def test_teach_points_records_and_fits_on_the_fake_controllers():
     truth = copy.deepcopy(cfg)
     truth.robots.right_base_yaw_deg, truth.robots.right_base_xy = true_yaw, true_xy
     arm_true = Arm(truth, "right")
-    pts = [{"name": f"p{i}", "world": w} for i, w in                              # along the right arm's swap lane
-           enumerate([[215.0, 325.0, 150.0], [305.0, 340.0, 150.0], [260.0, 335.0, 135.0], [250.0, 325.0, 165.0]])]
+    sw = cfg.tasks.swap                                                           # along the right arm's swap lane
+    s0, g0 = np.array(sw.start_right, float), np.array(sw.goal_right, float)
+    pts = [{"name": f"p{i}", "world": w.tolist()} for i, w in
+           enumerate([s0, g0, (s0 + g0) / 2 + [0, 5, -15], (s0 + g0) / 2 + [-10, -5, 15]])]
     samples, q0 = {}, np.array(cfg.arms.right.start_joints_deg, float)
     for p in pts:
         q = arm_true.ik(np.array(p["world"]) - base_pose(truth, "right")[:3, 3], q0)
@@ -167,3 +169,62 @@ def test_speed_factor_reading():
     from nova2scots.robot_io import speed_percent
     assert speed_percent(50.0) == 50.0 and speed_percent(0.3) == pytest.approx(30.0)
     assert speed_percent(float("nan")) is None and speed_percent(0.0) is None and speed_percent(250.0) is None
+
+
+@needs_fake
+def test_tip_speed_cap_is_on_the_3d_speed():
+    cfg = config.load()
+    q0 = {a: cfg.arms[a].start_joints_deg for a in ("right", "left")}
+    with fake.FakeControllers(cfg, q0):
+        robot = HardwareRobot(cfg, ["right", "left"], fake=True)
+        try:
+            before = robot.p_ref["right"].copy()
+            robot.command("right", np.array([10.0, 10.0, 10.0]), 0.02)        # 17.3 mm/s requested
+            step = np.linalg.norm(robot.p_ref["right"] - before) / 0.02
+            assert step == pytest.approx(float(cfg.safety.hardware_speed_cap), rel=1e-6)
+        finally:
+            robot.stop()
+
+
+def test_plan_ends_at_the_goals_and_runs_under_the_cap():
+    from nova2scots import plan as P, simrun, synthesis
+    cfg = config.load()
+    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+    p = P.load_or_make_plan(cfg, ctrls, "swap", "auto", log=lambda *a: None)
+    for a in ("right", "left"):
+        assert np.allclose(p[a][-1], cfg.tasks.swap[f"goal_{a}"], atol=0.5)
+    scale = simrun.time_scale(cfg, "swap", "fake", p)
+    assert simrun.plan_peak_speed(p) * 1.2 / scale <= float(cfg.safety.hardware_speed_cap) + 1e-9
+
+
+def test_first_run_is_raised_rechecked_and_slower():
+    from nova2scots import firstrun, plan as P, synthesis
+    cfg = config.load()
+    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+    p = P.load_or_make_plan(cfg, ctrls, "swap", "auto", log=lambda *a: None)
+
+    def synth(c):
+        return {a: synthesis.load_or_synthesize(c, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+    cfg_fr, ctrls_fr, pf = firstrun.best_first_run(cfg, p, synth, log=lambda *a: None)
+    lift = cfg_fr.first_run_active["lift_mm"]
+    assert 10.0 <= lift <= cfg.safety.first_run.lift_mm
+    assert cfg_fr.safety.hardware_speed_cap == cfg.safety.first_run.speed_cap < cfg.safety.hardware_speed_cap
+    assert pf["report"]["checks"]["ok"] and pf["report"]["checks"]["uncertified_substeps"] == 0
+    assert np.allclose(np.asarray(pf["right_nodes"]) - np.asarray(p["right_nodes"])[:, :3], [0, 0, lift])
+
+
+def test_other_programs_on_the_arms_are_detected(monkeypatch):
+    import subprocess
+    out = {"ss": "Recv-Q Send-Q Local Peer\n0 0 192.168.5.100:38910 192.168.5.2:30003\n0 0 192.168.5.100:3 192.168.5.1:30004\n",
+           "ps": "USER PID COMMAND\nomar 8102 /x/nova2_slave_control/command_server --side right\n"
+                 "omar 8147 /x/davinci_instrument_control/right_gripper_node\nme 9 /x/left_gripper_node\n",
+           "who": "omar :1 2026-11-11\nme :2 2026-11-11\n"}
+
+    def fake_run(cmd, **kw):
+        return subprocess.CompletedProcess(cmd, 0, stdout=out[cmd[0]], stderr="")
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    conflicts, warnings = hw.other_programs({"right": "192.168.5.2", "left": "192.168.5.1"}, me="me")
+    text = " | ".join(conflicts)
+    assert "right arm's motion port" in text and "command_server" in text and "right_gripper_node of user omar" in text
+    assert "left_gripper_node" not in text                                   # my own instrument node is expected
+    assert any("feedback port" in w for w in warnings) and any("omar" in w for w in warnings)

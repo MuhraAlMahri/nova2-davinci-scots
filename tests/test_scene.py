@@ -73,7 +73,7 @@ def test_shaft_segment_is_on_the_instrument_axis(cfg, scene):
 def test_segment_closest_and_clearances(cfg):
     d, c1, c2 = segment_closest([0, 0, 0], [10, 0, 0], [5, 3, -1], [5, 3, 1])
     assert d == pytest.approx(3.0) and np.allclose(c1, [5, 0, 0]) and np.allclose(c2, [5, 3, 0])
-    tips = {"right": np.array([215.0, 325.0, 150.0]), "left": np.array([305.0, 325.0, 150.0])}
+    tips = {a: np.array(cfg.tasks.swap[f"start_{a}"], float) for a in ("right", "left")}   # 90 mm apart in x, y 325
     shafts = {a: (tips[a], tips[a] + [0, 0, 300.0]) for a in tips}
     c = clearances(cfg, tips, shafts)
     assert c["tip_tip"] == pytest.approx(90.0)
@@ -109,8 +109,11 @@ def test_measured_rig_geometry(cfg):
     assert np.allclose(geometry.base_pose(cfg, "left")[:3, 3] - geometry.base_pose(cfg, "right")[:3, 3], [980, 0, 0])
 
 
+@pytest.mark.xfail(strict=True, reason="known conflict (config robots.right_base_xy, 2026-11-11): on the knife-left rig "
+                   "the measured tip -> O distances need bases at y ~ 465, where the swap is unreachable; the estimate "
+                   "575 plans but is 40-59 mm off. Registration (teach_points.py) settles it: then remove this marker")
 def test_sanity_checks_in_teleop_start_pose(cfg):
-    """The hand-measured tip -> O distances fit the model in the teleop start pose (bases y = 600 estimate)."""
+    """The hand-measured tip -> O distances fit the model in the teleop start pose."""
     sc = cfg.sanity_checks
     for arm, key in (("right", "knife_tip_to_O"), ("left", "gripper_tip_to_O")):
         tip = geometry.base_pose(cfg, arm)[:3, 3] + Arm(cfg, arm).tip(Arm(cfg, arm).q_start)

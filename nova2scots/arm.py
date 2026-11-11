@@ -102,7 +102,7 @@ def reach_keepouts(cfg, arm):
                       cfg.arms[arm].instrument_e, dict(r), base_pose(cfg, arm).round(6).tolist()],
                      sort_keys=True, default=str)
     digest = hashlib.sha1(key.encode()).hexdigest()[:12]
-    cache = ROOT / "results" / "cache" / f"reach_{arm}.json"
+    cache = ROOT / "results" / "cache" / f"reach_{arm}_{digest}.json"     # one file per input set
     if cache.exists():
         data = json.loads(cache.read_text())
         if data.get("key") == digest:
