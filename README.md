@@ -11,6 +11,7 @@ and runtime monitors plus a supervisor check the assumptions those controllers m
 | **Status (2026-11-10)** | Blocks 1-5 (the build steps, see [Build history](#build-history-blocks)) built and tested in simulation and dry run: instrument kinematics, simulation scene, the swap task through the full safety runtime on fake Nova 2 controllers, fault injection (5 scenarios, all end safe), and live robot/instrument I/O in **dry run** (reads the arms and wrists, sends nothing). The live dry run has been tested on fake controllers and a fake wrist publisher only, **not yet on the lab arms**. Not exercised in these simulations: the load-cell force and depth-camera monitors (no force or camera model yet) |
 | **Robots moved so far** | **None.** Nothing in this repository has commanded a real robot. Dry run is the hard default; the real-robot path refuses to start (see [Safety rules of this repository](#safety-rules-of-this-repository)) |
 | **One command** | `.venv/bin/python scripts/run_sim.py --task swap` |
+| **At the robots** | [Lab runbook](docs/LAB_RUNBOOK.md): power-on to shutdown, the lab-day measurements, the live dry run |
 | **Repository** | private; the upstream projects are private and mostly unlicensed: see [Sources, credits and licences](#sources-credits-and-licences) |
 
 ---
@@ -429,6 +430,8 @@ Findings from building this block, all fixed:
 ---
 
 ## Live robot / instrument I/O (dry run)
+
+Step by step at the robots, from power-on: [docs/LAB_RUNBOOK.md](docs/LAB_RUNBOOK.md).
 
 `scripts/run_live.py` connects to both arms and both instruments, runs the complete safety runtime on the live
 state, and **logs** the ServoJ commands it would send. **It sends nothing:**
