@@ -8,6 +8,7 @@ simulated tip plants (offline, faster than real time), and evaluate it.
 """
 
 import gc
+import itertools
 import os
 import time
 from types import SimpleNamespace
@@ -54,6 +55,20 @@ class PlanClock:
             self.rate = float(np.clip((self.pause - dev) / (self.pause - self.slow), 0.0, 1.0))
         self.s += self.rate * dt
         return self.s
+
+
+def cap_deviation(cfg):
+    """Largest per-axis difference between a certified grid input the runtime can request (|u_i| <= eta_u, since the
+    plan follower asks for at most one grid step per axis) and what robot_io executes after scaling it down to the
+    tip-speed cap. The safety certificate covers execution errors up to w_max per axis, so this must be <= w_max."""
+    cap, step = float(cfg.safety.hardware_speed_cap), float(cfg.grid.eta_u)
+    worst = 0.0
+    for g in itertools.product((-step, 0.0, step), repeat=3):
+        g = np.asarray(g)
+        n = np.linalg.norm(g)
+        if n > cap:
+            worst = max(worst, float(np.max(np.abs(g - g * cap / n))))
+    return worst
 
 
 def plan_peak_speed(plan):
@@ -103,7 +118,17 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
             base = DryRunRobot(cfg, {a: starts[a] + arm_offset(cfg, a) for a in ARMS})
         scale = time_scale(cfg, task_name, robot, plan)
         rob = fl.FaultyRobot(base, faults, lambda: clock_now["t"]) if faults else base
-        u_max = min(pl.u_max, float(cfg.safety.hardware_speed_cap)) if robot != "sim" else pl.u_max   # (per axis)
+        if robot != "sim":
+            # Ask for at least one input-grid step per axis: the SCOTS filter snaps requests to its certified grid
+            # (eta_u), so smaller requests round to 0 and the arm would not move. robot_io then scales the certified
+            # input down to the tip-speed cap; cap_deviation() proves that slowing down stays within w_max.
+            u_max = max(min(pl.u_max, float(cfg.safety.hardware_speed_cap)), float(cfg.grid.eta_u))
+            dev = cap_deviation(cfg)
+            if dev > float(cfg.model.w_max) + 1e-9:
+                raise PermissionError(f"tip-speed cap {cfg.safety.hardware_speed_cap:g} mm/s slows certified inputs by "
+                                      f"up to {dev:.1f} mm/s per axis > w_max {cfg.model.w_max:g}: not covered")
+        else:
+            u_max = pl.u_max
         t = np.asarray(plan["t"]) * scale
         lead = cfg.timing.tau if ex.lookahead else 0.0
         ops = {a: PlanOperator(t, plan[a], arm_offset(cfg, a), ex.gain, u_max, ex.settle, lead=lead) for a in ARMS}

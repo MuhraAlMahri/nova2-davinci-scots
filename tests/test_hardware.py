@@ -228,3 +228,11 @@ def test_other_programs_on_the_arms_are_detected(monkeypatch):
     assert "right arm's motion port" in text and "command_server" in text and "right_gripper_node of user omar" in text
     assert "left_gripper_node" not in text                                   # my own instrument node is expected
     assert any("feedback port" in w for w in warnings) and any("omar" in w for w in warnings)
+
+
+def test_slowing_certified_inputs_to_the_cap_stays_within_w_max():
+    from nova2scots import simrun
+    cfg = copy.deepcopy(config.load())
+    for cap, ok in ((10.0, True), (5.0, True), (3.0, False)):
+        cfg.safety.hardware_speed_cap = cap
+        assert (simrun.cap_deviation(cfg) <= cfg.model.w_max) is ok
