@@ -33,7 +33,7 @@ def summary_md(cfg, s, info, out, write=True):
     k = s["min_keepout_margin_mm"]
     names = list(k["right"])
     lines = [f"# Simulation: task {info['task']} ({time.strftime('%Y-%m-%d %H:%M')})", "",
-             f"- Robot: {s['robot']}; nothing was sent to a real arm.",
+             f"- Robot: {s['robot']}" + ("; nothing was sent to a real arm." if "REAL" not in s["robot"] else "."),
              f"- Controllers: {info['controllers']}; plan: {info['plan']}.",
              f"- **Task time: {s['task_time_s']} s** (both tips settled within {simrun.settle_mm(cfg, info['task']):.1f} mm of the plan's end);"
              f" plan {s['plan_duration_s']} s, run x{s['time_scale']} slower under the "
@@ -78,12 +78,13 @@ def merge_rows(rows):
     return [new[n] for n in fl.SCENARIOS if n in new]
 
 
-def run_one(cfg, args, p, ctrls, robot, out, info, faults):
+def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation=""):
     """Execute (optionally with faults), evaluate, write the plot / video / summary. Returns the fault row, or
     (scene, traj, series) for a nominal run."""
     from nova2scots import playback
     out.mkdir(parents=True, exist_ok=True)
-    result = simrun.execute(cfg, p, ctrls, robot=robot, task_name=args.task, faults=faults)
+    result = simrun.execute(cfg, p, ctrls, robot=robot, task_name=args.task, faults=faults, confirmation=confirmation,
+                            goto=getattr(args, "goto_start", False))
     summary, series, traj = simrun.evaluate(cfg, p, result, args.task)
     traj["ref"] = {a: p[a] for a in ARMS}
     (out / "servoj_commands.txt").write_text("".join(f"{t:.3f} {a} {cmd}\n" for t, a, cmd in result.sent))
@@ -104,6 +105,50 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults):
     return scene, traj, series
 
 
+def info_of(args, srcs, p):
+    return {"task": args.task, "controllers": "; ".join(srcs), "plan": f"{p['source']} ({p['report']['backend']})"}
+
+
+def real_arm_run(cfg, args, p, ctrls, info, t_all):
+    """--hardware (the real arms) or --rehearse (the same code path on the fake controllers and a fake wrist)."""
+    import os
+    import subprocess
+    from nova2scots.robot_io import CONFIRM_PHRASE, hardware_gates
+    if args.hardware and (args.rehearse or args.phrase):
+        raise SystemExit("--hardware cannot be combined with --rehearse or --phrase")   # (argparse already refuses)
+    robot = "hardware" if args.hardware else "rehearsal"
+    gates = hardware_gates(cfg, list(ARMS))
+    print(f"3/5 {'THE REAL ARMS' if args.hardware else 'REHEARSAL of the real-arm path (fake controllers, fake wrist)'}")
+    if args.hardware and gates:
+        raise SystemExit("REFUSED: " + "; ".join(gates))
+    for g in gates:
+        print(f"  [rehearsal] on the real arms this would be REFUSED: {g}")
+    procs = []
+    if args.rehearse:
+        from nova2scots.fake_wrist import FAKE_ROS_DOMAIN
+        os.environ["ROS_DOMAIN_ID"], os.environ["ROS_LOCALHOST_ONLY"] = FAKE_ROS_DOMAIN, "1"
+        procs.append(subprocess.Popen([sys.executable, "-m", "nova2scots.fake_wrist", "--duration", "600"],
+                                      cwd=config.ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT))
+        time.sleep(1.0)
+    c = p["report"]["checks"]
+    print(f"  plan: {c['duration_s']:.1f} s (x{simrun.time_scale(cfg, args.task, robot):.1f} under the "
+          f"{cfg.safety.hardware_speed_cap:g} mm/s cap); tips >= {c['min_tip_separation']:.0f} mm, shafts >= "
+          f"{c['min_shaft_distance']:.0f} mm, keep-outs >= {c['min_keepout_margin']:.0f} mm; every input certified")
+    print(f"  {'the arms will first move slowly to the plan start (--goto-start)' if args.goto_start else 'the arms must already be at the plan start'}")
+    print("  STOP: hardware e-stop, or Ctrl+C here (the arms stop and hold)")
+    phrase = args.phrase if (robot == "rehearsal" and args.phrase) else input(f'  type "{CONFIRM_PHRASE}" to start: ')
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    out = config.ROOT / "results" / ("hardware" if args.hardware else "rehearsal") / f"{args.task}_{stamp}"
+    try:
+        scene, traj, series = run_one(cfg, args, p, ctrls, robot, out, info, (), confirmation=phrase)
+    except (RuntimeError, PermissionError, ConnectionError) as e:
+        raise SystemExit(f"\nSTOPPED (nothing more is sent; the arms hold): {e}")
+    finally:
+        for pr in procs:
+            pr.terminate()
+    print(f"\n(total {time.monotonic() - t_all:.0f} s) outputs in {out}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--task", choices=sorted(config.load().tasks), default="swap")
@@ -112,6 +157,16 @@ def main():
     ap.add_argument("--backend", choices=("auto", "pfaces", "numpy"), default="auto", help="synthesis backend")
     ap.add_argument("--no-viewer", action="store_true", help="do not open the MuJoCo window at the end")
     ap.add_argument("--no-video", action="store_true")
+    real = ap.add_mutually_exclusive_group()
+    real.add_argument("--hardware", action="store_true",
+                    help="stream the checked plan to the REAL arms (needs: tips verified, bases registered, arms enabled "
+                         "in nova2, the fork's gripper nodes in locked mode, and the typed confirmation)")
+    real.add_argument("--rehearse", action="store_true",
+                    help="the --hardware code path on the fake controllers + a fake wrist (practise the lab run)")
+    ap.add_argument("--goto-start", action="store_true",
+                    help="with --hardware / --rehearse: first move the arms slowly (5 deg/s, model-checked path) to the "
+                         "plan start")
+    ap.add_argument("--phrase", help=argparse.SUPPRESS)          # rehearsal tests only: the typed confirmation
     ap.add_argument("--inject", choices=fl.SCENARIOS + ("all",),
                     help="fault injection scenario (faults.<name> in the config); 'all' runs every one and writes "
                          "results/sim/fault_table.md")
@@ -138,6 +193,10 @@ def main():
           f"{c['uncertified_substeps']} of {c['substeps']} sub-steps uncertified")
 
     robot = args.robot
+    if args.hardware or args.rehearse:
+        if args.inject:
+            raise SystemExit("fault injection is never run on the real-arm path")
+        return real_arm_run(cfg, args, p, ctrls, info_of(args, srcs, p), t_all)
     if robot == "fake" and not fake.available():
         print("  fake Nova 2 controllers not installed (bash scripts/setup_assets.sh): using the simulated arms")
         robot = "sim"

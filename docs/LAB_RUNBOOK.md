@@ -3,14 +3,13 @@
 Use this at the robots: two Nova 2 arms, the da Vinci instruments, and the lab PC (`roboticslab` account). It goes
 from switching the controllers on to switching them off. Do the steps in order and tick them off.
 
-> **Read this first: what moves the robots today.**
-> - **This project's code never moves a robot.** `run_live.py` only reads the arms and wrists; the real-robot
->   path in `robot_io.py` refuses to start (see the README, "Safety rules").
-> - **Every motion in this runbook goes through the teleop fork's `nova2` UI** (`~/nova2-dual-arm-teleop`):
->   Recover, Enable, Go to start, jogging, drag mode, its calibration tools. Their full guides are the fork's
->   `docs/operation.md` and `docs/calibration.md`.
-> - **The SCOTS swap on the real arms is not available yet.** See [step 10](#10-moving-the-robots-with-scots-not-available-yet)
->   for what has to happen first.
+> **Read this first: what moves the robots.**
+> - Steps 1-9 move the arms only through the teleop fork's `nova2` UI (`~/nova2-dual-arm-teleop`): Recover, Enable,
+>   Go to start, drag mode. The fork's full guides are its `docs/operation.md` and `docs/calibration.md`.
+> - This project's measuring tools (`teach_points.py`, `check_tcp.py`, `run_live.py`) only **read** the robots.
+> - **Step 11 is the SCOTS run on the real arms** (`run_sim.py --task swap --hardware`), the same flow as the Franka
+>   setup: plan and check offline, then stream to the robots. It refuses to start until steps 6-10 are done (tips
+>   verified, bases registered, a clean dry run), and it asks for a typed confirmation every time.
 
 ---
 
@@ -116,18 +115,15 @@ issues", item 1). Send it back together with the results below.
 
 ---
 
-## 7. Lab-day measurements (once; each makes the simulation and the safety margins match the real rig)
+## 7. Lab-day measurements (once; they make the model match the real rig)
 
-The fork's calibration tools **only read the robot pose**. The arm is moved by hand in drag mode.
+The tools in this step only **read** the robot pose. The arm is moved by hand in drag mode.
 
 **Before each measurement:**
 1. Stop any teleop.
-2. Hold the wrist straight in its own terminal, for the arm being measured:
-   ```bash
-   ros2 run davinci_instrument_control right_gripper_node --ros-args -p wrist_mode:=locked   # or left_gripper_node
-   ```
-3. In `nova2`, select that arm only → **Enable** → **Drag on**.
-4. Keep the speed low and guide the arm slowly.
+2. Hold the wrists straight: start both instrument nodes in locked mode (step 8, terminals A and B), and leave them
+   running.
+3. In `nova2`, select the arm being measured → **Enable** → **Drag on**. Keep the speed low and guide the arm slowly.
 
 ### 7a. Tip check (brings the tip allowance from 8 mm to 3 mm)
 
@@ -135,57 +131,82 @@ The fork's calibration tools **only read the robot pose**. The arm is moved by h
 ros2 run nova2_slave_control tool_calibration --arm right     # then --arm left
 ```
 
-Follow the wizard (fork `docs/calibration.md`, "Guided tool calibration"):
-- **Tip:** pivot the closed tip in a dent or corner 6-10 times, tilting at least 30° in different directions.
-- **Shaft:** two tape dots on opposite sides of the shaft; or use `--axis touch` without tape.
-- **Check:** save, then do the live check.
-
-| step | good | acceptable |
-|---|---|---|
-| tip fit RMS | ≤ 0.5 mm | ≤ 1.5 mm |
-| live check: tip drift while rotating about it | < 2 mm | |
+Follow the fork's wizard (`docs/calibration.md`, "Guided tool calibration"):
+- **Right arm: pivot the KNIFE tip.** The October calibration was taken on the jaw tip, about 20 mm away, so it fails
+  the check.
+- **Left arm:** pivot the closed gripper jaws.
+- Pivot 6-10 times in a dent or a corner, tilting at least 30° in different directions. Then save, and do the live
+  check: the tip must drift less than 2 mm while rotating about it.
 
 The left arm's design check reports false FAILs, because its box is turned 180°. Judge the left arm by its fit RMS.
 
-**Send back:** `~/.ros/nova2_tcp/right_tcp.yaml` and `left_tcp.yaml` (and the printed RMS).
+Then compare the measured tips with this project's model:
 
-The comparison against this project's PDF tips is done afterwards, on the PC. Until it passes, the config stays at
-`tcp_status: cad` with the 8 mm allowance.
+```bash
+cd ~/DOBOT/nova2-davinci-scots
+.venv/bin/python scripts/check_tcp.py            # PASS / FAIL per arm, and why
+.venv/bin/python scripts/check_tcp.py --write    # marks the arms that PASS: tcp_status: verified
+```
 
-### 7b. Base registration (replaces the estimated base positions)
+An arm passes when its tip is within **3 mm** of the PDF tip and the fit RMS is **≤ 1.5 mm**. If an arm fails, redo
+7a for it. If it keeps failing with the same distance, send the file: the model of that instrument needs correcting.
 
-1. Shaft end points on each arm (instrument boards may stay off: the shaft end is rigid):
-   ```bash
-   ros2 run nova2_slave_control tcp_calibration --arm right --name shaft_end
-   ros2 run nova2_slave_control tcp_calibration --arm left --name shaft_end
-   ```
-2. Mark 5 points on the sponge table, at least 15 cm apart and not in a line. **Include the table's front corner on
-   the knife side (the world origin O)** as point 1. Touch them in order with the right shaft end, then in the same
-   order with the left:
-   ```bash
-   ros2 run nova2_slave_control base_registration --points 5
-   ```
-   It prints the left base relative to the right base: distance, height difference, yaw, tilt.
-3. **Tape measurements** from the right base's centre:
-   - [ ] along the table front edge to O;
-   - [ ] perpendicular to the table front;
-   - [ ] the height of the base mounting face relative to the table top.
+### 7b. Base registration (replaces the estimated base positions and settles the mirror question)
 
-**Send back:** the `base_registration` printout, `~/.ros/nova2_tcp/base_registration.yaml`, and the three tape numbers.
-These fill `robots.right_base_xy`, `base_distance`, `left_base_yaw_deg` and `base_z` in `config/params.yaml`.
+```bash
+.venv/bin/python scripts/teach_points.py --robots lab
+```
+
+For **each arm** (right first), drag the tip onto each point it asks for and press Enter. It averages the tip for
+0.25 s, so hold still. The points:
+
+1. **Frame plate, top surface, front corner on the KNIFE-arm side.**
+2. **Front corner on the GRIPPER-arm side.**
+3. **Back corner on the GRIPPER-arm side.**
+4. **Back corner on the KNIFE-arm side.**
+5. **Camera pole:** the side facing the sponge, 15 cm above the table.
+
+The corners are named by **arm**, not by your left and right, so they can't be mixed up. Keys: `s` skips a point,
+`r` redoes the last one; at least 3 points per arm.
+
+It then fits each base (position, yaw, tilt) and prints a verdict:
+
+| verdict | do |
+|---|---|
+| `OK` for both arms | write it: `.venv/bin/python scripts/teach_points.py --samples results/registration/<time>/samples.json --write` |
+| `<point>: residual ... re-touch it` | redo that arm (re-run, or `r` while touching) |
+| `the frame fits but the camera pole does not ... OTHER side` | the mirrored layout: **stop and send me the report**, the rig config needs the fix |
+| `base tilt > 2 deg` | touched heights are off (tip not on the plate surface), redo |
+
+`--write` changes only the base poses and `registration.status` in `config/params.yaml`. Optional cross-check: the
+fork's `base_registration` (`docs/calibration.md`).
 
 ### 7c. Tape measurements (the remaining placeholders)
 
-`cd ~/DOBOT/nova2-davinci-scots && .venv/bin/python scripts/show_tbd.py` lists them all. The ones to measure at the rig:
+`.venv/bin/python scripts/show_tbd.py` lists them. The ones to measure at the rig:
 
 - [ ] camera underside height above the table top (now 28 cm, ±3 cm);
 - [ ] instrument box length along the shaft, and its cross-section;
-- [ ] frame plate rim width (plate around the open window);
-- [ ] camera pole centre: distance from the table edge.
+- [ ] frame plate rim width (plate around the open window).
 
-When done: **Drag off**, then stop the `*_gripper_node` terminals with `Ctrl+C`. They straighten the wrist on exit.
+Edit them in `config/params.yaml` (the comments say where).
 
----
+When done: **Drag off** on both arms.
+
+### 7d. Rebuild and re-check on the new numbers (on the PC, about 10 minutes, no robots involved)
+
+```bash
+.venv/bin/python scripts/show_scene.py                              # sanity checks; shafts must no longer touch
+.venv/bin/python scripts/run_sim.py --task swap --no-viewer         # re-synthesizes, re-plans, checks, simulates
+.venv/bin/python scripts/run_sim.py --task swap --inject all --no-viewer   # all five must end safe
+```
+
+**Stop here if:**
+- the plan fails its checks;
+- any fault scenario does not end safe;
+- `show_scene.py` still shows touching shafts in the teleop start pose.
+
+Send the outputs.
 
 ## 8. Instruments on for the live dry run
 
@@ -258,28 +279,68 @@ Stop the run with `Ctrl+C` (or let `--duration` end it).
 
 ---
 
-## 10. Moving the robots with SCOTS (not available yet)
+## 10. Rehearsal on the PC (no robots involved, about 1 minute)
 
-The real-robot path refuses to start, by design. Before the SCOTS swap can move the real arms, all of this has to
-be done, in order:
+The exact code path of the real run, against the fake controllers and a fake wrist, with the same prompts. Do it
+once after step 7d, to see what the real run will print:
 
-1. **World frame:** step 6 answered, and the config (and the simulation) fixed accordingly.
-2. **Registration:** step 7b in the config, and the simulation rerun so it matches the rig. The `show_scene.py`
-   sanity checks must pass.
-3. **Tips:** step 7a verified against the PDF tips (`tcp_status: verified`, 3 mm allowance). Then re-plan and rerun
-   the simulation and the five fault scenarios; all must end safe.
-4. **Live dry run** (step 9) clean on the lab arms, including the two optional checks.
-5. **Hardware block:** a new build step that wires the real stream. It stays behind `--hardware`, the typed
-   confirmation, both TCPs verified and the 10 mm/s cap, and is first tried at low speed, in the air, away from the
-   rig. It does not exist yet and is built only on your go-ahead.
+```bash
+.venv/bin/python scripts/run_sim.py --task swap --rehearse --goto-start --no-viewer
+```
 
-Until then, the arms move only through `nova2` (steps 3-5, 7).
+**What to expect:**
+- It lists what would still refuse on the real arms. That list must be **empty** after steps 7a-7b.
+- It asks for the typed phrase.
+- It moves the fake arms from the teleop start to the plan start along a model-checked path. If no path is clear, it
+  refuses and lists why each candidate failed.
+- It streams the swap. Results go to `results/rehearsal/`.
 
----
+## 11. The SCOTS swap on the real arms
 
-## 11. Shutdown
+**Only when all of these hold:**
+- [ ] 7a: both arms `PASS` and written;
+- [ ] 7b: `OK` and written;
+- [ ] 7d: simulation and all five fault scenarios safe;
+- [ ] step 9: a clean live dry run;
+- [ ] step 10: a rehearsal with an empty refusal list.
 
-1. `Ctrl+C` any running `run_live.py`.
+**Setup:**
+1. Arms enabled at the teleop start pose (step 5), speed low.
+2. Both instrument nodes in locked mode (step 8).
+3. Sponge rig exactly as registered.
+4. **Close `nova2`'s teleop.** The motion port takes one client per arm.
+5. The safety person stands at the e-stops.
+
+```bash
+cd ~/DOBOT/nova2-davinci-scots
+.venv/bin/python scripts/run_sim.py --task swap --hardware --goto-start --no-viewer
+```
+
+**What happens:**
+1. It prints the gate checks (all must pass, or it refuses), the plan's clearances, and how to stop.
+2. Type the phrase it shows: `I AM AT THE E-STOP AND THE WORKSPACE IS CLEAR`.
+3. **Move to the plan start:** first a slow joint move (≤ 5°/s per joint, one arm after the other) along a path
+   checked against the rig and the other arm. It stops on any feedback, alarm or connection problem.
+4. **The swap**, streamed at 50 Hz through the full safety runtime:
+   - the SCOTS filter and every monitor, including the live wrist read-back and the robot status;
+   - the predictive two-arm gate;
+   - a 10 mm/s per-axis tip cap;
+   - about 30 s.
+5. **Results** in `results/hardware/swap_<time>/`: video, clearance plot, summary, every command sent.
+
+**Stopping:**
+- **Hardware e-stop:** the safety person, any time.
+- **`Ctrl+C`** in the terminal: streaming stops, and `ResetRobot()` stops the motion. The arms hold.
+- **A monitor HOLD:** the arms stop and hold, then recover when the cause clears.
+
+**After the run:**
+- Arms back with `nova2` → Go to start.
+- Send the `results/hardware/...` folder.
+- On the first run, watch the tip paths against the video of the same plan in `results/sim/swap/video.mp4`.
+
+## 12. Shutdown
+
+1. `Ctrl+C` any running `run_live.py` / `run_sim.py --hardware` (the arms stop and hold).
 2. `Ctrl+C` the instrument nodes (terminals A and B); wait for their safe-home message (wrist straight).
 3. In `nova2`: **Go to start** (or **Home**: right first, then left).
 4. **Disable** both arms. Close `nova2` and any camera view.
@@ -287,7 +348,7 @@ Until then, the arms move only through `nova2` (steps 3-5, 7).
 
 ---
 
-## 12. When something goes wrong
+## 13. When something goes wrong
 
 | situation | do this |
 |---|---|
@@ -303,11 +364,11 @@ Until then, the arms move only through `nova2` (steps 3-5, 7).
 
 ---
 
-## 13. What to send back after a lab session
+## 14. What to send back after a lab session
 
 - [ ] Step 6: which arm holds the knife, seen from the front.
-- [ ] Step 7a: `right_tcp.yaml`, `left_tcp.yaml` and the printed RMS values.
-- [ ] Step 7b: the `base_registration` printout and file, plus the three tape numbers.
+- [ ] Step 7a: the `check_tcp.py` output (and `~/.ros/nova2_tcp/*_tcp.yaml`).
+- [ ] Step 7b: `results/registration/<time>/` (report and samples).
 - [ ] Step 7c: the tape measurements.
-- [ ] Step 9: the `results/live/<date-time>/` folder.
+- [ ] Steps 7d / 10 / 11: the summaries, `results/live/...`, `results/hardware/...`.
 - [ ] Anything that behaved differently from this runbook.

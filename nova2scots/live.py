@@ -67,6 +67,7 @@ def parse_packet(pkt, require_marker=True):
     if not np.all(np.isfinite(q)):
         return None
     return {"mode": struct.unpack_from("<Q", pkt, 24)[0], "ctrl_stamp": struct.unpack_from("<Q", pkt, 32)[0],
+            "speed_factor": struct.unpack_from("<d", pkt, 64)[0],
             "q": q, "enable": enable, "running": running,
             "error": error, "brake": brake, "marker_ok": marker_ok}
 
@@ -189,6 +190,29 @@ class WristReader:
             self.rclpy.try_shutdown()
 
 
+def health_monitors(cfg, packet, wrist, arm, now_monotonic):
+    """Monitors on live I/O (dry run AND real arms): robot status (mode / error / enable from the feedback) -> HOLD;
+    wrist read-back age -> HOLD (the tip can be up to 42 mm off with an unknown wrist); HOLD until the instrument's
+    latched calibration message has arrived (the angles are "straight = 0" only after the trim); no wrist reader at
+    all -> HOLD."""
+    p = packet
+    bad = p["mode"] not in OK_MODES or p["error"] or not p["enable"]
+    why = f"mode {p['mode']} ({MODES.get(p['mode'], '?')})" + (", error flag" if p["error"] else "") + \
+          ("" if p["enable"] else ", not enabled")
+    out = [_result("robot_status", bad, p["mode"], 5, Response.HOLD, why if bad else "")]
+    if wrist is None or not wrist.available:
+        out.append(MonitorResult("wrist_age", False, float("inf"), cfg.timing.wrist_max_age, Response.HOLD,
+                                 wrist.error if wrist else "wrist read-back disabled"))
+        return out
+    arr = wrist.arrival[arm]
+    age = float("inf") if arr is None else now_monotonic - arr
+    # (identical consecutive values are NOT a fault: a wrist held straight reads the same encoder counts)
+    note = ("no wrist read-back yet" if arr is None else "wrist read-back stale" if not age <= cfg.timing.wrist_max_age
+            else "no instrument calibration message (angles not trusted)" if not wrist.calibration[arm] else "")
+    out.append(_result("wrist_age", bool(note), age, cfg.timing.wrist_max_age, Response.HOLD, note))
+    return out
+
+
 class LiveRobot:
     """The runtime's robot interface on the live arms, DRY RUN: state from the feedback + wrist read-back, commands
     turned into the ServoJ strings a hardware run would stream and logged (self.sent), never sent."""
@@ -252,27 +276,7 @@ class LiveRobot:
                 self.dashboard[a] = {"mode": None, "error_id": f"{type(e).__name__}: {e}", "t": time.monotonic()}
 
     def health_monitors(self, arm, now):
-        """Monitors on the live I/O: robot status (mode / error / enable from the feedback) -> HOLD; wrist read-back
-        age -> HOLD (the tip can be up to 42 mm off with an unknown wrist); also HOLD until the instrument's latched
-        calibration message has arrived (the angles are "straight = 0" only after the trim)."""
-        cfg = self.cfg
-        p = self.readers[arm].latest
-        bad = p["mode"] not in OK_MODES or p["error"] or not p["enable"]
-        why = f"mode {p['mode']} ({MODES.get(p['mode'], '?')})" + (", error flag" if p["error"] else "") + \
-              ("" if p["enable"] else ", not enabled")
-        out = [_result("robot_status", bad, p["mode"], 5, Response.HOLD, why if bad else "")]
-        if self.wrist is None or not self.wrist.available:
-            out.append(MonitorResult("wrist_age", False, float("inf"), cfg.timing.wrist_max_age, Response.HOLD,
-                                     self.wrist.error if self.wrist else "wrist read-back disabled"))
-            return out
-        arr = self.wrist.arrival[arm]
-        age = float("inf") if arr is None else self.now() - arr
-        # (identical consecutive values are NOT a fault: a wrist held straight reads the same encoder counts; the
-        #  count is shown in the status only)
-        note = ("no wrist read-back yet" if arr is None else "wrist read-back stale" if not age <= cfg.timing.wrist_max_age
-                else "no instrument calibration message (angles not trusted)" if not self.wrist.calibration[arm] else "")
-        out.append(_result("wrist_age", bool(note), age, cfg.timing.wrist_max_age, Response.HOLD, note))
-        return out
+        return health_monitors(self.cfg, self.readers[arm].latest, self.wrist, arm, self.now())
 
     # ---- command side: logged only ----
     def command(self, arm, u, dt):

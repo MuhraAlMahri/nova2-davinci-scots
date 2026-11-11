@@ -7,9 +7,10 @@ Robot side: the same interface for simulation, dry run and (guarded) hardware.
 
 SimRobot       tip plants with delay tau and deceleration b (the model the lab measures)
 DryRunRobot    SimRobot + the ServoJ strings that WOULD be sent, logged, never sent
-HardwareRobot  real arms. Refuses unless constructed with hardware=True AND the operator typed
-               CONFIRM_PHRASE; tip speed is capped at safety.hardware_speed_cap regardless of
-               the filter; ResetRobot on stop. Not used in the offline build.
+HardwareRobot  Nova 2 controllers over TCP: the fake controllers (test harness), the REAL arms (hardware=True:
+               typed CONFIRM_PHRASE, both tips verified, bases registered, arms enabled by the operator,
+               wrist read-back) or a rehearsal of the real path on the fake controllers; tip speed capped at
+               safety.hardware_speed_cap regardless of the filter; ResetRobot + SpeedFactor restore on stop.
 
 Copied from rob8501_safe_teleop/safe_teleop/robot_io.py (this group, 2026-11); adapted: state() also returns the measured wrist angles (straight in simulation; the instrument_state.py read-back comes with the live I/O block), the fake controllers are enabled before streaming, and hardware is refused unless both TCPs are verified (arms.<arm>.tcp_status).
 """
@@ -98,60 +99,129 @@ class DryRunRobot(SimRobot):
         self.sent.append((self.t, arm, "ServoJ(" + ",".join(f"{v:.4f}" for v in q) + ",t=0.02)"))
 
 
+def speed_percent(value):
+    """The controller's speed scaling (feedback offset 64) as a SpeedFactor percentage, or None if not plausible."""
+    if value is None or not np.isfinite(value) or value <= 0:
+        return None
+    pct = value * 100.0 if value <= 1.0 else value
+    return pct if 1.0 <= pct <= 100.0 else None
+
+
+def hardware_gates(cfg, arms):
+    """Reasons the REAL arms are refused (empty list = every configuration gate passes)."""
+    out = []
+    for a in arms:
+        if cfg.arms[a].tcp_status != "verified":
+            out.append(f"{a}: tip not verified on the robot (arms.{a}.tcp_status = {cfg.arms[a].tcp_status})")
+    reg = cfg.robots.get("registration") or {}
+    if reg.get("status") != "registered":
+        out.append("robot bases not registered (scripts/teach_points.py --write)")
+    return out
+
+
 class HardwareRobot:
-    """Streams ServoJ to the Nova 2 arms. Guarded: see module docstring. Never used offline."""
+    """Streams ServoJ to Nova 2 controllers. Three modes:
+
+    fake=True        the fake controllers, test-harness behaviour (it enables them itself); no live monitors.
+    hardware=True    the REAL arms: every gate enforced (typed phrase, both tips verified, bases registered); the arms
+                     must already be enabled by the operator (mode 5, nothing is enabled from here); live monitors
+                     (robot status, wrist read-back) required; the controller's SpeedFactor is restored on exit.
+    rehearsal=True   the real code path against the FAKE controllers (and a fake wrist): the configuration gates are
+                     reported, not enforced, so the whole lab run can be practised on the PC.
+    """
 
     PACKET = 1440
 
     FAKE_IPS = {"right": "127.0.0.2", "left": "127.0.0.3"}    # nova2_slave_control fake_robot
 
-    def __init__(self, cfg, arms, hardware=False, confirmation="", fake=False):
-        if not fake:
-            if not hardware:
-                raise PermissionError("HardwareRobot needs --hardware (hardware=True). Default is dry run.")
+    def __init__(self, cfg, arms, hardware=False, confirmation="", fake=False, rehearsal=False, wrist=None):
+        from . import live
+        self.live = live
+        if hardware and (fake or rehearsal):
+            raise ValueError("hardware excludes fake / rehearsal")
+        self.real_path = hardware or rehearsal
+        self.gate_warnings = []
+        if self.real_path:
             if confirmation.strip() != CONFIRM_PHRASE:
-                raise PermissionError(f"Hardware motion refused: type exactly '{CONFIRM_PHRASE}'.")
-            for a in arms:
-                if cfg.arms[a].tcp_status != "verified":
-                    raise PermissionError(f"{a.capitalize()} arm refused: its TCP is not verified on the robot "
-                                          f"(arms.{a}.tcp_status = {cfg.arms[a].tcp_status}).")
-            raise PermissionError("Real hardware is not wired up in this project yet (live I/O block).")
+                raise PermissionError(f"Motion refused: type exactly '{CONFIRM_PHRASE}'.")
+            gates = hardware_gates(cfg, arms)
+            if hardware and gates:
+                raise PermissionError("Hardware motion refused: " + "; ".join(gates))
+            self.gate_warnings = gates                     # rehearsal: shown, not enforced
+        elif not fake:
+            raise PermissionError("HardwareRobot needs --hardware (hardware=True). Default is dry run.")
         self.cfg, self.cap = cfg, float(cfg.safety.hardware_speed_cap)
         self.lead = lead_limit(cfg)
         self.arms = {a: Arm(cfg, a) for a in arms}
-        self.ip = {a: (self.FAKE_IPS[a] if fake else cfg.arms[a].ip) for a in arms}
-        self.theta = {a: np.zeros(3) for a in arms}      # wrist read-back (instrument_state.py) in the live I/O block
+        self.ip = {a: (cfg.arms[a].ip if hardware else self.FAKE_IPS[a]) for a in arms}
+        self.require_marker = bool(hardware)                # the fake controllers write no marker
+        self.wrist = wrist
+        self.packet = {a: None for a in arms}
         self.q = {a: None for a in arms}
         self.stamp = {a: None for a in arms}
         self.stop_event = threading.Event()
+        self.speed_before, self.speed_restored, self.notes = {}, set(), []
+        self.motion = {}
+        self.motion_lost = {a: False for a in arms}
+        try:
+            self._connect(arms, fake)
+        except BaseException:                     # incl. Ctrl+C: never leave a half-set-up controller behind
+            self.stop()
+            raise
+
+    def _connect(self, arms, fake):
+        live = self.live
         for a in arms:
             threading.Thread(target=self._feedback, args=(a,), daemon=True).start()
         deadline = time.monotonic() + 3.0
         while any(v is None for v in self.q.values()):
             if time.monotonic() > deadline:
-                raise RuntimeError("no state on port 30004")
+                raise RuntimeError("no valid state on port 30004")
             time.sleep(0.01)
         for a in arms:
-            if fake:                                          # the fake controllers start disabled (mode 4)
+            if fake:                                          # test harness only: the fake controllers start disabled
                 self._dashboard(a, "EnableRobot()")
                 time.sleep(0.05)
-            mode = self._dashboard(a, "RobotMode()")
-            if "{5}" not in mode.replace(" ", ""):
-                raise RuntimeError(f"{a} arm must be enabled and idle (mode 5): {mode}")
-        self.motion = {a: socket.create_connection((self.ip[a], 30003), timeout=3.0) for a in arms}
+            pk = self._wait_mode(a)
+            if pk["mode"] != 5 or pk["error"] or not pk["enable"]:
+                raise RuntimeError(f"{a} arm must be enabled, idle and without alarm (mode 5): mode {pk['mode']} "
+                                   f"({live.MODES.get(pk['mode'], '?')}), error {pk['error']}, enable {pk['enable']}"
+                                   + ("; enable it in nova2" if self.real_path else ""))
+        for a in arms:
+            self._check_running()
+            self.motion[a] = socket.create_connection((self.ip[a], 30003), timeout=3.0)
         # The controller answers EVERY motion command ("code,{},<command>;"). The replies must be read: unread, they
         # fill our receive buffer, the controller's reply send stalls and it drops the connection (seen on the fake
         # controller: connection reset after ~25 s of streaming). Non-zero codes are rejections.
         self.replies = {a: 0 for a in arms}
         self.rejected = {a: [] for a in arms}
-        self.motion_lost = {a: False for a in arms}
         for a in arms:
             threading.Thread(target=self._drain, args=(a,), daemon=True).start()
-        self.p_ref = {a: self.arms[a].tip(np.array(self.q[a])) for a in arms}
-        self.sent = []                                    # (monotonic time, arm, command) for the dry-run log
+        self.p_ref = {a: self.arms[a].tip(np.array(self.q[a]), self.theta(a)) for a in arms}
+        self.sent = []                                    # (monotonic time, arm, command) for the log
         self.q_ref = {a: np.array(self.q[a]) for a in arms}
         for a in arms:
-            self._dashboard(a, "SpeedFactor(100)")      # ServoJ timing must not be scaled
+            self._check_running()
+            self.speed_before[a] = speed_percent(self.packet[a].get("speed_factor"))
+            if self.speed_before[a] is None:
+                self.notes.append(f"{a}: the controller's SpeedFactor could not be read; it will not be restored")
+            reply = self._dashboard(a, "SpeedFactor(100)")      # ServoJ timing must not be scaled (restored in stop())
+            if not reply.strip().startswith("0,"):
+                raise RuntimeError(f"{a}: SpeedFactor(100) rejected: {reply.strip()[:80]}")
+
+    def _check_running(self):
+        if self.stop_event.is_set():
+            raise RuntimeError("stopped during start-up (alarm on an arm)")
+
+    def _wait_mode(self, arm, timeout=1.0):
+        """The feedback packet once it reports the dashboard's current mode (after an enable it takes a few packets)."""
+        t_end = time.monotonic() + timeout
+        while time.monotonic() < t_end:
+            pk = self.packet[arm]
+            if pk["mode"] == 5 and pk["enable"]:
+                return pk
+            time.sleep(0.02)
+        return self.packet[arm]
 
     def _dashboard(self, arm, command):
         with socket.create_connection((self.ip[arm], 29999), timeout=3.0) as s:
@@ -169,15 +239,25 @@ class HardwareRobot:
                     return
                 time.sleep(0.05)
         with s:
-            buf = b""
+            buf, first = b"", True
             while not self.stop_event.is_set():
-                buf += s.recv(self.PACKET * 4)
-                while len(buf) >= self.PACKET:
-                    pkt, buf = buf[:self.PACKET], buf[self.PACKET:]
-                    self.q[arm] = list(struct.unpack_from("<6d", pkt, 432))
-                    self.stamp[arm] = time.monotonic()
-                    if struct.unpack_from("<b", pkt, 1029)[0]:
-                        self.stop()
+                data = s.recv(self.PACKET * 4)
+                if not data:
+                    return                                # feedback lost: its age grows -> the feedback monitor holds
+                buf += data
+                if len(buf) < self.PACKET:
+                    continue
+                n = len(buf) // self.PACKET
+                pkt, buf = buf[(n - 1) * self.PACKET:n * self.PACKET], buf[n * self.PACKET:]   # newest packet
+                if first:
+                    first = False
+                    continue
+                pk = self.live.parse_packet(pkt, self.require_marker)
+                if pk is None:
+                    continue
+                self.packet[arm], self.q[arm], self.stamp[arm] = pk, list(pk["q"]), time.monotonic()
+                if pk["error"] and not self.stop_event.is_set():
+                    self.stop()
 
     def _drain(self, arm):
         sock, buf = self.motion[arm], b""
@@ -201,9 +281,34 @@ class HardwareRobot:
         if not self.stop_event.is_set():
             self.motion_lost[arm] = True
 
+    def theta(self, arm):
+        """Measured wrist angles (rad) from the fork's read-back; straight when there is none (the wrist_age monitor
+        then holds on the real path)."""
+        th = self.wrist.theta[arm] if (self.wrist is not None and self.wrist.available) else None
+        return np.zeros(3) if th is None else th.copy()
+
+    def health_monitors(self, arm, now):
+        """Real path: robot status and wrist read-back (shared with the live dry run); fake harness: none."""
+        if not self.real_path:
+            return []
+        return self.live.health_monitors(self.cfg, self.packet[arm], self.wrist, arm, time.monotonic())
+
+    def servo_joints(self, arm, q):
+        """Stream one joint target (deg). Used by the slow move to the plan start (nova2scots/hardware.py)."""
+        if self.motion_lost[arm]:
+            raise ConnectionError(f"{arm}: the controller closed the motion connection")
+        command = "ServoJ(" + ",".join(f"{v:.4f}" for v in q) + ",t=0.02)"
+        self.motion[arm].sendall(command.encode())
+        self.sent.append((time.monotonic(), arm, command))
+        self.q_ref[arm] = np.asarray(q, float)
+        self.p_ref[arm] = self.arms[arm].tip(np.asarray(q, float), self.theta(arm))
+
     def state(self):
-        return {a: (self.arms[a].tip(np.array(self.q[a]), self.theta[a]), np.array(self.q[a]), self.stamp[a],
-                    self.theta[a].copy()) for a in self.arms}
+        out = {}
+        for a in self.arms:
+            th = self.theta(a)
+            out[a] = (self.arms[a].tip(np.array(self.q[a]), th), np.array(self.q[a]), self.stamp[a], th)
+        return out
 
     def command(self, arm, u, dt):
         if self.motion_lost[arm]:
@@ -214,9 +319,10 @@ class HardwareRobot:
         n = np.max(np.abs(u))
         if n > self.cap:
             u = u * (self.cap / n)                      # independent cap, whatever the filter sent
-        p_meas = self.arms[arm].tip(np.array(self.q[arm]))
+        th = self.theta(arm)
+        p_meas = self.arms[arm].tip(np.array(self.q[arm]), th)
         self.p_ref[arm] = clamp_reference(self.p_ref[arm] + u * dt, p_meas, self.lead)
-        q = self.arms[arm].ik(self.p_ref[arm], self.q_ref[arm])
+        q = self.arms[arm].ik(self.p_ref[arm], self.q_ref[arm], th)
         if q is None:
             self.stop()
             raise RuntimeError(f"{arm}: no IK for the reference tip")
@@ -232,9 +338,28 @@ class HardwareRobot:
         return time.monotonic()
 
     def stop(self):
+        """Stop motion on both arms (ResetRobot clears the motion queue; the position-controlled arm holds), restore
+        each controller's SpeedFactor (once per arm, whoever calls first), close the motion connections. Safe to call
+        any number of times, from any thread."""
+        self.stop_event.set()
         for a in self.arms:
             try:
                 self._dashboard(a, "ResetRobot()")
             except OSError:
                 pass
-        self.stop_event.set()
+        for a, sf in list(self.speed_before.items()):
+            if a in self.speed_restored or sf is None:
+                continue
+            self.speed_restored.add(a)
+            if round(sf) != 100:
+                try:
+                    reply = self._dashboard(a, f"SpeedFactor({int(round(sf))})")
+                    if not reply.strip().startswith("0,"):
+                        self.notes.append(f"{a}: restoring SpeedFactor({int(round(sf))}) was rejected: {reply.strip()[:60]}")
+                except OSError as e:
+                    self.notes.append(f"{a}: SpeedFactor({int(round(sf))}) not restored ({e}): set it in nova2")
+        for sock in list(self.motion.values()):
+            try:
+                sock.close()
+            except OSError:
+                pass

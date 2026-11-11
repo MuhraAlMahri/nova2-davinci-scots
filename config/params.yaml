@@ -45,6 +45,13 @@ robots:                         # base positions in the world frame (Nova 2 base
   base_distance: 980.0          # mm, left base along +x of the right base (measured approx., Nov 2026, centre to centre) # TBD registration
   left_base_yaw_deg: 0.0        # deg, left base yaw relative to the world # TBD registration
   base_z: 0.0                   # mm, robot stands as high as the sponge table (estimate from photo) # TBD
+  right_base_yaw_deg: 0.0       # deg, right base yaw relative to the world # TBD registration
+  left_base_xy: null            # mm; null = right_base_xy + base_distance along x. Written by scripts/teach_points.py
+  left_base_z: null             # mm; null = base_z. Written by scripts/teach_points.py
+  registration:                 # scripts/teach_points.py --write; the real-arm path (--hardware) needs status: registered
+    status: estimate            # estimate | registered
+    date: null
+    rms_mm: null                # fit residual over the touched points (tip + touch error)
 
 tip_error:                      # allowance for the real tip vs the computed tip (enters every inflation)
   cad: 8.0                      # mm, CAD tip, not verified on the robot (proposal, see README "Tip error allowance")

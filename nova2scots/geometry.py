@@ -3,10 +3,10 @@ Task geometry: workspace box, keep-out boxes (raw and inflated), speed zones, ro
 
 Every keep-out is an axis-aligned box in the world frame (origin at the sponge table's front corner on the
 knife side, see config/params.yaml, mm). Inflation depends on the arm (its tip-error allowance), so
-build_world takes the arm. The base frames are parallel to the world: the right base at
-robots.right_base_xy, the left base robots.base_distance further along x; a non-zero
-robots.left_base_yaw_deg is drawn by the viewer but refused by the planning frames until base registration
-is implemented.
+build_world takes the arm. Base poses: robots.right_base_xy / base_z / right_base_yaw_deg and
+robots.left_base_xy (default: right + base_distance along x) / left_base_z / left_base_yaw_deg (scripts/teach_points.py
+measures them). Each arm PLANS in a frame parallel to the world with its origin at the base (a pure translation:
+keep-outs stay axis-aligned for SCOTS); the base yaw is applied only inside arm.Arm, where the robot kinematics run.
 
 Adapted from rob8501_safe_teleop/safe_teleop/geometry.py (this group, 2026-11): Box / Zone / World
 unchanged; build_world per arm; base_pose added; the matplotlib plots dropped (the viewer draws instead).
@@ -189,22 +189,34 @@ def camera_box(cfg):
     return Box(centre - half, centre + half, "camera")
 
 
+def rot_z(deg):
+    a = np.radians(deg)
+    return np.array([[np.cos(a), -np.sin(a), 0.0], [np.sin(a), np.cos(a), 0.0], [0.0, 0.0, 1.0]])
+
+
 def base_pose(cfg, arm):
     """4x4 pose of an arm's base in the world frame (mm)."""
+    r = cfg.robots
     T = np.eye(4)
-    x, y = cfg.robots.right_base_xy
-    T[:3, 3] = [x, y, cfg.robots.base_z]
-    if arm == "left":
-        yaw = np.radians(cfg.robots.left_base_yaw_deg)
-        T[:3, :3] = [[np.cos(yaw), -np.sin(yaw), 0], [np.sin(yaw), np.cos(yaw), 0], [0, 0, 1]]
-        T[0, 3] += cfg.robots.base_distance
+    x, y = r.right_base_xy
+    if arm == "right":
+        T[:3, 3] = [x, y, r.base_z]
+        T[:3, :3] = rot_z(r.get("right_base_yaw_deg") or 0.0)
+    else:
+        xy = r.get("left_base_xy") or [x + r.base_distance, y]
+        z = r.get("left_base_z")
+        T[:3, 3] = [xy[0], xy[1], r.base_z if z is None else z]
+        T[:3, :3] = rot_z(r.left_base_yaw_deg)
     return T
 
 
+def base_yaw_rotation(cfg, arm):
+    """Rotation from the arm's true base frame to its planning frame (world-aligned, origin at the base)."""
+    return base_pose(cfg, arm)[:3, :3]
+
+
 def arm_offset(cfg, arm):
-    """World -> arm base frame translation (mm). Planning frames are translations only for now."""
-    if arm == "left" and abs(cfg.robots.left_base_yaw_deg) > 1e-9:
-        raise NotImplementedError("left_base_yaw_deg != 0: base registration (rotated frames) is not implemented yet")
+    """World -> planning-frame translation (mm): planning frames are world-aligned, at the base origin."""
     return -base_pose(cfg, arm)[:3, 3]
 
 

@@ -1,0 +1,243 @@
+"""
+Real-arm helpers (Block 6): the slow move to the plan's start pose (the Franka setup's "move home" step), checked in the
+model before anything moves, and streamed exactly as checked.
+
+    steps, info = plan_goto(cfg, q_now, q_goal)       # a checked dense path [(arm, q)], or (None, reasons)
+    goto_start(cfg, robot, q_goal, log=print)          # robot: HardwareRobot (real arms or rehearsal)
+    distance_to(cfg, robot, q_goal)                    # mm the tips / shaft ends are from q_goal (START_TOL_MM)
+
+Candidates: straight tip lines with the held tool orientation (IK; every joint step <= 1 deg and singularity-safe), or
+straight joint moves; one arm at a time, both orders; the first that passes is used. Every candidate is subdivided
+until no tip or shaft end moves more than CHECK_STEP_MM between two checked poses, and every checked pose must have:
+    each tip  >= GOTO_KEEPOUT_MM from each real keep-out, and >= GOTO_SPONGE_CLEAR_MM above the sponge while over it;
+    tip-tip   >= the tip-tip threshold (R_sep + both tip errors);
+    shafts    >= shaft_min_distance from each other, the camera pole and the camera;
+    where the START pose is already closer than a limit (but still clear), never closer than it was there (per item);
+    a start pose that is already in contact in the model is refused (the model or the pose is wrong).
+Streaming: the checked sequence, at most GOTO_JOINT_DEG_S per joint and safety.hardware_speed_cap at the tips and shaft
+ends; stops (ResetRobot) on stale feedback, an alarm / mode change, a lost connection, or a settle timeout.
+"""
+
+import time
+
+import numpy as np
+
+from .arm import Arm
+from .clearance import clearances
+from .config import tip_error
+from .geometry import base_pose
+
+GOTO_KEEPOUT_MM = 10.0
+GOTO_SPONGE_CLEAR_MM = 20.0
+GOTO_JOINT_DEG_S = 5.0
+CHECK_STEP_MM = 2.0          # max tip / shaft-end motion between two checked poses
+CART_JOINT_STEP_DEG = 1.0    # max joint change between two tip-line waypoints (no unchecked swings)
+START_TOL_MM = 2.0           # "at the plan start": tips and shaft ends within this
+ORDER = ("right", "left")
+
+
+def _world(cfg, arms, q, theta):
+    tips, shafts = {}, {}
+    for a, arm in arms.items():
+        b = base_pose(cfg, a)[:3, 3]
+        tips[a] = arm.tip(q[a], theta[a]) + b
+        shafts[a] = tuple(s + b for s in arm.shaft(q[a], theta[a]))
+    return tips, shafts
+
+
+def _points(arm, q, theta):
+    """Tip and both shaft ends (planning frame) - what must not jump between checks."""
+    t, h = arm.shaft(q, theta)
+    return np.array([arm.tip(q, theta), t, h])
+
+
+def pose_metrics(cfg, arms, q, theta):
+    """Every clearance the path check looks at (mm; larger = safer), one entry per keep-out and per pair."""
+    tips, shafts = _world(cfg, arms, q, theta)
+    c = clearances(cfg, tips, shafts)
+    sp = cfg.task.sponge
+    m = {}
+    for a in arms:
+        for name, d in c["keepout"][a].items():
+            m[f"{a} tip to {name}"] = d
+        over = all(abs(tips[a][i] - sp.center_xy[i]) <= sp.size_xy[i] / 2 + 10.0 for i in (0, 1))
+        m[f"{a} tip above the sponge"] = tips[a][2] - sp.top_z if over else np.inf
+    m["tip-tip"] = c["tip_tip"]
+    m["shaft-shaft"] = c["shaft_shaft"]
+    for key in ("shaft_pole", "shaft_camera"):
+        for a, d in c[key].items():
+            m[f"{a} shaft to the {key.split('_')[1]}"] = d
+    return m
+
+
+def limit_of(cfg, name):
+    if " tip to " in name:
+        return GOTO_KEEPOUT_MM
+    if "above the sponge" in name:
+        return GOTO_SPONGE_CLEAR_MM
+    if name == "tip-tip":
+        return cfg.monitors.tip_separation_R + tip_error(cfg, "right") + tip_error(cfg, "left")
+    return cfg.monitors.shaft_min_distance          # shaft-shaft, shaft-pole, shaft-camera
+
+
+def start_problem(start):
+    """A start pose already in contact in the model (any clearance <= 0) cannot be relaxed: refuse."""
+    bad = [f"{k} {v:.1f} mm" for k, v in start.items() if v <= 0.0]
+    return ("the start pose is already in contact in the model (" + ", ".join(bad) + "): the model (base registration) "
+            "or the pose is wrong") if bad else None
+
+
+def check_pose(cfg, arms, q, theta, start=None):
+    """None if the pose is clear, else the reason. Each clearance must meet its limit, or - when the start pose is
+    already closer than that limit - at least its own start value (a move may start close to something, never get
+    closer to it)."""
+    for name, d in pose_metrics(cfg, arms, q, theta).items():
+        lim = limit_of(cfg, name)
+        base = start.get(name, np.inf) if start is not None else np.inf
+        need = min(lim, base - 0.5)
+        if not d >= need:
+            return f"{name} {d:.1f} mm (limit {lim:g} mm" + (f", start {base:.1f} mm)" if base < lim else ")")
+    return None
+
+
+def joint_path(q0, q1, step_deg=1.0):
+    q0, q1 = np.asarray(q0, float), np.asarray(q1, float)
+    n = max(1, int(np.ceil(np.max(np.abs(q1 - q0)) / step_deg)))
+    return [q0 + (q1 - q0) * k / n for k in range(1, n + 1)]
+
+
+def cartesian_path(arm, q0, q1, theta, step_mm=2.0):
+    """Joints along the straight tip line from FK(q0) to FK(q1) with the held tool orientation, or None if the IK
+    jumps (> CART_JOINT_STEP_DEG between waypoints), leaves the singularity-safe region or ends on another branch."""
+    t0, t1 = arm.tip(q0, theta), arm.tip(q1, theta)
+    n = max(1, int(np.ceil(np.linalg.norm(t1 - t0) / step_mm)))
+    out, q = [], np.asarray(q0, float)
+    for k in range(1, n + 1):
+        qn = arm.ik(t0 + (t1 - t0) * k / n, q, theta)
+        if qn is None or np.max(np.abs(qn - q)) > CART_JOINT_STEP_DEG or not arm.singularity_ok(qn):
+            return None
+        out.append(qn)
+        q = qn
+    if np.max(np.abs(out[-1] - np.asarray(q1, float))) > 0.5:      # another IK branch: not the plan's start joints
+        return None
+    return out
+
+
+def densify(arm, q_from, path, theta, step_mm=CHECK_STEP_MM):
+    """Insert joint-space interpolations until no tip / shaft end moves more than step_mm between consecutive poses."""
+    out, q = [], np.asarray(q_from, float)
+    for qn in path:
+        qn = np.asarray(qn, float)
+        move = float(np.max(np.linalg.norm(_points(arm, qn, theta) - _points(arm, q, theta), axis=1)))
+        n = max(1, int(np.ceil(move / step_mm)))
+        for k in range(1, n + 1):
+            out.append(q + (qn - q) * k / n)
+        q = qn
+    return out
+
+
+def plan_goto(cfg, q_now, q_goal, theta=None):
+    """A checked dense way from q_now to q_goal. Returns (steps [(arm, q)], description) or (None, reasons)."""
+    arms = {a: Arm(cfg, a) for a in q_now}
+    theta = theta or {a: np.zeros(3) for a in q_now}
+    start_q = {a: np.asarray(v, float) for a, v in q_now.items()}
+    start = pose_metrics(cfg, arms, start_q, theta)
+    problem = start_problem(start)
+    if problem:
+        return None, [problem]
+    reasons = []
+    for method in ("cartesian", "joint"):
+        for order in (ORDER, ORDER[::-1]):
+            q, steps, why = dict(start_q), [], None
+            for a in order:
+                if a not in q_goal:
+                    continue
+                path = (cartesian_path(arms[a], q[a], q_goal[a], theta[a]) if method == "cartesian"
+                        else joint_path(q[a], q_goal[a]))
+                if path is None:
+                    why = f"no smooth, singularity-safe IK along the {a} tip line"
+                    break
+                for qa in densify(arms[a], q[a], path, theta[a]):
+                    q[a] = qa
+                    w = check_pose(cfg, arms, q, theta, start)
+                    if w:
+                        why = f"moving the {a} arm: {w}"
+                        break
+                    steps.append((a, qa))
+                if why:
+                    break
+            desc = f"{method} path, {' then '.join(order)}"
+            if not why:
+                return steps, desc
+            reasons.append(f"{desc}: {why}")
+    return None, reasons
+
+
+def check_joint_path(cfg, q_now, q_goal, theta=None):
+    """None if some checked way to q_goal exists, else the reasons (all candidates)."""
+    steps, info = plan_goto(cfg, q_now, q_goal, theta)
+    return None if steps is not None else "; ".join(info)
+
+
+def distance_to(cfg, robot, q_goal):
+    """Largest distance (mm) of a tip or shaft end from where it is at q_goal."""
+    out = 0.0
+    for a, qg in q_goal.items():
+        arm = robot.arms[a]
+        th = robot.theta(a)
+        d = np.linalg.norm(_points(arm, np.array(robot.q[a], float), th) - _points(arm, np.asarray(qg, float), th), axis=1)
+        out = max(out, float(d.max()))
+    return out
+
+
+def goto_start(cfg, robot, q_goal, log=print):
+    """Slow move to q_goal along the checked dense path, streamed exactly as checked: per tick <= GOTO_JOINT_DEG_S/hz
+    per joint and <= safety.hardware_speed_cap/hz at the tips and shaft ends (uniform scaling of the whole step)."""
+    q_now = {a: np.array(robot.q[a], float) for a in q_goal}
+    theta = {a: robot.theta(a) for a in q_goal}
+    steps, info = plan_goto(cfg, q_now, q_goal, theta)
+    if steps is None:
+        raise RuntimeError("move to the start refused, no path is clear in the model:\n    " + "\n    ".join(info))
+    hz = cfg.timing.stream_hz
+    cap_mm, cap_deg = float(cfg.safety.hardware_speed_cap) / hz, GOTO_JOINT_DEG_S / hz
+    log(f"  moving to the plan start: {info} ({len(steps)} checked poses; <= {GOTO_JOINT_DEG_S:g} deg/s per joint, "
+        f"<= {cfg.safety.hardware_speed_cap:g} mm/s at the tips and shaft ends)")
+    q_cmd = dict(q_now)
+    t0, k = time.monotonic(), 0
+    for a, target in steps:
+        target = np.asarray(target, float)
+        arm = robot.arms[a]
+        move = float(np.max(np.linalg.norm(_points(arm, target, theta[a]) - _points(arm, q_cmd[a], theta[a]), axis=1)))
+        n = max(1, int(np.ceil(max(move / cap_mm, np.max(np.abs(target - q_cmd[a])) / cap_deg))))
+        q_from = q_cmd[a]
+        for i in range(1, n + 1):
+            q_cmd[a] = q_from + (target - q_from) * i / n           # the straight segment between two checked poses
+            _live_checks(cfg, robot)
+            robot.servo_joints(a, q_cmd[a])
+            k += 1
+            sleep = t0 + k / hz - time.monotonic()
+            if sleep > 0:
+                time.sleep(sleep)
+    deadline = time.monotonic() + 5.0                 # let the arms settle on the last target
+    err = np.inf
+    while time.monotonic() < deadline:
+        _live_checks(cfg, robot)
+        err = distance_to(cfg, robot, q_goal)
+        if err <= START_TOL_MM:
+            log("  both arms at the plan start")
+            return
+        time.sleep(0.02)
+    robot.stop()
+    raise RuntimeError(f"the arms did not settle at the plan start ({err:.1f} mm off)")
+
+
+def _live_checks(cfg, robot):
+    for a in robot.arms:
+        age = time.monotonic() - robot.stamp[a]
+        pk = robot.packet[a]
+        if not age <= cfg.timing.feedback_max_age or pk["mode"] not in (5, 7) or pk["error"] or not pk["enable"]:
+            robot.stop()
+            raise RuntimeError(f"move stopped: {a} feedback age {1000 * age:.0f} ms, mode {pk['mode']}, error {pk['error']}")
+        if robot.motion_lost[a] or robot.stop_event.is_set():
+            robot.stop()
+            raise RuntimeError(f"move stopped: {a} motion connection lost or the robot was stopped")

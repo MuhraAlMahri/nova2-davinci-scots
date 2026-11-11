@@ -21,7 +21,11 @@ STRAIGHT = (0.0, 0.0, 0.0)
 
 class Arm:
     def __init__(self, cfg, name):
+        from .geometry import base_yaw_rotation
         self.cfg, self.name = cfg, name
+        # positions in and out of this class are in the PLANNING frame (world-aligned, origin at the base); the
+        # robot's own base frame differs by the measured base yaw (robots.<arm>_base_yaw_deg)
+        self.R_yaw = base_yaw_rotation(cfg, name)
         self.geo = ins.Geometry.from_config(cfg, name)
         self.q_start = np.array(cfg.arms[name].start_joints_deg, float)
         self.R_flange = kin.flange_pose(self.q_start)[:3, :3]
@@ -31,9 +35,13 @@ class Arm:
     def T_tcp(self, theta=STRAIGHT):
         return ins.flange_to_tip(self.name, self.geo, theta)
 
-    def tip(self, q, theta=STRAIGHT):
-        """Tip position in this arm's base frame."""
+    def tip_base(self, q, theta=STRAIGHT):
+        """Tip position in the robot's own base frame (what its controller sees)."""
         return (kin.flange_pose(q) @ self.T_tcp(theta))[:3, 3]
+
+    def tip(self, q, theta=STRAIGHT):
+        """Tip position in this arm's planning frame (world-aligned, origin at the base)."""
+        return self.R_yaw @ self.tip_base(q, theta)
 
     def shaft(self, q, theta=STRAIGHT):
         """(tip, housing end of the exposed shaft) in the base frame. The straight part of the shaft runs from
@@ -42,13 +50,13 @@ class Arm:
         g, I = self.geo, self.cfg.instrument
         T1 = F @ ins.T01(self.name, g)
         housing_end = (T1 @ [0.0, 0.0, I.housing.z[1], 1.0])[:3]
-        return (F @ self.T_tcp(theta))[:3, 3], housing_end
+        return self.R_yaw @ (F @ self.T_tcp(theta))[:3, 3], self.R_yaw @ housing_end
 
     def ik(self, p_tip, seed, theta=STRAIGHT):
         """Joints putting the tip at p_tip with the held flange orientation (wrist at theta), or None."""
         T = np.eye(4)
         T_tcp = self.T_tcp(theta)
-        T[:3, :3], T[:3, 3] = self.R_flange @ T_tcp[:3, :3], p_tip
+        T[:3, :3], T[:3, 3] = self.R_flange @ T_tcp[:3, :3], self.R_yaw.T @ np.asarray(p_tip, float)
         return kin.ik(T, seed, tcp=T_tcp)
 
     def singularity_ok(self, q):
@@ -91,7 +99,8 @@ def reach_keepouts(cfg, arm):
     r = cfg.reach
     box = world_in_arm(cfg, arm).workspace
     key = json.dumps([box.lo.tolist(), box.hi.tolist(), cfg.arms[arm].start_joints_deg, dict(cfg.instrument),
-                      cfg.arms[arm].instrument_e, dict(r)], sort_keys=True, default=str)
+                      cfg.arms[arm].instrument_e, dict(r), base_pose(cfg, arm).round(6).tolist()],
+                     sort_keys=True, default=str)
     digest = hashlib.sha1(key.encode()).hexdigest()[:12]
     cache = ROOT / "results" / "cache" / f"reach_{arm}.json"
     if cache.exists():

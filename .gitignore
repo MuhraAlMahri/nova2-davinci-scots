@@ -25,3 +25,4 @@ third_party/
 # caches (controllers, plans, fake-controller workdir: regenerated) and live dry-run logs
 results/live/
 results/cache/
+results/rehearsal/

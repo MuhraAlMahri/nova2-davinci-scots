@@ -8,6 +8,7 @@ simulated tip plants (offline, faster than real time), and evaluate it.
 """
 
 import gc
+import os
 import time
 from types import SimpleNamespace
 
@@ -59,14 +60,20 @@ def time_scale(cfg, task_name, robot):
     """Run-time stretch of the plan: on the fake controllers (and the real arms) robot_io caps every tip command at
     safety.hardware_speed_cap, so BOTH schedules are stretched by the same factor (paths and relative timing
     unchanged, so the space-time avoidance still holds)."""
-    if robot != "fake":
+    if robot == "sim":
         return 1.0
     return max(1.0, 1.2 * cfg.tasks[task_name].plan.u_max / float(cfg.safety.hardware_speed_cap))
 
 
-def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), log=print):
+def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), log=print, confirmation="",
+            goto=False):
     """plan: {"t", "right", "left" (world refs, 50 Hz), "q_right", "q_left" (joints along the plan)}.
-    faults: nova2scots.faults.Fault list in run time (faults.scenario(cfg, name, time_scale(...))), empty = nominal."""
+    robot: "sim" (simulated tip plants), "fake" (fake Nova 2 controllers, test harness), "hardware" (the REAL arms:
+    every gate, the typed confirmation, live wrist read-back) or "rehearsal" (the real path on the fake controllers).
+    faults: nova2scots.faults.Fault list in run time (faults.scenario(cfg, name, time_scale(...))), empty = nominal;
+    never on the real-arm path. goto: first move both arms slowly to the plan start (nova2scots/hardware.py)."""
+    if faults and robot in ("hardware", "rehearsal"):
+        raise PermissionError("fault injection is for the simulated arms and the fake controllers only")
     from . import faults as fl
     task = cfg.tasks[task_name]
     ex, pl = task.execute, task.plan
@@ -74,7 +81,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
     starts = {a: plan[a][0] for a in ARMS}
     hz = cfg.timing.stream_hz
     clock_now = {"t": 0.0}
-    fake = base = None
+    fake = base = wrist = None
     late, error, finished_since = 0, None, None
     truth, plan_s = [], []
     try:                                                    # everything after the fake start: never leak the process
@@ -82,11 +89,13 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
             from .fake import FakeControllers
             fake = FakeControllers(cfg, {a: plan[f"q_{a}"][0] for a in ARMS}).__enter__()
             base = HardwareRobot(cfg, list(ARMS), fake=True)
+        elif robot in ("hardware", "rehearsal"):
+            base, fake, wrist = _real_path(cfg, plan, robot, confirmation, goto, log)
         else:
             base = DryRunRobot(cfg, {a: starts[a] + arm_offset(cfg, a) for a in ARMS})
         scale = time_scale(cfg, task_name, robot)
         rob = fl.FaultyRobot(base, faults, lambda: clock_now["t"]) if faults else base
-        u_max = min(pl.u_max, float(cfg.safety.hardware_speed_cap)) if robot == "fake" else pl.u_max
+        u_max = min(pl.u_max, float(cfg.safety.hardware_speed_cap)) if robot != "sim" else pl.u_max
         t = np.asarray(plan["t"]) * scale
         lead = cfg.timing.tau if ex.lookahead else 0.0
         ops = {a: PlanOperator(t, plan[a], arm_offset(cfg, a), ex.gain, u_max, ex.settle, lead=lead) for a in ARMS}
@@ -98,7 +107,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
         def nominal(now):
             seq["n"] += 1
             stall = fl.stall_seconds(faults, now)
-            if stall and robot == "fake":
+            if stall and robot != "sim":
                 time.sleep(stall)                           # a real slow tick (the runtime times its own ticks)
             states = rob.state()
             out = {}
@@ -113,11 +122,13 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
             return out
 
         rt = Runtime(cfg, controllers, rob, nominal)
-        rt.simulated_time = robot != "fake"
+        rt.simulated_time = robot == "sim"
         t_last_fault = max((f.t1 for f in faults), default=0.0)
         max_s = max(t[-1] + ex.settle, t_last_fault) + 0.5 + (40.0 if faults else 0.0)
         steps = int(round(max_s * hz))
-        log(f"  streaming {'to the fake Nova 2 controllers in real time' if robot == 'fake' else 'to the simulated arms'}: "
+        target = {"fake": "to the fake Nova 2 controllers in real time", "sim": "to the simulated arms",
+                  "hardware": "to the REAL ARMS in real time", "rehearsal": "REHEARSAL of the real path, fake controllers"}
+        log(f"  streaming {target[robot]}: "
             f"plan {t[-1] + ex.settle:.1f} s" + (f" (plan x{scale:.1f}: hardware tip-speed cap {cfg.safety.hardware_speed_cap:g} mm/s)"
                                                 if scale > 1 else "") + (f", at most {max_s:.0f} s with the faults" if faults else ""))
         # No garbage-collector pauses inside the 50 Hz loop: a full collection over earlier runs' data took > 15 ms (a
@@ -130,8 +141,8 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
             while k < steps:
                 now = k / hz
                 clock_now["t"] = now
-                injected = (fl.stall_seconds(faults, now) or None) if robot != "fake" else None
-                if robot == "fake":
+                injected = (fl.stall_seconds(faults, now) or None) if robot == "sim" else None
+                if robot != "sim":
                     lateness = time.monotonic() - (t_wall + now)
                     if lateness < 0:
                         time.sleep(-lateness)
@@ -161,8 +172,10 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                 raise
     finally:
         gc.enable()
-        if robot == "fake" and base is not None:
+        if robot != "sim" and base is not None:
             base.stop()
+        if wrist is not None:
+            wrist.close()
         if fake:
             fake.__exit__(None, None, None)
     return SimpleNamespace(log=rt.log, transitions=rt.transitions(), sent=getattr(base, "sent", []), scale=scale,
@@ -170,6 +183,68 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                            ref={a: plan[a] for a in ARMS}, plan_s=np.array(plan_s), faults=faults, error=error,
                            truth=truth, final_modes={a: rt.arms[a].supervisor.mode.value for a in ARMS},
                            rejected=getattr(base, "rejected", {}), replies=getattr(base, "replies", {}))
+
+
+def _real_path(cfg, plan, robot, confirmation, goto, log):
+    """Connect the real-arm path (the REAL arms, or its rehearsal on the fake controllers): wrist read-back,
+    HardwareRobot with every gate, the pre-flight at the plan start (or the checked slow move there)."""
+    from . import hardware, live
+    from .fake import FakeControllers, IPS
+    fake = None
+    if robot == "rehearsal":
+        # with goto: like the lab after nova2's "Go to start" (the teleop start pose); without: already at the plan start
+        start = {a: (cfg.arms[a].start_joints_deg if goto else plan[f"q_{a}"][0]) for a in ARMS}
+        fake = FakeControllers(cfg, start).__enter__()
+        for ip in IPS.values():                            # REHEARSAL HARNESS: the operator does this in nova2
+            live_enable(ip)
+        log("  [rehearsal] fake controllers enabled by the harness (on the lab arms: the operator, in nova2)")
+    if robot == "hardware":
+        from .fake_wrist import FAKE_ROS_DOMAIN
+        if os.environ.get("ROS_DOMAIN_ID") == FAKE_ROS_DOMAIN:
+            raise PermissionError(f"Hardware motion refused: ROS_DOMAIN_ID is the fake wrist's domain ({FAKE_ROS_DOMAIN})")
+    wrist = live.WristReader(ARMS)
+    base = None
+    try:
+        if not wrist.available:
+            raise RuntimeError(f"wrist read-back unavailable: {wrist.error}")
+        deadline = time.monotonic() + 3.0
+        while any(wrist.theta[a] is None or not wrist.calibration[a] for a in ARMS) and time.monotonic() < deadline:
+            time.sleep(0.05)
+        missing = [a for a in ARMS if wrist.theta[a] is None or not wrist.calibration[a]]
+        if missing:
+            raise RuntimeError(f"no wrist read-back / calibration from {missing}: start the fork's gripper nodes in "
+                               "locked mode (docs/LAB_RUNBOOK.md, step 8)")
+        if robot == "hardware" and any('"fake": true' in (wrist.calibration[a] or "").replace(" ", "").replace(
+                '"fake":true', '"fake": true') for a in ARMS):
+            raise PermissionError("Hardware motion refused: the wrist read-back comes from the FAKE wrist publisher")
+        base = HardwareRobot(cfg, list(ARMS), hardware=robot == "hardware", rehearsal=robot == "rehearsal",
+                             confirmation=confirmation, wrist=wrist)
+        for w in base.gate_warnings:
+            log(f"  [rehearsal] on the real arms this would be REFUSED: {w}")
+        q0 = {a: np.asarray(plan[f"q_{a}"][0], float) for a in ARMS}
+        off = hardware.distance_to(cfg, base, q0)
+        if off > hardware.START_TOL_MM:
+            if not goto:
+                raise RuntimeError(f"the arms are not at the plan start (tip / shaft up to {off:.1f} mm away > "
+                                   f"{hardware.START_TOL_MM:g}): rerun with --goto-start (a slow, model-checked move)")
+            hardware.goto_start(cfg, base, q0, log=log)
+    except BaseException:                                  # incl. Ctrl+C: stop the arms, release everything
+        if base is not None:
+            base.stop()
+        wrist.close()
+        if fake:
+            fake.__exit__(None, None, None)
+        raise
+    return base, fake, wrist
+
+
+def live_enable(ip):
+    """Rehearsal / test harness ONLY (fake controllers): what the operator does in nova2 on the lab arms."""
+    import socket as _s
+    with _s.create_connection((ip, 29999), timeout=1.0) as c:
+        c.sendall(b"EnableRobot()")
+        c.recv(1024)
+    time.sleep(0.05)
 
 
 def evaluate(cfg, plan, result, task_name="swap"):
@@ -231,8 +306,10 @@ def evaluate(cfg, plan, result, task_name="swap"):
     decisions = [r for a in ARMS for r in rows[a] if r["decision"]]
     keep_min = {a: {k: float(v.min()) for k, v in series["keepout"][a].items()} for a in ARMS}
     summary = {
-        "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)" if result.robot == "fake" else
-                 "simulated tip plants (dry run)",
+        "robot": {"fake": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
+                  "sim": "simulated tip plants (dry run)",
+                  "hardware": "THE REAL NOVA 2 ARMS (real-time ServoJ stream)",
+                  "rehearsal": "rehearsal of the real-arm path on the fake Nova 2 controllers"}[result.robot],
         "task_time_s": None if done is None else round(float(done), 2),
         "plan_duration_s": round(float(plan["t"][-1]), 2),
         "time_scale": round(result.scale, 2),

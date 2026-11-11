@@ -8,8 +8,8 @@ and runtime monitors plus a supervisor check the assumptions those controllers m
 
 | | |
 |---|---|
-| **Status (2026-11-10)** | Blocks 1-5 (the build steps, see [Build history](#build-history-blocks)) built and tested in simulation and dry run: instrument kinematics, simulation scene, the swap task through the full safety runtime on fake Nova 2 controllers, fault injection (5 scenarios, all end safe), and live robot/instrument I/O in **dry run** (reads the arms and wrists, sends nothing). The live dry run has been tested on fake controllers and a fake wrist publisher only, **not yet on the lab arms**. Not exercised in these simulations: the load-cell force and depth-camera monitors (no force or camera model yet) |
-| **Robots moved so far** | **None.** Nothing in this repository has commanded a real robot. Dry run is the hard default; the real-robot path refuses to start (see [Safety rules of this repository](#safety-rules-of-this-repository)) |
+| **Status (2026-11-10)** | Blocks 1-6 (the build steps, see [Build history](#build-history-blocks)) built and tested in simulation, dry run and rehearsal: instrument kinematics, simulation scene, the swap task through the full safety runtime on fake Nova 2 controllers, fault injection (5 scenarios, all end safe), live robot/instrument I/O in **dry run** (reads the arms and wrists, sends nothing), and the **real-arm path** (base registration by touching rig points, tip check, checked move to the start, `run_sim.py --hardware`), rehearsed on the fake controllers and waiting for the lab-day measurements before its first real run. The live dry run has been tested on fake controllers and a fake wrist publisher only, **not yet on the lab arms**. Not exercised in these simulations: the load-cell force and depth-camera monitors (no force or camera model yet) |
+| **Robots moved so far** | **None.** Nothing in this repository has commanded a real robot yet. The real-arm path (`--hardware`) refuses until the tips are verified and the bases registered, and always asks for a typed confirmation (see [Safety rules](#safety-rules-of-this-repository)) |
 | **One command** | `.venv/bin/python scripts/run_sim.py --task swap` |
 | **At the robots** | [Lab runbook](docs/LAB_RUNBOOK.md): power-on to shutdown, the lab-day measurements, the live dry run |
 | **Repository** | private; the upstream projects are private and mostly unlicensed: see [Sources, credits and licences](#sources-credits-and-licences) |
@@ -327,6 +327,11 @@ meshes the viewer draws the arms as simple links. Without the fake controllers, 
    - `servoj_commands.txt`: every command streamed.
 5. **The replay** in the MuJoCo viewer (close the window to quit).
 
+**Real arms (Block 6), at the robots:** follow [docs/LAB_RUNBOOK.md](docs/LAB_RUNBOOK.md):
+1. Tip check (`check_tcp.py`) and base registration (`teach_points.py`).
+2. Rerun the simulation and the fault scenarios on the measured geometry.
+3. `--rehearse`, then `run_sim.py --task swap --hardware --goto-start`.
+
 **Fault injection:**
 
 ```bash
@@ -523,6 +528,8 @@ nova2scots/
   fake.py, fake_wrist.py    fake Nova 2 controllers (third_party), fake wrist publisher (ROS 2)
   simrun.py                 runs a plan through the runtime (plan clock, faults), evaluates it
   faults.py                 fault scenarios, robot-side fault wrapper, assessment, fault table
+  registration.py           base registration: fit of each base from touched rig points (right-handed, mirror check)
+  hardware.py               real arms: checked slow move to the plan start (four candidate paths)
   mjscene.py, render.py, playback.py   MuJoCo scene, offscreen views, video / plots / viewer replay
   clearance.py              tip-tip, shaft-shaft, shaft-pole, shaft-camera, tip-keep-out distances
   vendor/                   Nova 2 kinematics (copied, see the provenance note)
@@ -530,6 +537,8 @@ pfaces/gb_fp/               pFaces-SymControl kernel (MIT)
 scripts/
   run_sim.py                simulation + fault injection (one command)
   run_live.py               live I/O, dry run
+  teach_points.py           base registration at the rig (read only; --write puts the base poses in the config)
+  check_tcp.py              lab-day tip check against the PDF tips (--write: tcp_status verified)
   show_scene.py, compare_photos.py, show_tbd.py, block1_kinematics.py, setup_assets.sh
 tests/                      pytest (instrument, scene, simulation, faults, live I/O)
 docs/
@@ -555,6 +564,7 @@ third_party/                (not committed) Nova 2 URDF / meshes, fake Nova 2 co
 | `test_sim.py` | pFaces = numpy controllers, the plan's checks, the runtime on simulated arms, the wrist monitor, the fake controllers following ServoJ |
 | `test_faults.py` | on the **simulated arms**: every fault scenario ends safe and finishes the swap; the expected monitor fires; feedback / schedule monitors; the plan clock; frozen feedback judged on the true state; NaN fails every monitor and is never streamed (the fake-controller fault results come from `run_sim.py --inject all`) |
 | `test_live.py` | packet parsing, read-only dashboard (state-changing commands refused), the motion port never opened, the live monitors on the fake controllers |
+| `test_hardware.py` | registration fit (rotated base recovered; a mirrored pole rejected and named), base yaw in the kinematics, the real-arm gates, the real path refusing a disabled arm, teaching on the fake controllers, the tip check |
 
 Tests that need pFaces, the fake controllers, MuJoCo or the Nova 2 meshes are skipped when those are not installed
 (the plan / runtime tests in `test_sim.py` and `test_faults.py` need pFaces).
@@ -606,6 +616,7 @@ Each block was built, tested and pushed separately (`git log`).
 | 3 | task (a) swap: synthesis, planning, real-time execution through the safety runtime on fake Nova 2 controllers, video + summary | `scripts/run_sim.py`, `results/sim/swap/` |
 | 4 | fault injection: 5 scenarios, feedback and schedule monitors, shared plan clock, fault table | `run_sim.py --inject`, `results/sim/faults/`, `results/sim/fault_table.md` |
 | 5 | live robot / instrument I/O, dry run: read-only arm reader, wrist read-back, live monitors | `scripts/run_live.py`, `nova2scots/live.py` |
+| 6 | the real-arm path, like the Franka setup (plan and check offline, stream to the robots): base registration by touching rig points, tip check, base yaw in the kinematics, checked slow move to the start, `--hardware` with all gates, `--rehearse` on the fake controllers | `scripts/teach_points.py`, `scripts/check_tcp.py`, `run_sim.py --hardware / --rehearse --goto-start` |
 
 Some design notes from the blocks:
 - The right arm's 2026-10-09 calibration was a **gripper** tip (5.2 mm from the CAD gripper tip, 19.9 mm from the
@@ -618,9 +629,16 @@ Some design notes from the blocks:
 ## Safety rules of this repository
 
 - **Dry run is the default everywhere.** `safety.dry_run: true`.
-- **Real arms:** `robot_io.HardwareRobot` refuses unless all of these hold: it gets `--hardware`, the operator types
-  the confirmation phrase, both TCPs are `verified`, *and* hardware streaming has been wired up, which no block has
-  done yet. Today it always refuses.
+- **Real arms:** `run_sim.py --hardware` refuses unless all of these hold:
+  - both tips are verified (`scripts/check_tcp.py`);
+  - both bases are registered (`scripts/teach_points.py`);
+  - the arms are enabled by the operator (nothing is enabled from here);
+  - the wrist read-back and calibration are present;
+  - the operator types the confirmation phrase.
+
+  It moves the arms to the start only along a model-checked path. It streams through the full safety runtime, and
+  restores each controller's SpeedFactor on exit. Faults are never injected there.
+- **Rehearsal:** `--rehearse` runs exactly that code path against the fake controllers and a fake wrist.
 - **The live I/O never sends:** it never opens the motion port, its dashboard helper allows only read-only queries,
   the fake wrist publisher only ever runs on its own ROS domain (87, localhost only), and
   nothing is published to the instruments.
