@@ -125,3 +125,15 @@ def test_stale_feedback_is_judged_on_the_true_state(setup):
     assert np.allclose(seen[k], seen[k[0]])                                 # the runtime saw a frozen tip ...
     summary, series, _ = simrun.evaluate(cfg, plan, result)
     assert np.allclose(series["tips"]["left"], true - __import__("nova2scots.geometry", fromlist=["x"]).arm_offset(cfg, "left"))
+
+
+def test_no_rig_switches_off_only_the_rig_checks(setup):
+    cfg, ctrls, plan = setup
+    normal = simrun.execute(cfg, plan, ctrls, robot="sim", log=lambda *a: None)
+    norig = simrun.execute(cfg, plan, ctrls, robot="sim", log=lambda *a: None, no_rig=True)
+    keys = lambda r: {k for row in r.log for k in row if k.startswith("m_")}          # noqa: E731
+    assert {"m_force", "m_camera"} <= keys(normal)
+    assert not ({"m_force", "m_camera"} & keys(norig))
+    assert keys(normal) - {"m_force", "m_camera"} == keys(norig)                       # everything else stays on
+    s, _, _ = simrun.evaluate(cfg, plan, norig)
+    assert s["no_rig"] is True

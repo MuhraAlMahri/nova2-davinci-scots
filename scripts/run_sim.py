@@ -32,7 +32,10 @@ from nova2scots.mjscene import ARMS, Scene  # noqa: E402
 def summary_md(cfg, s, info, out, write=True):
     k = s["min_keepout_margin_mm"]
     names = list(k["right"])
-    lines = [f"# Simulation: task {info['task']} ({time.strftime('%Y-%m-%d %H:%M')})", "",
+    banner = (["**NO-RIG RUN: the sponge rig was removed. The rig's sensor checks (load-cell force, camera / sponge "
+               "drift) were OFF for this run only; every keep-out and every other monitor stayed on.**", ""]
+              if s.get("no_rig") else [])
+    lines = [f"# Simulation: task {info['task']} ({time.strftime('%Y-%m-%d %H:%M')})", ""] + banner + [
              f"- Robot: {s['robot']}" + ("; nothing was sent to a real arm." if "REAL" not in s["robot"] else "."),
              f"- Controllers: {info['controllers']}; plan: {info['plan']}.",
              f"- **Task time: {s['task_time_s']} s** (both tips settled within {simrun.settle_mm(cfg, info['task']):.1f} mm of the plan's end);"
@@ -84,7 +87,7 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation=""):
     from nova2scots import playback
     out.mkdir(parents=True, exist_ok=True)
     result = simrun.execute(cfg, p, ctrls, robot=robot, task_name=args.task, faults=faults, confirmation=confirmation,
-                            goto=getattr(args, "goto_start", False))
+                            goto=getattr(args, "goto_start", False), no_rig=getattr(args, "no_rig", False))
     summary, series, traj = simrun.evaluate(cfg, p, result, args.task)
     traj["ref"] = {a: p[a] for a in ARMS}
     (out / "servoj_commands.txt").write_text("".join(f"{t:.3f} {a} {cmd}\n" for t, a, cmd in result.sent))
@@ -136,9 +139,14 @@ def real_arm_run(cfg, args, p, ctrls, info, t_all):
           f"{c['min_shaft_distance']:.0f} mm, keep-outs >= {c['min_keepout_margin']:.0f} mm; every input certified")
     print(f"  {'the arms will first move slowly to the plan start (--goto-start)' if args.goto_start else 'the arms must already be at the plan start'}")
     print("  STOP: hardware e-stop, or Ctrl+C here (the arms stop and hold)")
+    if args.no_rig:
+        print("  NO-RIG RUN: the sponge rig (frame, load cells, sponge) must be REMOVED from the table; its sensor checks "
+              "are off for this run only")
+        if robot == "hardware" and input('  type "RIG REMOVED" to confirm: ').strip() != "RIG REMOVED":
+            raise SystemExit("not confirmed: nothing was sent")
     phrase = args.phrase if (robot == "rehearsal" and args.phrase) else input(f'  type "{CONFIRM_PHRASE}" to start: ')
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    name = args.task + ("_first_run" if args.first_run else "")
+    name = args.task + ("_first_run" if args.first_run else "") + ("_no_rig" if args.no_rig else "")
     out = config.ROOT / "results" / ("hardware" if args.hardware else "rehearsal") / f"{name}_{stamp}"
     try:
         scene, traj, series = run_one(cfg, args, p, ctrls, robot, out, info, (), confirmation=phrase)
@@ -168,6 +176,9 @@ def main():
                     help="with --hardware / --rehearse: first move the arms slowly (5 deg/s, model-checked path) to the "
                          "plan start")
     ap.add_argument("--phrase", help=argparse.SUPPRESS)          # rehearsal tests only: the typed confirmation
+    ap.add_argument("--no-rig", action="store_true",
+                    help="the very first motion, with the sponge rig REMOVED: the rig's sensor checks (load-cell force, "
+                         "camera / sponge drift) are off for this run only; every keep-out and every other check stays on")
     ap.add_argument("--first-run", action="store_true",
                     help="the cautious first real-arm run: the same checked swap shifted up safety.first_run.lift_mm "
                          "(50 mm, re-checked against everything) under half the tip-speed cap (5 mm/s); works with "
@@ -254,11 +265,16 @@ def main():
         print()
         print(table.read_text())
         print(f"(total {time.monotonic() - t_all:.0f} s) table: {table}")
+        undetected = [r["scenario"] for r in merge_rows(rows) if not r["monitors_fired"] and not r["filter_first_change"]]
+        if undetected:
+            print(f"WARNING: no monitor or filter reacted in: {', '.join(undetected)}. Every fault-table row should "
+                  "show a detection: make that scenario harsher (config faults.*)")
         if not all(r["ends_safe"] for r in rows):
             raise SystemExit(1)
         return
     print(f"3/5 execution through the safety runtime ({'fake Nova 2 controllers' if robot == 'fake' else 'simulated arms'}, dry run)")
-    out = config.ROOT / "results" / "sim" / (args.task + ("_first_run" if args.first_run else ""))
+    out = config.ROOT / "results" / "sim" / (args.task + ("_first_run" if args.first_run else "")
+                                             + ("_no_rig" if args.no_rig else ""))
     scene, traj, series = run_one(cfg, args, p, ctrls, robot, out, info, ())
     print(f"\n(total {time.monotonic() - t_all:.0f} s) outputs in {out}")
 

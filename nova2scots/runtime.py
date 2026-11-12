@@ -68,6 +68,9 @@ class Runtime:
         # Simulated time: the deadline monitor sees 0 compute time (unless injected) so results do not
         # depend on this PC's load; the real compute time is still logged (compute_s). False on hardware.
         self.simulated_time = True
+        # --no-rig (the very first motion, sponge rig removed): the rig's sensor checks (load-cell force, camera /
+        # sponge drift) are off for that run only; every keep-out and every other monitor stays on
+        self.rig_checks = True
 
     def tick(self, now):
         t_start = time.perf_counter()
@@ -83,7 +86,7 @@ class Runtime:
         p_hats = {name: a.predictor.predict(states[name][0], now) for name, a in self.arms.items()}
         # two-arm and shared monitors (world frame). Two-arm checks use the delay-predicted tips (the
         # motion still in flight) and the current commands (braking distance at the closing speed).
-        shared = [mon.force(f, cfg), mon.camera(now, cam_stamp, sponge, self.sponge_synth, cfg)]
+        shared = [mon.force(f, cfg), mon.camera(now, cam_stamp, sponge, self.sponge_synth, cfg)] if self.rig_checks else []
         if len(self.arms) == 2:
             R, L = self.arms["right"], self.arms["left"]
             pr, pl = p_hats["right"] - R.offset, p_hats["left"] - L.offset

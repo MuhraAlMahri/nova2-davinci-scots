@@ -89,7 +89,7 @@ def time_scale(cfg, task_name, robot, plan=None):
 
 
 def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), log=print, confirmation="",
-            goto=False):
+            goto=False, no_rig=False):
     """plan: {"t", "right", "left" (world refs, 50 Hz), "q_right", "q_left" (joints along the plan)}.
     robot: "sim" (simulated tip plants), "fake" (fake Nova 2 controllers, test harness), "hardware" (the REAL arms:
     every gate, the typed confirmation, live wrist read-back) or "rehearsal" (the real path on the fake controllers).
@@ -156,6 +156,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
 
         rt = Runtime(cfg, controllers, rob, nominal)
         rt.simulated_time = robot == "sim"
+        rt.rig_checks = not no_rig
         t_last_fault = max((f.t1 for f in faults), default=0.0)
         max_s = max(t[-1] + ex.settle, t_last_fault) + 0.5 + (40.0 if faults else 0.0)
         steps = int(round(max_s * hz))
@@ -215,7 +216,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                            t_plan=t, robot=robot, late_ticks=late, wall_s=time.monotonic() - t_wall,
                            ref={a: plan[a] for a in ARMS}, plan_s=np.array(plan_s), faults=faults, error=error,
                            truth=truth, final_modes={a: rt.arms[a].supervisor.mode.value for a in ARMS},
-                           rejected=getattr(base, "rejected", {}), replies=getattr(base, "replies", {}))
+                           rejected=getattr(base, "rejected", {}), replies=getattr(base, "replies", {}), no_rig=no_rig)
 
 
 def _real_path(cfg, plan, robot, confirmation, goto, log):
@@ -375,6 +376,7 @@ def evaluate(cfg, plan, result, task_name="swap"):
         "controller_replies": dict(getattr(result, "replies", {}) or {}),
         "controller_rejections": {a: len(v) for a, v in (getattr(result, "rejected", {}) or {}).items()},
         "late_ticks": result.late_ticks,
+        "no_rig": bool(getattr(result, "no_rig", False)),
     }
     return summary, series, {"tips": tips, "q": q, "theta": theta, "ref": ref,
                              "mode": {a: [r["mode"] for r in rows[a]] for a in ARMS}}
