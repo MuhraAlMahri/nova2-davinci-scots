@@ -117,8 +117,8 @@ against hand measurements: tip -> O distances, the instrument box spacing and th
 
 | tip | start | goal |
 |---|---|---|
-| knife (right arm) | (305, 325, 150) | (395, 340, 150) |
-| gripper (left arm) | (395, 325, 150) | (305, 290, 150) |
+| knife (right arm) | (265, 325, 140) | (355, 340, 140) |
+| gripper (left arm) | (355, 325, 140) | (265, 290, 140) |
 
 The tips start side by side, 90 mm apart in x, and exchange their x positions. The gripper also ends 35 mm further
 forward (y = 290) and the knife 15 mm further back (y = 340). Their goals therefore lie in two **lanes**, bands of
@@ -167,12 +167,12 @@ keep-outs (right arm: 92 % of the workspace reachable, left: 99.6 %).
 
 | | |
 |---|---|
-| state | tip position, 5 mm cells over the workspace box (x 270-430, y 180-350, z 55-170 mm, world): 27,720 cells per arm |
+| state | tip position, 5 mm cells over the workspace box (x 240-430, y 180-350, z 55-170 mm, world): 32,760 cells per arm |
 | inputs | tip velocity per axis in {-30, -20, ..., 30} mm/s (343 inputs), held for delta = 0.1 s |
 | model | p(k+1) = p(k) + delta (u + w), with tracking error \|w\| <= w_max = 8 mm/s per axis |
 | keep-outs | frame plate, load cells, camera pole, camera body, depth limit in the sponge, reach limits; **inflated** by tip error + camera pose error + cell size + one 0.1 s step at the zone speed (reach keep-outs: cell + one step) |
 | speed zones | 30 mm/s free, 20 mm/s above the sponge, 10 mm/s in the sponge |
-| result | the maximal safe set (fixed point) and, per cell, the certified inputs. Right arm: 13,374 safe cells, left: 17,391 (pFaces = numpy: 0 mismatching pairs of 9,507,960 per arm) |
+| result | the maximal safe set (fixed point) and, per cell, the certified inputs. Right arm: 18,410 safe cells, left: 20,547 (pFaces = numpy, bit for bit: 0 mismatching pairs checked on every synthesis) |
 | tools | pFaces kernel `gb_fp.cmem` (~2 s per arm), checked bit for bit against the numpy fixed point; without pFaces the numpy result is used |
 
 Inflation with the current 8 mm tip allowance (`config.derived`):
@@ -197,7 +197,7 @@ they tighten afterwards** (set `arms.<arm>.tcp_status: verified`, rerun).
 
 Prioritized space-time reach-avoid, also on SCOTS grids:
 
-- **Leader (knife), 3D:** start -> goal box inside a planning band (x 270-430, y 215-350, z 125-170 mm: above the slow
+- **Leader (knife), 3D:** start -> goal box inside a planning band (x 240-390, y 215-350, z 125-170 mm: above the slow
   zone, and 40 mm further toward the front than in rob8501 to make room for the 63.5 mm separation), avoiding the
   inflated keep-outs, with inputs {-20, 0, 20}^3 mm/s and a 0.5 s step. It holds at its start for `leader_delay`
   seconds so the follower can step aside first.
@@ -208,9 +208,27 @@ Prioritized space-time reach-avoid, also on SCOTS grids:
   keep-outs), and **every planned input certified by that arm's
   safety controller** at every 0.1 s sub-step. A failed check means nothing is streamed.
 
-The current plan (2026-11-11, knife-left rig, estimated bases): 13.5 s including the final approaches; tips >= 70 mm
-apart, shafts >= 36.4 mm, keep-outs >= 85 mm away, 0 of 265 sub-steps uncertified; both tips end exactly at their
+The current plan (2026-11-12, knife-left rig, estimated bases): 13.5 s including the final approaches; tips >= 70 mm
+apart, shafts >= 40.5 mm, keep-outs >= 55 mm away, 0 of 265 sub-steps uncertified; both tips end exactly at their
 goals.
+
+**Reach margin** (in every run summary): the highest lift at which the same plan still passes every check (what
+`--first-run` can use), the distance of the planned tips to the reach keep-outs, and the joint margins. For the
+current plan:
+- lift +50 mm;
+- reach keep-outs: knife 99.4 mm, gripper 55.2 mm;
+- min |J3| 71° / 63° (limit 15°), J5 at least 19.5° from singular (limit 10°), condition number at most 34
+  (limit 60).
+
+**How the targets were chosen:** `scripts/propose_targets.py` shifts the whole swap pattern, plans and checks each
+candidate, and ranks them by lift. At the first targets (sponge + (−45, +55, +60)) the first run could lift only
++10 mm, because the knife arm runs out of reach above about z = 175 mm on the far (gripper) side. The pattern moved
+40 mm toward the knife side and 10 mm down is the best candidate, with the full +50 mm.
+
+**If the registered bases are much closer** (y ≈ 465 mm, as the hand-measured tip distances suggest), no target
+position works with the current tool orientation. Tilting the held orientation about the flange y-axis (knife −,
+gripper +; `arms.<arm>.tool_tilt_deg`) makes the swap reachable again; `propose_targets.py --base-y 465 --tilt` ranks
+those candidates (`results/proposals/`).
 
 **Why the arms mostly take turns.** Both tips start in the same lane (y = 325 mm), and the goal lanes are only 50 mm
 apart (y 340 and 290). The planner keeps 63.5 mm between the tips, so the gripper first has to step forward and pass
@@ -256,7 +274,10 @@ Supervisor modes per arm (the logs say BACKUP_HOLD / BACKUP_RETRACT for HOLD / R
 - **NOMINAL:** the filtered plan.
 - **DEGRADED:** the filter is also capped at `degraded_cap` = 10 mm/s. On the fake and real controllers that equals
   the hardware cap, so DEGRADED changes no speed there and acts as a flag; it matters at 20-30 mm/s.
-- **HOLD:** nothing streamed; the position-controlled Nova 2 holds.
+- **HOLD:** nothing streamed; the position-controlled Nova 2 holds. One exception: the **separation retreat**. If an
+  arm is held only because the tips are too close (no other monitor failing), it moves slowly straight away from the
+  other tip, with a certified input; the predictive gate lets through only commands that open the gap. Without it,
+  two arms held at 49.1 mm against a 49.2 mm threshold would wait forever.
 - **RETRACT:** +z with a certified input inside the safe set. Outside it, which is exactly when the domain monitor
   fires, no certified input exists, so the retract is a plain uncertified +z, assuming free space above. Then hold.
 - **RECOVERY:** no HOLD- or RETRACT-level monitor failing (and the force released) for 0.5 s, then a new command.
@@ -559,6 +580,8 @@ nova2scots/
   simrun.py                 runs a plan through the runtime (plan clock, faults), evaluates it
   faults.py                 fault scenarios, robot-side fault wrapper, assessment, fault table
   registration.py           base registration: fit of each base from touched rig points (right-handed, mirror check)
+  reach.py                  reach margin of a plan (highest passing lift, reach keep-outs, joints); target search
+  firstrun.py               --first-run: the plan raised (highest lift <= 50 mm that passes everything), half speed
   hardware.py               real arms: checked slow move to the plan start (four candidate paths)
   mjscene.py, render.py, playback.py   MuJoCo scene, offscreen views, video / plots / viewer replay
   clearance.py              tip-tip, shaft-shaft, shaft-pole, shaft-camera, tip-keep-out distances
@@ -569,6 +592,7 @@ scripts/
   run_live.py               live I/O, dry run
   teach_points.py           base registration at the rig (read only; --write puts the base poses in the config)
   check_tcp.py              lab-day tip check against the PDF tips (--write: tcp_status verified)
+  propose_targets.py        swap targets with reach margin (--base-y what-if, --tilt, --write)
   show_scene.py, compare_photos.py, show_tbd.py, block1_kinematics.py, setup_assets.sh
 tests/                      pytest (instrument, scene, simulation, faults, live I/O)
 docs/

@@ -258,6 +258,15 @@ When done: **Drag off** on both arms.
 .venv/bin/python scripts/run_sim.py --task swap --inject all --no-viewer   # all five must end safe
 ```
 
+If the summary's **reach margin** shows a lift below +30 mm (or the plan fails because the registered bases are much
+closer than estimated), find new targets, then repeat 7d:
+
+```bash
+.venv/bin/python scripts/propose_targets.py            # ranked candidates for the registered bases
+.venv/bin/python scripts/propose_targets.py --tilt     # also tilted tool orientations (bases much closer)
+.venv/bin/python scripts/propose_targets.py --write 1  # apply the best candidate
+```
+
 **Stop here if:**
 - the plan fails its checks;
 - any fault scenario does not end safe;
@@ -412,8 +421,10 @@ cd ~/DOBOT/nova2-davinci-scots
 
 `--first-run` takes the same checked swap and raises it by up to **50 mm**, in the air above the rig. The raised plan
 gets its own safety controllers and **the full plan check again**. If the full 50 mm fails a check (for example the
-arm's reach limit), it steps down 10 mm at a time and **says which lift it uses**; with the current estimates that is
-**+10 mm**. The tip speed is capped at **5 mm/s** (half), so the swap takes about 1.5 minutes.
+arm's reach limit), it steps down 10 mm at a time and **says which lift it uses**. With the 2026-11-12 swap targets
+(chosen for reach margin) and the estimated bases, the full **+50 mm** passes. After the registration (7b) the run
+summary reports the lift again ("Reach margin"); if it drops below +30 mm, run `scripts/propose_targets.py`
+(step 7d). The tip speed is capped at **5 mm/s** (half), so the swap takes about 1.5 minutes.
 
 Watch for:
 - the tips following the preview video;
