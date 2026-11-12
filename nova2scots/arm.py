@@ -19,6 +19,18 @@ from .vendor import kinematics as kin
 STRAIGHT = (0.0, 0.0, 0.0)
 
 
+def tilt_rotation(rpy_deg):
+    """Rotation (flange frame) applied to the held tool orientation: arms.<arm>.tool_tilt_deg = [rx, ry, rz] (deg, about
+    the flange x, then y, then z). None / zeros = the teleop start orientation."""
+    if not rpy_deg:
+        return np.eye(3)
+    rx, ry, rz = np.radians(np.asarray(rpy_deg, float))
+    Rx = np.array([[1, 0, 0], [0, np.cos(rx), -np.sin(rx)], [0, np.sin(rx), np.cos(rx)]])
+    Ry = np.array([[np.cos(ry), 0, np.sin(ry)], [0, 1, 0], [-np.sin(ry), 0, np.cos(ry)]])
+    Rz = np.array([[np.cos(rz), -np.sin(rz), 0], [np.sin(rz), np.cos(rz), 0], [0, 0, 1]])
+    return Rx @ Ry @ Rz
+
+
 class Arm:
     def __init__(self, cfg, name):
         from .geometry import base_yaw_rotation
@@ -28,7 +40,7 @@ class Arm:
         self.R_yaw = base_yaw_rotation(cfg, name)
         self.geo = ins.Geometry.from_config(cfg, name)
         self.q_start = np.array(cfg.arms[name].start_joints_deg, float)
-        self.R_flange = kin.flange_pose(self.q_start)[:3, :3]
+        self.R_flange = kin.flange_pose(self.q_start)[:3, :3] @ tilt_rotation(cfg.arms[name].get("tool_tilt_deg"))
         self.T_straight = ins.flange_to_tip(name, self.geo)
         self.R_tip = self.R_flange @ self.T_straight[:3, :3]
 
@@ -89,7 +101,7 @@ def check_workspace(cfg, arm, box, step=10.0):
 
 def reach_keepouts(cfg, arm):
     """Keep-out boxes (WORLD frame) over the workspace points where this arm has no singularity-safe IK, grouped
-    in y bands and grown by one sample step. Cached in results/cache/reach_<arm>.json (keyed by the inputs).
+    in y bands x z bands (reach.band, reach.z_band) and grown by one sample step. Cached in results/cache/reach_<arm>.json (keyed by the inputs).
     From rob8501 safe_teleop/arm.py."""
     import hashlib
     import json
@@ -111,10 +123,14 @@ def reach_keepouts(cfg, arm):
     boxes = []
     if len(bad):
         bad = bad + base_pose(cfg, arm)[:3, 3]                     # back to world
-        for k, y0 in enumerate(np.arange(bad[:, 1].min(), bad[:, 1].max() + r.band, r.band)):
-            sel = bad[(bad[:, 1] >= y0) & (bad[:, 1] < y0 + r.band)]
-            if len(sel):
-                boxes.append(Box(sel.min(0) - r.step, sel.max(0) + r.step, f"reach {arm} {k}"))
+        zb = float(r.get("z_band") or 1e9)                        # (no z_band: one box per y band, as before)
+        k = 0
+        for y0 in np.arange(bad[:, 1].min(), bad[:, 1].max() + r.band, r.band):
+            for z0 in np.arange(bad[:, 2].min(), bad[:, 2].max() + min(zb, 1e6), min(zb, 1e6)):
+                sel = bad[(bad[:, 1] >= y0) & (bad[:, 1] < y0 + r.band) & (bad[:, 2] >= z0) & (bad[:, 2] < z0 + zb)]
+                if len(sel):                                    # every unreachable sample is inside a box (+ one step)
+                    boxes.append(Box(sel.min(0) - r.step, sel.max(0) + r.step, f"reach {arm} {k}"))
+                    k += 1
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps({"key": digest, "safe_fraction": frac,
                                  "boxes": [[b.lo.tolist(), b.hi.tolist(), b.name] for b in boxes]}))

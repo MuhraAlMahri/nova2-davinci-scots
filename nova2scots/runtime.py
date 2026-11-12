@@ -49,6 +49,13 @@ class ArmState:
                            if f.get("hysteresis", True) else None)
 
 
+def separation_only(results):
+    """True when every failing monitor at HOLD level or above is the tip separation (nothing else holds the arm)."""
+    from .monitors import Response
+    bad = [r for r in results if not r.ok and r.response >= Response.HOLD]
+    return bool(bad) and all(r.name == "tip_separation" for r in bad)
+
+
 class Runtime:
     def __init__(self, cfg, controllers, robot, teleop, camera=None, force=None, sponge_at_synthesis=None):
         """teleop(now) -> {arm: TeleopSample}; camera(now) -> (stamp, (cx, cy, top) or None);
@@ -147,6 +154,20 @@ class Runtime:
                             a.u = None              # a retract never moves down (toward the sponge): hold instead
                     else:
                         a.u = np.array([0.0, 0.0, v]) if p_hat[2] < self.retract_z else None
+                elif d.mode == Mode.BACKUP_HOLD and len(self.arms) == 2 and separation_only(results):
+                    # Separation retreat: held ONLY because the tips are too close (e.g. after a fault drove them
+                    # together). Holding forever would never clear it, so move slowly straight away from the other
+                    # tip, with a certified input of this arm's SCOTS controller; the predictive gate below still
+                    # checks it (it lets through only commands that open the gap).
+                    other = next(o for o in self.arms if o != name)
+                    away = (p_hat - a.offset) - (p_hats[other] - self.arms[other].offset)
+                    n = float(np.linalg.norm(away))
+                    a.u = None
+                    if n > 1e-6 and a.ctrl.in_domain(p_hat):
+                        v = cfg.speed_zones.backup_retract
+                        a.filter = filter_command(a.ctrl, p_hat, away / n * v, cap=v)
+                        if a.filter.u is not None and float(a.filter.u @ (away / n)) > 0.0:
+                            a.u = a.filter.u
                 else:
                     a.u = None
                 if decision:
@@ -159,6 +180,9 @@ class Runtime:
             ur = R.u if R.u is not None else np.zeros(3)
             ul = L.u if L.u is not None else np.zeros(3)
             gate = [mon.tip_separation(pr, pl, cfg, ur, ul), mon.shafts(sr, sl, cfg, ur, ul)]
+            opening = float((pr - pl) @ (ur - ul)) > 0.0            # the commands move the tips apart
+            if not gate[0].ok and gate[1].ok and opening and float(np.linalg.norm(ur) + np.linalg.norm(ul)) > 0:
+                gate = gate[1:]                                    # too close but separating: let the retreat through
             if not all(g.ok for g in gate):
                 for _, a, *_ in pending:
                     a.u = None

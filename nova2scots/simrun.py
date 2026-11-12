@@ -77,6 +77,26 @@ def plan_peak_speed(plan):
     return max(float(np.max(np.linalg.norm(np.gradient(np.asarray(plan[a], float), t, axis=0), axis=1))) for a in ARMS)
 
 
+KEEP_APART_BAND = 15.0   # mm above the tip-separation threshold where the plan follower stops closing in on the other tip
+
+
+def keep_apart(tips_world, out, engage_mm):
+    """Plan-follower coordination (not safety): when the two tips are closer than engage_mm, remove from each arm's
+    nominal command the component toward the other tip, so an arm off its schedule (e.g. after a fault) returns
+    sideways instead of straight into the other arm, where the two-arm gate would hold it forever. The normal plan
+    keeps the tips farther apart, so it is unaffected."""
+    d = tips_world["left"] - tips_world["right"]
+    n = float(np.linalg.norm(d))
+    if not n < engage_mm or n < 1e-6:
+        return
+    e = d / n                                               # right -> left
+    for a, toward in (("right", e), ("left", -e)):
+        u = np.asarray(out[a].u, float)
+        c = float(u @ toward)
+        if c > 0:
+            out[a].u = u - c * toward
+
+
 def time_scale(cfg, task_name, robot, plan=None):
     """Run-time stretch of the plan: on the fake controllers (and the real arms) robot_io caps every tip command at
     safety.hardware_speed_cap (the 3D tip speed), so BOTH schedules are stretched by the same factor (paths and
@@ -136,6 +156,9 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
         clock = PlanClock(cfg, task)
         seq = {"n": 0}
         dev = {a: 0.0 for a in ARMS}
+        from . import monitors as mon
+        sep_engage = (cfg.monitors.tip_separation_R + tip_error(cfg, "right") + tip_error(cfg, "left")
+                      + mon.prediction_margin(cfg) + KEEP_APART_BAND)
 
         def nominal(now):
             seq["n"] += 1
@@ -148,6 +171,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                 ref = ops[a].reference(clock.s)[0]
                 dev[a] = float(np.linalg.norm(states[a][0] - ref))
                 out[a] = SimpleNamespace(u=ops[a].command(states[a][0], clock.s, clock.rate), stamp=now, seq=seq["n"], ref=ref)
+            keep_apart({a: states[a][0] - offsets[a] for a in ARMS}, out, sep_engage)
             if faults:
                 u = fl.command_faults(faults, now, states, offsets, {a: out[a].u for a in ARMS}, u_max, cfg)
                 for a in ARMS:

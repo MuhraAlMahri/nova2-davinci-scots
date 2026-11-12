@@ -30,12 +30,16 @@ arms:
     instrument_e: 26.6          # mm, yaw-to-tip link, knife (PDF Table 1)
     tcp_status: cad             # cad | verified (scripts/check_tcp.py on lab day)
     start_joints_deg: [-37.0, -13.0, -65.0, 51.0, 32.0, -35.0]  # teleop start (robots.yaml); fixes the tool orientation
+    tool_tilt_deg: [0.0, 0.0, 0.0]   # deg, held tool orientation = teleop start orientation rotated about the flange x, y, z
+                                     # (scripts/propose_targets.py --tilt: e.g. if the registered bases are closer)
   left:
     ip: 192.168.5.1
     instrument: gripper
     instrument_e: 9.6           # mm, yaw-to-tip link, gripper (PDF Table 1)
     tcp_status: cad
-    start_joints_deg: [37.0, 13.0, 65.0, -51.0, -32.0, 35.0]
+    start_joints_deg: [37.0, 13.0, 65.0, -51.0, -32.0, 35.0]  # teleop start (robots.yaml); fixes the tool orientation
+    tool_tilt_deg: [0.0, 0.0, 0.0]   # deg, held tool orientation = teleop start orientation rotated about the flange x, y, z
+                                     # (scripts/propose_targets.py --tilt: e.g. if the registered bases are closer)
 
 robots:                         # base positions in the world frame (Nova 2 base frame origin = mounting face)
   right_base_xy: [-140.0, 575.0]   # mm (estimate) # TBD lab day. x: bases symmetric about the sponge centre
@@ -110,8 +114,9 @@ task:
     offset: 90.0                # mm, camera hangs this far in front of the pole toward the sponge (measured, approx.)
     underside_z: 280.0          # mm, camera underside (measured, Nov 2026, +-3 cm: could be 310) # TBD to confirm
     look_at: [350.0, 270.0, 90.0]   # mm, optical axis aims at the sponge top centre (estimate)
-  workspace:                    # tip workspace box above the frame (both arms); same box relative to the sponge as before
-    x: [270.0, 430.0]
+  workspace:                    # tip workspace box above the frame (both arms); x from 240 (the frame's knife-side
+                                # edge) for the 2026-11-12 swap targets
+    x: [240.0, 430.0]
     y: [180.0, 350.0]
     z: [55.0, 170.0]            # top 170: higher up the right arm stretches (J3 -> 0) (rob8501 block 1)
   slow_zone_lateral_margin: 20.0  # mm, slow zone extends this far beyond the sponge footprint
@@ -178,6 +183,8 @@ monitors:                       # (rob8501 values)
 reach:                          # singularity-safe workspace check (the reach limits become keep-outs)
   step: 10.0                    # mm, sample spacing
   band: 30.0                    # mm, y bands of the reach keep-out boxes
+  z_band: 20.0                  # mm, z bands of the reach keep-out boxes (one box per y x z band: covers only heights
+                                # that really are unreachable; every unreachable sample stays inside a box)
   j3_min: 15.0                  # deg, |J3| (elbow) at least this
   j5_min: 10.0                  # deg, J5 at least this far from 0 / 180
   cond_max: 60.0                # Jacobian condition number (m / rad units)
@@ -193,10 +200,12 @@ viewer:
 # ------------------------------------------------------------------ tasks (world frame, mm)
 tasks:
   swap:                         # task (a): the tips swap sides above the sponge (rob8501 coop_plan/coop.yaml)
-    start_right: [305.0, 325.0, 150.0]    # knife tip (sponge centre + (-45, +55, +60), as before)
-    goal_right: [395.0, 340.0, 150.0]
-    start_left: [395.0, 325.0, 150.0]     # gripper tip
-    goal_left: [305.0, 290.0, 150.0]      # lanes ~50 mm apart in y: an exact exchange crosses the shafts
+    start_right: [265.0, 325.0, 140.0]    # knife tip. Chosen 2026-11-12 by scripts/propose_targets.py for reach margin:
+                                          # the earlier pattern moved 40 mm toward the knife side and 10 mm down, so
+                                          # --first-run can lift the whole swap the full +50 mm (was +10 mm)
+    goal_right: [355.0, 340.0, 140.0]
+    start_left: [355.0, 325.0, 140.0]     # gripper tip
+    goal_left: [265.0, 290.0, 140.0]      # lanes ~50 mm apart in y: an exact exchange crosses the shafts
     goal_tolerance: 10.0                  # mm, half-size of the goal box (>= 5 cells per axis, else the reach stalls)
     plan:                                 # prioritized space-time planning (rob8501 coop_plan/coop.yaml)
       leader: right                       # planned first (3D); the follower avoids it in space-time (4D)
@@ -205,7 +214,7 @@ tasks:
       u_max: 20.0                         # mm/s, inputs {-u_max, 0, u_max}^3; below the 30 mm/s runtime cap
       horizon: 18.0                       # s, follower time axis
       band_z: [125.0, 170.0]              # mm, planning band: above the slow zone, below the workspace top
-      band_xy: {x: [270.0, 430.0], y: [215.0, 350.0]}   # sponge centre + (-80..80, -55..80): 40 mm deeper toward
+      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}   # sponge centre + (-80..80, -55..80): 40 mm deeper toward
                                           # the front than rob8501, room for the 63.5 mm separation budget (8 mm CAD tips)
       slices_per_box: 2                   # leader occupancy merged over this many time slices (pFaces: <= 50 boxes)
       leader_delay: 8.0                   # s the leader holds at its start so the follower can step aside first

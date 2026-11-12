@@ -137,3 +137,26 @@ def test_no_rig_switches_off_only_the_rig_checks(setup):
     assert keys(normal) - {"m_force", "m_camera"} == keys(norig)                       # everything else stays on
     s, _, _ = simrun.evaluate(cfg, plan, norig)
     assert s["no_rig"] is True
+
+
+def test_separation_retreat_applies_only_to_tip_proximity():
+    from nova2scots.monitors import MonitorResult
+    from nova2scots.runtime import separation_only
+    tip = MonitorResult("tip_separation", False, 48.0, 49.2, Response.HOLD)
+    shaft = MonitorResult("shafts", False, 15.0, 23.2, Response.HOLD)
+    stale = MonitorResult("feedback", False, 0.2, 0.05, Response.HOLD)
+    slow = MonitorResult("schedule", False, 20.0, 12.0, Response.DEGRADED)
+    assert separation_only([tip, slow])                      # a DEGRADED failure does not block the retreat
+    assert not separation_only([tip, shaft]) and not separation_only([tip, stale]) and not separation_only([slow])
+
+
+def test_keep_apart_removes_only_the_closing_component():
+    from types import SimpleNamespace
+    tips = {"right": np.array([0.0, 0.0, 0.0]), "left": np.array([50.0, 0.0, 0.0])}
+    out = {"right": SimpleNamespace(u=np.array([10.0, 5.0, 0.0])), "left": SimpleNamespace(u=np.array([-10.0, 0.0, 3.0]))}
+    simrun.keep_apart(tips, out, 64.0)
+    assert np.allclose(out["right"].u, [0.0, 5.0, 0.0]) and np.allclose(out["left"].u, [0.0, 0.0, 3.0])
+    far = {"right": np.array([0.0, 0.0, 0.0]), "left": np.array([90.0, 0.0, 0.0])}
+    out2 = {"right": SimpleNamespace(u=np.array([10.0, 0, 0])), "left": SimpleNamespace(u=np.array([0.0, 0, 0]))}
+    simrun.keep_apart(far, out2, 64.0)
+    assert np.allclose(out2["right"].u, [10.0, 0, 0])                                # far apart: untouched

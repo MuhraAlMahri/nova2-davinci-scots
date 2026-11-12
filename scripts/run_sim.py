@@ -29,6 +29,22 @@ from nova2scots import config, fake, faults as fl, plan as planning, simrun, syn
 from nova2scots.mjscene import ARMS, Scene  # noqa: E402
 
 
+def reach_lines(info):
+    m = info.get("reach_margin")
+    if not m:
+        return []
+    out = ["## Reach margin of the plan", "",
+           f"- Highest lift that still passes every check: **+{m['max_lift_mm']:g} mm** (searched to "
+           f"+{m['lift_searched_to_mm']:g} mm in {m['lift_step_mm']:g} mm steps); this is what --first-run can use.",
+           f"- Planned tips to the reach keep-outs (no singularity-safe IK there): knife {m['reach_keepout_mm']['right']} mm, "
+           f"gripper {m['reach_keepout_mm']['left']} mm."]
+    for a, j in m["joints"].items():
+        out.append(f"- {a}: min |J3| {j['min_abs_J3_deg']} deg (limit {j['J3_limit_deg']:g}), J5 {j['min_J5_from_singular_deg']} "
+                   f"deg from singular (limit {j['J5_limit_deg']:g}), max condition number {j['max_condition']} "
+                   f"(limit {j['condition_limit']:g}).")
+    return out + [""]
+
+
 def summary_md(cfg, s, info, out, write=True):
     k = s["min_keepout_margin_mm"]
     names = list(k["right"])
@@ -47,6 +63,7 @@ def summary_md(cfg, s, info, out, write=True):
              f"ends inside the {s['goal_tolerance_mm']:g} mm goal box).",
              f"- Max deviation from the schedule: right {s['max_deviation_from_plan_mm']['right']} mm, left "
              f"{s['max_deviation_from_plan_mm']['left']} mm.", "",
+             ] + reach_lines(info) + [
              "## Clearances (minimum over the run)", "",
              "| between | min (mm) | threshold (mm) |", "|---|---|---|",
              f"| tip - tip | {s['min_tip_tip_mm']} | {s['tip_tip_threshold_mm']:g} |",
@@ -109,7 +126,8 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation=""):
 
 
 def info_of(args, srcs, p):
-    return {"task": args.task, "controllers": "; ".join(srcs), "plan": f"{p['source']} ({p['report']['backend']})"}
+    return {"task": args.task, "controllers": "; ".join(srcs), "plan": f"{p['source']} ({p['report']['backend']})",
+            "reach_margin": p["report"].get("reach_margin")}
 
 
 def real_arm_run(cfg, args, p, ctrls, info, t_all):
@@ -208,6 +226,16 @@ def main():
           f"{c['min_shaft_distance']:.1f} mm, keep-outs >= {c['min_keepout_margin']:.1f} mm, "
           f"{c['uncertified_substeps']} of {c['substeps']} sub-steps uncertified")
 
+    from nova2scots import reach as reach_mod
+
+    def synth_all(c):
+        return {a: synthesis.load_or_synthesize(c, a, args.backend, log=lambda *x: None)[0] for a in ARMS}
+    margin = reach_mod.reach_margin(cfg, p, synth_all, args.task)
+    mj = margin["joints"]
+    print(f"  reach margin: the plan lifts up to +{margin['max_lift_mm']:g} mm (searched to +{margin['lift_searched_to_mm']:g});"
+          f" reach keep-outs knife {margin['reach_keepout_mm']['right']} / gripper {margin['reach_keepout_mm']['left']} mm")
+    p["report"]["reach_margin"] = margin
+
     if args.first_run:
         if args.inject:
             raise SystemExit("--first-run is for the real-arm run (and its preview), not for fault injection")
@@ -240,7 +268,8 @@ def main():
     if robot == "fake" and not fake.available():
         print("  fake Nova 2 controllers not installed (bash scripts/setup_assets.sh): using the simulated arms")
         robot = "sim"
-    info = {"task": args.task, "controllers": "; ".join(srcs), "plan": f"{p['source']} ({p['report']['backend']})"}
+    info = {"task": args.task, "controllers": "; ".join(srcs), "plan": f"{p['source']} ({p['report']['backend']})",
+            "reach_margin": margin}
     if args.inject:
         names = fl.SCENARIOS if args.inject == "all" else (args.inject,)
         rows = []

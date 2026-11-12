@@ -78,7 +78,7 @@ def test_segment_closest_and_clearances(cfg):
     c = clearances(cfg, tips, shafts)
     assert c["tip_tip"] == pytest.approx(90.0)
     assert c["shaft_shaft"] == pytest.approx(90.0 - 2 * cfg.instrument.shaft_radius)
-    assert c["keepout"]["right"]["frame back"] == pytest.approx(np.hypot(350 - 325, 150 - 30))
+    assert c["keepout"]["right"]["frame back"] == pytest.approx(np.hypot(350 - tips["right"][1], tips["right"][2] - 30))
 
 
 def test_tbd_entries_are_listed(cfg):
