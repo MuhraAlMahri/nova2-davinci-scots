@@ -227,8 +227,10 @@ candidate, and ranks them by lift. At the first targets (sponge + (−45, +55, +
 
 **If the registered bases are much closer** (y ≈ 465 mm, as the hand-measured tip distances suggest), no target
 position works with the current tool orientation. Tilting the held orientation about the flange y-axis (knife −,
-gripper +; `arms.<arm>.tool_tilt_deg`) makes the swap reachable again; `propose_targets.py --base-y 465 --tilt` ranks
-those candidates (`results/proposals/`).
+gripper +; `arms.<arm>.tool_tilt_deg`) makes the swap reachable again. `propose_targets.py --base-y 465 --tilt` ranks
+those candidates ([`results/proposals/targets_base_y_465_tilt.md`](results/proposals/targets_base_y_465_tilt.md)).
+The best one tilts the tools 10° and moves the swap 60 mm toward the gripper side; it lifts +60 mm, with tips at
+least 70 mm and shafts at least 38.7 mm apart.
 
 **Why the arms mostly take turns.** Both tips start in the same lane (y = 325 mm), and the goal lanes are only 50 mm
 apart (y 340 and 290). The planner keeps 63.5 mm between the tips, so the gripper first has to step forward and pass
