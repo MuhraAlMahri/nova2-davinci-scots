@@ -1,0 +1,854 @@
+[
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 40.5,
+  "keepouts_mm": 55.2,
+  "margin": {
+   "max_lift_mm": 50.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 99.4,
+    "left": 55.2
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 71.3,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 19.5,
+     "J5_limit_deg": 10.0,
+     "max_condition": 34.4,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 62.6,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 21.4,
+     "J5_limit_deg": 10.0,
+     "max_condition": 30.0,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "dx": -40.0,
+  "dy": 0.0,
+  "dz": -10.0,
+  "starts": {
+   "right": [
+    265.0,
+    325.0,
+    140.0
+   ],
+   "left": [
+    355.0,
+    325.0,
+    140.0
+   ]
+  },
+  "goals": {
+   "right": [
+    355.0,
+    340.0,
+    140.0
+   ],
+   "left": [
+    265.0,
+    290.0,
+    140.0
+   ]
+  },
+  "band": {
+   "x": [
+    240.0,
+    390.0
+   ],
+   "y": [
+    215.0,
+    350.0
+   ]
+  }
+ },
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 38.9,
+  "keepouts_mm": 55.0,
+  "margin": {
+   "max_lift_mm": 40.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 98.4,
+    "left": 55.0
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 67.6,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 19.5,
+     "J5_limit_deg": 10.0,
+     "max_condition": 34.6,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 59.1,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 21.4,
+     "J5_limit_deg": 10.0,
+     "max_condition": 29.9,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "dx": -40.0,
+  "dy": 0.0,
+  "dz": 0.0,
+  "starts": {
+   "right": [
+    265.0,
+    325.0,
+    150.0
+   ],
+   "left": [
+    355.0,
+    325.0,
+    150.0
+   ]
+  },
+  "goals": {
+   "right": [
+    355.0,
+    340.0,
+    150.0
+   ],
+   "left": [
+    265.0,
+    290.0,
+    150.0
+   ]
+  },
+  "band": {
+   "x": [
+    240.0,
+    390.0
+   ],
+   "y": [
+    215.0,
+    350.0
+   ]
+  }
+ },
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 40.5,
+  "keepouts_mm": 69.6,
+  "margin": {
+   "max_lift_mm": 30.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 95.1,
+    "left": 69.6
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 67.6,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 18.5,
+     "J5_limit_deg": 10.0,
+     "max_condition": 36.1,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 66.3,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 22.5,
+     "J5_limit_deg": 10.0,
+     "max_condition": 28.3,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "dx": -20.0,
+  "dy": 0.0,
+  "dz": -10.0,
+  "starts": {
+   "right": [
+    285.0,
+    325.0,
+    140.0
+   ],
+   "left": [
+    375.0,
+    325.0,
+    140.0
+   ]
+  },
+  "goals": {
+   "right": [
+    375.0,
+    340.0,
+    140.0
+   ],
+   "left": [
+    285.0,
+    290.0,
+    140.0
+   ]
+  },
+  "band": {
+   "x": [
+    255.0,
+    410.0
+   ],
+   "y": [
+    215.0,
+    350.0
+   ]
+  }
+ },
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 41.4,
+  "keepouts_mm": 51.5,
+  "margin": {
+   "max_lift_mm": 30.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 75.2,
+    "left": 51.5
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 66.7,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 21.1,
+     "J5_limit_deg": 10.0,
+     "max_condition": 26.9,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 61.0,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 25.1,
+     "J5_limit_deg": 10.0,
+     "max_condition": 21.6,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "dx": -20.0,
+  "dy": -20.0,
+  "dz": -10.0,
+  "starts": {
+   "right": [
+    285.0,
+    305.0,
+    140.0
+   ],
+   "left": [
+    375.0,
+    305.0,
+    140.0
+   ]
+  },
+  "goals": {
+   "right": [
+    375.0,
+    320.0,
+    140.0
+   ],
+   "left": [
+    285.0,
+    270.0,
+    140.0
+   ]
+  },
+  "band": {
+   "x": [
+    255.0,
+    410.0
+   ],
+   "y": [
+    195.0,
+    330.0
+   ]
+  }
+ },
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 41.4,
+  "keepouts_mm": 35.4,
+  "margin": {
+   "max_lift_mm": 30.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 80.5,
+    "left": 35.4
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 70.1,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 22.4,
+     "J5_limit_deg": 10.0,
+     "max_condition": 25.6,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 57.1,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 23.8,
+     "J5_limit_deg": 10.0,
+     "max_condition": 22.7,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "dx": -40.0,
+  "dy": -20.0,
+  "dz": -10.0,
+  "starts": {
+   "right": [
+    265.0,
+    305.0,
+    140.0
+   ],
+   "left": [
+    355.0,
+    305.0,
+    140.0
+   ]
+  },
+  "goals": {
+   "right": [
+    355.0,
+    320.0,
+    140.0
+   ],
+   "left": [
+    265.0,
+    270.0,
+    140.0
+   ]
+  },
+  "band": {
+   "x": [
+    240.0,
+    390.0
+   ],
+   "y": [
+    195.0,
+    330.0
+   ]
+  }
+ },
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 36.4,
+  "keepouts_mm": 75.0,
+  "margin": {
+   "max_lift_mm": 20.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 93.1,
+    "left": Infinity
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 63.3,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 17.6,
+     "J5_limit_deg": 10.0,
+     "max_condition": 37.6,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 69.5,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 22.5,
+     "J5_limit_deg": 10.0,
+     "max_condition": 26.6,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "dx": 0.0,
+  "dy": 0.0,
+  "dz": -10.0,
+  "starts": {
+   "right": [
+    305.0,
+    325.0,
+    140.0
+   ],
+   "left": [
+    395.0,
+    325.0,
+    140.0
+   ]
+  },
+  "goals": {
+   "right": [
+    395.0,
+    340.0,
+    140.0
+   ],
+   "left": [
+    305.0,
+    290.0,
+    140.0
+   ]
+  },
+  "band": {
+   "x": [
+    270.0,
+    430.0
+   ],
+   "y": [
+    215.0,
+    350.0
+   ]
+  }
+ },
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 38.9,
+  "keepouts_mm": 68.2,
+  "margin": {
+   "max_lift_mm": 20.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 95.0,
+    "left": 68.2
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 63.7,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 18.5,
+     "J5_limit_deg": 10.0,
+     "max_condition": 36.4,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 63.0,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 22.5,
+     "J5_limit_deg": 10.0,
+     "max_condition": 28.2,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "dx": -20.0,
+  "dy": 0.0,
+  "dz": 0.0,
+  "starts": {
+   "right": [
+    285.0,
+    325.0,
+    150.0
+   ],
+   "left": [
+    375.0,
+    325.0,
+    150.0
+   ]
+  },
+  "goals": {
+   "right": [
+    375.0,
+    340.0,
+    150.0
+   ],
+   "left": [
+    285.0,
+    290.0,
+    150.0
+   ]
+  },
+  "band": {
+   "x": [
+    255.0,
+    410.0
+   ],
+   "y": [
+    215.0,
+    350.0
+   ]
+  }
+ },
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 36.4,
+  "keepouts_mm": 75.0,
+  "margin": {
+   "max_lift_mm": 20.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 75.2,
+    "left": Infinity
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 62.8,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 20.0,
+     "J5_limit_deg": 10.0,
+     "max_condition": 28.2,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 64.4,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 25.1,
+     "J5_limit_deg": 10.0,
+     "max_condition": 20.6,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "dx": 0.0,
+  "dy": -20.0,
+  "dz": -10.0,
+  "starts": {
+   "right": [
+    305.0,
+    305.0,
+    140.0
+   ],
+   "left": [
+    395.0,
+    305.0,
+    140.0
+   ]
+  },
+  "goals": {
+   "right": [
+    395.0,
+    320.0,
+    140.0
+   ],
+   "left": [
+    305.0,
+    270.0,
+    140.0
+   ]
+  },
+  "band": {
+   "x": [
+    270.0,
+    430.0
+   ],
+   "y": [
+    195.0,
+    330.0
+   ]
+  }
+ },
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 41.4,
+  "keepouts_mm": 49.5,
+  "margin": {
+   "max_lift_mm": 20.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 75.0,
+    "left": 49.5
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 62.9,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 21.1,
+     "J5_limit_deg": 10.0,
+     "max_condition": 27.1,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 57.6,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 25.1,
+     "J5_limit_deg": 10.0,
+     "max_condition": 21.5,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "dx": -20.0,
+  "dy": -20.0,
+  "dz": 0.0,
+  "starts": {
+   "right": [
+    285.0,
+    305.0,
+    150.0
+   ],
+   "left": [
+    375.0,
+    305.0,
+    150.0
+   ]
+  },
+  "goals": {
+   "right": [
+    375.0,
+    320.0,
+    150.0
+   ],
+   "left": [
+    285.0,
+    270.0,
+    150.0
+   ]
+  },
+  "band": {
+   "x": [
+    255.0,
+    410.0
+   ],
+   "y": [
+    195.0,
+    330.0
+   ]
+  }
+ },
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 41.4,
+  "keepouts_mm": 35.0,
+  "margin": {
+   "max_lift_mm": 20.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 79.2,
+    "left": 35.0
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 66.4,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 22.4,
+     "J5_limit_deg": 10.0,
+     "max_condition": 25.7,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 53.5,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 23.8,
+     "J5_limit_deg": 10.0,
+     "max_condition": 22.8,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "dx": -40.0,
+  "dy": -20.0,
+  "dz": 0.0,
+  "starts": {
+   "right": [
+    265.0,
+    305.0,
+    150.0
+   ],
+   "left": [
+    355.0,
+    305.0,
+    150.0
+   ]
+  },
+  "goals": {
+   "right": [
+    355.0,
+    320.0,
+    150.0
+   ],
+   "left": [
+    265.0,
+    270.0,
+    150.0
+   ]
+  },
+  "band": {
+   "x": [
+    240.0,
+    390.0
+   ],
+   "y": [
+    195.0,
+    330.0
+   ]
+  }
+ },
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 36.4,
+  "keepouts_mm": 85.0,
+  "margin": {
+   "max_lift_mm": 10.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 92.1,
+    "left": Infinity
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 59.3,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 17.6,
+     "J5_limit_deg": 10.0,
+     "max_condition": 38.1,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 66.4,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 22.5,
+     "J5_limit_deg": 10.0,
+     "max_condition": 26.5,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "dx": 0.0,
+  "dy": 0.0,
+  "dz": 0.0,
+  "starts": {
+   "right": [
+    305.0,
+    325.0,
+    150.0
+   ],
+   "left": [
+    395.0,
+    325.0,
+    150.0
+   ]
+  },
+  "goals": {
+   "right": [
+    395.0,
+    340.0,
+    150.0
+   ],
+   "left": [
+    305.0,
+    290.0,
+    150.0
+   ]
+  },
+  "band": {
+   "x": [
+    270.0,
+    430.0
+   ],
+   "y": [
+    215.0,
+    350.0
+   ]
+  }
+ },
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 36.4,
+  "keepouts_mm": 74.0,
+  "margin": {
+   "max_lift_mm": 10.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 74.0,
+    "left": Infinity
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 58.9,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 20.0,
+     "J5_limit_deg": 10.0,
+     "max_condition": 28.6,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 61.1,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 25.1,
+     "J5_limit_deg": 10.0,
+     "max_condition": 20.5,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "dx": 0.0,
+  "dy": -20.0,
+  "dz": 0.0,
+  "starts": {
+   "right": [
+    305.0,
+    305.0,
+    150.0
+   ],
+   "left": [
+    395.0,
+    305.0,
+    150.0
+   ]
+  },
+  "goals": {
+   "right": [
+    395.0,
+    320.0,
+    150.0
+   ],
+   "left": [
+    305.0,
+    270.0,
+    150.0
+   ]
+  },
+  "band": {
+   "x": [
+    270.0,
+    430.0
+   ],
+   "y": [
+    195.0,
+    330.0
+   ]
+  }
+ }
+]

@@ -111,7 +111,8 @@ def reach_keepouts(cfg, arm):
     r = cfg.reach
     box = world_in_arm(cfg, arm).workspace
     key = json.dumps([box.lo.tolist(), box.hi.tolist(), cfg.arms[arm].start_joints_deg, dict(cfg.instrument),
-                      cfg.arms[arm].instrument_e, dict(r), base_pose(cfg, arm).round(6).tolist()],
+                      cfg.arms[arm].instrument_e, dict(r), base_pose(cfg, arm).round(6).tolist(),
+                      cfg.arms[arm].get("tool_tilt_deg")],
                      sort_keys=True, default=str)
     digest = hashlib.sha1(key.encode()).hexdigest()[:12]
     cache = ROOT / "results" / "cache" / f"reach_{arm}_{digest}.json"     # one file per input set

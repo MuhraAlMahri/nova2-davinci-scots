@@ -1,0 +1,306 @@
+[
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 38.7,
+  "keepouts_mm": 75.0,
+  "margin": {
+   "max_lift_mm": 60.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 125.9,
+    "left": Infinity
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 68.5,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 27.0,
+     "J5_limit_deg": 10.0,
+     "max_condition": 27.2,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 81.8,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 35.0,
+     "J5_limit_deg": 10.0,
+     "max_condition": 25.2,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "tilt": 10.0,
+  "dx": 60.0,
+  "dy": 0.0,
+  "dz": 0.0,
+  "workspace_x": [
+   240.0,
+   445.0
+  ],
+  "starts": {
+   "right": [
+    325.0,
+    325.0,
+    140.0
+   ],
+   "left": [
+    415.0,
+    325.0,
+    140.0
+   ]
+  },
+  "goals": {
+   "right": [
+    415.0,
+    340.0,
+    140.0
+   ],
+   "left": [
+    325.0,
+    290.0,
+    140.0
+   ]
+  },
+  "band": {
+   "x": [
+    300.0,
+    445.0
+   ],
+   "y": [
+    215.0,
+    350.0
+   ]
+  }
+ },
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 38.7,
+  "keepouts_mm": 85.0,
+  "margin": {
+   "max_lift_mm": 50.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 125.1,
+    "left": Infinity
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 64.7,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 27.0,
+     "J5_limit_deg": 10.0,
+     "max_condition": 27.6,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 78.9,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 35.0,
+     "J5_limit_deg": 10.0,
+     "max_condition": 25.1,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "tilt": 10.0,
+  "dx": 60.0,
+  "dy": 0.0,
+  "dz": 10.0,
+  "workspace_x": [
+   240.0,
+   445.0
+  ],
+  "starts": {
+   "right": [
+    325.0,
+    325.0,
+    150.0
+   ],
+   "left": [
+    415.0,
+    325.0,
+    150.0
+   ]
+  },
+  "goals": {
+   "right": [
+    415.0,
+    340.0,
+    150.0
+   ],
+   "left": [
+    325.0,
+    290.0,
+    150.0
+   ]
+  },
+  "band": {
+   "x": [
+    300.0,
+    445.0
+   ],
+   "y": [
+    215.0,
+    350.0
+   ]
+  }
+ },
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 33.9,
+  "keepouts_mm": 47.7,
+  "margin": {
+   "max_lift_mm": 40.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 66.7,
+    "left": 47.7
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 66.5,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 48.2,
+     "J5_limit_deg": 10.0,
+     "max_condition": 18.1,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 67.8,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 56.4,
+     "J5_limit_deg": 10.0,
+     "max_condition": 17.5,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "tilt": 20.0,
+  "dx": 60.0,
+  "dy": 0.0,
+  "dz": 0.0,
+  "workspace_x": [
+   240.0,
+   445.0
+  ],
+  "starts": {
+   "right": [
+    325.0,
+    325.0,
+    140.0
+   ],
+   "left": [
+    415.0,
+    325.0,
+    140.0
+   ]
+  },
+  "goals": {
+   "right": [
+    415.0,
+    340.0,
+    140.0
+   ],
+   "left": [
+    325.0,
+    290.0,
+    140.0
+   ]
+  },
+  "band": {
+   "x": [
+    300.0,
+    445.0
+   ],
+   "y": [
+    215.0,
+    350.0
+   ]
+  }
+ },
+ {
+  "ok": true,
+  "duration_s": 13.5,
+  "tips_mm": 70.0,
+  "shafts_mm": 33.9,
+  "keepouts_mm": 47.4,
+  "margin": {
+   "max_lift_mm": 30.0,
+   "lift_step_mm": 10.0,
+   "lift_searched_to_mm": 80.0,
+   "reach_keepout_mm": {
+    "right": 65.2,
+    "left": 47.4
+   },
+   "joints": {
+    "right": {
+     "min_abs_J3_deg": 63.2,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 48.2,
+     "J5_limit_deg": 10.0,
+     "max_condition": 18.9,
+     "condition_limit": 60.0
+    },
+    "left": {
+     "min_abs_J3_deg": 65.0,
+     "J3_limit_deg": 15.0,
+     "min_J5_from_singular_deg": 56.4,
+     "J5_limit_deg": 10.0,
+     "max_condition": 18.2,
+     "condition_limit": 60.0
+    }
+   }
+  },
+  "tilt": 20.0,
+  "dx": 60.0,
+  "dy": 0.0,
+  "dz": 10.0,
+  "workspace_x": [
+   240.0,
+   445.0
+  ],
+  "starts": {
+   "right": [
+    325.0,
+    325.0,
+    150.0
+   ],
+   "left": [
+    415.0,
+    325.0,
+    150.0
+   ]
+  },
+  "goals": {
+   "right": [
+    415.0,
+    340.0,
+    150.0
+   ],
+   "left": [
+    325.0,
+    290.0,
+    150.0
+   ]
+  },
+  "band": {
+   "x": [
+    300.0,
+    445.0
+   ],
+   "y": [
+    215.0,
+    350.0
+   ]
+  }
+ }
+]

@@ -68,7 +68,7 @@ def main():
           f" ({cfg.robots.registration.status}); each candidate: plan, full check, lift search up to "
           f"+{reach.LIFT_MAX:g} mm")
     tilts = (0.0, 10.0, 20.0, 30.0) if args.tilt else (0.0,)
-    offsets = [(dx, 0.0, dz) for dz in (0.0, -10.0) for dx in (0.0, -20.0, -40.0)] if args.tilt else None
+    offsets = [(dx, 0.0, dz) for dz in (0.0, 10.0) for dx in (0.0, 20.0, 40.0, 60.0)] if args.tilt else None
     ranked, everything = reach.propose(cfg, synth, base_y=args.base_y, offsets=offsets, tilts=tilts)
     good = [r for r in ranked if r["margin"]["max_lift_mm"] >= args.min_lift]
     lines = [f"# Swap target proposals ({time.strftime('%Y-%m-%d %H:%M')})", "",
