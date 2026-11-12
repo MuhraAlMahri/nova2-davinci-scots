@@ -12,7 +12,8 @@ from switching the controllers on to switching them off. Do the steps in order a
 >   - It refuses to start until steps 6-10 are done (tips verified, bases registered, a clean dry run).
 >   - It refuses while any other program holds the arms or the instruments.
 >   - It asks for a typed confirmation every time.
->   - The first real run is always the cautious one (`--first-run`: raised, half speed).
+>   - The first real motion is always without the rig (`--first-run --no-rig`), then `--first-run` with the rig, then
+>     the normal run.
 > - **Two people for any arm motion** (step 0).
 
 ---
@@ -60,7 +61,35 @@ both command the arm at once. The instruments likewise take one gripper node per
    ```
    The `ps` and `ss` lines must show **nothing**, except your own `*_gripper_node`s after step 8. If another user's
    programs show up, they stop them; never kill another user's processes yourself.
-3. **Automatic check:** `run_sim.py --hardware` runs the same checks before it connects. It **refuses** if any program
+3. **Another user's teleop stack (e.g. Omar's).** On 2026-11-11 this PC ran a full teleop session of another user:
+   - both command servers (holding the motion ports);
+   - both teleop bridges;
+   - the console and pedal publishers;
+   - both gripper nodes;
+   - the force-sensor and microphone nodes;
+   - the wrist cameras and the console viewer.
+
+   **What to ask him to shut down** (send this before the session):
+
+   > Hi Omar, I have the Nova 2 arms booked for <date, time>. Could you please, before then:
+   > 1. In `nova2`: **Stop** teleop and wait for the instrument "safe-home" messages (the wrists straighten), then
+   >    **Go to start**, **Disable** both arms, **Camera view → Close**, **Stop** the force-sensor and microphone
+   >    panels, and quit `nova2`.
+   > 2. If you started anything from a terminal (`ros2 launch master_console_bridge teleop.launch.py`,
+   >    `command_server`, `teleop_bridge`, `*_gripper_node`, `console_viewer`, `force_sensor_node`, ...): **Ctrl+C**
+   >    each one. Ctrl+C on the gripper nodes straightens the wrists; please don't kill them.
+   > 3. Leave the instrument boards and the controllers powered.
+   > 4. Tell me when it's done. Thanks!
+
+   **How to check that his stack is fully stopped** (on this PC, any user):
+   ```bash
+   ps -eo user,pid,etime,args | grep -E "master_console_bridge|nova2_slave_control|davinci_instrument_control|console_vision|force_sensor|vocal_commentary|nova2_tui|teleop" | grep -v grep
+   ss -tn state established | grep 192.168.5.          # must be empty: nothing connected to the arms
+   ```
+   Both must print **nothing**. If anything is left, ask him to stop it: the processes belong to him, and you cannot
+   and must not stop them yourself. Also check `nova2` once: it shows a warning when another account's teleop is
+   running. Run the check again right before step 11.
+4. **Automatic check:** `run_sim.py --hardware` runs the same checks before it connects. It **refuses** if any program
    is connected to an arm's motion port, any teleop / driver / `nova2` shell process is running (any user), or another
    user's instrument nodes are running. Other logged-in users are reported. `run_live.py --robots lab` reports the
    same as notes.
@@ -324,7 +353,7 @@ once after step 7d, to see what the real run will print:
   refuses and lists why each candidate failed.
 - It streams the swap. Results go to `results/rehearsal/`.
 
-## 11. The SCOTS swap on the real arms: first run, then the normal run
+## 11. The SCOTS swap on the real arms: no-rig, first run, then the normal run
 
 **Only when all of these hold:**
 - [ ] 7a: both arms `PASS` and written;
@@ -334,12 +363,44 @@ once after step 7d, to see what the real run will print:
 - [ ] step 10: a rehearsal with an empty refusal list;
 - [ ] 1a: nobody else on the arms or the instruments.
 
-**Setup (for both runs):**
+**Setup (for every run):**
 1. Two people: operator at the PC, safety person at the e-stops.
 2. Arms enabled at the teleop start pose (step 5), speed low.
 3. Both instrument nodes in locked mode (step 8).
-4. Sponge rig exactly as registered.
+4. Sponge rig exactly as registered (removed for 11.0 only).
 5. **Close `nova2`'s teleop.** The motion port takes one client per arm; the run refuses otherwise.
+6. Step 1a's check is empty: nothing of another user is running.
+
+### 11.0 Very first motion: no rig, raised, half speed
+
+The first real motion happens with nothing on the table that could be damaged.
+
+1. **Mark the rig's position before removing it:** tape along the frame plate's outer front and side edges, and
+   mark the camera pole's base plate. Registration (7b) was measured on the rig, so it must go back to exactly the
+   same place.
+2. **Remove the sponge rig:** frame plate, load cells, sponge. The camera pole and camera stay.
+3. Preview, then the real arms:
+   ```bash
+   .venv/bin/python scripts/run_sim.py --task swap --first-run --no-rig --no-viewer                          # preview
+   .venv/bin/python scripts/run_sim.py --task swap --first-run --no-rig --hardware --goto-start --no-viewer   # the real arms
+   ```
+   It asks you to type `RIG REMOVED`, then the usual phrase.
+
+**What `--no-rig` changes, for this run only:**
+- **Off:** the rig's sensor checks, i.e. the load-cell force and the camera / sponge-drift check.
+- **Still on:** every keep-out, so the arms keep clear of where the rig was, and every other monitor.
+- **Labelled:** the summary says clearly that it was a no-rig run, and the results go to
+  `results/hardware/swap_first_run_no_rig_<time>/`.
+
+4. **Put the rig back** on the tape marks. **Check it's back in place:**
+   ```bash
+   .venv/bin/python scripts/teach_points.py --robots lab --arms right
+   ```
+   Touch the four frame corners and the pole as in 7b, **without `--write`**. In the report, "base xy / yaw" must
+   agree with "config before" within **3 mm and 0.3°**. If it doesn't, move the rig until it does, or redo 7b with
+   `--write` and step 7d.
+
+Send the no-rig results before 11a.
 
 ### 11a. First run (cautious): the swap raised and at half speed
 
