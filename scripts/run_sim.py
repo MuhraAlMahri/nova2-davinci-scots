@@ -130,6 +130,24 @@ def info_of(args, srcs, p):
             "reach_margin": p["report"].get("reach_margin")}
 
 
+def read_lab_joints(cfg, timeout=3.0):
+    """The lab arms' current joints (deg), read only from the feedback port (30004)."""
+    import time
+    from nova2scots import live
+    readers = {a: live.ArmReader(a, cfg.arms[a].ip) for a in ARMS}
+    try:
+        t_end = time.monotonic() + timeout
+        while time.monotonic() < t_end and any(r.latest is None for r in readers.values()):
+            time.sleep(0.05)
+        missing = [a for a, r in readers.items() if r.latest is None]
+        if missing:
+            raise SystemExit(f"no feedback from the lab arms {missing}: are they powered and on the robot network?")
+        return {a: [float(v) for v in r.latest["q"]] for a, r in readers.items()}
+    finally:
+        for r in readers.values():
+            r.close()
+
+
 def real_arm_run(cfg, args, p, ctrls, info, t_all):
     """--hardware (the real arms) or --rehearse (the same code path on the fake controllers and a fake wrist)."""
     import os
@@ -193,6 +211,9 @@ def main():
     ap.add_argument("--goto-start", action="store_true",
                     help="with --hardware / --rehearse: first move the arms slowly (5 deg/s, model-checked path) to the "
                          "plan start")
+    ap.add_argument("--rehearse-from-lab", action="store_true",
+                    help="with --rehearse --goto-start: the fake arms start where the LAB arms are now (read only, "
+                         "feedback port 30004), so the goto is rehearsed from the real pose")
     ap.add_argument("--phrase", help=argparse.SUPPRESS)          # rehearsal tests only: the typed confirmation
     ap.add_argument("--no-rig", action="store_true",
                     help="the very first motion, with the sponge rig REMOVED: the rig's sensor checks (load-cell force, "
@@ -261,6 +282,12 @@ def main():
         cfg, ctrls = cfg_fr, ctrls_fr
 
     robot = args.robot
+    if args.rehearse_from_lab:
+        if not (args.rehearse and args.goto_start):
+            raise SystemExit("--rehearse-from-lab needs --rehearse --goto-start")
+        cfg.rehearsal_start = read_lab_joints(cfg)
+        print("  rehearsal starts from the lab arms' current joints: "
+              + "; ".join(f"{a} {np.round(q, 1).tolist()}" for a, q in cfg.rehearsal_start.items()))
     if args.hardware or args.rehearse:
         if args.inject:
             raise SystemExit("fault injection is never run on the real-arm path")

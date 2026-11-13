@@ -252,6 +252,8 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
     if robot == "rehearsal":
         # with goto: like the lab after nova2's "Go to start" (the teleop start pose); without: already at the plan start
         start = {a: (cfg.arms[a].start_joints_deg if goto else plan[f"q_{a}"][0]) for a in ARMS}
+        if goto and cfg.get("rehearsal_start"):                     # --rehearse-from-lab: the lab arms' real pose
+            start = {a: cfg.rehearsal_start[a] for a in ARMS}
         fake = FakeControllers(cfg, start).__enter__()
         for ip in IPS.values():                            # REHEARSAL HARNESS: the operator does this in nova2
             live_enable(ip)
