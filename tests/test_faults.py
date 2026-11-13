@@ -32,13 +32,15 @@ def test_every_scenario_ends_safe(setup, name):
 
 
 EXPECTED = {"unsafe_command": "tip_separation", "stale_feedback": "feedback", "slow_tracking": "schedule",
-            "missed_deadline": "freshness", "arms_converge": "tip_separation"}
+            "missed_deadline": "freshness", "arms_converge": ("tip_separation", "shafts")}   # converge: whichever pair
+                                                                                    # is closest in the plan
 
 
 @pytest.mark.parametrize("name", fl.SCENARIOS)
 def test_the_right_monitor_fires(setup, name):
     row = run(setup, name)
-    assert EXPECTED[name] in row["monitors_fired"], row["monitors_fired"]
+    want = EXPECTED[name] if isinstance(EXPECTED[name], tuple) else (EXPECTED[name],)
+    assert any(w in row["monitors_fired"] for w in want), row["monitors_fired"]
     if name == "unsafe_command":
         assert row["filter_first_change"] is not None                 # the SCOTS filter stops the dive
 

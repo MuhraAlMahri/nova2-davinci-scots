@@ -1,73 +1,115 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 44.52,
- "plan_duration_s": 13.5,
- "time_scale": 3.39,
- "executed_duration_s": 47.34,
+ "task_time_s": 38.26,
+ "plan_duration_s": 11.5,
+ "time_scale": 3.6,
+ "executed_duration_s": 42.9,
  "final_error_to_plan_end_mm": {
-  "right": 1.2,
-  "left": 0.8
+  "right": 1.9,
+  "left": 1.7
  },
  "final_error_to_task_goal_mm": {
-  "right": 1.2,
-  "left": 0.8
+  "right": 1.9,
+  "left": 1.7
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 2.4,
-  "left": 2.4
+  "right": 2.3,
+  "left": 2.3
  },
- "min_tip_tip_mm": 70.7,
+ "min_tip_tip_mm": 71.5,
  "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 35.2,
- "min_shaft_pole_mm": 137.2,
- "min_shaft_camera_mm": 39.8,
+ "min_shaft_shaft_mm": 31.0,
+ "min_shaft_pole_mm": 99.4,
+ "min_shaft_camera_mm": 114.4,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
-   "frame front": 180.6,
-   "frame back": 120.5,
-   "frame right": 128.2,
-   "frame left": 128.5,
-   "load cells +x": 98.6,
-   "load cells -x": 94.9,
-   "load cells +y": 90.0,
-   "load cells -y": 128.8,
-   "camera pole": 139.3,
-   "camera": 128.3,
-   "depth limit": 85.0
+   "frame front": 165.2,
+   "frame back": 110.5,
+   "frame right": 109.0,
+   "frame left": 136.2,
+   "load cells +x": 104.8,
+   "load cells -x": 96.4,
+   "load cells +y": 95.4,
+   "load cells -y": 134.1,
+   "camera pole": 118.8,
+   "camera": 264.9,
+   "depth limit": 90.0
   },
   "left": {
-   "frame front": 136.1,
-   "frame back": 122.6,
-   "frame right": 122.6,
-   "frame left": 128.2,
-   "load cells +x": 91.3,
-   "load cells -x": 90.0,
-   "load cells +y": 90.0,
-   "load cells -y": 92.0,
-   "camera pole": 172.8,
-   "camera": 142.6,
-   "depth limit": 85.0
+   "frame front": 117.0,
+   "frame back": 57.9,
+   "frame right": 70.7,
+   "frame left": 120.3,
+   "load cells +x": 76.0,
+   "load cells -x": 35.5,
+   "load cells +y": 35.0,
+   "load cells -y": 78.0,
+   "camera pole": 103.0,
+   "camera": 281.7,
+   "depth limit": 31.0
   }
  },
  "modes": [
+  "DEGRADED",
   "NOMINAL"
  ],
- "supervisor_events": [],
+ "supervisor_events": [
+  {
+   "t": 13.18,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "slow zone"
+  },
+  {
+   "t": 27.68,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  }
+ ],
  "monitor_failures": {},
  "filter_modified_fraction": 0.0,
- "servoj_commands_streamed": 4736,
+ "servoj_commands_streamed": 4292,
  "controller_replies": {
-  "right": 2368,
-  "left": 2368
+  "right": 2146,
+  "left": 2146
  },
  "controller_rejections": {
   "right": 0,
   "left": 0
  },
  "late_ticks": 0,
+ "no_rig": false,
  "task": "swap",
  "controllers": "right cache (pfaces); left cache (pfaces)",
- "plan": "cache (pfaces)"
+ "plan": "cache (cross (geometric; certified by plan.check))",
+ "reach_margin": {
+  "max_lift_mm": 0.0,
+  "lift_step_mm": 10.0,
+  "lift_searched_to_mm": 80.0,
+  "reach_keepout_mm": {
+   "right": 22.0,
+   "left": 52.4
+  },
+  "joints": {
+   "right": {
+    "min_abs_J3_deg": 50.7,
+    "J3_limit_deg": 15.0,
+    "min_J5_from_singular_deg": 33.3,
+    "J5_limit_deg": 10.0,
+    "max_condition": 23.8,
+    "condition_limit": 60.0
+   },
+   "left": {
+    "min_abs_J3_deg": 61.2,
+    "J3_limit_deg": 15.0,
+    "min_J5_from_singular_deg": 29.0,
+    "J5_limit_deg": 10.0,
+    "max_condition": 20.2,
+    "condition_limit": 60.0
+   }
+  }
+ }
 }

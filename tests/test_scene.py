@@ -73,29 +73,32 @@ def test_shaft_segment_is_on_the_instrument_axis(cfg, scene):
 def test_segment_closest_and_clearances(cfg):
     d, c1, c2 = segment_closest([0, 0, 0], [10, 0, 0], [5, 3, -1], [5, 3, 1])
     assert d == pytest.approx(3.0) and np.allclose(c1, [5, 0, 0]) and np.allclose(c2, [5, 3, 0])
-    tips = {a: np.array(cfg.tasks.swap[f"start_{a}"], float) for a in ("right", "left")}   # 90 mm apart in x, y 325
+    tips = {a: np.array(cfg.tasks.swap[f"start_{a}"], float) for a in ("right", "left")}   # same height (z 140)
+    gap = float(np.linalg.norm(tips["right"] - tips["left"]))
     shafts = {a: (tips[a], tips[a] + [0, 0, 300.0]) for a in tips}
     c = clearances(cfg, tips, shafts)
-    assert c["tip_tip"] == pytest.approx(90.0)
-    assert c["shaft_shaft"] == pytest.approx(90.0 - 2 * cfg.instrument.shaft_radius)
-    assert c["keepout"]["right"]["frame back"] == pytest.approx(np.hypot(350 - tips["right"][1], tips["right"][2] - 30))
+    assert c["tip_tip"] == pytest.approx(gap)
+    assert c["shaft_shaft"] == pytest.approx(gap - 2 * cfg.instrument.shaft_radius)
+    f = cfg.task.frame                                                           # back bar: y from (back - rim), z up to the plate top
+    back_lo = f.origin_xy[1] + f.outer_xy[1] - f.rim
+    assert c["keepout"]["right"]["frame back"] == pytest.approx(np.hypot(back_lo - tips["right"][1], tips["right"][2] - f.plate_z[1]))
 
 
 def test_tbd_entries_are_listed(cfg):
     keys = [k for _, k, _ in config.tbd_entries()]
-    for key in ("task.frame.rim", "robots.right_base_xy", "task.camera.underside_z", "timing.tau"):
+    for key in ("task.frame.rim", "task.camera.size", "timing.tau"):
         assert key in keys
 
 
 def test_measured_rig_geometry(cfg):
-    """Nov 2026 measurements: frame, sponge on the load cells, load-cell keep-outs, camera aimed at the sponge."""
+    """Ruler measurements (2026-11-13): frame, sponge on the load cells, load-cell keep-outs, camera aimed at the sponge."""
     w = geometry.build_world(cfg)
     names = [b.name for b in w.keepouts]
     assert not any("clamp" in n for n in names)
-    sp = geometry.Box([220, 235, 60], [300, 305, 90])                           # sponge 8 x 7 x 3 cm, bottom z 60
+    sp = geometry.Box([300.5, 230, 46], [384.5, 300, 66])                       # sponge 8.4 x 7 x 2 cm, bottom z 46
     f = cfg.task.frame
     for b in geometry.load_cell_boxes(cfg):                                      # exposed parts: sponge edge -> plate edge
-        assert b.hi[2] == 60.0 and b.lo[2] == 30.0
+        assert b.hi[2] == 46.0 and b.lo[2] == 32.0
         assert np.all(b.lo[:2] >= f.origin_xy) and np.all(b.hi[:2] <= np.add(f.origin_xy, f.outer_xy))
         overlap = np.minimum(b.hi, sp.hi) - np.maximum(b.lo, sp.lo)
         assert np.any(overlap <= 1e-9)                                           # not under the sponge
@@ -106,7 +109,9 @@ def test_measured_rig_geometry(cfg):
     assert np.allclose(-R[:, 2], aim / np.linalg.norm(aim)) and np.allclose(R.T @ R, np.eye(3))
     assert centre[2] - cfg.task.camera.size[2] / 2 == pytest.approx(cfg.task.camera.underside_z)
     assert np.hypot(*(centre[:2] - cfg.task.camera_pole.center_xy)) == pytest.approx(cfg.task.camera.offset)
-    assert np.allclose(geometry.base_pose(cfg, "left")[:3, 3] - geometry.base_pose(cfg, "right")[:3, 3], [980, 0, 0])
+    left, right = geometry.base_pose(cfg, "left")[:3, 3], geometry.base_pose(cfg, "right")[:3, 3]
+    assert np.allclose(left[:2], cfg.robots.left_base_xy) and np.allclose(right[:2], cfg.robots.right_base_xy)
+    assert abs(np.linalg.norm(left[:2] - right[:2]) - cfg.robots.base_distance) < 15.0   # registered vs ruler (987)
 
 
 @pytest.mark.xfail(strict=True, reason="known conflict (config robots.right_base_xy, 2026-11-11): on the knife-left rig "
@@ -121,7 +126,24 @@ def test_sanity_checks_in_teleop_start_pose(cfg):
 
 
 def test_nothing_but_load_cells_above_the_plate(cfg):
-    """The frame is a flat 3 cm plate: below the sponge top only the load cells (z <= 60) rise above z = 30."""
+    """The frame is a flat 3.2 cm plate: below the sponge top only the load cells (z <= 46) rise above z = 32."""
     rig = geometry.frame_boxes(cfg) + geometry.load_cell_boxes(cfg, exposed=False)
-    assert max(b.hi[2] for b in rig) == 60.0 < cfg.task.sponge.top_z
-    assert all(b.hi[2] <= 30.0 for b in geometry.frame_boxes(cfg))
+    assert max(b.hi[2] for b in rig) == 46.0 < cfg.task.sponge.top_z
+    assert all(b.hi[2] <= 32.0 for b in geometry.frame_boxes(cfg))
+
+
+def test_no_certified_depth_keeps_tips_out_of_the_sponge(cfg):
+    """20 mm sponge with CAD tips: no cutting depth is certified, and the inflated depth limit then covers the
+    sponge top (the tip cannot enter it); validation warns instead of stopping the swap."""
+    from nova2scots import config as C
+    notes = C.validate(cfg)
+    for arm in ("right", "left"):
+        d = C.derived(cfg, arm)
+        if d.usable_depth <= 0:
+            assert any(n.startswith(arm) for n in notes)
+            depth = [b for b in geometry.build_world(cfg, arm).avoid if b.name == "depth limit"][0]
+            assert depth.hi[2] >= cfg.task.sponge.top_z
+    bad = C.Node(cfg); bad.task = C.Node(cfg.task); bad.task.sponge = C.Node(cfg.task.sponge)
+    bad.task.sponge.d_max = cfg.task.sponge.thickness - 2.0
+    with pytest.raises(ValueError):
+        C.validate(bad)

@@ -76,11 +76,13 @@ class ReachProblem:
         eta = pl.eta_x
         self.lb = list(lo) + ([0.0] if with_time else [])
         self.eta = [eta] * 3 + ([self.delta] if with_time else [])
-        steps = [int(np.floor((h - l) / eta)) + 1 for l, h in zip(lo, hi)]
+        steps = [int(np.floor((h - l) / eta + 1e-6)) + 1 for l, h in zip(lo, hi)]
         if with_time:
-            steps.append(int(np.floor(pl.horizon / self.delta)) + 1)
+            steps.append(int(np.floor(pl.horizon / self.delta + 1e-6)) + 1)
         self.steps = np.array(steps)
-        self.ub = [l + (s - 1) * e for l, s, e in zip(self.lb, self.steps, self.eta)]
+        # a hair (eta/1000) past the last cell centre, so pFaces (float32, printed bounds) counts the same grid with
+        # non-round (registered) arm offsets; see synthesis.Problem
+        self.ub = [l + (s - 1) * e + e * 1e-3 for l, s, e in zip(self.lb, self.steps, self.eta)]
         self.start = np.asarray(start_world, float) + self.offset
         self.goal = np.asarray(goal_world, float) + self.offset
         tol = task.goal_tolerance
@@ -295,10 +297,80 @@ def occupancy_boxes(cfg, task, leader_path, follower_offset):
     return boxes, infl
 
 
+def orbit_paths(task, dt=0.1):
+    """Both tips rotate about their common midpoint AT THE SAME TIME (tasks.<task>.orbit): the separation vector
+    d = left - right turns from its start to its goal direction (clockwise or not), its length goes from |d_start| to
+    |d_goal|; mid-way its y part is squashed by y_scale and the midpoint dips toward the front by front_dip (the arms'
+    certified region ends at y ~ 342). Cosine timing (smooth start and stop). Each 0.1 s step moves a whole number of
+    mm per axis, i.e. an input on the safety controllers' grid (10 mm/s steps, |u| <= 30), so plan.check certifies
+    every step like any reach-avoid plan; the geometry (tips, shafts, keep-outs, IK) is checked there too."""
+    o = task.orbit
+    s = {a: np.asarray(task[f"start_{a}"], float) for a in ARMS}
+    g = {a: np.asarray(task[f"goal_{a}"], float) for a in ARMS}
+    m0, m1 = (s["right"] + s["left"]) / 2, (g["right"] + g["left"]) / 2
+    d0, d1 = s["left"] - s["right"], g["left"] - g["right"]
+    a0, a1 = np.arctan2(d0[1], d0[0]), np.arctan2(d1[1], d1[0])
+    da = (a1 - a0) % (2 * np.pi)
+    if o.clockwise:
+        da -= 2 * np.pi
+    r0, r1 = np.hypot(*d0[:2]), np.hypot(*d1[:2])
+    n = int(np.ceil(abs(da) * max(r0, r1) / 2 / (o.speed * dt)))
+    f = (1 - np.cos(np.linspace(0, np.pi, n + 1))) / 2
+    bump = np.sin(np.pi * f)
+    phi, r = a0 + da * f, r0 + (r1 - r0) * f
+    d = np.column_stack([r * np.cos(phi), r * np.sin(phi) * (1 - (1 - o.y_scale) * bump), d0[2] + (d1[2] - d0[2]) * f])
+    m = m0 + (m1 - m0) * f[:, None]
+    m[:, 1] -= o.front_dip * bump
+    paths = {}
+    for arm, sign in (("right", -1.0), ("left", 1.0)):
+        p = np.round(m + sign * d / 2)
+        p[0], p[-1] = np.round(s[arm]), np.round(g[arm])
+        u = np.diff(p, axis=0) / dt
+        if np.abs(u).max() > 30.0 + 1e-9:
+            raise RuntimeError(f"orbit: {arm} needs {np.abs(u).max():.0f} mm/s per axis (> 30): lower orbit.speed")
+        paths[arm] = {"p": p, "u": u, "t": np.arange(n + 1) * dt}
+    return paths
+
+
+def cross_paths(task, dt=0.1):
+    """Both tips move AT THE SAME TIME on straight lines (top view) from start to goal that cross each other
+    (tasks.<task>.cross): one tip arcs up (lift_right) while the other dips (lift_left) by a half sine, so at the
+    crossing they pass one over the other; cosine timing; lag_steps (x 0.1 s) delays the left (> 0) or the right
+    (< 0). Each 0.1 s step moves a whole number of mm per axis (safety-controller input grid); plan.check certifies
+    every step and checks tips, shafts, keep-outs and IK."""
+    c = task.cross
+    s = {a: np.asarray(task[f"start_{a}"], float) for a in ARMS}
+    g = {a: np.asarray(task[f"goal_{a}"], float) for a in ARMS}
+    length = max(np.linalg.norm((g[a] - s[a])[:2]) for a in ARMS)
+    n = int(np.ceil(length / (c.speed * dt)))
+    lag = int(c.get("lag_steps", 0))
+    total = n + abs(lag)
+    k = np.arange(total + 1)
+    paths = {}
+    for arm, lift, delay in (("right", c.lift_right, max(-lag, 0)), ("left", c.lift_left, max(lag, 0))):
+        f = (1 - np.cos(np.pi * np.clip((k - delay) / n, 0.0, 1.0))) / 2
+        p = s[arm] + (g[arm] - s[arm]) * f[:, None]
+        p[:, 2] += lift * np.sin(np.pi * f)
+        p = np.round(p)
+        p[0], p[-1] = np.round(s[arm]), np.round(g[arm])
+        u = np.diff(p, axis=0) / dt
+        if np.abs(u).max() > 30.0 + 1e-9:
+            raise RuntimeError(f"cross: {arm} needs {np.abs(u).max():.0f} mm/s per axis (> 30): lower cross.speed")
+        paths[arm] = {"p": p, "u": u, "t": k * dt}
+    return paths
+
+
 def plan_task(cfg, task_name="swap", backend="auto", log=print):
     """Plan start -> goal for both arms (world mm). Returns (paths {arm: {p, u, t}}, report)."""
     task = cfg.tasks[task_name]
     pl = task.plan
+    mode = task.get("mode", "reach_avoid")
+    if mode == "orbit":
+        log("  orbit: both tips rotate about their midpoint together (every step checked below)")
+        return orbit_paths(task), {"backend": "orbit (geometric; certified by plan.check)"}
+    if mode == "cross":
+        log("  cross: both tips move together on crossing lines, one over the other (every step checked below)")
+        return cross_paths(task), {"backend": "cross (geometric; certified by plan.check)"}
     if backend == "auto":
         backend = "pfaces" if pfaces_available() else "numpy"
     lead = pl.leader

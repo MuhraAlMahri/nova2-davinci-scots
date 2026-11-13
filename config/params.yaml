@@ -42,21 +42,21 @@ arms:
                                      # (scripts/propose_targets.py --tilt: e.g. if the registered bases are closer)
 
 robots:                         # base positions in the world frame (Nova 2 base frame origin = mounting face)
-  right_base_xy: [-140.0, 575.0]   # mm (estimate) # TBD lab day. x: bases symmetric about the sponge centre
-                                   # (350 - 980/2). y CONFLICT (2026-11-11, knife-left rig): the measured tip -> O
-                                   # distances fit y ~ 465, but there the swap points have no IK with the held tool
-                                   # orientation; 575 is the smallest y that plans (tip -> O then 59 / 40 mm too long).
-                                   # scripts/teach_points.py measures the real bases; re-plan after it.
-  base_distance: 980.0          # mm, left base along +x of the right base (measured approx., Nov 2026, centre to centre) # TBD registration
-  left_base_yaw_deg: 0.0        # deg, left base yaw relative to the world # TBD registration
-  base_z: 0.0                   # mm, robot stands as high as the sponge table (estimate from photo) # TBD
-  right_base_yaw_deg: 0.0       # deg, right base yaw relative to the world # TBD registration
-  left_base_xy: null            # mm; null = right_base_xy + base_distance along x. Written by scripts/teach_points.py
-  left_base_z: null             # mm; null = base_z. Written by scripts/teach_points.py
+  right_base_xy: [-159.6, 618.1]  # registered 2026-11-13 (scripts/teach_points.py)
+                                   # 2026-11-13: fit to the 4 frame-plate corners touched by each tip (right rms 2.5,
+                                   # max 3.2 mm; left 1.7 / 2.0; CAD tips), results/registration/20261113-171915. The
+                                   # pole touch was left out (its position was an estimate; it is now set from the
+                                   # touches). Before: estimate [-151, 575]; the y conflict (465 vs 575) is settled at ~615.
+  base_distance: 987.0          # mm, ruler 2026-11-13; unused when left_base_xy is set (registered: 977.9 in x)
+  left_base_yaw_deg: -0.314  # registered 2026-11-13 (scripts/teach_points.py)
+  base_z: -0.8  # registered 2026-11-13 (scripts/teach_points.py)
+  right_base_yaw_deg: 4.467  # registered 2026-11-13 (scripts/teach_points.py)
+  left_base_xy: [818.3, 613.5]  # registered 2026-11-13 (scripts/teach_points.py)
+  left_base_z: 4.3  # registered 2026-11-13 (scripts/teach_points.py)
   registration:                 # scripts/teach_points.py --write; the real-arm path (--hardware) needs status: registered
-    status: estimate            # estimate | registered
-    date: null
-    rms_mm: null                # fit residual over the touched points (tip + touch error)
+    status: registered            # estimate | registered
+    date: 2026-11-13
+    rms_mm: 2.5                # fit residual over the touched points (tip + touch error)
 
 tip_error:                      # allowance for the real tip vs the computed tip (enters every inflation)
   cad: 8.0                      # mm, CAD tip, not verified on the robot (proposal, see README "Tip error allowance")
@@ -74,48 +74,53 @@ reference_measurements:         # NOT used for planning or safety; kept to compa
 # ------------------------------------------------------------------ task scene (world frame, mm)
 task:
   table:                        # sponge table, corner at O
-    size_xy: [610.0, 510.0]     # measured, Nov 2026
+    size_xy: [605.0, 510.0]     # ruler, 2026-11-13 (x along the front edge)
     height: 750.0               # mm, floor to table top (viewer only; estimate) # TBD
   sponge:
-    center_xy: [350.0, 270.0]   # assumed centred in the frame (26 cm from the right = gripper-side edge, 27 cm from the front)
-    size_xy: [80.0, 70.0]       # measured, Nov 2026
-    top_z: 90.0                 # resting on the load-cell bars: bottom z 60, top z 90 (measured, Nov 2026)
-    thickness: 30.0             # measured, Nov 2026
-    d_max: 25.0                 # mm, allowed depth below the top (task b); must exceed the depth inflation
-    layers:                     # from the top surface down (mm); hand measurement, Nov 2026
+    center_xy: [342.5, 265.0]   # assumed centred in the frame (photo 2026-11-13: it sits in the middle of the window)
+    size_xy: [84.0, 70.0]       # ruler, 2026-11-13 (long side along the front edge)
+    top_z: 66.0                 # resting on the load-cell bars: bottom z 46, top z 66 (ruler + photo, 2026-11-13)
+    thickness: 20.0             # ruler, 2026-11-13
+    d_max: 16.0                 # mm, allowed depth below the top (task b). With a 20 mm sponge it must stay below
+                                # 17 (load-cell guard) but exceed the depth inflation (19 CAD / 14 verified tips):
+                                # task b has NO certified depth with CAD tips and 2 mm with verified ones # TBD user
+    layers:                     # from the top surface down (mm); orange on top, thin yellow below (photo) # TBD ruler
       orange: {from: 0.0, to: 10.0}
-      yellow: {from: 10.0, to: 30.0}
+      yellow: {from: 10.0, to: 20.0}
   frame:                        # flat black plate (3 cm) with an open window; nothing else rises above z = 30
-    origin_xy: [240.0, 170.0]   # front outer corner on the knife side. Measured: 15 cm from the RIGHT edge (seen from the
-                                # front = the GRIPPER side; the knife is on the left, user 2026-11-11, to confirm in the
-                                # lab), so x = 610 - 150 - 220; 17 cm from the front edge
-                                # (measured, Nov 2026; 14 cm from the back agrees; 22 cm from the left edge would give
-                                # x = 220: the 2 cm disagreement is settled by scripts/teach_points.py)
-    outer_xy: [220.0, 200.0]    # measured, Nov 2026
+    origin_xy: [230.0, 170.0]   # front outer corner on the knife side. Measured: 15 cm from the RIGHT edge (seen from the
+                                # front = the GRIPPER side; the knife is on the left: confirmed 2026-11-13 with
+                                # O. Abdelshafi's PDF Figure 1, a front photo labelling the RIGHT arm on the left), so x = 605 - 150 - 225; 17 cm from the front edge
+                                # (measured, Nov 2026; 14 cm from the back: 170 + 190 + 140 = 500 of 510; 22 cm from the
+                                # left edge would give x = 220: settled by scripts/teach_points.py)
+    outer_xy: [225.0, 190.0]    # "force sensor" plate, ruler, 2026-11-13 (long side along the front edge)
     rim: 20.0                   # mm, plate width around the window (window = outer - 2 rim) (estimate) # TBD
-    plate_z: [0.0, 30.0]        # 3 cm thick (measured, Nov 2026)
+    plate_z: [0.0, 32.0]        # 3.2 cm thick (ruler, 2026-11-13)
   load_cells:                   # 8 bar load cells, 2 per side, under the sponge edges. The exposed parts between the
                                 # sponge and the frame wall are KEEP-OUTS (fragile; contact spoils the force readings)
-    pair_width: 50.0            # mm, each side's pair spans 5 cm along the side (measured, Nov 2026)
-    bar_thickness: 10.0         # mm (measured, Nov 2026)
-    bar_top_z: 60.0             # mm (measured, Nov 2026); housings 3 cm high on the plate rim: z 30..60
-    housing_height: 30.0        # mm (measured, Nov 2026)
+    pair_width: 57.0            # mm, each pair is 53 x 57 mm (ruler, 2026-11-13); the larger side is used across
+    bar_thickness: 10.0         # mm, bar part of the 14 mm (viewer only; estimate)
+    bar_top_z: 46.0             # mm, pairs 14 mm high on the plate (ruler + photo, 2026-11-13): z 32..46
+    housing_height: 14.0        # mm (ruler, 2026-11-13)
     under_sponge: 10.0          # mm, how far a bar reaches under the sponge edge (viewer only; estimate)
   camera_pole:                  # clamped to the table's back edge
-    center_xy: [250.0, 480.0]   # x: 36 cm from the right (gripper-side) edge = 610 - 360 (estimate from photo, +-3 cm);
-                                # left of the frame centre seen from the front, as in the photos; y: its ~6 cm base plate
+    center_xy: [344.0, 458.0]   # registered 2026-11-13: both arms touched its front face (x 350 / 338, y 436 / 450 + r).
+                                # Before: x centred behind the frame, between the arms (front photo 2026-11-13; it stood on the
+                                # knife side in the older photos) (estimate from photo, +-3 cm); y: its ~6 cm base plate
                                 # starts 8 cm behind the frame's back edge (measured, Nov 2026) and reaches the back edge
     radius: 15.0                # ~3 cm diameter (estimate)
-    z: [0.0, 400.0]             # total height 40 cm (measured, Nov 2026)
+    z: [0.0, 500.0]             # the camera sits at its top (photo 2026-11-13); camera underside at 43 cm, so the
+                                # pole is taken as 50 cm (estimate) # TBD ruler
     plate: 60.0                 # mm, square base plate (estimate)
-  camera:                       # Intel RealSense D435 on an arm clamped to the pole, looking down at the sponge
-    size: [90.0, 25.0, 25.0]    # mm, D435 body (spec)
-    arm_z: 300.0                # mm, arm clamp height (measured, Nov 2026)
-    offset: 90.0                # mm, camera hangs this far in front of the pole toward the sponge (measured, approx.)
-    underside_z: 280.0          # mm, camera underside (measured, Nov 2026, +-3 cm: could be 310) # TBD to confirm
-    look_at: [350.0, 270.0, 90.0]   # mm, optical axis aims at the sponge top centre (estimate)
-  workspace:                    # tip workspace box above the frame (both arms); x from 240 (the frame's knife-side
-                                # edge) for the 2026-11-12 swap targets
+  camera:                       # two-cylinder camera unit at the top of the pole (photo 2026-11-13), looking at the sponge
+    size: [140.0, 70.0, 90.0]   # mm, bounding box: two ~65 mm cylinders side by side, ~90 mm long (estimate from photo) # TBD ruler
+    arm_z: 480.0                # mm, bracket height on the pole (estimate from photo)
+    offset: 50.0                # mm, camera centre in front of the pole toward the sponge (estimate from photo)
+    underside_z: 430.0          # mm, "camera vertical height to the table 43 cm" (ruler, 2026-11-13), taken as the
+                                # lowest point (the conservative reading for the keep-out)
+    look_at: [342.5, 265.0, 66.0]   # mm, optical axis aims at the sponge top centre (estimate)
+  workspace:                    # tip workspace box above the frame (both arms); x from 240 (10 mm inside the frame's
+                                # knife-side edge at 230) for the 2026-11-12 swap targets
     x: [240.0, 430.0]
     y: [180.0, 350.0]
     z: [55.0, 170.0]            # top 170: higher up the right arm stretches (J3 -> 0) (rob8501 block 1)
@@ -161,6 +166,10 @@ safety:
   first_run:                    # scripts/run_sim.py --first-run: the cautious first real-arm run
     lift_mm: 50.0               # the whole checked swap shifted up by this (and re-checked)
     speed_cap: 5.0              # mm/s tip-speed cap for it (half the normal cap)
+    allow_zero_lift: true       # user 2026-11-13: with the registered bases even +10 mm leaves the certified region;
+                                # then the first run is the checked plan at its own height (re-checked, 5 mm/s)
+    allow_cad_tips: true        # user 2026-11-13: the first runs (5 mm/s) may use the PDF (CAD) tips with the 8 mm
+                                # allowance; the normal run still needs both tips verified (scripts/check_tcp.py)
 
 filter:                         # minimal-intervention filter (runtime, does not change the certificate)
   hysteresis: true              # anti-chatter at boundaries (safety_filter.py)
@@ -200,12 +209,25 @@ viewer:
 # ------------------------------------------------------------------ tasks (world frame, mm)
 tasks:
   swap:                         # task (a): the tips swap sides above the sponge (rob8501 coop_plan/coop.yaml)
-    start_right: [265.0, 325.0, 140.0]    # knife tip. Chosen 2026-11-12 by scripts/propose_targets.py for reach margin:
-                                          # the earlier pattern moved 40 mm toward the knife side and 10 mm down, so
-                                          # --first-run can lift the whole swap the full +50 mm (was +10 mm)
-    goal_right: [355.0, 340.0, 140.0]
-    start_left: [355.0, 325.0, 140.0]     # gripper tip
-    goal_left: [265.0, 290.0, 140.0]      # lanes ~50 mm apart in y: an exact exchange crosses the shafts
+    start_right: [265.0, 315.0, 140.0]    # knife tip. 2026-11-13 (user: the paths must CROSS, both arms moving):
+    goal_right: [355.0, 325.0, 140.0]     # the top-view lines cross; at the end the knife must stay ~50 mm behind the
+    start_left: [355.0, 340.0, 140.0]     # gripper tip   (gripper, else the shafts end crossed: -8 mm). Targets for
+    goal_left: [265.0, 270.0, 140.0]      # mode orbit / reach_avoid (2026-11-12, propose_targets.py): right
+                                          # [265,325,140] -> [355,340,140], left [355,325,140] -> [265,290,140]
+    mode: cross                           # cross: straight crossing lines, knife over, gripper under (plan.cross_paths)
+                                          # orbit: the tips rotate about their midpoint (plan.orbit_paths)
+                                          # reach_avoid: the prioritized plan below (knife waits leader_delay)
+    cross:
+      lift_right: 20.0                    # mm, knife arcs up (peak z 160; 25+ leaves the certified top near z 170)
+      lift_left: -60.0                    # mm, gripper dips under (lowest z 80 = 14 mm above the sponge top);
+                                          # 20 / -20 gives tips 40 mm (< 46) and shafts 11 mm (< 20)
+      speed: 10.0                         # mm/s mean tip speed along the line (peak x pi/2, <= 30 per axis)
+      lag_steps: 0                        # (knife 300 -> 320 gave shafts 24 mm: one-tick shaft hold at run time) x 0.1 s: > 0 delays the gripper, < 0 the knife (0 = both start together)
+    orbit:
+      clockwise: true                     # seen from above. Counter-clockwise ends with the shafts crossed (-8 mm)
+      y_scale: 0.8                        # mid-way squash of the turn in y: the certified region ends at y ~ 342
+      front_dip: 35.0                     # mm, the midpoint dips toward the front mid-way (room behind)
+      speed: 12.0                         # mm/s mean tip speed along the turn (peak x pi/2, <= 30 per axis)
     goal_tolerance: 10.0                  # mm, half-size of the goal box (>= 5 cells per axis, else the reach stalls)
     plan:                                 # prioritized space-time planning (rob8501 coop_plan/coop.yaml)
       leader: right                       # planned first (3D); the follower avoids it in space-time (4D)
@@ -232,20 +254,20 @@ tasks:
 
 faults:                           # fault injection: scripts/run_sim.py --task swap --inject <scenario> (or all)
                                   # kind: into_sponge | toward_other | freeze_feedback | slow | stall; t: [t0, t1] in PLAN
-                                  # time (s of the 12.5 s swap plan), stretched with the run (x2.4 on the fake controllers).
-                                  # The plan: knife waits until 8 s; gripper moves 0-1.6, 4-8 (passes the knife at 7-8 s,
-                                  # 70 mm) and 10.4-12.5 s.
+                                  # time (s of the 11.5 s cross plan, 2026-11-13), stretched with the run under the cap.
+                                  # The plan: both arms move the whole time; tips closest (72 mm) at ~3.7 s; the gripper
+                                  # dips to z 80 at ~6 s while the knife rises to z 160.
   unsafe_command:                 # operator-style commands the SCOTS filter / monitors must stop
-    - {kind: into_sponge, arm: right, t: [0.5, 7.5]}       # knife driven at full speed at the bottom of the sponge (long
-                                                           # enough to reach the certified depth limit at 10 mm/s)
-    - {kind: toward_other, arm: right, t: [9.0, 11.0]}     # knife driven at full speed at the gripper tip
+    - {kind: into_sponge, arm: right, t: [0.5, 5.5]}       # knife driven at full speed at the bottom of the sponge
+    - {kind: toward_other, arm: right, t: [6.5, 9.0]}      # knife driven at full speed at the gripper tip
   stale_feedback:
-    - {kind: freeze_feedback, arm: left, t: [5.0, 5.8]}    # gripper feedback frozen while it moves toward the knife
+    - {kind: freeze_feedback, arm: left, t: [2.5, 3.3]}    # gripper feedback frozen while it closes in on the knife
   slow_tracking:
-    - {kind: slow, arm: left, t: [3.75, 8.3], value: 0.25} # gripper executes a QUARTER of every command (at half
-                                                           # speed its lag stayed under the 12 mm schedule threshold)
+    - {kind: slow, arm: left, t: [1.0, 7.0], value: 0.25}  # gripper executes a QUARTER of every command while it
+                                                           # descends (its fastest stretch)
   missed_deadline:
-    - {kind: stall, t: [6.25, 6.33], value: 0.04}          # every control tick takes 40 ms (deadline 15 ms)
+    - {kind: stall, t: [3.6, 3.68], value: 0.04}           # every control tick takes 40 ms (deadline 15 ms), at the
+                                                           # closest approach
   arms_converge:
-    - {kind: toward_other, arm: right, t: [6.7, 7.9]}      # both driven at each other at their closest point
-    - {kind: toward_other, arm: left, t: [6.7, 7.9]}
+    - {kind: toward_other, arm: right, t: [3.0, 4.5]}      # both driven at each other at their closest point
+    - {kind: toward_other, arm: left, t: [3.0, 4.5]}

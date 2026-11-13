@@ -41,6 +41,11 @@ CACHE = ROOT / "results" / "cache"
 OUT_DIR = CACHE / "synthesis"
 
 
+def grid_steps(lo, hi, eta):
+    """Cells per axis for centres lb, lb + eta, ... <= hi (float64, tolerant of rounding in hi - lo)."""
+    return (np.floor((np.asarray(hi, float) - np.asarray(lo, float)) / float(eta) + 1e-6) + 1).astype(int)
+
+
 class Problem:
     """Grid, inputs, obstacles and zones of one arm's abstraction (float32, as in pFaces)."""
 
@@ -51,10 +56,14 @@ class Problem:
         g = cfg.grid
         self.delta = float(cfg.timing.delta)
         self.w_max = float(cfg.model.w_max)
-        self.lb = self.world.workspace.lo.astype(np.float32)
-        self.ub = self.world.workspace.hi.astype(np.float32)
+        lo, hi = self.world.workspace.lo.astype(float), self.world.workspace.hi.astype(float)
+        self.lb = lo.astype(np.float32)
         self.eta = np.full(3, g.eta_x, np.float32)
-        self.steps = (np.floor((self.ub - self.lb) / self.eta) + 1).astype(int)
+        self.steps = grid_steps(lo, hi, g.eta_x)
+        # ub a hair (eta/1000) past the last cell centre: with a non-round arm offset (registered bases) the float32
+        # width (ub - lb) / eta could land just below an integer, and pFaces (parsing the printed bounds) and numpy
+        # would count different grids (2026-11-13: 37.999992 -> 38 vs 39 cells)
+        self.ub = (lo + (self.steps - 1) * float(g.eta_x) + float(g.eta_x) * 1e-3).astype(np.float32)
         self.ulb = np.full(3, -g.u_max, np.float32)
         self.uub = np.full(3, g.u_max, np.float32)
         self.ueta = np.full(3, g.eta_u, np.float32)

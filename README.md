@@ -38,7 +38,7 @@ and runtime monitors plus a supervisor check the assumptions those controllers m
 
 ## The idea in one page
 
-Two robot arms work on the same small object, a 8 x 7 x 3 cm sponge, with long thin instruments: a knife on the right
+Two robot arms work on the same small object, an 8.4 x 7 x 2 cm sponge, with long thin instruments: a knife on the right
 arm and a gripper on the left. Each arm must stay out of the fragile rig around the sponge (load cells, frame,
 camera, camera pole), must not push deeper into the sponge than allowed, and the two arms must never hit each other:
 neither the tips nor the 40 cm exposed shafts.
@@ -85,11 +85,12 @@ correction and are regenerated when a display is available.*
 | left instrument | da Vinci **gripper** | e = 9.6 mm |
 | instrument kinematics | flange -> housing -> 571.5 mm shaft -> roll / pitch / yaw wrist -> tip (PDF by O. Abdelshafi Mohamed, `docs/instrument_kinematics.pdf`) | wrist limits roll 300, pitch 65, yaw 87.5 deg |
 | instrument drive | CAN motor boards driven by the fork's `davinci_instrument_control` nodes; wrist read-back on `/instrument/<arm>/joint_states` | |
-| sponge table | 61 x 51 cm | world origin O at its front corner on the knife side |
-| frame | flat black plate, 22 x 20 cm, 3 cm thick, with an open window | 15 cm from the right (gripper-side) table edge, 17 cm from the front |
-| load cells | 8 bar load cells (2 per side) under the sponge edges; their exposed parts are **keep-outs** | bar tops z = 6 cm, housings 3-6 cm |
-| sponge | 8 x 7 x 3 cm: 10 mm orange on top, 20 mm yellow below | bottom z = 6 cm, top z = 9 cm; allowed depth d_max = 25 mm |
-| camera | Intel RealSense D435 on an arm, on a 40 cm pole behind the frame, looking down at the sponge | underside z = 28 cm (+-3 cm, to confirm) |
+| sponge table | 60.5 x 51 cm (ruler, 2026-11-13) | world origin O at its front corner on the knife side |
+| frame ("force sensor") | flat black plate, 22.5 x 19 cm, 3.2 cm thick, with an open window | 15 cm from the right (gripper-side) table edge, 17 cm from the front |
+| load cells | 8 bar load cells, a 5.3 x 5.7 x 1.4 cm pair per side, holding the sponge edges; their exposed parts are **keep-outs** | on the plate: z = 3.2-4.6 cm |
+| sponge | 8.4 x 7 x 2 cm: orange on top, thin yellow below (split to measure) | on the load cells: bottom z = 4.6 cm, top z = 6.6 cm; d_max = 16 mm (see the depth limit below) |
+| camera | two-cylinder camera unit at the top of the pole behind the frame, looking down at the sponge | underside z = 43 cm (ruler); its size and the pole height are estimates from a photo |
+| robot bases | Nova 2 bases on their own tables, either side of the sponge table | 98.7 cm apart, centre to centre (ruler); positions settled by registration |
 
 **World frame** (`config/params.yaml`, top comment): origin O at the front corner of the sponge table on the knife
 side, on the table top; **x** along the front edge toward the gripper arm, **y** toward the back (camera pole),
@@ -177,7 +178,11 @@ keep-outs (right arm: 92 % of the workspace reachable, left: 99.6 %).
 
 Inflation with the current 8 mm tip allowance (`config.derived`):
 - **keep-outs:** 8 (tip) + 5 (camera pose) + 5 (cell) + 30 mm/s x 0.1 s = **21 mm**;
-- **depth limit:** 8 + 5 + 5 + 10 mm/s x 0.1 s = **19 mm**, so the tip may go 6 mm into the sponge (d_max 25 - 19);
+- **depth limit:** 8 + 5 + 5 + 10 mm/s x 0.1 s = **19 mm**. With the 20 mm sponge (2026-11-13) d_max must stay
+  below 17 mm (3 mm above the load cells under it), so d_max = 16 < 19: **no cutting depth is certified** with the
+  CAD tips (2 mm with verified 3 mm tips). That is safe, not an error: the inflated depth limit then reaches above the
+  sponge top and the tips cannot enter it (the swap never does). Cutting (task b) needs a thicker sponge or smaller
+  error terms;
 - **slow zone:** 21 mm plus the stopping distance from 30 mm/s (30 x tau 0.2 + 30^2 / (2 x 100)) = 31.5 mm above the
   sponge, where 20 mm/s applies.
 
@@ -629,7 +634,7 @@ Tests that need pFaces, the fake controllers, MuJoCo or the Nova 2 meshes are sk
 
 ## Known issues and open questions
 
-1. **Rig layout corrected (2026-11-11, to confirm in the lab).** The photos showed the model as the mirror image of the
+1. **Rig layout corrected (2026-11-11; confirmed 2026-11-13 by the front photo in the instrument PDF, Figure 1).** The photos showed the model as the mirror image of the
    rig. The answer: seen from the front, the knife is on the LEFT. So the frame (15 cm from the right = gripper-side
    edge) is at x = 240, not 150, and the camera pole at x = 250. The sponge, workspace, swap targets, planning band
    and the base estimates moved with it. Runbook step 6 confirms the layout, and the registration checks it (the
@@ -750,3 +755,28 @@ stays private; ask the authors before sharing it or making it public.**
 | fake Nova 2 controllers | a program from the teleop fork that speaks the Nova 2 TCP protocol (dashboard, motion, feedback) on 127.0.0.2 / .3 |
 | plan clock | the one schedule time both arms follow; it stops when either arm stops |
 | HOLD / RETRACT / DEGRADED | supervisor modes: stop and hold, move up then hold, slow down |
+
+## Lab session 2026-11-13 (status)
+
+- **Rig re-measured with a ruler:** table 60.5 x 51 cm; force-sensor plate 22.5 x 19 x 3.2 cm; load-cell pairs
+  5.3 x 5.7 x 1.4 cm on the plate; sponge 8.4 x 7 x 2 cm on the load cells (top z = 66 mm); camera unit at the top of
+  the pole, underside 43 cm; bases 98.7 cm apart. Layout confirmed: seen from the front the knife is on the LEFT
+  (O. Abdelshafi's PDF, Figure 1, and the user at the table).
+- **Bases registered** (`scripts/teach_points.py`, results/registration/20261113-171915): fit to the four plate
+  corners touched with each tip: right [-159.6, 618.1] mm, yaw 4.47 deg (rms 2.5 mm); left [818.3, 613.5] mm, yaw
+  -0.31 deg (rms 1.7 mm). Registered base distance 978-986 mm vs the ruler's 987. The camera pole position comes from
+  the two arms' pole touches. In the teleop start pose the model shafts are now 35 mm apart (were -1.4 mm).
+- **Grid fix:** with non-round (registered) arm offsets the float32 grid width could land just under an integer and
+  pFaces and numpy counted different grids (caught by the bit-for-bit check). Grid sizes are now counted in float64
+  and the upper bound sits eta/1000 past the last cell centre (`synthesis.grid_steps`, `plan.py`).
+- **Swap plan: `cross` mode** (both tips move at once on crossing lines, knife over, gripper under): 11.5 s; tips >=
+  71.8 mm, shafts >= 32 mm, keep-outs >= 22 mm, 0 uncertified sub-steps. The reach-avoid plan finds no solution with
+  the registered bases. All six fault scenarios end safe and every one is detected (`results/sim/fault_table.md`).
+- **First run (user decisions):** no lift passes with the registered bases, so the first run is the checked plan at
+  its own height at 5 mm/s (`safety.first_run.allow_zero_lift`), rig in place; preview 78.5 s, tips >= 71.6 mm.
+  The tips are not verified yet (the knife pivot slipped: rms 8.7 mm): the first runs may use the PDF tips with the
+  8 mm allowance (`safety.first_run.allow_cad_tips`); the normal 10 mm/s run still needs `check_tcp.py` PASS.
+- **Instrument stack:** `~/nova2-dual-arm-teleop` updated to `in_progress` 29c34bb (Omar's closed-jaw knife
+  calibration). The CAN adapter (gs_usb) rejects `restart-ms`: bring it up with
+  `sudo ip link set can0 up type can bitrate 500000`.
+- **Cutting (task b):** with a 20 mm sponge no cutting depth is certified with CAD tips (d_max 16 < 19 mm).

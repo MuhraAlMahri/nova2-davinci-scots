@@ -90,8 +90,16 @@ def validate(cfg):
     if sp.d_max >= sp.thickness - 3.0:
         problems.append(f"d_max {sp.d_max} mm >= sponge thickness {sp.thickness} mm - 3 mm: the tip could reach "
                         "the load cells under the sponge")
-    for arm in ("right", "left"):
-        if derived(cfg, arm).usable_depth <= 0:
-            problems.append(f"{arm}: d_max {sp.d_max} mm <= depth inflation: no certified depth")
     if problems:
         raise ValueError("invalid configuration:\n  " + "\n  ".join(problems))
+    return depth_notes(cfg)
+
+
+def depth_notes(cfg):
+    """Arms without a certified cutting depth (d_max <= depth inflation). Not a safety error: the inflated depth
+    limit then reaches above the sponge top, so that tip cannot enter the sponge at all (the swap never does);
+    task b (cutting) is impossible for it. Warned, not raised (2026-11-13: 20 mm sponge)."""
+    sp = cfg.task.sponge
+    return [f"{arm}: d_max {sp.d_max:g} mm <= depth inflation {derived(cfg, arm).inflation_depth:g} mm: no certified "
+            "cutting depth (the tip cannot enter the sponge)" for arm in ("right", "left")
+            if derived(cfg, arm).usable_depth <= 0]

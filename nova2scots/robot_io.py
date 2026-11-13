@@ -110,9 +110,14 @@ def speed_percent(value):
 def hardware_gates(cfg, arms):
     """Reasons the REAL arms are refused (empty list = every configuration gate passes)."""
     out = []
+    fr = cfg.safety.first_run
+    first_run = (cfg.get("first_run_active") is not None and bool(fr.get("allow_cad_tips"))
+                 and float(cfg.safety.hardware_speed_cap) <= float(fr.speed_cap))
     for a in arms:
-        if cfg.arms[a].tcp_status != "verified":
-            out.append(f"{a}: tip not verified on the robot (arms.{a}.tcp_status = {cfg.arms[a].tcp_status})")
+        if cfg.arms[a].tcp_status != "verified" and not (first_run and cfg.arms[a].tcp_status == "cad"):
+            out.append(f"{a}: tip not verified on the robot (arms.{a}.tcp_status = {cfg.arms[a].tcp_status})"
+                       + ("" if cfg.get("first_run_active") is not None else
+                          "; CAD tips are allowed only for --first-run (safety.first_run.allow_cad_tips)"))
     reg = cfg.robots.get("registration") or {}
     if reg.get("status") != "registered":
         out.append("robot bases not registered (scripts/teach_points.py --write)")

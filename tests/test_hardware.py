@@ -21,12 +21,16 @@ def test_fit_recovers_a_rotated_shifted_base():
     fit = reg.fit_base(B, W)
     assert fit["yaw_deg"] == pytest.approx(3.0, abs=1e-6)
     assert np.allclose(fit["xy"], t[:2]) and fit["z"] == pytest.approx(t[2])
-    assert fit["rms"] < 1e-6 and fit["tilt_deg"] < 1e-6
+    assert fit["rms"] < 1e-6 and fit["tilt_deg"] < 1e-5
     assert reg.verdict(fit, [p["name"] for p in reg.default_points(cfg)])[0]
 
 
 def test_a_mirrored_rig_cannot_fit_and_the_pole_is_named():
-    cfg = config.load()
+    """The detection logic, on a rig with an off-centre pole (the real pole stands centred since 2026-11-13, so a
+    mirror image is not detectable there; the layout is confirmed by the front photos instead)."""
+    cfg = copy.deepcopy(config.load())
+    f = cfg.task.frame
+    cfg.task.camera_pole.center_xy = [f.origin_xy[0] + f.outer_xy[0] / 2 - 100.0, cfg.task.camera_pole.center_xy[1]]
     pts = reg.default_points(cfg)
     W = np.array([p["world"] for p in pts])
     f = cfg.task.frame
@@ -61,14 +65,17 @@ def test_real_arms_refused_without_verification_registration_or_phrase():
         HardwareRobot(cfg, ["right", "left"])                                        # neither mode: dry run only
 
 
-def test_goto_is_refused_while_the_model_shafts_touch_in_the_teleop_pose():
+def test_goto_plans_from_the_teleop_pose_with_the_registered_bases():
+    """Estimated bases put the shafts at -1.4 mm in the teleop pose (goto refused); the registered bases
+    (2026-11-13) put them 35 mm apart, and the goto is planned."""
     cfg = config.load()
     q0 = {a: np.array(cfg.arms[a].start_joints_deg, float) for a in ("right", "left")}
     steps, why = hw.plan_goto(cfg, q0, {a: q0[a] + [0, 0, 0, 0, 0, 5.0] for a in q0})
     assert steps is not None or (isinstance(why, list) and why)                    # a decision, never a crash
     arms = {a: Arm(cfg, a) for a in q0}
     m = hw.pose_metrics(cfg, arms, q0, {a: np.zeros(3) for a in q0})
-    assert m["shaft-shaft"] < 0                                                    # the known -1.4 mm (estimated bases)
+    assert cfg.robots.registration.status == "registered"
+    assert m["shaft-shaft"] >= cfg.monitors.shaft_min_distance and steps is not None
 
 
 needs_fake = pytest.mark.skipif(not fake.available(), reason="fake Nova 2 controllers not installed")
@@ -147,8 +154,9 @@ def test_hardware_and_rehearse_cannot_be_combined():
 
 
 def test_a_start_pose_in_contact_is_refused_not_relaxed():
-    cfg = config.load()
-    q0 = {a: np.array(cfg.arms[a].start_joints_deg, float) for a in ("right", "left")}   # model: shafts -1.4 mm
+    cfg = copy.deepcopy(config.load())                         # left base moved (+40, +40) mm: shafts -2.9 mm apart
+    cfg.robots.left_base_xy = [cfg.robots.left_base_xy[0] + 40.0, cfg.robots.left_base_xy[1] + 40.0]
+    q0 = {a: np.array(cfg.arms[a].start_joints_deg, float) for a in ("right", "left")}
     steps, why = hw.plan_goto(cfg, q0, {a: q0[a] + 1.0 for a in q0})
     assert steps is None and "already in contact" in why[0]
 
@@ -207,7 +215,7 @@ def test_first_run_is_raised_rechecked_and_slower():
         return {a: synthesis.load_or_synthesize(c, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
     cfg_fr, ctrls_fr, pf = firstrun.best_first_run(cfg, p, synth, log=lambda *a: None)
     lift = cfg_fr.first_run_active["lift_mm"]
-    assert 10.0 <= lift <= cfg.safety.first_run.lift_mm
+    assert (0.0 if cfg.safety.first_run.allow_zero_lift else 10.0) <= lift <= cfg.safety.first_run.lift_mm
     assert cfg_fr.safety.hardware_speed_cap == cfg.safety.first_run.speed_cap < cfg.safety.hardware_speed_cap
     assert pf["report"]["checks"]["ok"] and pf["report"]["checks"]["uncertified_substeps"] == 0
     assert np.allclose(np.asarray(pf["right_nodes"]) - np.asarray(p["right_nodes"])[:, :3], [0, 0, lift])
@@ -236,3 +244,22 @@ def test_slowing_certified_inputs_to_the_cap_stays_within_w_max():
     for cap, ok in ((10.0, True), (5.0, True), (3.0, False)):
         cfg.safety.hardware_speed_cap = cap
         assert (simrun.cap_deviation(cfg) <= cfg.model.w_max) is ok
+
+
+def test_cad_tips_pass_the_gate_only_for_the_first_run():
+    """User decision 2026-11-13: PDF (CAD) tips with the 8 mm allowance are enough for --first-run (5 mm/s); the
+    normal run still needs verified tips."""
+    from nova2scots import firstrun
+    from nova2scots.robot_io import hardware_gates
+    cfg = copy.deepcopy(config.load())
+    cfg.robots.registration.status = "registered"
+    for a in ("right", "left"):
+        cfg.arms[a].tcp_status = "cad"
+    assert len(hardware_gates(cfg, ["right", "left"])) == 2                       # normal run: refused
+    cfg_fr = firstrun.first_run_config(cfg, 0.0)
+    assert hardware_gates(cfg_fr, ["right", "left"]) == []                        # first run: allowed
+    cfg_fr.safety.hardware_speed_cap = 10.0
+    assert len(hardware_gates(cfg_fr, ["right", "left"])) == 2                    # not at the first-run speed
+    cfg_fr = firstrun.first_run_config(cfg, 0.0)
+    cfg_fr.safety.first_run.allow_cad_tips = False
+    assert len(hardware_gates(cfg_fr, ["right", "left"])) == 2

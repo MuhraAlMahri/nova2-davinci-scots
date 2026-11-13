@@ -242,7 +242,8 @@ fork's `base_registration` (`docs/calibration.md`).
 
 `.venv/bin/python scripts/show_tbd.py` lists them. The ones to measure at the rig:
 
-- [ ] camera underside height above the table top (now 28 cm, ±3 cm);
+- [ ] camera unit size and pole height (camera underside 43 cm, ruler 2026-11-13; the rest estimated from a photo);
+- [ ] sponge layers: orange / yellow thickness (now 10 / 10 mm, a guess);
 - [ ] instrument box length along the shaft, and its cross-section;
 - [ ] frame plate rim width (plate around the open window).
 
@@ -422,7 +423,8 @@ cd ~/DOBOT/nova2-davinci-scots
 `--first-run` takes the same checked swap and raises it by up to **50 mm**, in the air above the rig. The raised plan
 gets its own safety controllers and **the full plan check again**. If the full 50 mm fails a check (for example the
 arm's reach limit), it steps down 10 mm at a time and **says which lift it uses**. With the 2026-11-12 swap targets
-(chosen for reach margin) and the estimated bases, the full **+50 mm** passes. After the registration (7b) the run
+(chosen for reach margin), the ruler-measured rig (2026-11-13) and the estimated bases, **+40 mm** passes (the
+full +50 mm fails its re-check), so the first run uses +40 mm. After the registration (7b) the run
 summary reports the lift again ("Reach margin"); if it drops below +30 mm, run `scripts/propose_targets.py`
 (step 7d). The tip speed is capped at **5 mm/s** (half), so the swap takes about 1.5 minutes.
 

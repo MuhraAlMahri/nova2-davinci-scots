@@ -59,9 +59,10 @@ def best_first_run(cfg, plan, synthesize, log=print, step=10.0):
     its own controllers. synthesize(cfg_fr) -> controllers. Returns (cfg_fr, controllers_fr, plan_fr); raises if no
     lift passes (not even `step` mm)."""
     want = float(cfg.safety.first_run.lift_mm)
+    floor = 0.0 if cfg.safety.first_run.get("allow_zero_lift") else step       # 0 = the plan at its own height
     tried = []
     lift = want
-    while lift >= step - 1e-9:
+    while lift >= floor - 1e-9:
         cfg_fr = first_run_config(cfg, lift)
         ctrls = synthesize(cfg_fr)
         try:
@@ -74,7 +75,8 @@ def best_first_run(cfg, plan, synthesize, log=print, step=10.0):
             lift -= step
             continue
         if lift < want:
-            log(f"  using +{lift:g} mm, the highest lift that passes every check (asked: +{want:g} mm)")
+            log(f"  using +{lift:g} mm, the highest lift that passes every check (asked: +{want:g} mm)"
+                + (": the checked plan at its own height (safety.first_run.allow_zero_lift)" if lift == 0 else ""))
         plan_fr["report"]["first_run_tried"] = tried
         return cfg_fr, ctrls, plan_fr
     raise RuntimeError("no lift passes the checks: " + "; ".join(tried))

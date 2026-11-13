@@ -64,7 +64,8 @@ def test_runtime_executes_the_plan_on_simulated_arms(cfg, ctrls, swap_plan):
     p = swap_plan
     r = simrun.execute(cfg, p, ctrls, robot="sim", log=lambda *_: None)
     s, series, _ = simrun.evaluate(cfg, p, r)
-    assert s["modes"] == ["NOMINAL"] and not s["monitor_failures"]
+    # DEGRADED only from the slow zone (the cross plan's gripper dips over the sponge); never a hold or retreat
+    assert set(s["modes"]) <= {"NOMINAL", "DEGRADED"} and not s["monitor_failures"]
     assert s["min_tip_tip_mm"] >= s["tip_tip_threshold_mm"] and s["min_shaft_shaft_mm"] >= s["shaft_threshold_mm"]
     assert all(v > 0 for a in ARMS for v in s["min_keepout_margin_mm"][a].values())
     assert s["task_time_s"] is not None and len(r.sent) > 0
