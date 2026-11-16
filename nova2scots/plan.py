@@ -47,6 +47,9 @@ PLAN_VERSION = 2          # 2: final approach from the goal-box edge to the goal
 def plan_hash(cfg, task="swap"):
     """Everything a plan depends on: the safety config (controllers) and the task section."""
     task_cfg = {k: v for k, v in dict(cfg.tasks[task]).items() if k != "execute"}     # execution settings: runtime only
+    if cfg.tasks[task].get("mode") == "sequence":                                     # its legs' task sections too
+        task_cfg["_legs"] = {l["task"]: {k: v for k, v in dict(cfg.tasks[l["task"]]).items() if k != "execute"}
+                             for l in cfg.tasks[task].legs}
     used = {k: cfg.monitors[k] for k in ("tip_separation_R", "shaft_min_distance")}   # the plan checks use these
     blob = json.dumps([task_cfg, used], sort_keys=True, default=str)
     return hashlib.sha1((config_hash(cfg) + blob + f"v{PLAN_VERSION}").encode()).hexdigest()[:16]
@@ -360,6 +363,31 @@ def cross_paths(task, dt=0.1):
     return paths
 
 
+def sequence_paths(cfg, task, log=print, dt=0.1):
+    """tasks.<task>.legs: other (geometric) tasks run one after the other, each forward (start -> goal) or back (the
+    same path reversed), joined by pause_s holds; each leg must start where the previous one ended. plan.check then
+    checks the whole sequence like any plan."""
+    nodes = {a: [] for a in ARMS}
+    for leg in task.legs:
+        sub, _ = plan_task(cfg, leg["task"], "auto", log=lambda *x: None)
+        for a in ARMS:
+            p = np.asarray(sub[a]["p"], float)
+            p = p[::-1] if leg.get("direction", "forward") == "back" else p
+            if nodes[a]:
+                last = nodes[a][-1][-1]
+                if not np.allclose(last, p[0]):
+                    raise RuntimeError(f"sequence: leg {leg['task']} starts at {p[0].tolist()} but {a} is at {last.tolist()}")
+                nodes[a].append(np.repeat(last[None, :], int(round(float(task.get('pause_s', 1.0)) / dt)), axis=0))
+                p = p[1:]
+            nodes[a].append(p)
+    out = {}
+    for a in ARMS:
+        p = np.vstack(nodes[a])
+        out[a] = {"p": p, "u": np.diff(p, axis=0) / dt, "t": np.arange(len(p)) * dt}
+    log("  sequence: " + " -> ".join(f"{l['task']} ({l.get('direction', 'forward')})" for l in task.legs))
+    return out
+
+
 def plan_task(cfg, task_name="swap", backend="auto", log=print):
     """Plan start -> goal for both arms (world mm). Returns (paths {arm: {p, u, t}}, report)."""
     task = cfg.tasks[task_name]
@@ -368,6 +396,10 @@ def plan_task(cfg, task_name="swap", backend="auto", log=print):
     if mode == "orbit":
         log("  orbit: both tips rotate about their midpoint together (every step checked below)")
         return orbit_paths(task), {"backend": "orbit (geometric; certified by plan.check)"}
+    if mode == "sequence":
+        paths = sequence_paths(cfg, task, log)
+        return paths, {"backend": "sequence (" + ", ".join(f"{l['task']} {l.get('direction', 'forward')}" for l in task.legs)
+                       + "; certified by plan.check)"}
     if mode == "probe":
         from .probe import probe_paths
         paths, points = probe_paths(cfg, task)

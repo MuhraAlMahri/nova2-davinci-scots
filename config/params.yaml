@@ -296,6 +296,35 @@ tasks:
       settle: 3.0
       schedule_pause_dev: 24.0
 
+  t1_2:                         # T1.2 (user 2026-11-16: "behind, then over"): a closed loop from the swap start. Leg 1:
+                                # the tips pass AROUND each other, the knife BEHIND the gripper (swap_around); leg 2: back
+                                # to the start passing OVER / under (T1 reversed). Both arms move together on both legs.
+    start_right: [265.0, 315.0, 140.0]
+    goal_right: [265.0, 315.0, 140.0]
+    start_left: [355.0, 340.0, 140.0]
+    goal_left: [355.0, 340.0, 140.0]
+    mode: sequence
+    legs:
+      - {task: swap_around, direction: forward}
+      - {task: swap, direction: back}
+    pause_s: 1.0
+    goal_tolerance: 10.0
+    plan:
+      leader: right
+      delta: 0.5
+      eta_x: 5.0
+      u_max: 20.0
+      horizon: 18.0
+      band_z: [125.0, 170.0]
+      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      slices_per_box: 2
+      leader_delay: 8.0
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+
   probe:                        # T2 DRY version (2026-11-16): the knife visits sponge points while the gripper assists;
                                 # at each point it descends to the LOWEST CERTIFIED height (above the sponge: no
                                 # certified depth with the current error budget) and straight back up (nova2scots/probe.py)

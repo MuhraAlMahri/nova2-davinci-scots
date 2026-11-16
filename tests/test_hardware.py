@@ -3,6 +3,7 @@ real code path (rehearsal) on the fake controllers. Nothing here can reach a rea
 fake controllers on 127.0.0.2 / .3."""
 
 import copy
+import json
 
 import numpy as np
 import pytest
@@ -341,3 +342,19 @@ def test_t1_2_tips_pass_around_with_the_knife_behind():
     for a in ("right", "left"):                                    # same start and goal as T1 (they can follow each other)
         assert np.allclose(cfg.tasks.swap_around[f"start_{a}"], cfg.tasks.swap[f"start_{a}"])
         assert np.allclose(cfg.tasks.swap_around[f"goal_{a}"], cfg.tasks.swap[f"goal_{a}"])
+
+
+def test_t1_2_loop_goes_around_behind_then_back_over():
+    from nova2scots import plan as P, synthesis
+    cfg = config.load()
+    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+    p = P.load_or_make_plan(cfg, ctrls, "t1_2", "auto", log=lambda *a: None)
+    assert p["report"]["checks"]["ok"] and p["report"]["checks"]["uncertified_substeps"] == 0
+    r, l = np.asarray(p["right_nodes"]), np.asarray(p["left_nodes"])
+    assert np.allclose(r[0], r[-1]) and np.allclose(l[0], l[-1])              # a closed loop: ends where it starts
+    half = len(r) // 2
+    cross1 = int(np.argmin(np.abs(r[:half, 0] - l[:half, 0])))                 # leg 1: around, the knife behind
+    assert r[cross1, 1] > l[cross1, 1] and abs(r[cross1, 2] - l[cross1, 2]) < 5
+    cross2 = half + int(np.argmin(np.abs(r[half:, 0] - l[half:, 0])))         # leg 2: over, the knife above
+    assert r[cross2, 2] > l[cross2, 2] + 30
+    assert "_legs" in json.dumps(P.plan_hash(cfg, "t1_2")) or P.plan_hash(cfg, "t1_2") != P.plan_hash(cfg, "swap")
