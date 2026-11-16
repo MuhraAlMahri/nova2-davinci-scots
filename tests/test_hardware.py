@@ -344,7 +344,7 @@ def test_t1_2_tips_pass_around_with_the_knife_behind():
         assert np.allclose(cfg.tasks.swap_around[f"goal_{a}"], cfg.tasks.swap[f"goal_{a}"])
 
 
-def test_t1_2_loop_goes_around_behind_then_back_over():
+def test_t1_2_loop_goes_around_behind_both_ways_and_no_arm_goes_down():
     from nova2scots import plan as P, synthesis
     cfg = config.load()
     ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
@@ -355,6 +355,24 @@ def test_t1_2_loop_goes_around_behind_then_back_over():
     half = len(r) // 2
     cross1 = int(np.argmin(np.abs(r[:half, 0] - l[:half, 0])))                 # leg 1: around, the knife behind
     assert r[cross1, 1] > l[cross1, 1] and abs(r[cross1, 2] - l[cross1, 2]) < 5
-    cross2 = half + int(np.argmin(np.abs(r[half:, 0] - l[half:, 0])))         # leg 2: over, the knife above
-    assert r[cross2, 2] > l[cross2, 2] + 30
+    cross2 = half + int(np.argmin(np.abs(r[half:, 0] - l[half:, 0])))         # leg 2: around again, knife behind
+    assert r[cross2, 1] > l[cross2, 1] and abs(r[cross2, 2] - l[cross2, 2]) < 5
+    for a, s in (("right", r), ("left", l)):                                   # no arm goes down
+        assert s[:, 2].min() >= cfg.tasks.t1_2[f"start_{a}"][2] - 2.0
     assert "_legs" in json.dumps(P.plan_hash(cfg, "t1_2")) or P.plan_hash(cfg, "t1_2") != P.plan_hash(cfg, "swap")
+
+
+def test_t3_dry_gripper_holds_while_the_knife_cuts_inside_the_depth_limit():
+    from nova2scots import plan as P, synthesis
+    cfg = config.load()
+    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+    p = P.load_or_make_plan(cfg, ctrls, "cut", "auto", log=lambda *a: None)
+    c, rep = p["report"]["checks"], p["report"]["cut"]
+    assert c["ok"] and c["uncertified_substeps"] == 0
+    sp = cfg.task.sponge
+    assert 0 < rep["cut_depth_mm"] <= sp.d_max and rep["hold_above_sponge_mm"] >= 0
+    k, g = np.asarray(p["right_nodes"]), np.asarray(p["left_nodes"])
+    at_depth = np.isclose(k[:, 2], sp.top_z - rep["cut_depth_mm"])
+    assert at_depth.sum() >= rep["cut_length_mm"]                          # a real cut: the knife moves at depth
+    assert np.allclose(g[at_depth], rep["hold"])                           # ... while the gripper holds still
+    assert np.allclose(k[0], k[-1]) and np.allclose(g[0], g[-1])           # back at the start

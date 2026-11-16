@@ -113,3 +113,92 @@ def probe_paths(cfg, task, controllers=None, dt=0.1):
             raise RuntimeError(f"probe: {a} needs {np.abs(u).max():.0f} mm/s per axis (> 20): lower transfer_speed")
         paths[a] = {"p": p, "u": u, "t": np.arange(len(p)) * dt}
     return paths, report
+
+
+# ------------------------------------------------------------------ T3 dry: grasp (hold) and cut
+def lowest_hold_z(cfg, ctrl, arm, xy, top_z, floor_z):
+    """The lowest z (whole mm) above (x, y) where `arm` may HOLD still (certified zero input), reached by certified
+    1 mm steps down from top_z and left by certified 1 mm steps back up. None if none."""
+    down, up, zero = np.array([0.0, 0.0, -10.0]), np.array([0.0, 0.0, 10.0]), np.zeros(3)
+    best, z = None, float(top_z)
+    while z > floor_z and _certified(ctrl, cfg, arm, (xy[0], xy[1], z), down):
+        low = z - 1.0
+        if _certified(ctrl, cfg, arm, (xy[0], xy[1], low), zero) and all(
+                _certified(ctrl, cfg, arm, (xy[0], xy[1], zz), up) for zz in np.arange(low, top_z, 1.0)):
+            best = low
+        z -= 1.0
+    return best
+
+
+def cut_depth(cfg, ctrl, a, b, hover_z, floor_z):
+    """The lowest z for a straight knife cut from a to b (xy): certified way down at a, every 1 mm step along the
+    line at that z, and the way back up at b."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    n = int(np.ceil(np.max(np.abs(b - a))))
+    line = [np.round(a + (b - a) * k / n) for k in range(n + 1)]
+    step = (b - a) / n * 10.0                                      # mm/s per axis (whole mm per 0.1 s)
+    z = lowest_certified_z(cfg, ctrl, a, hover_z, floor_z)
+    while z is not None and z < hover_z:
+        ok = all(_certified(ctrl, cfg, "right", (p[0], p[1], z), np.r_[np.round(q - p) * 10.0, 0.0])
+                 for p, q in zip(line[:-1], line[1:]))
+        ok = ok and all(_certified(ctrl, cfg, "right", (line[-1][0], line[-1][1], zz), [0, 0, 10.0])
+                        for zz in np.arange(z, hover_z, 1.0))
+        if ok:
+            return z, line
+        z += 1.0
+    return None, line
+
+
+def cut_paths(cfg, task, controllers=None, dt=0.1):
+    """T3 DRY (tasks.<task>, mode: cut): the gripper goes to its hold point at the sponge's edge and down to the
+    lowest height where it may hold still (jaws stay closed: no grasp), the knife cuts a straight line through the
+    sponge top at the lowest certified depth while the gripper holds, then both go up and return to the start.
+    Every step moves except the gripper's certified hold."""
+    ct = task.cut
+    if controllers is None:
+        from . import synthesis
+        controllers = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ARMS}
+    sp = cfg.task.sponge
+    floor = float(sp.top_z) - float(sp.d_max)
+    step = float(ct.transfer_speed) * dt
+    start = {a: np.round(np.asarray(task[f"start_{a}"], float)) for a in ARMS}
+    hold_xy = np.asarray(ct.hold_xy, float)
+    hold_z = lowest_hold_z(cfg, controllers["left"], "left", hold_xy, float(ct.hold_approach_z), floor)
+    if hold_z is None:
+        raise RuntimeError(f"cut: no certified hold for the gripper above {hold_xy.tolist()}")
+    depth, line = cut_depth(cfg, controllers["right"], ct.start_xy, ct.end_xy, float(ct.hover_z), floor)
+    if depth is None:
+        raise RuntimeError("cut: no certified cutting depth along the line")
+    pos = dict(start)
+    seq = {a: [start[a][None, :]] for a in ARMS}
+
+    def both(r, l):
+        n = max(len(r), len(l))
+        for a, s in (("right", r), ("left", l)):
+            if len(s) < n:                                     # the shorter one starts later (waits at its start)
+                s = np.vstack([np.repeat(pos[a][None, :], n - len(s), axis=0), s]) if len(s) else np.repeat(pos[a][None, :], n, axis=0)
+            seq[a].append(s)
+            pos[a] = s[-1].copy()
+
+    knife_hover = np.r_[line[0], ct.hover_z]
+    hold_top = np.r_[hold_xy, ct.hold_approach_z]
+    n = max(int(np.ceil(np.max(np.abs(knife_hover - pos["right"])) / step)), int(np.ceil(np.max(np.abs(hold_top - pos["left"])) / step)))
+    both(_move(pos["right"], knife_hover, step, n), _move(pos["left"], hold_top, step, n))          # 1 transfer
+    both(np.empty((0, 3)), _move(pos["left"], np.r_[hold_xy, hold_z], 1.0))                          # 2 gripper down
+    knife_down = _move(pos["right"], np.r_[line[0], depth], 1.0)                                     # 3 knife down,
+    cut = np.array([np.r_[p, depth] for p in line[1:]])                                              #   cuts,
+    knife_up = _move(np.r_[line[-1], depth], np.r_[line[-1], ct.hover_z], 1.0)                       #   up
+    knife = np.vstack([knife_down, cut, knife_up])
+    seq["right"].append(knife), seq["left"].append(np.repeat(pos["left"][None, :], len(knife), axis=0))
+    pos["right"] = knife[-1].copy()
+    both(np.empty((0, 3)), _move(pos["left"], hold_top, 1.0))                                        # 4 gripper up
+    n = max(int(np.ceil(np.max(np.abs(start["right"] - pos["right"])) / step)), int(np.ceil(np.max(np.abs(start["left"] - pos["left"])) / step)))
+    both(_move(pos["right"], start["right"], step, n), _move(pos["left"], start["left"], step, n))  # 5 return
+    paths = {}
+    for a in ARMS:
+        p = np.vstack([s for s in seq[a] if len(s)])
+        paths[a] = {"p": p, "u": np.diff(p, axis=0) / dt, "t": np.arange(len(p)) * dt}
+    report = {"hold": np.r_[hold_xy, hold_z].tolist(), "hold_above_sponge_mm": float(hold_z - sp.top_z),
+              "cut": [np.r_[line[0], depth].tolist(), np.r_[line[-1], depth].tolist()], "cut_depth_mm": float(sp.top_z - depth),
+              "cut_length_mm": float(np.linalg.norm(np.asarray(line[-1]) - line[0]))}
+    return paths, report

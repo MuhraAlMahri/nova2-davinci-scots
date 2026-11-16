@@ -1,7 +1,7 @@
-# Simulation: task probe (2026-11-16 15:35)
+# Simulation: task probe (2026-11-16 16:29)
 
 - Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
-- Controllers: right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap; plan: planned, demo 1 legs from the forward end, re-checked (probe (geometric; certified by plan.check)).
+- Controllers: right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap; plan: cache, demo 1 legs from the forward end, re-checked (probe (geometric; certified by plan.check)).
 - **Task time: 53.12 s** (both tips settled within 4.3 mm of the plan's end); plan 53.5 s, run x1.0 slower under the 36 mm/s hardware tip-speed cap.
 - Final error to the plan end: right 0.7 mm, left 1.0 mm (to the task goal: right 0.7 / left 1.0 mm; the plan ends inside the 10 mm goal box).
 - Max deviation from the schedule: right 4.7 mm, left 3.9 mm.

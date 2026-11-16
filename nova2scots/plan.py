@@ -400,6 +400,12 @@ def plan_task(cfg, task_name="swap", backend="auto", log=print):
         paths = sequence_paths(cfg, task, log)
         return paths, {"backend": "sequence (" + ", ".join(f"{l['task']} {l.get('direction', 'forward')}" for l in task.legs)
                        + "; certified by plan.check)"}
+    if mode == "cut":
+        from .probe import cut_paths
+        paths, rep = cut_paths(cfg, task)
+        log(f"  cut (T3 dry): gripper holds at {rep['hold']} ({rep['hold_above_sponge_mm']:+g} mm), knife cuts "
+            f"{rep['cut_length_mm']:.0f} mm at {rep['cut_depth_mm']:g} mm deep")
+        return paths, {"backend": "cut (geometric; certified by plan.check)", "cut": rep}
     if mode == "probe":
         from .probe import probe_paths
         paths, points = probe_paths(cfg, task)

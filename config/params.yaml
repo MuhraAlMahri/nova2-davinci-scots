@@ -307,9 +307,10 @@ tasks:
       settle: 3.0
       schedule_pause_dev: 24.0
 
-  t1_2:                         # T1.2 (user 2026-11-16: "behind, then over"): a closed loop from the swap start. Leg 1:
-                                # the tips pass AROUND each other, the knife BEHIND the gripper (swap_around); leg 2: back
-                                # to the start passing OVER / under (T1 reversed). Both arms move together on both legs.
+  t1_2:                         # T1.2 (user 2026-11-16: the paths cross, NO arm goes down): a closed loop from the swap
+                                # start. Both legs: the tips swap sides passing AROUND each other at the same height, the
+                                # knife BEHIND the gripper (swap_around there and back). A crossing where only the knife
+                                # rises fails (it can rise 25-30 mm at most: tips 27-33 mm < 46); in front: shafts cross.
     start_right: [265.0, 315.0, 140.0]
     goal_right: [265.0, 315.0, 140.0]
     start_left: [355.0, 340.0, 140.0]
@@ -317,8 +318,41 @@ tasks:
     mode: sequence
     legs:
       - {task: swap_around, direction: forward}
-      - {task: swap, direction: back}
+      - {task: swap_around, direction: back}
     pause_s: 1.0
+    goal_tolerance: 10.0
+    plan:
+      leader: right
+      delta: 0.5
+      eta_x: 5.0
+      u_max: 20.0
+      horizon: 18.0
+      band_z: [125.0, 170.0]
+      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      slices_per_box: 2
+      leader_delay: 8.0
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+
+  cut:                          # T3 DRY version (2026-11-16): the gripper goes down to the sponge's edge on its side and
+                                # holds there (jaws stay CLOSED: no jaw control in the system, nothing is grasped), the
+                                # knife cuts a straight line through the sponge top at the lowest certified depth while the
+                                # gripper holds; both go up and return (nova2scots/probe.py cut_paths)
+    start_right: [265.0, 315.0, 140.0]    # = the swap start
+    goal_right: [265.0, 315.0, 140.0]
+    start_left: [355.0, 340.0, 140.0]
+    goal_left: [355.0, 340.0, 140.0]
+    mode: cut
+    cut:
+      start_xy: [338.0, 262.0]  # knife cut line, in the sponge's left part (certified down to z 51 there), along y
+      end_xy: [338.0, 296.0]    # 34 mm long, >= 12 mm inside the measured sponge edges
+      hover_z: 100.0            # knife above the cut (over the sponge its reach ends at z ~115-135)
+      hold_xy: [404.0, 278.0]   # gripper: over the sponge 6 mm inside its gripper-side edge, at mid-length
+      hold_approach_z: 150.0
+      transfer_speed: 15.0      # mm/s per axis on the transfers
     goal_tolerance: 10.0
     plan:
       leader: right
