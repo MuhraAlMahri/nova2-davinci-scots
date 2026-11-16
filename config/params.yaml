@@ -264,6 +264,41 @@ tasks:
                                           # add up to this (= the plan's tip-tip slack, 70 vs 46 mm); it slows linearly
                                           # from monitors.schedule_max_dev (12 mm combined)
 
+  probe:                        # T2 DRY version (2026-11-16): the knife visits sponge points while the gripper assists;
+                                # at each point it descends to the LOWEST CERTIFIED height (above the sponge: no
+                                # certified depth with the current error budget) and straight back up (nova2scots/probe.py)
+    start_right: [265.0, 315.0, 140.0]    # = the swap start (T1 with an odd --demo from the end leaves the arms here)
+    goal_right: [265.0, 315.0, 140.0]
+    start_left: [355.0, 340.0, 140.0]
+    goal_left: [355.0, 340.0, 140.0]
+    mode: probe
+    probe:
+      points: [[303.0, 286.0], [315.0, 286.0], [315.0, 298.0], [303.0, 298.0]]   # a 12 mm square in the sponge's
+                                # BACK-LEFT corner: with its held orientation the knife has a certified way down AND back
+                                # up over the sponge only at x ~301-317, y ~284-299 (elsewhere: its reach limits),
+                                # 2026-11-16 map; down to z 72 (6 mm above the sponge top)
+      n_points: 4               # 2, 3 or 4 (levels 0-2 of the T2 simulation)
+      hover_z: 135.0            # mm, knife above the point before / after each probe
+      assist_offset_xy: [75.0, 45.0]    # mm, gripper assist position from the point (87 mm away, gripper side, back)
+      assist_z: 150.0
+      transfer_speed: 15.0      # mm/s per axis on the transfers (constant speed, whole-mm steps <= 2)
+    goal_tolerance: 10.0
+    plan:                       # (used by the runtime: follower limit, timing)
+      leader: right
+      delta: 0.5
+      eta_x: 5.0
+      u_max: 20.0
+      horizon: 18.0
+      band_z: [125.0, 170.0]
+      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      slices_per_box: 2
+      leader_delay: 8.0
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+
 faults:                           # fault injection: scripts/run_sim.py --task swap --inject <scenario> (or all)
                                   # kind: into_sponge | toward_other | freeze_feedback | slow | stall; t: [t0, t1] in PLAN
                                   # time (s of the 11.5 s cross plan, 2026-11-13), stretched with the run under the cap.

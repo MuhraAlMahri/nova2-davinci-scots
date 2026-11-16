@@ -255,11 +255,14 @@ def main():
 
     def synth_all(c):
         return {a: synthesis.load_or_synthesize(c, a, args.backend, log=lambda *x: None)[0] for a in ARMS}
-    margin = reach_mod.reach_margin(cfg, p, synth_all, args.task)
-    mj = margin["joints"]
-    print(f"  reach margin: the plan lifts up to +{margin['max_lift_mm']:g} mm (searched to +{margin['lift_searched_to_mm']:g});"
-          f" reach keep-outs knife {margin['reach_keepout_mm']['right']} / gripper {margin['reach_keepout_mm']['left']} mm")
-    p["report"]["reach_margin"] = margin
+    if args.task == "swap":                                        # the lift search shifts the swap's targets
+        margin = reach_mod.reach_margin(cfg, p, synth_all, args.task)
+        print(f"  reach margin: the plan lifts up to +{margin['max_lift_mm']:g} mm (searched to +{margin['lift_searched_to_mm']:g});"
+              f" reach keep-outs knife {margin['reach_keepout_mm']['right']} / gripper {margin['reach_keepout_mm']['left']} mm")
+        p["report"]["reach_margin"] = margin
+    for q in p["report"].get("probe_points", []):
+        print(f"  probe point ({q['point'][0]:g}, {q['point'][1]:g}): knife down to z {q['lowest_z']:g} mm "
+              f"({q['above_sponge_mm']:+g} mm from the sponge top)")
 
     if args.first_run:
         if args.inject:
@@ -323,7 +326,7 @@ def main():
         print("  fake Nova 2 controllers not installed (bash scripts/setup_assets.sh): using the simulated arms")
         robot = "sim"
     info = {"task": args.task, "controllers": "; ".join(srcs), "plan": f"{p['source']} ({p['report']['backend']})",
-            "reach_margin": margin}
+            "reach_margin": p["report"].get("reach_margin")}
     if args.inject:
         names = fl.SCENARIOS if args.inject == "all" else (args.inject,)
         rows = []

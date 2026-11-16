@@ -368,6 +368,12 @@ def plan_task(cfg, task_name="swap", backend="auto", log=print):
     if mode == "orbit":
         log("  orbit: both tips rotate about their midpoint together (every step checked below)")
         return orbit_paths(task), {"backend": "orbit (geometric; certified by plan.check)"}
+    if mode == "probe":
+        from .probe import probe_paths
+        paths, points = probe_paths(cfg, task)
+        log("  probe (T2 dry): " + "; ".join(f"({q['point'][0]:g}, {q['point'][1]:g}) down to z {q['lowest_z']:g} "
+                                             f"({q['above_sponge_mm']:+g} mm)" for q in points))
+        return paths, {"backend": "probe (geometric; certified by plan.check)", "probe_points": points}
     if mode == "cross":
         log("  cross: both tips move together on crossing lines, one over the other (every step checked below)")
         return cross_paths(task), {"backend": "cross (geometric; certified by plan.check)"}
