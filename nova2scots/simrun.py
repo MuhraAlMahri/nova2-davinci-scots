@@ -43,16 +43,20 @@ class PlanClock:
 
     def __init__(self, cfg, task):
         self.s, self.rate = 0.0, 1.0
+        self.frozen = False               # T4 hold (nova2scots/disturbance.py): the schedule stops, the arms hold;
+        self.hold_gain, self.ramp_s = 1.0, 0.5   # it slows to 0 (and back up on resume) over ramp_s: no hard stop
         self.slow, self.pause = float(cfg.monitors.schedule_max_dev), float(task.execute.schedule_pause_dev)
         if not self.pause > self.slow:
             raise ValueError("tasks.<task>.execute.schedule_pause_dev must exceed monitors.schedule_max_dev")
 
     def update(self, modes, deviations, dt):
         dev = float(np.sum(deviations)) if len(deviations) else 0.0
+        step = dt / self.ramp_s
+        self.hold_gain = max(0.0, self.hold_gain - step) if self.frozen else min(1.0, self.hold_gain + step)
         if any(m not in ("NOMINAL", "DEGRADED") for m in modes) or not np.isfinite(dev):
             self.rate = 0.0
         else:
-            self.rate = float(np.clip((self.pause - dev) / (self.pause - self.slow), 0.0, 1.0))
+            self.rate = self.hold_gain * float(np.clip((self.pause - dev) / (self.pause - self.slow), 0.0, 1.0))
         self.s += self.rate * dt
         return self.s
 
@@ -113,12 +117,13 @@ def time_scale(cfg, task_name, robot, plan=None):
 
 
 def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), log=print, confirmation="",
-            goto=False, no_rig=False):
+            goto=False, no_rig=False, disturbance=None):
     """plan: {"t", "right", "left" (world refs, 50 Hz), "q_right", "q_left" (joints along the plan)}.
     robot: "sim" (simulated tip plants), "fake" (fake Nova 2 controllers, test harness), "hardware" (the REAL arms:
     every gate, the typed confirmation, live wrist read-back) or "rehearsal" (the real path on the fake controllers).
     faults: nova2scots.faults.Fault list in run time (faults.scenario(cfg, name, time_scale(...))), empty = nominal;
-    never on the real-arm path. goto: first move both arms slowly to the plan start (nova2scots/hardware.py)."""
+    never on the real-arm path. goto: first move both arms slowly to the plan start (nova2scots/hardware.py).
+    disturbance: nova2scots.disturbance.Disturbance (T4): hold on the first press, then resume on the moved scene."""
     if faults and robot in ("hardware", "rehearsal"):
         raise PermissionError("fault injection is for the simulated arms and the fake controllers only")
     from . import faults as fl
@@ -189,6 +194,8 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
         t_last_fault = max((f.t1 for f in faults), default=0.0)
         max_s = max(t[-1] + ex.settle, t_last_fault) + 0.5 + (40.0 if faults else 0.0)
         steps = int(round(max_s * hz))
+        dist, extra = disturbance, 0                        # T4: ticks added for the hold and the shift tail
+        plan_used = plan
         target = {"fake": "to the fake Nova 2 controllers in real time", "sim": "to the simulated arms",
                   "hardware": "to the REAL ARMS in real time", "rehearsal": "REHEARSAL of the real path, fake controllers"}
         log(f"  streaming {target[robot]}: "
@@ -201,7 +208,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
         t_wall = time.monotonic()
         k = k_prev = 0
         try:
-            while k < steps:
+            while k < steps + extra:
                 now = k / hz
                 clock_now["t"] = now
                 injected = (fl.stall_seconds(faults, now) or None) if robot == "sim" else None
@@ -216,6 +223,33 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                         clock_now["t"] = now
                         injected = max(lateness, rt.last_tick)
                 rt.injected_tick_duration = injected
+                if dist is not None:
+                    ev = dist.poll(now, clock.s, t[-1])
+                    if ev == "hold":
+                        clock.frozen = True
+                        log(f"  t = {now:.1f} s: HOLD (sponge move signalled): both arms hold their plan point; "
+                            + ("move the sponge, then press Enter again" if dist.keyboard else "the simulated operator moves the sponge"))
+                    elif ev == "resume":
+                        for a in ARMS:                      # the moved scene's safety controllers and speed zones
+                            st = rt.arms[a]
+                            st.ctrl, st.world = dist.controllers[a], geometry.build_arm_world(dist.cfg, a)
+                            st.next_decision = now
+                            if st.hysteresis is not None:
+                                st.hysteresis.reset()
+                        plan_used = dist.plan
+                        t = np.asarray(plan_used["t"]) * scale
+                        for a in ARMS:
+                            ops[a] = PlanOperator(t, plan_used[a], offsets[a], ex.gain, u_max, ex.settle, lead=lead,
+                                                  arrived=settle_mm(cfg, task_name))
+                        clock.frozen = False
+                        extra = int(round((now - dist.t_hold) * hz)) + int(round((t[-1] - np.asarray(plan["t"])[-1] * scale) * hz))
+                        log(f"  t = {now:.1f} s: RESUME on the moved scene (shift {dist.shift_xy} mm): moved-scene "
+                            "controllers, the rest of the swap, then both tips follow the sponge")
+                    elif ev == "timeout":
+                        log(f"  t = {now:.1f} s: no second press within {dist.hold_max_s:g} s: the run ends holding")
+                        break
+                    if dist.state == "hold":
+                        extra = int(round((now - dist.t_hold) * hz)) + 1
                 rt.tick(now)
                 if faults:
                     truth.append(base.state())              # the arms' TRUE state (the runtime may see a faulted one)
@@ -224,7 +258,8 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                 k_prev = k + 1
                 k += 1
                 recovered = all(rt.arms[a].supervisor.mode.value in ("NOMINAL", "DEGRADED") for a in ARMS)
-                finished = all(op.done for op in ops.values()) and now >= t_last_fault and recovered
+                finished = (all(op.done for op in ops.values()) and now >= t_last_fault and recovered
+                            and (dist is None or dist.state != "hold"))
                 finished_since = (finished_since if finished_since is not None else now) if finished else None
                 if finished and (not faults or now - finished_since >= END_DWELL):
                     break                                   # (a run that never recovers stops at max_s, holding)
@@ -243,7 +278,8 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
             fake.__exit__(None, None, None)
     return SimpleNamespace(log=rt.log, transitions=rt.transitions(), sent=getattr(base, "sent", []), scale=scale,
                            t_plan=t, robot=robot, late_ticks=late, wall_s=time.monotonic() - t_wall,
-                           ref={a: plan[a] for a in ARMS}, plan_s=np.array(plan_s), faults=faults, error=error,
+                           ref={a: plan_used[a] for a in ARMS}, plan_s=np.array(plan_s), faults=faults, error=error,
+                           disturbance=disturbance,
                            truth=truth, final_modes={a: rt.arms[a].supervisor.mode.value for a in ARMS},
                            rejected=getattr(base, "rejected", {}), replies=getattr(base, "replies", {}), no_rig=no_rig)
 
@@ -342,9 +378,12 @@ def evaluate(cfg, plan, result, task_name="swap"):
     keep_names = [b.name for b in geometry.build_world(cfg).keepouts]
     series = {"t": t, "tip_tip": [], "shaft_shaft": [], "shaft_pole": [], "shaft_camera": [],
               "keepout": {a: {k: [] for k in keep_names} for a in ARMS}}
+    dist = getattr(result, "disturbance", None)          # T4: the rig is at its moved place from the resume on
+    t_moved = dist.t_resume if dist is not None else None
+    cfg_at = (lambda k: dist.cfg if t_moved is not None and t[k] >= t_moved else cfg)
     for k in range(n):
         sh = {a: tuple(s + base[a] for s in arms[a].shaft(q[a][k], theta[a][k])) for a in ARMS}
-        c = clearances(cfg, {a: tips[a][k] for a in ARMS}, sh)
+        c = clearances(cfg_at(k), {a: tips[a][k] for a in ARMS}, sh)
         series["tip_tip"].append(c["tip_tip"])
         series["shaft_shaft"].append(c["shaft_shaft"])
         series["shaft_pole"].append(min(c["shaft_pole"].values()))
@@ -361,7 +400,7 @@ def evaluate(cfg, plan, result, task_name="swap"):
     s_plan = np.asarray(getattr(result, "plan_s", t))[:n]                    # plan-clock time of each sample
     ref = {a: np.column_stack([np.interp(s_plan, result.t_plan, result.ref[a][:, i]) for i in range(3)]) for a in ARMS}
     dev = {a: float(np.max(np.linalg.norm(tips[a] - ref[a], axis=1))) for a in ARMS}
-    goal = {a: np.asarray(task[f"goal_{a}"], float) for a in ARMS}
+    goal = {a: np.asarray((dist.cfg.tasks[task_name] if t_moved is not None else task)[f"goal_{a}"], float) for a in ARMS}
     err = {a: np.linalg.norm(tips[a] - goal[a], axis=1) for a in ARMS}
     end = {a: np.linalg.norm(tips[a] - result.ref[a][-1], axis=1) for a in ARMS}
     settle = settle_mm(cfg, task_name)
@@ -409,5 +448,10 @@ def evaluate(cfg, plan, result, task_name="swap"):
         "late_ticks": result.late_ticks,
         "no_rig": bool(getattr(result, "no_rig", False)),
     }
+    if dist is not None:
+        summary["disturbance"] = {"shift_xy_mm": dist.shift_xy, "keyboard": dist.keyboard,
+                                  "events": [{"t": round(float(tt), 2), "event": e, "plan_clock_s": round(float(ps), 2)}
+                                             for tt, e, ps in dist.events],
+                                  "hold_s": (round(float(dist.t_resume - dist.t_hold), 2) if dist.t_resume else None)}
     return summary, series, {"tips": tips, "q": q, "theta": theta, "ref": ref,
                              "mode": {a: [r["mode"] for r in rows[a]] for a in ARMS}}

@@ -1,0 +1,109 @@
+{
+ "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
+ "task_time_s": 15.86,
+ "plan_duration_s": 11.5,
+ "time_scale": 1.0,
+ "executed_duration_s": 19.34,
+ "final_error_to_plan_end_mm": {
+  "right": 1.6,
+  "left": 1.0
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 1.6,
+  "left": 1.0
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 4.4,
+  "left": 5.1
+ },
+ "min_tip_tip_mm": 72.8,
+ "tip_tip_threshold_mm": 46.0,
+ "min_shaft_shaft_mm": 33.1,
+ "min_shaft_pole_mm": 99.4,
+ "min_shaft_camera_mm": 103.5,
+ "shaft_threshold_mm": 20.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "frame front": 165.2,
+   "frame back": 108.4,
+   "frame right": 109.0,
+   "frame left": 134.5,
+   "load cells +x": 119.6,
+   "load cells -x": 104.4,
+   "load cells +y": 103.5,
+   "load cells -y": 133.1,
+   "camera pole": 116.7,
+   "camera": 263.3,
+   "depth limit": 99.5
+  },
+  "left": {
+   "frame front": 117.3,
+   "frame back": 58.0,
+   "frame right": 67.4,
+   "frame left": 120.6,
+   "load cells +x": 99.4,
+   "load cells -x": 44.4,
+   "load cells +y": 51.0,
+   "load cells -y": 84.6,
+   "camera pole": 103.0,
+   "camera": 281.8,
+   "depth limit": 40.4
+  }
+ },
+ "modes": [
+  "DEGRADED",
+  "NOMINAL"
+ ],
+ "supervisor_events": [
+  {
+   "t": 4.24,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "slow zone"
+  },
+  {
+   "t": 9.56,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  }
+ ],
+ "monitor_failures": {},
+ "filter_modified_fraction": 0.0,
+ "servoj_commands_streamed": 1936,
+ "controller_replies": {
+  "right": 968,
+  "left": 968
+ },
+ "controller_rejections": {
+  "right": 0,
+  "left": 0
+ },
+ "late_ticks": 0,
+ "no_rig": false,
+ "disturbance": {
+  "shift_xy_mm": [
+   8.0,
+   0.0
+  ],
+  "keyboard": false,
+  "events": [
+   {
+    "t": 4.62,
+    "event": "hold",
+    "plan_clock_s": 4.62
+   },
+   {
+    "t": 8.64,
+    "event": "resume",
+    "plan_clock_s": 4.86
+   }
+  ],
+  "hold_s": 4.02
+ },
+ "task": "t4",
+ "controllers": "right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap",
+ "plan": "cache, demo 1 legs from the forward end, re-checked (cross (geometric; certified by plan.check))",
+ "reach_margin": null
+}

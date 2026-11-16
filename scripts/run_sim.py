@@ -53,6 +53,10 @@ def summary_md(cfg, s, info, out, write=True):
               if s.get("no_rig") else [])
     lines = [f"# Simulation: task {info['task']} ({time.strftime('%Y-%m-%d %H:%M')})", ""] + banner + [
              f"- Robot: {s['robot']}" + ("; nothing was sent to a real arm." if "REAL" not in s["robot"] else "."),
+             *([f"- **T4 sponge move {s['disturbance']['shift_xy_mm']} mm:** "
+                + ", ".join(f"{e['event']} at {e['t']} s (plan clock {e['plan_clock_s']} s)" for e in s['disturbance']['events'])
+                + (f"; held {s['disturbance']['hold_s']} s" if s['disturbance']['hold_s'] else ("never signalled" if not s['disturbance']['events'] else "; never resumed"))]
+               if s.get("disturbance") else []),
              f"- Controllers: {info['controllers']}; plan: {info['plan']}.",
              f"- **Task time: {s['task_time_s']} s** (both tips settled within {simrun.settle_mm(cfg, info['task']):.1f} mm of the plan's end);"
              f" plan {s['plan_duration_s']} s, run x{s['time_scale']} slower under the "
@@ -103,16 +107,26 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation=""):
     (scene, traj, series) for a nominal run."""
     from nova2scots import playback
     out.mkdir(parents=True, exist_ok=True)
+    dist = getattr(args, "disturbance", None)
     result = simrun.execute(cfg, p, ctrls, robot=robot, task_name=args.task, faults=faults, confirmation=confirmation,
-                            goto=getattr(args, "goto_start", False), no_rig=getattr(args, "no_rig", False))
+                            goto=getattr(args, "goto_start", False), no_rig=getattr(args, "no_rig", False),
+                            disturbance=dist)
     summary, series, traj = simrun.evaluate(cfg, p, result, args.task)
-    traj["ref"] = {a: p[a] for a in ARMS}
+    traj["ref"] = dict(result.ref)
     (out / "servoj_commands.txt").write_text("".join(f"{t:.3f} {a} {cmd}\n" for t, a, cmd in result.sent))
     print("4/5 video, plot, summary")
     scene = Scene(cfg)
     playback.plot_clearances(cfg, series, summary, out / "clearances.png", faults, traj["mode"])
     if not args.no_video:
-        n, secs, size = playback.write_video(cfg, scene, traj, series, summary, ctrls, out / "video.mp4", faults=faults)
+        after = None
+        if dist is not None and dist.t_resume is not None:
+            th, tr = dist.t_hold, dist.t_resume
+            after = {"t": (th + tr) / 2, "scene": Scene(dist.cfg), "controllers": dist.controllers, "cfg": dist.cfg,
+                     "events": [(th, f"T4 HOLD at {th:.1f} s: sponge move signalled, both arms hold"),
+                                ((th + tr) / 2, f"T4: the sponge platform moved {dist.shift_xy} mm (arms holding)"),
+                                (tr, f"T4 RESUME at {tr:.1f} s: moved-scene controllers, swap finishes at the moved goals")]}
+        n, secs, size = playback.write_video(cfg, scene, traj, series, summary, ctrls, out / "video.mp4", faults=faults,
+                                             after=after, task_name=args.task)
         print(f"  video: {n} frames {size[0]}x{size[1]} in {secs:.0f} s -> {out / 'video.mp4'}")
     if faults:
         row = fl.assess(cfg, info["scenario"], faults, summary, series, result)
@@ -295,8 +309,8 @@ def main():
             raise SystemExit("--demo needs at least 1 leg")
         from nova2scots import demo
         start = "forward"
-        if args.hardware or args.rehearse_from_lab:
-            q_now = read_lab_joints(cfg)
+        if (args.hardware or args.rehearse_from_lab) and not cfg.tasks[args.task].get("disturbance"):
+            q_now = read_lab_joints(cfg)                      # (T4 always runs forward: its goals move with the sponge)
             start, dist = demo.nearest_end(p, q_now)
             print(f"  demo: the arms are {dist:.1f} deg (max joint) from the plan's {'start' if start == 'forward' else 'end'}: "
                   f"the first leg goes {start}")
@@ -310,6 +324,32 @@ def main():
         print(f"2b/5 DEMO: {args.demo} legs from the {start} end, {c['duration_s']:.1f} s; re-checked: tips >= "
               f"{c['min_tip_separation']:.1f} mm, shafts >= {c['min_shaft_distance']:.1f} mm, keep-outs >= "
               f"{c['min_keepout_margin']:.1f} mm, {c['uncertified_substeps']} of {c['substeps']} sub-steps uncertified")
+
+    spec = cfg.tasks[args.task].get("disturbance")
+    if spec:                                                      # T4: the moved scene, prepared before streaming
+        if args.inject or args.first_run:
+            raise SystemExit("the T4 disturbance cannot be combined with --inject or --first-run")
+        if args.hardware and not args.demo:
+            raise SystemExit("T4 on the real arms runs as --demo 1 (the demo speed cap)")
+        from nova2scots import disturbance as dmod
+        cfg_m = dmod.moved_cfg(cfg, args.task, spec.shift_xy)
+        print(f"2c/5 T4: safety controllers for the sponge platform moved {list(spec.shift_xy)} mm, then the swap + "
+              "shift checked on the moved scene")
+        ctrls_m = synth_all(cfg_m)
+        try:
+            p_m = dmod.moved_plan(cfg_m, p, ctrls_m, spec.shift_xy)
+        except RuntimeError as error:
+            raise SystemExit(f"T4 refused, nothing streamed: {error}")
+        c = p_m["report"]["checks"]
+        print(f"  moved scene: {c['duration_s']:.1f} s; tips >= {c['min_tip_separation']:.1f} mm, shafts >= "
+              f"{c['min_shaft_distance']:.1f} mm, keep-outs >= {c['min_keepout_margin']:.1f} mm, "
+              f"{c['uncertified_substeps']} of {c['substeps']} sub-steps uncertified")
+        args.disturbance = dmod.Disturbance(cfg_m, ctrls_m, p_m, spec, keyboard=bool(args.hardware or args.rehearse))
+        if args.hardware or args.rehearse:
+            print("  T4 ON THE REAL ARMS: during the swap press Enter = both arms HOLD; slide the platform "
+                  f"{list(spec.shift_xy)} mm (to the tape mark), hand out; press Enter again = resume")
+        else:
+            print(f"  T4 simulated operator: Enter at {spec.sim_hold_at:.0%} of the plan, again {spec.sim_hold_s:g} s later")
 
     robot = args.robot
     if args.rehearse_from_lab:

@@ -231,7 +231,7 @@ viewer:
 
 # ------------------------------------------------------------------ tasks (world frame, mm)
 tasks:
-  swap:                         # task (a): the tips swap sides above the sponge (rob8501 coop_plan/coop.yaml)
+  swap: &swap_task             # task (a): the tips swap sides above the sponge (rob8501 coop_plan/coop.yaml)
     start_right: [265.0, 315.0, 140.0]    # knife tip. 2026-11-13 (user: the paths must CROSS, both arms moving):
     goal_right: [355.0, 325.0, 140.0]     # the top-view lines cross; at the end the knife must stay ~50 mm behind the
     start_left: [355.0, 340.0, 140.0]     # gripper tip   (gripper, else the shafts end crossed: -8 mm). Targets for
@@ -274,6 +274,18 @@ tasks:
       schedule_pause_dev: 24.0            # mm, plan clock stopped when the two tips' deviations from their plan points
                                           # add up to this (= the plan's tip-tip slack, 70 vs 46 mm); it slows linearly
                                           # from monitors.schedule_max_dev (12 mm combined)
+
+  t4:                           # T4, KEYPRESS version (user 2026-11-16; nova2scots/disturbance.py): the T1 swap; during it
+                                # the sponge platform moves. No camera in this code, so a person signals it: Enter = both
+                                # arms hold; slide the platform (sponge + plate + load cells) by shift_xy; Enter again =
+                                # moved-scene safety controllers (prepared beforehand), the rest of the swap, then both
+                                # tips follow the sponge by shift_xy. Run: --task t4 --demo 1
+    <<: *swap_task
+    disturbance:
+      shift_xy: [8.0, 0.0]      # mm, the platform's KNOWN move (to a tape mark), whole mm; +x = toward the gripper side
+      sim_hold_at: 0.4          # sim / fake / rehearsal: the simulated operator presses Enter at 40 % of the plan,
+      sim_hold_s: 4.0           # and again 4 s later
+      hold_max_s: 120.0         # real arms: no second press within this -> the run ends, arms holding
 
   swap_around:                  # T1.2 (2026-11-16): the same swap, but the tips pass AROUND each other at the same height
                                 # (plan.orbit_paths, clockwise seen from above): the knife passes BEHIND the gripper (pole

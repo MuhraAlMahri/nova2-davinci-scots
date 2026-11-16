@@ -30,11 +30,12 @@ def ffmpeg_exe():
         return shutil.which("ffmpeg")
 
 
-def overlay_geoms(cfg, controllers, traj, k, plan_height):
+def overlay_geoms(cfg, controllers, traj, k, plan_height, task_name="swap"):
     """Planned paths (light), executed paths up to sample k (solid), goals, certified slices at the plan height."""
     paths = [(traj["ref"][a], PLAN_RGBA[a]) for a in ARMS]
     paths += [(traj["tips"][a][: k + 1], TIP_RGBA[a]) for a in ARMS if k > 0]
-    goals = [(np.asarray(cfg.tasks.swap[f"goal_{a}"], float), 2.5, PLAN_RGBA[a]) for a in ARMS]
+    task = cfg.tasks[task_name] if task_name in cfg.tasks else cfg.tasks.swap
+    goals = [(np.asarray(task[f"goal_{a}"], float), 2.5, PLAN_RGBA[a]) for a in ARMS]
     boxes = []
     for a in ARMS:
         boxes += [(lo, hi, CERT_RGBA[a]) for lo, hi in certified_slice(controllers[a], arm_offset(cfg, a), plan_height)]
@@ -105,12 +106,15 @@ def plot_panel(cfg, series, summary, width=PANEL_W, height=720, faults=(), modes
     return img, x_of, [(height - y1, height - y0) for y0, y1 in spans]
 
 
-def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, view="task", log=print, faults=()):
+def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, view="task", log=print, faults=(),
+                after=None, task_name="swap"):
+    """after (T4): {"t": run time the rig is drawn moved from, "scene", "controllers", "cfg", "events": [(t, text)]}."""
     import cv2
     fps = fps or cfg.viewer.fps
     W, H = cfg.viewer.width, cfg.viewer.height
     W3 = W - PANEL_W + 240 if W > 1100 else W                            # 3D view width
     r = Renderer(scene, W3, H)
+    r2 = Renderer(after["scene"], W3, H) if after else None
     panel, x_of, spans = plot_panel(cfg, series, summary, PANEL_W, H, faults, traj.get("mode"))
     t = series["t"]
     frames = np.arange(0.0, t[-1] + 1e-9, 1.0 / fps)
@@ -128,10 +132,13 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
     start = time.monotonic()
     for i, tt in enumerate(frames):
         k = int(min(np.searchsorted(t, tt), len(t) - 1))
+        moved = after is not None and tt >= after["t"]
+        sc, rr = (after["scene"], r2) if moved else (scene, r)
         for a in ARMS:
-            scene.set_arm(a, traj["q"][a][k], traj["theta"][a][k])
-        scene.forward()
-        paths, goals, boxes = overlay_geoms(cfg, controllers, traj, k, plan_h)
+            sc.set_arm(a, traj["q"][a][k], traj["theta"][a][k])
+        sc.forward()
+        paths, goals, boxes = overlay_geoms(after["cfg"] if moved else cfg, after["controllers"] if moved else controllers,
+                                            traj, k, plan_h, task_name)
         modes = " | ".join(f"{a}: {traj['mode'][a][k]}" for a in ARMS)
         labels = [f"t = {tt:5.1f} s   {summary['robot']}",
                   f"{modes}",
@@ -139,11 +146,14 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
                   "light: plan, solid: executed; shaded: certified cells at the plan height (red right, blue left);",
                   "thin red boxes: inflated keep-outs"]
         active = [f.describe().split(", t =")[0] for f in faults if f.t0 <= tt < f.t1]
+        if after is not None:
+            past = [text for te, text in after["events"] if te <= tt]
+            labels.insert(1, past[-1] if past else "T4: the sponge is at its first place")
         if active:
             labels.insert(1, "FAULT: " + "; ".join(active))
         elif faults:
             labels.insert(1, "fault windows: " + ", ".join(f"{f.t0:g}-{f.t1:g} s" for f in faults) + " (shaded in the plots)")
-        img = r.render(view, overlays={"keepout_wire"}, paths=paths, spheres=goals, boxes=boxes, labels=labels)
+        img = rr.render(view, overlays={"keepout_wire"}, paths=paths, spheres=goals, boxes=boxes, labels=labels)
         side = panel.copy()
         x = int(round(x_of(tt)))
         for y0, y1 in spans:
@@ -157,6 +167,8 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
     else:
         vw.release()
     r.close()
+    if r2 is not None:
+        r2.close()
     return len(frames), time.monotonic() - start, size
 
 

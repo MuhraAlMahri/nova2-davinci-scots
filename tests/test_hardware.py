@@ -386,3 +386,34 @@ def test_t5_gripper_holds_next_to_the_cut_and_the_tips_keep_their_distance():
     c, rep = p["report"]["checks"], p["report"]["cut"]
     assert c["ok"] and c["uncertified_substeps"] == 0 and c["min_tip_separation"] >= c["tip_separation_threshold"]
     assert np.linalg.norm(np.asarray(rep["cut"][1][:2]) - np.asarray(rep["hold"][:2])) <= 60.0     # next to each other
+
+
+def test_t4_sponge_move_holds_then_resumes_on_the_moved_scene():
+    """T4 keypress version: hold at the press, moved-scene controllers and plan on resume, ends at the moved goals."""
+    from nova2scots import demo, disturbance as D, plan as P, simrun, synthesis
+    cfg = config.load()
+    synth = lambda c: {a: synthesis.load_or_synthesize(c, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}  # noqa: E731
+    ctrls = synth(cfg)
+    p = P.load_or_make_plan(cfg, ctrls, "t4", "auto", log=lambda *a: None)
+    cd = demo.demo_config(cfg)
+    p = demo.demo_plan(cd, p, ctrls, 1, "forward", 1.0)
+    spec = cfg.tasks.t4.disturbance
+    cm = D.moved_cfg(cd, "t4", spec.shift_xy)
+    assert np.allclose(np.subtract(cm.task.sponge.center_xy, cfg.task.sponge.center_xy), spec.shift_xy)
+    assert np.allclose(np.subtract(cm.tasks.t4.goal_right[:2], cfg.tasks.t4.goal_right[:2]), spec.shift_xy)
+    assert cfg.tasks.swap.goal_right == cfg.tasks.t4.goal_right                       # the swap itself is untouched
+    cm_ctrls = synth(cm)
+    pm = D.moved_plan(cm, p, cm_ctrls, spec.shift_xy)
+    assert pm["report"]["checks"]["ok"] and pm["report"]["checks"]["uncertified_substeps"] == 0
+    n = len(p["right_nodes"])
+    assert np.allclose(pm["right_nodes"][:n], p["right_nodes"])                     # same swap, then the tail
+    assert np.allclose(pm["right_nodes"][-1][:2] - p["right_nodes"][-1][:2], spec.shift_xy)
+    dist = D.Disturbance(cm, cm_ctrls, pm, spec, keyboard=False)
+    res = simrun.execute(cd, p, ctrls, robot="sim", task_name="t4", log=lambda *a: None, disturbance=dist)
+    assert [e for _, e, _ in dist.events] == ["hold", "resume"]
+    s, series, _ = simrun.evaluate(cd, p, res, "t4")
+    assert not s["monitor_failures"] and s["task_time_s"] is not None
+    assert max(s["final_error_to_task_goal_mm"].values()) <= cfg.tasks.t4.goal_tolerance
+    held = (series["t"] > dist.t_hold + 2.0) & (series["t"] < dist.t_resume)        # the arms stand still while held
+    assert max(np.ptp(series["tips"][a][held], axis=0).max() for a in ("right", "left")) < 3.0   # (sim plant: +-1 mm around the held point)
+    assert s["min_tip_tip_mm"] >= s["tip_tip_threshold_mm"]
