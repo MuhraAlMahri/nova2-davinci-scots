@@ -18,6 +18,7 @@ Streaming: the checked sequence, at most GOTO_JOINT_DEG_S per joint and safety.h
 ends; stops (ResetRobot) on stale feedback, an alarm / mode change, a lost connection, or a settle timeout.
 """
 
+import itertools
 import time
 
 import numpy as np
@@ -34,6 +35,7 @@ CHECK_STEP_MM = 2.0          # max tip / shaft-end motion between two checked po
 CART_JOINT_STEP_DEG = 1.0    # max joint change between two tip-line waypoints (no unchecked swings)
 START_TOL_MM = 2.0           # "at the plan start": tips and shaft ends within this
 ORDER = ("right", "left")
+JOINT_GROUPS = (("wrist J4-6", [3, 4, 5]), ("J2-3", [1, 2]), ("J1", [0]))   # staged goto (fallback)
 
 
 def _world(cfg, arms, q, theta):
@@ -146,30 +148,40 @@ def plan_goto(cfg, q_now, q_goal, theta=None):
     if problem:
         return None, [problem]
     reasons = []
-    for method in ("cartesian", "joint"):
-        for order in (ORDER, ORDER[::-1]):
-            q, steps, why = dict(start_q), [], None
-            for a in order:
-                if a not in q_goal:
-                    continue
-                path = (cartesian_path(arms[a], q[a], q_goal[a], theta[a]) if method == "cartesian"
-                        else joint_path(q[a], q_goal[a]))
-                if path is None:
-                    why = f"no smooth, singularity-safe IK along the {a} tip line"
+    candidates = [(m, order, [(a, None) for a in order]) for m in ("cartesian", "joint") for order in (ORDER, ORDER[::-1])]
+    for groups in itertools.permutations(range(len(JOINT_GROUPS))):         # fallback: joint groups one after the other
+        for order in (ORDER, ORDER[::-1]):                       # (e.g. from a parked pose: wrist, elbow, then J1)
+            candidates.append(("staged " + " > ".join(JOINT_GROUPS[g][0] for g in groups), order,
+                               [(a, JOINT_GROUPS[g][1]) for g in groups for a in order]))
+    for method, order, legs in candidates:
+        q, steps, why = dict(start_q), [], None
+        for a, joints in legs:
+            if a not in q_goal:
+                continue
+            target = np.asarray(q_goal[a], float)
+            if joints is not None:                               # staged: only this group moves to its goal
+                target = q[a].copy()
+                target[joints] = np.asarray(q_goal[a], float)[joints]
+            path = (cartesian_path(arms[a], q[a], target, theta[a]) if method == "cartesian"
+                    else joint_path(q[a], target))
+            if path is None:
+                why = f"no smooth, singularity-safe IK along the {a} tip line"
+                break
+            for qa in densify(arms[a], q[a], path, theta[a]):
+                q[a] = qa
+                w = check_pose(cfg, arms, q, theta, start)
+                if w:
+                    why = f"moving the {a} arm: {w}"
                     break
-                for qa in densify(arms[a], q[a], path, theta[a]):
-                    q[a] = qa
-                    w = check_pose(cfg, arms, q, theta, start)
-                    if w:
-                        why = f"moving the {a} arm: {w}"
-                        break
-                    steps.append((a, qa))
-                if why:
-                    break
-            desc = f"{method} path, {' then '.join(order)}"
-            if not why:
-                return steps, desc
+                steps.append((a, qa))
+            if why:
+                break
+        desc = f"{method} path, {' then '.join(order)}"
+        if not why:
+            return steps, desc
+        if not method.startswith("staged"):
             reasons.append(f"{desc}: {why}")
+    reasons.append("no staged joint-group order is clear either")
     return None, reasons
 
 

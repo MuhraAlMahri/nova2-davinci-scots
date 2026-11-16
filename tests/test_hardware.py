@@ -263,3 +263,17 @@ def test_cad_tips_pass_the_gate_only_for_the_first_run():
     cfg_fr = firstrun.first_run_config(cfg, 0.0)
     cfg_fr.safety.first_run.allow_cad_tips = False
     assert len(hardware_gates(cfg_fr, ["right", "left"])) == 2
+
+
+def test_goto_from_the_parked_pose_uses_the_staged_fallback():
+    """2026-11-16: from the weekend's parked pose every direct path passes the pole inside 20 mm; the staged move
+    (wrist, then J2-3, then J1) is checked and kept clear."""
+    from nova2scots import plan as P, synthesis
+    cfg = config.load()
+    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+    p = P.load_or_make_plan(cfg, ctrls, "swap", "auto", log=lambda *a: None)
+    goal = {a: np.asarray(p[f"q_{a}"][0], float) for a in ("right", "left")}
+    parked = {"right": np.array([-90.0, 0, -90, 0, 90, 0]), "left": np.array([90.0, 0, 90, 0, -90, 0])}
+    steps, why = hw.plan_goto(cfg, parked, goal)
+    assert steps is not None and why.startswith("staged")
+    assert all(np.max(np.abs(q1 - q0)) <= 1.0 + 1e-9 for (a0, q0), (a1, q1) in zip(steps, steps[1:]) if a0 == a1)
