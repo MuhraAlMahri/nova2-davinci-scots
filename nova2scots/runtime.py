@@ -39,6 +39,7 @@ class ArmState:
         self.predictor = mon.Predictor(cfg.timing.tau)
         self.supervisor = Supervisor(cfg, name)
         self.u = None
+        self.u_sent = None                                         # the smoothed velocity last streamed
         self.next_decision = 0.0
         self.p_pred = None
         self.results = {}
@@ -56,7 +57,24 @@ def separation_only(results):
     return bool(bad) and all(r.name == "tip_separation" for r in bad)
 
 
+def smooth_step(u, u_prev, dt, time_constant, max_dev):
+    """One step of the stream smoothing: u (the certified velocity) low-passed from u_prev, clipped to u +- max_dev
+    per axis. u None (hold) passes through. Returns the velocity to stream."""
+    if u is None:
+        return None
+    u = np.asarray(u, float)
+    if u_prev is None or time_constant <= 0.0 or max_dev <= 0.0:
+        return u.copy()
+    s = u_prev + min(1.0, dt / time_constant) * (u - u_prev)
+    return u + np.clip(s - u, -max_dev, max_dev)
+
+
 class Runtime:
+    def smoothed(self, a):
+        sm = self.cfg.filter.get("smoothing") or {}
+        a.u_sent = smooth_step(a.u, a.u_sent, self.dt, float(sm.get("time_constant", 0.0)), float(sm.get("max_dev", 0.0)))
+        return a.u_sent
+
     def __init__(self, cfg, controllers, robot, teleop, camera=None, force=None, sponge_at_synthesis=None):
         """teleop(now) -> {arm: TeleopSample}; camera(now) -> (stamp, (cx, cy, top) or None);
         force(now) -> newtons or None."""
@@ -191,7 +209,7 @@ class Runtime:
             states_name = states[name]
             if decision:
                 a.p_pred = p_hat + self.delta * (a.u if a.u is not None else 0.0)
-            self.robot.command(name, a.u, self.dt)
+            self.robot.command(name, self.smoothed(a), self.dt)
             a.predictor.record(now, a.u if a.u is not None else np.zeros(3), self.dt)
             failed = [r.name for r in results if not r.ok]
             self.log.append(dict(t=now, arm=name, mode=d.mode.value, p=p_meas.copy(), p_hat=p_hat.copy(),

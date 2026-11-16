@@ -170,11 +170,23 @@ safety:
                                 # then the first run is the checked plan at its own height (re-checked, 5 mm/s)
     allow_cad_tips: true        # user 2026-11-13: the first runs (5 mm/s) may use the PDF (CAD) tips with the 8 mm
                                 # allowance; the normal run still needs both tips verified (scripts/check_tcp.py)
+  demo:                         # scripts/run_sim.py --demo N: the checked swap back and forth at the plan's own speed
+    speed_cap: 36.0             # mm/s 3D tip cap: 1.2 x the plan's 30 mm/s peak, so the plan is not stretched (no
+                                # stop-go between grid inputs) and no requestable grid input (<= 34.6) is scaled down
+    allow_cad_tips: true        # user 2026-11-16 (professor demo): PDF tips with the 8 mm allowance at this speed
+    pause_s: 1.0                # hold between legs
 
 filter:                         # minimal-intervention filter (runtime, does not change the certificate)
   hysteresis: true              # anti-chatter at boundaries (safety_filter.py)
   release_distance: 10.0        # mm
   deadband: 1.0                 # mm/s
+  smoothing:                    # what is STREAMED to the robot: the certified grid velocity, low-passed, but never more
+                                # than max_dev per axis away from it (inside the certificate's execution error w_max).
+                                # The plan pulses between grid inputs (e.g. 10, 0, 10 mm/s every 0.1 s) to move at
+                                # in-between speeds; streamed raw this is a 10 Hz stop-go (jitter of the 2026-11-16 run).
+                                # A hold (no certified input) is passed through at once (and resets the filter).
+    time_constant: 0.1          # s, first-order low-pass
+    max_dev: 4.0                # mm/s per axis, <= w_max / 2 (checked)
 
 monitors:                       # (rob8501 values)
   force_max: 3.0                # N, load-cell force -> backup (no load cells in the simulation)
@@ -247,7 +259,7 @@ tasks:
     execute:
       gain: 2.0                           # 1/s, position feedback on the plan reference
       lookahead: true                     # aim tau ahead on the plan (compensates the command delay)
-      settle: 1.5                         # s after the plan ends
+      settle: 3.0                         # s after the plan ends (1.5 before the stream smoothing, 2026-11-16)
       schedule_pause_dev: 24.0            # mm, plan clock stopped when the two tips' deviations from their plan points
                                           # add up to this (= the plan's tip-tip slack, 70 vs 46 mm); it slows linearly
                                           # from monitors.schedule_max_dev (12 mm combined)

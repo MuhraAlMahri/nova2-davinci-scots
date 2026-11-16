@@ -87,6 +87,10 @@ def validate(cfg):
     """Configuration errors that must stop synthesis (raises ValueError listing all of them)."""
     sp = cfg.task.sponge
     problems = []
+    sm = (cfg.get("filter") or {}).get("smoothing") or {}
+    if float(sm.get("max_dev", 0.0)) > float(cfg.model.w_max) / 2.0 + 1e-9:
+        problems.append(f"filter.smoothing.max_dev {sm.get('max_dev')} mm/s > w_max / 2 = {cfg.model.w_max / 2:g}: "
+                        "the streamed velocity must stay well inside the certificate's execution error")
     if sp.d_max >= sp.thickness - 3.0:
         problems.append(f"d_max {sp.d_max} mm >= sponge thickness {sp.thickness} mm - 3 mm: the tip could reach "
                         "the load cells under the sponge")

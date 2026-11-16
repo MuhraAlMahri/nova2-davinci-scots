@@ -277,3 +277,37 @@ def test_goto_from_the_parked_pose_uses_the_staged_fallback():
     steps, why = hw.plan_goto(cfg, parked, goal)
     assert steps is not None and why.startswith("staged")
     assert all(np.max(np.abs(q1 - q0)) <= 1.0 + 1e-9 for (a0, q0), (a1, q1) in zip(steps, steps[1:]) if a0 == a1)
+
+
+def test_stream_smoothing_stays_within_half_of_w_max_and_holds_at_once():
+    from nova2scots.runtime import smooth_step
+    cfg = config.load()
+    sm = cfg.filter.smoothing
+    assert sm.max_dev <= cfg.model.w_max / 2
+    prev, worst = None, 0.0
+    for k in range(200):                                   # the plan's 10 / 0 mm/s pulses
+        u = np.array([10.0 if (k // 5) % 2 else 0.0, -20.0, 0.0])
+        prev = smooth_step(u, prev, 0.02, sm.time_constant, sm.max_dev)
+        worst = max(worst, float(np.max(np.abs(prev - u))))
+    assert worst <= sm.max_dev + 1e-12 and worst > 0.0
+    assert smooth_step(None, prev, 0.02, sm.time_constant, sm.max_dev) is None           # a hold is never smoothed
+
+
+def test_demo_legs_alternate_and_are_rechecked():
+    from nova2scots import demo, plan as P, synthesis
+    from nova2scots.robot_io import hardware_gates
+    from nova2scots.simrun import cap_deviation, time_scale
+    cfg = config.load()
+    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+    p = P.load_or_make_plan(cfg, ctrls, "swap", "auto", log=lambda *a: None)
+    cd = demo.demo_config(cfg)
+    assert cap_deviation(cd) == 0.0 and time_scale(cd, "swap", "hardware", p) == 1.0
+    d = demo.demo_plan(cd, p, ctrls, 3, "back", 1.0)
+    assert d["report"]["checks"]["ok"]
+    r = np.asarray(d["right_nodes"]); f = np.asarray(p["right_nodes"])[:, :3]
+    assert np.allclose(r[0], f[-1]) and np.allclose(r[-1], f[0])                         # back, forward, back
+    c2 = copy.deepcopy(cd); c2.robots.registration.status = "registered"
+    for a in ("right", "left"):
+        c2.arms[a].tcp_status = "cad"
+    assert hardware_gates(c2, ["right", "left"]) == []
+    assert demo.nearest_end(p, {a: p[f"q_{a}"][-1] for a in ("right", "left")})[0] == "back"

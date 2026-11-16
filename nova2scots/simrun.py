@@ -58,12 +58,15 @@ class PlanClock:
 
 
 def cap_deviation(cfg):
-    """Largest per-axis difference between a certified grid input the runtime can request (|u_i| <= eta_u, since the
-    plan follower asks for at most one grid step per axis) and what robot_io executes after scaling it down to the
-    tip-speed cap. The safety certificate covers execution errors up to w_max per axis, so this must be <= w_max."""
+    """Largest per-axis difference between a certified grid input the runtime can request (every grid input with
+    |u_i| <= the follower's limit max(min(plan u_max, cap), eta_u), see execute) and what robot_io executes after
+    scaling it down to the tip-speed cap. The safety certificate covers execution errors up to w_max per axis, so this
+    must be <= w_max."""
     cap, step = float(cfg.safety.hardware_speed_cap), float(cfg.grid.eta_u)
+    u_req = max(min(float(cfg.tasks.swap.plan.u_max), cap), step)     # the follower's per-axis limit (execute)
+    k = int(np.floor(u_req / step + 1e-9))
     worst = 0.0
-    for g in itertools.product((-step, 0.0, step), repeat=3):
+    for g in itertools.product([i * step for i in range(-k, k + 1)], repeat=3):   # every requestable grid input
         g = np.asarray(g)
         n = np.linalg.norm(g)
         if n > cap:
@@ -105,7 +108,8 @@ def time_scale(cfg, task_name, robot, plan=None):
     if robot == "sim":
         return 1.0
     peak = plan_peak_speed(plan) if plan is not None else np.sqrt(3.0) * cfg.tasks[task_name].plan.u_max
-    return max(1.0, 1.2 * peak / float(cfg.safety.hardware_speed_cap))
+    s = 1.2 * peak / float(cfg.safety.hardware_speed_cap)
+    return 1.0 if s <= 1.0 + 1e-6 else s          # (numerical gradient noise must not stretch a plan that fits)
 
 
 def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), log=print, confirmation="",

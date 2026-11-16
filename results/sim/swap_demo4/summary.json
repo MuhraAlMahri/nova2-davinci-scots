@@ -1,0 +1,151 @@
+{
+ "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
+ "task_time_s": 47.66,
+ "plan_duration_s": 49.0,
+ "time_scale": 1.0,
+ "executed_duration_s": 50.52,
+ "final_error_to_plan_end_mm": {
+  "right": 1.0,
+  "left": 0.9
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 90.8,
+  "left": 114.7
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 4.1,
+  "left": 5.3
+ },
+ "min_tip_tip_mm": 72.8,
+ "tip_tip_threshold_mm": 46.0,
+ "min_shaft_shaft_mm": 31.4,
+ "min_shaft_pole_mm": 98.6,
+ "min_shaft_camera_mm": 113.5,
+ "shaft_threshold_mm": 20.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "frame front": 164.3,
+   "frame back": 108.6,
+   "frame right": 108.6,
+   "frame left": 133.9,
+   "load cells +x": 103.1,
+   "load cells -x": 95.9,
+   "load cells +y": 93.6,
+   "load cells -y": 133.5,
+   "camera pole": 117.8,
+   "camera": 263.7,
+   "depth limit": 89.6
+  },
+  "left": {
+   "frame front": 116.9,
+   "frame back": 57.0,
+   "frame right": 70.6,
+   "frame left": 120.6,
+   "load cells +x": 75.5,
+   "load cells -x": 35.0,
+   "load cells +y": 32.9,
+   "load cells -y": 77.6,
+   "camera pole": 102.2,
+   "camera": 281.2,
+   "depth limit": 28.9
+  }
+ },
+ "modes": [
+  "DEGRADED",
+  "NOMINAL"
+ ],
+ "supervisor_events": [
+  {
+   "t": 3.36,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "slow zone"
+  },
+  {
+   "t": 7.44,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 15.76,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "slow zone"
+  },
+  {
+   "t": 19.96,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 28.24,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "slow zone"
+  },
+  {
+   "t": 32.36,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 40.86,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "slow zone"
+  },
+  {
+   "t": 44.94,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  }
+ ],
+ "monitor_failures": {},
+ "filter_modified_fraction": 0.0,
+ "servoj_commands_streamed": 5054,
+ "controller_replies": {
+  "right": 2527,
+  "left": 2527
+ },
+ "controller_rejections": {
+  "right": 0,
+  "left": 0
+ },
+ "late_ticks": 0,
+ "no_rig": false,
+ "task": "swap",
+ "controllers": "right cache (pfaces); left cache (pfaces); demo 4 legs at 36 mm/s cap",
+ "plan": "cache, demo 4 legs from the forward end, re-checked (cross (geometric; certified by plan.check))",
+ "reach_margin": {
+  "max_lift_mm": 0.0,
+  "lift_step_mm": 10.0,
+  "lift_searched_to_mm": 80.0,
+  "reach_keepout_mm": {
+   "right": 22.0,
+   "left": 52.4
+  },
+  "joints": {
+   "right": {
+    "min_abs_J3_deg": 50.7,
+    "J3_limit_deg": 15.0,
+    "min_J5_from_singular_deg": 33.3,
+    "J5_limit_deg": 10.0,
+    "max_condition": 23.8,
+    "condition_limit": 60.0
+   },
+   "left": {
+    "min_abs_J3_deg": 61.2,
+    "J3_limit_deg": 15.0,
+    "min_J5_from_singular_deg": 29.0,
+    "J5_limit_deg": 10.0,
+    "max_condition": 20.2,
+    "condition_limit": 60.0
+   }
+  }
+ }
+}

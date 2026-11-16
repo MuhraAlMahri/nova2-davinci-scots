@@ -1,54 +1,54 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 41.68,
+ "task_time_s": 41.56,
  "plan_duration_s": 11.5,
  "time_scale": 3.6,
- "executed_duration_s": 47.42,
+ "executed_duration_s": 48.84,
  "final_error_to_plan_end_mm": {
-  "right": 1.7,
-  "left": 1.4
+  "right": 2.2,
+  "left": 1.7
  },
  "final_error_to_task_goal_mm": {
-  "right": 1.7,
-  "left": 1.4
+  "right": 2.2,
+  "left": 1.7
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 2.6,
-  "left": 15.3
+  "right": 2.4,
+  "left": 15.5
  },
- "min_tip_tip_mm": 66.2,
+ "min_tip_tip_mm": 66.0,
  "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 30.8,
+ "min_shaft_shaft_mm": 31.3,
  "min_shaft_pole_mm": 99.4,
- "min_shaft_camera_mm": 114.9,
+ "min_shaft_camera_mm": 114.4,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
    "frame front": 165.2,
-   "frame back": 109.9,
+   "frame back": 110.3,
    "frame right": 109.0,
-   "frame left": 135.3,
-   "load cells +x": 103.8,
+   "frame left": 136.1,
+   "load cells +x": 104.4,
    "load cells -x": 96.4,
-   "load cells +y": 94.7,
-   "load cells -y": 133.1,
-   "camera pole": 119.5,
-   "camera": 265.3,
+   "load cells +y": 95.1,
+   "load cells -y": 133.5,
+   "camera pole": 119.3,
+   "camera": 264.3,
    "depth limit": 90.0
   },
   "left": {
    "frame front": 117.0,
-   "frame back": 61.4,
+   "frame back": 61.6,
    "frame right": 71.0,
-   "frame left": 123.5,
-   "load cells +x": 79.9,
-   "load cells -x": 38.6,
-   "load cells +y": 38.5,
-   "load cells -y": 77.8,
+   "frame left": 123.6,
+   "load cells +x": 80.0,
+   "load cells -x": 38.7,
+   "load cells +y": 38.6,
+   "load cells -y": 77.9,
    "camera pole": 103.0,
    "camera": 281.7,
-   "depth limit": 34.5
+   "depth limit": 34.6
   }
  },
  "modes": [
@@ -57,25 +57,13 @@
  ],
  "supervisor_events": [
   {
-   "t": 11.56,
+   "t": 11.48,
    "arm": "left",
    "event": "NOMINAL -> DEGRADED",
    "reason": "schedule (behind / off the plan)"
   },
   {
-   "t": 31.18,
-   "arm": "left",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 31.6,
-   "arm": "left",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 31.72,
+   "t": 31.16,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
@@ -83,15 +71,15 @@
  ],
  "monitor_failures": {
   "left: schedule": {
-   "first_t": 11.56,
-   "ticks": 517
+   "first_t": 11.48,
+   "ticks": 526
   }
  },
  "filter_modified_fraction": 0.0,
- "servoj_commands_streamed": 4744,
+ "servoj_commands_streamed": 4886,
  "controller_replies": {
-  "right": 2372,
-  "left": 2372
+  "right": 2443,
+  "left": 2443
  },
  "controller_rejections": {
   "right": 0,
@@ -141,7 +129,7 @@
   ],
   "monitors_fired": {
    "schedule": {
-    "t": 11.56,
+    "t": 11.48,
     "arm": "left"
    }
   },
@@ -150,24 +138,24 @@
   "filter_modified_fraction": 0.0,
   "mode_changes": [
    {
-    "t": 11.56,
+    "t": 11.48,
     "arm": "left",
     "event": "NOMINAL -> DEGRADED",
     "reason": "schedule (behind / off the plan)"
    }
   ],
-  "later_mode_changes": 3,
-  "reaction_s": 7.96,
-  "min_tip_tip_mm": 66.2,
-  "min_shaft_mm": 30.8,
-  "min_shaft_shaft_mm": 30.8,
-  "min_keepout_mm": 34.5,
+  "later_mode_changes": 1,
+  "reaction_s": 7.88,
+  "min_tip_tip_mm": 66.0,
+  "min_shaft_mm": 31.3,
+  "min_shaft_shaft_mm": 31.3,
+  "min_keepout_mm": 34.6,
   "limits": {
    "tip_tip": 46.0,
    "shaft": 20.0,
    "keepout": 0.0
   },
-  "task_time_s": 41.68,
+  "task_time_s": 41.56,
   "final_modes": {
    "right": "NOMINAL",
    "left": "NOMINAL"

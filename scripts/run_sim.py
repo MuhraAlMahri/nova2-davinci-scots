@@ -182,7 +182,8 @@ def real_arm_run(cfg, args, p, ctrls, info, t_all):
             raise SystemExit("not confirmed: nothing was sent")
     phrase = args.phrase if (robot == "rehearsal" and args.phrase) else input(f'  type "{CONFIRM_PHRASE}" to start: ')
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    name = args.task + ("_first_run" if args.first_run else "") + ("_no_rig" if args.no_rig else "")
+    name = args.task + ("_first_run" if args.first_run else "") + (f"_demo{args.demo}" if args.demo else "") \
+        + ("_no_rig" if args.no_rig else "")
     out = config.ROOT / "results" / ("hardware" if args.hardware else "rehearsal") / f"{name}_{stamp}"
     try:
         scene, traj, series = run_one(cfg, args, p, ctrls, robot, out, info, (), confirmation=phrase)
@@ -211,6 +212,9 @@ def main():
     ap.add_argument("--goto-start", action="store_true",
                     help="with --hardware / --rehearse: first move the arms slowly (5 deg/s, model-checked path) to the "
                          "plan start")
+    ap.add_argument("--demo", type=int, metavar="LEGS",
+                    help="demo: the checked swap back and forth LEGS times at the plan's own speed (safety.demo, "
+                         "36 mm/s cap: smooth, no stop-go), starting from the plan end nearest the arms")
     ap.add_argument("--rehearse-from-lab", action="store_true",
                     help="with --rehearse --goto-start: the fake arms start where the LAB arms are now (read only, "
                          "feedback port 30004), so the goto is rehearsed from the real pose")
@@ -281,6 +285,29 @@ def main():
               "sub-steps uncertified")
         cfg, ctrls = cfg_fr, ctrls_fr
 
+    if args.demo:
+        if args.inject or args.first_run:
+            raise SystemExit("--demo cannot be combined with --inject or --first-run")
+        if args.demo < 1:
+            raise SystemExit("--demo needs at least 1 leg")
+        from nova2scots import demo
+        start = "forward"
+        if args.hardware or args.rehearse_from_lab:
+            q_now = read_lab_joints(cfg)
+            start, dist = demo.nearest_end(p, q_now)
+            print(f"  demo: the arms are {dist:.1f} deg (max joint) from the plan's {'start' if start == 'forward' else 'end'}: "
+                  f"the first leg goes {start}")
+        cfg = demo.demo_config(cfg)
+        try:
+            p = demo.demo_plan(cfg, p, ctrls, args.demo, start, float(cfg.safety.demo.pause_s))
+        except RuntimeError as error:
+            raise SystemExit(f"demo refused, nothing streamed: {error}")
+        c = p["report"]["checks"]
+        srcs.append(f"demo {args.demo} legs at {cfg.safety.hardware_speed_cap:g} mm/s cap")
+        print(f"2b/5 DEMO: {args.demo} legs from the {start} end, {c['duration_s']:.1f} s; re-checked: tips >= "
+              f"{c['min_tip_separation']:.1f} mm, shafts >= {c['min_shaft_distance']:.1f} mm, keep-outs >= "
+              f"{c['min_keepout_margin']:.1f} mm, {c['uncertified_substeps']} of {c['substeps']} sub-steps uncertified")
+
     robot = args.robot
     if args.rehearse_from_lab:
         if not (args.rehearse and args.goto_start):
@@ -329,7 +356,7 @@ def main():
             raise SystemExit(1)
         return
     print(f"3/5 execution through the safety runtime ({'fake Nova 2 controllers' if robot == 'fake' else 'simulated arms'}, dry run)")
-    out = config.ROOT / "results" / "sim" / (args.task + ("_first_run" if args.first_run else "")
+    out = config.ROOT / "results" / "sim" / (args.task + ("_first_run" if args.first_run else "") + (f"_demo{args.demo}" if args.demo else "")
                                              + ("_no_rig" if args.no_rig else ""))
     scene, traj, series = run_one(cfg, args, p, ctrls, robot, out, info, ())
     print(f"\n(total {time.monotonic() - t_all:.0f} s) outputs in {out}")

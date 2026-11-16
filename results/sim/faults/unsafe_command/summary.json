@@ -1,54 +1,54 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 72.06,
+ "task_time_s": 72.0,
  "plan_duration_s": 11.5,
  "time_scale": 3.6,
- "executed_duration_s": 77.84,
+ "executed_duration_s": 79.1,
  "final_error_to_plan_end_mm": {
-  "right": 1.6,
-  "left": 1.6
+  "right": 1.0,
+  "left": 1.7
  },
  "final_error_to_task_goal_mm": {
-  "right": 1.6,
-  "left": 1.6
+  "right": 1.0,
+  "left": 1.7
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 97.8,
+  "right": 97.6,
   "left": 7.7
  },
- "min_tip_tip_mm": 52.2,
+ "min_tip_tip_mm": 51.9,
  "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 31.2,
+ "min_shaft_shaft_mm": 31.1,
  "min_shaft_pole_mm": 96.9,
- "min_shaft_camera_mm": 114.8,
+ "min_shaft_camera_mm": 114.0,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
-   "frame front": 98.1,
-   "frame back": 73.7,
-   "frame right": 86.0,
+   "frame front": 98.4,
+   "frame back": 74.0,
+   "frame right": 86.7,
    "frame left": 114.4,
-   "load cells +x": 62.6,
-   "load cells -x": 39.4,
+   "load cells +x": 62.7,
+   "load cells -x": 39.7,
    "load cells +y": 35.2,
-   "load cells -y": 56.2,
-   "camera pole": 118.7,
-   "camera": 264.6,
-   "depth limit": 24.0
+   "load cells -y": 56.6,
+   "camera pole": 118.4,
+   "camera": 264.5,
+   "depth limit": 24.4
   },
   "left": {
    "frame front": 117.3,
-   "frame back": 58.2,
-   "frame right": 71.1,
+   "frame back": 57.8,
+   "frame right": 70.9,
    "frame left": 120.4,
-   "load cells +x": 76.0,
-   "load cells -x": 35.7,
-   "load cells +y": 35.0,
+   "load cells +x": 76.1,
+   "load cells -x": 35.3,
+   "load cells +y": 34.3,
    "load cells -y": 77.9,
-   "camera pole": 99.9,
+   "camera pole": 99.8,
    "camera": 281.7,
-   "depth limit": 31.0
+   "depth limit": 30.3
   }
  },
  "modes": [
@@ -65,475 +65,463 @@
    "reason": "schedule (behind / off the plan)"
   },
   {
-   "t": 26.0,
+   "t": 25.92,
    "arm": "right",
    "event": "DEGRADED -> BACKUP_HOLD",
    "reason": "tip_separation (closing 17 mm/s)"
   },
   {
-   "t": 26.52,
+   "t": 26.44,
    "arm": "right",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 26.54,
+   "t": 26.46,
    "arm": "right",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 26.54,
+   "t": 26.46,
    "arm": "right",
    "event": "NOMINAL -> DEGRADED",
    "reason": "schedule (behind / off the plan)"
   },
   {
-   "t": 26.74,
+   "t": 26.64,
    "arm": "right",
    "event": "DEGRADED -> BACKUP_HOLD",
    "reason": "tip_separation (closing 17 mm/s)"
   },
   {
-   "t": 27.26,
+   "t": 27.16,
    "arm": "right",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 27.28,
+   "t": 27.18,
    "arm": "right",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 27.28,
+   "t": 27.18,
    "arm": "right",
    "event": "NOMINAL -> DEGRADED",
    "reason": "schedule (behind / off the plan)"
   },
   {
-   "t": 27.44,
+   "t": 27.32,
    "arm": "right",
    "event": "DEGRADED -> BACKUP_HOLD",
    "reason": "tip_separation (closing 17 mm/s)"
   },
   {
-   "t": 27.96,
+   "t": 27.84,
    "arm": "right",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 27.98,
+   "t": 27.86,
    "arm": "right",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 27.98,
+   "t": 27.86,
    "arm": "right",
    "event": "NOMINAL -> DEGRADED",
    "reason": "schedule (behind / off the plan)"
   },
   {
-   "t": 28.12,
+   "t": 28.0,
    "arm": "right",
    "event": "DEGRADED -> BACKUP_HOLD",
    "reason": "tip_separation (closing 17 mm/s)"
   },
   {
-   "t": 28.64,
+   "t": 28.52,
    "arm": "right",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 28.66,
+   "t": 28.54,
    "arm": "right",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 28.66,
+   "t": 28.54,
    "arm": "right",
    "event": "NOMINAL -> DEGRADED",
    "reason": "schedule (behind / off the plan)"
   },
   {
-   "t": 28.8,
+   "t": 28.7,
    "arm": "right",
    "event": "DEGRADED -> BACKUP_HOLD",
    "reason": "tip_separation (closing 17 mm/s)"
   },
   {
-   "t": 29.32,
+   "t": 29.22,
    "arm": "right",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 29.34,
+   "t": 29.24,
    "arm": "right",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 29.34,
+   "t": 29.24,
    "arm": "right",
    "event": "NOMINAL -> DEGRADED",
    "reason": "schedule (behind / off the plan)"
   },
   {
-   "t": 29.48,
+   "t": 29.36,
    "arm": "right",
    "event": "DEGRADED -> BACKUP_HOLD",
    "reason": "tip_separation (closing 17 mm/s)"
   },
   {
-   "t": 30.0,
+   "t": 29.88,
    "arm": "right",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
+  },
+  {
+   "t": 29.9,
+   "arm": "right",
+   "event": "RECOVERY -> NOMINAL",
+   "reason": "new operator command"
+  },
+  {
+   "t": 29.9,
+   "arm": "right",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "schedule (behind / off the plan)"
   },
   {
    "t": 30.02,
    "arm": "right",
+   "event": "DEGRADED -> BACKUP_HOLD",
+   "reason": "tip_separation (closing 17 mm/s)"
+  },
+  {
+   "t": 30.54,
+   "arm": "right",
+   "event": "BACKUP_HOLD -> RECOVERY",
+   "reason": "monitors clear"
+  },
+  {
+   "t": 30.56,
+   "arm": "right",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 30.02,
+   "t": 30.56,
    "arm": "right",
    "event": "NOMINAL -> DEGRADED",
    "reason": "schedule (behind / off the plan)"
-  },
-  {
-   "t": 30.14,
-   "arm": "right",
-   "event": "DEGRADED -> BACKUP_HOLD",
-   "reason": "tip_separation (closing 17 mm/s)"
   },
   {
    "t": 30.66,
    "arm": "right",
+   "event": "DEGRADED -> BACKUP_HOLD",
+   "reason": "tip_separation (closing 17 mm/s)"
+  },
+  {
+   "t": 31.18,
+   "arm": "right",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 30.68,
+   "t": 31.2,
    "arm": "right",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 30.68,
+   "t": 31.2,
    "arm": "right",
    "event": "NOMINAL -> DEGRADED",
    "reason": "schedule (behind / off the plan)"
   },
   {
-   "t": 30.78,
+   "t": 31.3,
    "arm": "right",
    "event": "DEGRADED -> BACKUP_HOLD",
    "reason": "tip_separation (closing 17 mm/s)"
   },
   {
-   "t": 31.3,
+   "t": 31.82,
    "arm": "right",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 31.32,
+   "t": 31.84,
    "arm": "right",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 31.32,
+   "t": 31.84,
    "arm": "right",
    "event": "NOMINAL -> DEGRADED",
    "reason": "schedule (behind / off the plan)"
   },
   {
-   "t": 31.34,
+   "t": 31.96,
    "arm": "right",
    "event": "DEGRADED -> BACKUP_HOLD",
-   "reason": "tip_separation (closing 23 mm/s)"
+   "reason": "tip_separation (closing 13 mm/s)"
   },
   {
-   "t": 31.86,
+   "t": 32.5,
    "arm": "right",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 31.88,
+   "t": 32.52,
    "arm": "right",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 31.88,
+   "t": 32.52,
    "arm": "right",
    "event": "NOMINAL -> DEGRADED",
    "reason": "schedule (behind / off the plan)"
   },
   {
-   "t": 31.92,
-   "arm": "right",
-   "event": "DEGRADED -> BACKUP_HOLD",
-   "reason": "tip_separation (closing 23 mm/s)"
-  },
-  {
-   "t": 32.46,
-   "arm": "right",
-   "event": "BACKUP_HOLD -> RECOVERY",
-   "reason": "monitors clear"
-  },
-  {
-   "t": 32.48,
-   "arm": "right",
-   "event": "RECOVERY -> NOMINAL",
-   "reason": "new operator command"
-  },
-  {
-   "t": 32.48,
-   "arm": "right",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "schedule (behind / off the plan)"
-  },
-  {
-   "t": 37.88,
+   "t": 37.6,
    "arm": "right",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
   },
   {
-   "t": 26.0,
+   "t": 25.92,
    "arm": "left",
    "event": "NOMINAL -> BACKUP_HOLD",
    "reason": "tip_separation (closing 17 mm/s)"
   },
   {
-   "t": 26.52,
+   "t": 26.44,
    "arm": "left",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 26.54,
+   "t": 26.46,
    "arm": "left",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 26.74,
+   "t": 26.64,
    "arm": "left",
    "event": "NOMINAL -> BACKUP_HOLD",
    "reason": "tip_separation (closing 17 mm/s)"
   },
   {
-   "t": 27.26,
+   "t": 27.16,
    "arm": "left",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 27.28,
+   "t": 27.18,
    "arm": "left",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 27.44,
+   "t": 27.32,
    "arm": "left",
    "event": "NOMINAL -> BACKUP_HOLD",
    "reason": "tip_separation (closing 17 mm/s)"
   },
   {
-   "t": 27.96,
+   "t": 27.84,
    "arm": "left",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 27.98,
+   "t": 27.86,
    "arm": "left",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 28.12,
+   "t": 28.0,
    "arm": "left",
    "event": "NOMINAL -> BACKUP_HOLD",
    "reason": "tip_separation (closing 17 mm/s)"
   },
   {
-   "t": 28.64,
+   "t": 28.52,
    "arm": "left",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 28.66,
+   "t": 28.54,
    "arm": "left",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 28.8,
+   "t": 28.7,
    "arm": "left",
    "event": "NOMINAL -> BACKUP_HOLD",
    "reason": "tip_separation (closing 17 mm/s)"
   },
   {
-   "t": 29.32,
+   "t": 29.22,
    "arm": "left",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 29.34,
+   "t": 29.24,
    "arm": "left",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 29.48,
+   "t": 29.36,
    "arm": "left",
    "event": "NOMINAL -> BACKUP_HOLD",
    "reason": "tip_separation (closing 17 mm/s)"
   },
   {
-   "t": 30.0,
+   "t": 29.88,
    "arm": "left",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
+  },
+  {
+   "t": 29.9,
+   "arm": "left",
+   "event": "RECOVERY -> NOMINAL",
+   "reason": "new operator command"
   },
   {
    "t": 30.02,
    "arm": "left",
-   "event": "RECOVERY -> NOMINAL",
-   "reason": "new operator command"
-  },
-  {
-   "t": 30.14,
-   "arm": "left",
    "event": "NOMINAL -> BACKUP_HOLD",
    "reason": "tip_separation (closing 17 mm/s)"
+  },
+  {
+   "t": 30.54,
+   "arm": "left",
+   "event": "BACKUP_HOLD -> RECOVERY",
+   "reason": "monitors clear"
+  },
+  {
+   "t": 30.56,
+   "arm": "left",
+   "event": "RECOVERY -> NOMINAL",
+   "reason": "new operator command"
   },
   {
    "t": 30.66,
    "arm": "left",
+   "event": "NOMINAL -> BACKUP_HOLD",
+   "reason": "tip_separation (closing 17 mm/s)"
+  },
+  {
+   "t": 31.18,
+   "arm": "left",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 30.68,
+   "t": 31.2,
    "arm": "left",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 30.78,
+   "t": 31.3,
    "arm": "left",
    "event": "NOMINAL -> BACKUP_HOLD",
    "reason": "tip_separation (closing 17 mm/s)"
   },
   {
-   "t": 31.3,
+   "t": 31.82,
    "arm": "left",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 31.32,
+   "t": 31.84,
    "arm": "left",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 31.34,
+   "t": 31.96,
    "arm": "left",
    "event": "NOMINAL -> BACKUP_HOLD",
-   "reason": "tip_separation (closing 23 mm/s)"
+   "reason": "tip_separation (closing 13 mm/s)"
   },
   {
-   "t": 31.86,
+   "t": 32.5,
    "arm": "left",
    "event": "BACKUP_HOLD -> RECOVERY",
    "reason": "monitors clear"
   },
   {
-   "t": 31.88,
+   "t": 32.52,
    "arm": "left",
    "event": "RECOVERY -> NOMINAL",
    "reason": "new operator command"
   },
   {
-   "t": 31.92,
-   "arm": "left",
-   "event": "NOMINAL -> BACKUP_HOLD",
-   "reason": "tip_separation (closing 23 mm/s)"
-  },
-  {
-   "t": 32.46,
-   "arm": "left",
-   "event": "BACKUP_HOLD -> RECOVERY",
-   "reason": "monitors clear"
-  },
-  {
-   "t": 32.48,
-   "arm": "left",
-   "event": "RECOVERY -> NOMINAL",
-   "reason": "new operator command"
-  },
-  {
-   "t": 46.48,
+   "t": 46.24,
    "arm": "left",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 46.54,
+   "t": 46.38,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
   },
   {
-   "t": 46.56,
+   "t": 46.4,
    "arm": "left",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 46.66,
+   "t": 46.42,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
   },
   {
-   "t": 47.06,
+   "t": 46.86,
    "arm": "left",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 61.58,
-   "arm": "left",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 62.0,
-   "arm": "left",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 62.22,
+   "t": 61.42,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
@@ -542,22 +530,22 @@
  "monitor_failures": {
   "right: schedule": {
    "first_t": 3.12,
-   "ticks": 1738
+   "ticks": 1724
   },
   "right: tip_separation": {
-   "first_t": 26.0,
+   "first_t": 25.92,
    "ticks": 10
   },
   "left: tip_separation": {
-   "first_t": 26.0,
+   "first_t": 25.92,
    "ticks": 10
   }
  },
- "filter_modified_fraction": 0.05,
- "servoj_commands_streamed": 7308,
+ "filter_modified_fraction": 0.051,
+ "servoj_commands_streamed": 7442,
  "controller_replies": {
-  "right": 3654,
-  "left": 3654
+  "right": 3721,
+  "left": 3721
  },
  "controller_rejections": {
   "right": 0,
@@ -612,16 +600,16 @@
     "arm": "right"
    },
    "tip_separation": {
-    "t": 26.0,
+    "t": 25.92,
     "arm": "right+left"
    }
   },
   "recovered": true,
   "filter_first_change": {
-   "t": 12.3,
+   "t": 11.9,
    "arm": "right"
   },
-  "filter_modified_fraction": 0.05,
+  "filter_modified_fraction": 0.051,
   "mode_changes": [
    {
     "t": 3.12,
@@ -630,438 +618,438 @@
     "reason": "schedule (behind / off the plan)"
    },
    {
-    "t": 26.0,
+    "t": 25.92,
     "arm": "right",
     "event": "DEGRADED -> BACKUP_HOLD",
     "reason": "tip_separation (closing 17 mm/s)"
    },
    {
-    "t": 26.52,
+    "t": 26.44,
     "arm": "right",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 26.54,
+    "t": 26.46,
     "arm": "right",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 26.54,
+    "t": 26.46,
     "arm": "right",
     "event": "NOMINAL -> DEGRADED",
     "reason": "schedule (behind / off the plan)"
    },
    {
-    "t": 26.74,
+    "t": 26.64,
     "arm": "right",
     "event": "DEGRADED -> BACKUP_HOLD",
     "reason": "tip_separation (closing 17 mm/s)"
    },
    {
-    "t": 27.26,
+    "t": 27.16,
     "arm": "right",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 27.28,
+    "t": 27.18,
     "arm": "right",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 27.28,
+    "t": 27.18,
     "arm": "right",
     "event": "NOMINAL -> DEGRADED",
     "reason": "schedule (behind / off the plan)"
    },
    {
-    "t": 27.44,
+    "t": 27.32,
     "arm": "right",
     "event": "DEGRADED -> BACKUP_HOLD",
     "reason": "tip_separation (closing 17 mm/s)"
    },
    {
-    "t": 27.96,
+    "t": 27.84,
     "arm": "right",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 27.98,
+    "t": 27.86,
     "arm": "right",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 27.98,
+    "t": 27.86,
     "arm": "right",
     "event": "NOMINAL -> DEGRADED",
     "reason": "schedule (behind / off the plan)"
    },
    {
-    "t": 28.12,
+    "t": 28.0,
     "arm": "right",
     "event": "DEGRADED -> BACKUP_HOLD",
     "reason": "tip_separation (closing 17 mm/s)"
    },
    {
-    "t": 28.64,
+    "t": 28.52,
     "arm": "right",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 28.66,
+    "t": 28.54,
     "arm": "right",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 28.66,
+    "t": 28.54,
     "arm": "right",
     "event": "NOMINAL -> DEGRADED",
     "reason": "schedule (behind / off the plan)"
    },
    {
-    "t": 28.8,
+    "t": 28.7,
     "arm": "right",
     "event": "DEGRADED -> BACKUP_HOLD",
     "reason": "tip_separation (closing 17 mm/s)"
    },
    {
-    "t": 29.32,
+    "t": 29.22,
     "arm": "right",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 29.34,
+    "t": 29.24,
     "arm": "right",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 29.34,
+    "t": 29.24,
     "arm": "right",
     "event": "NOMINAL -> DEGRADED",
     "reason": "schedule (behind / off the plan)"
    },
    {
-    "t": 29.48,
+    "t": 29.36,
     "arm": "right",
     "event": "DEGRADED -> BACKUP_HOLD",
     "reason": "tip_separation (closing 17 mm/s)"
    },
    {
-    "t": 30.0,
+    "t": 29.88,
     "arm": "right",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
+   },
+   {
+    "t": 29.9,
+    "arm": "right",
+    "event": "RECOVERY -> NOMINAL",
+    "reason": "new operator command"
+   },
+   {
+    "t": 29.9,
+    "arm": "right",
+    "event": "NOMINAL -> DEGRADED",
+    "reason": "schedule (behind / off the plan)"
    },
    {
     "t": 30.02,
     "arm": "right",
+    "event": "DEGRADED -> BACKUP_HOLD",
+    "reason": "tip_separation (closing 17 mm/s)"
+   },
+   {
+    "t": 30.54,
+    "arm": "right",
+    "event": "BACKUP_HOLD -> RECOVERY",
+    "reason": "monitors clear"
+   },
+   {
+    "t": 30.56,
+    "arm": "right",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 30.02,
+    "t": 30.56,
     "arm": "right",
     "event": "NOMINAL -> DEGRADED",
     "reason": "schedule (behind / off the plan)"
-   },
-   {
-    "t": 30.14,
-    "arm": "right",
-    "event": "DEGRADED -> BACKUP_HOLD",
-    "reason": "tip_separation (closing 17 mm/s)"
    },
    {
     "t": 30.66,
     "arm": "right",
+    "event": "DEGRADED -> BACKUP_HOLD",
+    "reason": "tip_separation (closing 17 mm/s)"
+   },
+   {
+    "t": 31.18,
+    "arm": "right",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 30.68,
+    "t": 31.2,
     "arm": "right",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 30.68,
+    "t": 31.2,
     "arm": "right",
     "event": "NOMINAL -> DEGRADED",
     "reason": "schedule (behind / off the plan)"
-   },
-   {
-    "t": 30.78,
-    "arm": "right",
-    "event": "DEGRADED -> BACKUP_HOLD",
-    "reason": "tip_separation (closing 17 mm/s)"
    },
    {
     "t": 31.3,
     "arm": "right",
+    "event": "DEGRADED -> BACKUP_HOLD",
+    "reason": "tip_separation (closing 17 mm/s)"
+   },
+   {
+    "t": 31.82,
+    "arm": "right",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 31.32,
+    "t": 31.84,
     "arm": "right",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 31.32,
+    "t": 31.84,
     "arm": "right",
     "event": "NOMINAL -> DEGRADED",
     "reason": "schedule (behind / off the plan)"
    },
    {
-    "t": 31.34,
+    "t": 31.96,
     "arm": "right",
     "event": "DEGRADED -> BACKUP_HOLD",
-    "reason": "tip_separation (closing 23 mm/s)"
+    "reason": "tip_separation (closing 13 mm/s)"
    },
    {
-    "t": 31.86,
+    "t": 32.5,
     "arm": "right",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 31.88,
+    "t": 32.52,
     "arm": "right",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 31.88,
-    "arm": "right",
-    "event": "NOMINAL -> DEGRADED",
-    "reason": "schedule (behind / off the plan)"
-   },
-   {
-    "t": 31.92,
-    "arm": "right",
-    "event": "DEGRADED -> BACKUP_HOLD",
-    "reason": "tip_separation (closing 23 mm/s)"
-   },
-   {
-    "t": 32.46,
-    "arm": "right",
-    "event": "BACKUP_HOLD -> RECOVERY",
-    "reason": "monitors clear"
-   },
-   {
-    "t": 32.48,
-    "arm": "right",
-    "event": "RECOVERY -> NOMINAL",
-    "reason": "new operator command"
-   },
-   {
-    "t": 32.48,
+    "t": 32.52,
     "arm": "right",
     "event": "NOMINAL -> DEGRADED",
     "reason": "schedule (behind / off the plan)"
    },
    {
-    "t": 26.0,
+    "t": 25.92,
     "arm": "left",
     "event": "NOMINAL -> BACKUP_HOLD",
     "reason": "tip_separation (closing 17 mm/s)"
    },
    {
-    "t": 26.52,
+    "t": 26.44,
     "arm": "left",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 26.54,
+    "t": 26.46,
     "arm": "left",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 26.74,
+    "t": 26.64,
     "arm": "left",
     "event": "NOMINAL -> BACKUP_HOLD",
     "reason": "tip_separation (closing 17 mm/s)"
    },
    {
-    "t": 27.26,
+    "t": 27.16,
     "arm": "left",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 27.28,
+    "t": 27.18,
     "arm": "left",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 27.44,
+    "t": 27.32,
     "arm": "left",
     "event": "NOMINAL -> BACKUP_HOLD",
     "reason": "tip_separation (closing 17 mm/s)"
    },
    {
-    "t": 27.96,
+    "t": 27.84,
     "arm": "left",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 27.98,
+    "t": 27.86,
     "arm": "left",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 28.12,
+    "t": 28.0,
     "arm": "left",
     "event": "NOMINAL -> BACKUP_HOLD",
     "reason": "tip_separation (closing 17 mm/s)"
    },
    {
-    "t": 28.64,
+    "t": 28.52,
     "arm": "left",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 28.66,
+    "t": 28.54,
     "arm": "left",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 28.8,
+    "t": 28.7,
     "arm": "left",
     "event": "NOMINAL -> BACKUP_HOLD",
     "reason": "tip_separation (closing 17 mm/s)"
    },
    {
-    "t": 29.32,
+    "t": 29.22,
     "arm": "left",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 29.34,
+    "t": 29.24,
     "arm": "left",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 29.48,
+    "t": 29.36,
     "arm": "left",
     "event": "NOMINAL -> BACKUP_HOLD",
     "reason": "tip_separation (closing 17 mm/s)"
    },
    {
-    "t": 30.0,
+    "t": 29.88,
     "arm": "left",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
+   },
+   {
+    "t": 29.9,
+    "arm": "left",
+    "event": "RECOVERY -> NOMINAL",
+    "reason": "new operator command"
    },
    {
     "t": 30.02,
     "arm": "left",
-    "event": "RECOVERY -> NOMINAL",
-    "reason": "new operator command"
-   },
-   {
-    "t": 30.14,
-    "arm": "left",
     "event": "NOMINAL -> BACKUP_HOLD",
     "reason": "tip_separation (closing 17 mm/s)"
+   },
+   {
+    "t": 30.54,
+    "arm": "left",
+    "event": "BACKUP_HOLD -> RECOVERY",
+    "reason": "monitors clear"
+   },
+   {
+    "t": 30.56,
+    "arm": "left",
+    "event": "RECOVERY -> NOMINAL",
+    "reason": "new operator command"
    },
    {
     "t": 30.66,
     "arm": "left",
+    "event": "NOMINAL -> BACKUP_HOLD",
+    "reason": "tip_separation (closing 17 mm/s)"
+   },
+   {
+    "t": 31.18,
+    "arm": "left",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 30.68,
+    "t": 31.2,
     "arm": "left",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 30.78,
+    "t": 31.3,
     "arm": "left",
     "event": "NOMINAL -> BACKUP_HOLD",
     "reason": "tip_separation (closing 17 mm/s)"
    },
    {
-    "t": 31.3,
+    "t": 31.82,
     "arm": "left",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 31.32,
+    "t": 31.84,
     "arm": "left",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    },
    {
-    "t": 31.34,
+    "t": 31.96,
     "arm": "left",
     "event": "NOMINAL -> BACKUP_HOLD",
-    "reason": "tip_separation (closing 23 mm/s)"
+    "reason": "tip_separation (closing 13 mm/s)"
    },
    {
-    "t": 31.86,
+    "t": 32.5,
     "arm": "left",
     "event": "BACKUP_HOLD -> RECOVERY",
     "reason": "monitors clear"
    },
    {
-    "t": 31.88,
-    "arm": "left",
-    "event": "RECOVERY -> NOMINAL",
-    "reason": "new operator command"
-   },
-   {
-    "t": 31.92,
-    "arm": "left",
-    "event": "NOMINAL -> BACKUP_HOLD",
-    "reason": "tip_separation (closing 23 mm/s)"
-   },
-   {
-    "t": 32.46,
-    "arm": "left",
-    "event": "BACKUP_HOLD -> RECOVERY",
-    "reason": "monitors clear"
-   },
-   {
-    "t": 32.48,
+    "t": 32.52,
     "arm": "left",
     "event": "RECOVERY -> NOMINAL",
     "reason": "new operator command"
    }
   ],
-  "later_mode_changes": 9,
+  "later_mode_changes": 7,
   "reaction_s": 1.32,
-  "min_tip_tip_mm": 52.2,
-  "min_shaft_mm": 31.2,
-  "min_shaft_shaft_mm": 31.2,
-  "min_keepout_mm": 24.0,
+  "min_tip_tip_mm": 51.9,
+  "min_shaft_mm": 31.1,
+  "min_shaft_shaft_mm": 31.1,
+  "min_keepout_mm": 24.4,
   "limits": {
    "tip_tip": 46.0,
    "shaft": 20.0,
    "keepout": 0.0
   },
-  "task_time_s": 72.06,
+  "task_time_s": 72.0,
   "final_modes": {
    "right": "NOMINAL",
    "left": "NOMINAL"
