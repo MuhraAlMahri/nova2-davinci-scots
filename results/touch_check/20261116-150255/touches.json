@@ -1,0 +1,261 @@
+{
+ "arm": "right",
+ "points": [
+  {
+   "name": "sponge_probe_1",
+   "world": [
+    303.0,
+    286.0,
+    66.0
+   ],
+   "what": "SPONGE TOP at T2 probe point 1 (303, 286) - back-left corner of the sponge; just touch"
+  },
+  {
+   "name": "sponge_probe_2",
+   "world": [
+    315.0,
+    286.0,
+    66.0
+   ],
+   "what": "SPONGE TOP at T2 probe point 2 (315, 286) - back-left corner of the sponge; just touch"
+  },
+  {
+   "name": "sponge_probe_3",
+   "world": [
+    315.0,
+    298.0,
+    66.0
+   ],
+   "what": "SPONGE TOP at T2 probe point 3 (315, 298) - back-left corner of the sponge; just touch"
+  },
+  {
+   "name": "sponge_probe_4",
+   "world": [
+    303.0,
+    298.0,
+    66.0
+   ],
+   "what": "SPONGE TOP at T2 probe point 4 (303, 298) - back-left corner of the sponge; just touch"
+  },
+  {
+   "name": "sponge_centre",
+   "world": [
+    342.5,
+    265.0,
+    66.0
+   ],
+   "what": "SPONGE TOP at its centre; just touch, do not press"
+  },
+  {
+   "name": "plate_back_knife",
+   "world": [
+    240.0,
+    350.0,
+    32.0
+   ],
+   "what": "PLATE TOP surface near its back corner on the knife side (on the plate rim, not in the window)"
+  }
+ ],
+ "samples": {
+  "sponge_probe_1": {
+   "tip_base": [
+    467.9262789580532,
+    -389.78740846870693,
+    60.577878698322614
+   ],
+   "spread_mm": 0.0006955814174034458,
+   "q": [
+    -48.64679544067382,
+    -23.976246917724612,
+    -64.59303240966797,
+    69.2270774230957,
+    44.24887930297852,
+    -43.54149160766602
+   ],
+   "theta": [
+    0.0,
+    0.0,
+    0.0030543261909900766
+   ]
+  },
+  "sponge_probe_2": {
+   "tip_base": [
+    437.64954359756456,
+    -395.4435087868776,
+    57.22213307655383
+   ],
+   "spread_mm": 0.0006316360168057145,
+   "q": [
+    -52.22353848266601,
+    -23.500989624023433,
+    -64.59279290771485,
+    66.93535766601562,
+    45.73790057373048,
+    -43.55392483520508
+   ],
+   "theta": [
+    0.0,
+    0.0,
+    0.0030543261909900766
+   ]
+  },
+  "sponge_probe_3": {
+   "tip_base": [
+    441.96903797844857,
+    -369.48137346059184,
+    53.45196783628855
+   ],
+   "spread_mm": 0.0009565546803287361,
+   "q": [
+    -52.23192709350587,
+    -24.090076812744137,
+    -64.47245965576171,
+    66.13718966674806,
+    48.686911193847656,
+    -43.55609655761718
+   ],
+   "theta": [
+    0.0,
+    0.0,
+    0.0030543261909900766
+   ]
+  },
+  "sponge_probe_4": {
+   "tip_base": [
+    449.26106270908235,
+    -420.5330819052882,
+    54.686160426703864
+   ],
+   "spread_mm": 0.0012527432489264356,
+   "q": [
+    -52.231128387451164,
+    -25.335890441894534,
+    -64.47154092407224,
+    70.68036785888673,
+    44.80751348876954,
+    -43.5281042175293
+   ],
+   "theta": [
+    0.0,
+    0.0,
+    0.0030543261909900766
+   ]
+  },
+  "sponge_centre": {
+   "tip_base": [
+    500.02155192482167,
+    -380.52550848190265,
+    55.86891279240334
+   ],
+   "spread_mm": 0.000539782948408174,
+   "q": [
+    -46.71371392822266,
+    -26.421351470947272,
+    -64.44106375122071,
+    73.16698480224609,
+    45.627854919433595,
+    -43.52879031372071
+   ],
+   "theta": [
+    0.0,
+    0.0,
+    0.0030543261909900766
+   ]
+  },
+  "plate_back_knife": {
+   "tip_base": [
+    443.74048621980165,
+    -408.44580576460453,
+    48.02735807920264
+   ],
+   "spread_mm": 0.0007124568429617284,
+   "q": [
+    -53.12757925415039,
+    -25.5965619506836,
+    -64.23082855224608,
+    67.47255340576173,
+    45.51423760986329,
+    -42.105598846435534
+   ],
+   "theta": [
+    0.0,
+    0.0,
+    0.0030543261909900766
+   ]
+  }
+ },
+ "rows": [
+  {
+   "name": "sponge_probe_1",
+   "surface_z": 66.0,
+   "model_tip": [
+    337.3,
+    265.9,
+    59.8
+   ],
+   "dz_model_minus_surface": -6.2,
+   "dxy_from_point": 39.7,
+   "tilt_vs_held_deg": 1.9
+  },
+  {
+   "name": "sponge_probe_2",
+   "surface_z": 66.0,
+   "model_tip": [
+    307.5,
+    257.9,
+    56.4
+   ],
+   "dz_model_minus_surface": -9.6,
+   "dxy_from_point": 29.0,
+   "tilt_vs_held_deg": 1.2
+  },
+  {
+   "name": "sponge_probe_3",
+   "surface_z": 66.0,
+   "model_tip": [
+    309.8,
+    284.2,
+    52.7
+   ],
+   "dz_model_minus_surface": -13.3,
+   "dxy_from_point": 14.8,
+   "tilt_vs_held_deg": 3.5
+  },
+  {
+   "name": "sponge_probe_4",
+   "surface_z": 66.0,
+   "model_tip": [
+    321.0,
+    233.8,
+    53.9
+   ],
+   "dz_model_minus_surface": -12.1,
+   "dxy_from_point": 66.7,
+   "tilt_vs_held_deg": 1.8
+  },
+  {
+   "name": "sponge_centre",
+   "surface_z": 66.0,
+   "model_tip": [
+    368.5,
+    277.7,
+    55.1
+   ],
+   "dz_model_minus_surface": -10.9,
+   "dxy_from_point": 29.0,
+   "tilt_vs_held_deg": 5.5
+  },
+  {
+   "name": "plate_back_knife",
+   "surface_z": 32.0,
+   "model_tip": [
+    314.6,
+    245.5,
+    47.2
+   ],
+   "dz_model_minus_surface": 15.2,
+   "dxy_from_point": 128.4,
+   "tilt_vs_held_deg": 2.7
+  }
+ ]
+}

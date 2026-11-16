@@ -1,0 +1,101 @@
+{
+ "robot": "THE REAL NOVA 2 ARMS (real-time ServoJ stream)",
+ "task_time_s": 49.78,
+ "plan_duration_s": 51.2,
+ "time_scale": 1.0,
+ "executed_duration_s": 54.2,
+ "final_error_to_plan_end_mm": {
+  "right": 1.6,
+  "left": 1.2
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 1.6,
+  "left": 1.2
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 4.1,
+  "left": 5.2
+ },
+ "min_tip_tip_mm": 72.5,
+ "tip_tip_threshold_mm": 46.0,
+ "min_shaft_shaft_mm": 31.7,
+ "min_shaft_pole_mm": 98.7,
+ "min_shaft_camera_mm": 112.7,
+ "shaft_threshold_mm": 20.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "frame front": 164.1,
+   "frame back": 107.7,
+   "frame right": 108.3,
+   "frame left": 133.6,
+   "load cells +x": 102.8,
+   "load cells -x": 95.8,
+   "load cells +y": 93.5,
+   "load cells -y": 132.8,
+   "camera pole": 109.3,
+   "camera": 263.7,
+   "depth limit": 89.5
+  },
+  "left": {
+   "frame front": 116.6,
+   "frame back": 56.6,
+   "frame right": 70.6,
+   "frame left": 120.5,
+   "load cells +x": 75.6,
+   "load cells -x": 34.6,
+   "load cells +y": 33.8,
+   "load cells -y": 77.5,
+   "camera pole": 102.2,
+   "camera": 281.1,
+   "depth limit": 29.7
+  }
+ },
+ "modes": [
+  "DEGRADED",
+  "NOMINAL"
+ ],
+ "supervisor_events": [
+  {
+   "t": 16.84,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "slow zone"
+  },
+  {
+   "t": 20.96,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 29.34,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "slow zone"
+  },
+  {
+   "t": 33.44,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  }
+ ],
+ "monitor_failures": {},
+ "filter_modified_fraction": 0.0,
+ "servoj_commands_streamed": 5596,
+ "controller_replies": {
+  "right": 2881,
+  "left": 2715
+ },
+ "controller_rejections": {
+  "right": 0,
+  "left": 0
+ },
+ "late_ticks": 0,
+ "no_rig": false,
+ "task": "t1_2",
+ "controllers": "right cache (pfaces); left cache (pfaces); demo 2 legs at 36 mm/s cap",
+ "plan": "cache, demo 2 legs from the forward end, re-checked (sequence (swap_around forward, swap back; certified by plan.check))",
+ "reach_margin": null
+}

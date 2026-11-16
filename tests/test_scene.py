@@ -95,10 +95,10 @@ def test_measured_rig_geometry(cfg):
     w = geometry.build_world(cfg)
     names = [b.name for b in w.keepouts]
     assert not any("clamp" in n for n in names)
-    sp = geometry.Box([300.5, 230, 46], [384.5, 300, 66])                       # sponge 8.4 x 7 x 2 cm, bottom z 46
+    sp = geometry.Box([300.5, 230, 36], [384.5, 300, 56])                       # sponge 8.4 x 7 x 2 cm, bottom z 36
     f = cfg.task.frame
     for b in geometry.load_cell_boxes(cfg):                                      # exposed parts: sponge edge -> plate edge
-        assert b.hi[2] == 46.0 and b.lo[2] == 32.0
+        assert b.hi[2] == 36.0 and b.lo[2] == 22.0
         assert np.all(b.lo[:2] >= f.origin_xy) and np.all(b.hi[:2] <= np.add(f.origin_xy, f.outer_xy))
         overlap = np.minimum(b.hi, sp.hi) - np.maximum(b.lo, sp.lo)
         assert np.any(overlap <= 1e-9)                                           # not under the sponge
@@ -126,9 +126,9 @@ def test_sanity_checks_in_teleop_start_pose(cfg):
 
 
 def test_nothing_but_load_cells_above_the_plate(cfg):
-    """The frame is a flat 3.2 cm plate: below the sponge top only the load cells (z <= 46) rise above z = 32."""
+    """The frame is a flat 3.2 cm plate; the load cells (bars in the window, z <= 36) stay below the sponge top."""
     rig = geometry.frame_boxes(cfg) + geometry.load_cell_boxes(cfg, exposed=False)
-    assert max(b.hi[2] for b in rig) == 46.0 < cfg.task.sponge.top_z
+    assert max(b.hi[2] for b in rig) == 36.0 < cfg.task.sponge.top_z
     assert all(b.hi[2] <= 32.0 for b in geometry.frame_boxes(cfg))
 
 

@@ -79,7 +79,9 @@ task:
   sponge:
     center_xy: [342.5, 265.0]   # assumed centred in the frame (photo 2026-11-13: it sits in the middle of the window)
     size_xy: [84.0, 70.0]       # ruler, 2026-11-13 (long side along the front edge)
-    top_z: 66.0                 # resting on the load-cell bars: bottom z 46, top z 66 (ruler + photo, 2026-11-13)
+    top_z: 56.0                 # MEASURED with the knife (scripts/touch_check.py, 2026-11-16 15:02: 5 touches, model z
+                                # 52.7-59.8, mean 55.6): the bars sit IN the plate window, not on the plate (was 66 = 32 +
+                                # 14 + 20 from the ruler); bottom z 36
     thickness: 20.0             # ruler, 2026-11-13
     d_max: 16.0                 # mm, allowed depth below the top (task b). With a 20 mm sponge it must stay below
                                 # 17 (load-cell guard) but exceed the depth inflation (19 CAD / 14 verified tips):
@@ -100,7 +102,8 @@ task:
                                 # sponge and the frame wall are KEEP-OUTS (fragile; contact spoils the force readings)
     pair_width: 57.0            # mm, each pair is 53 x 57 mm (ruler, 2026-11-13); the larger side is used across
     bar_thickness: 10.0         # mm, bar part of the 14 mm (viewer only; estimate)
-    bar_top_z: 46.0             # mm, pairs 14 mm high on the plate (ruler + photo, 2026-11-13): z 32..46
+    bar_top_z: 36.0             # mm, = the sponge bottom (touch check 2026-11-16); pairs 14 mm high: z 22..36, in the
+                                # plate window
     housing_height: 14.0        # mm (ruler, 2026-11-13)
     under_sponge: 10.0          # mm, how far a bar reaches under the sponge edge (viewer only; estimate)
   camera_pole:                  # clamped to the table's back edge
@@ -118,7 +121,7 @@ task:
     offset: 50.0                # mm, camera centre in front of the pole toward the sponge (estimate from photo)
     underside_z: 430.0          # mm, "camera vertical height to the table 43 cm" (ruler, 2026-11-13), taken as the
                                 # lowest point (the conservative reading for the keep-out)
-    look_at: [342.5, 265.0, 66.0]   # mm, optical axis aims at the sponge top centre (estimate)
+    look_at: [342.5, 265.0, 56.0]   # mm, optical axis aims at the sponge top centre (estimate)
   workspace:                    # tip workspace box above the frame (both arms); x from 240 (10 mm inside the frame's
                                 # knife-side edge at 230) for the 2026-11-12 swap targets
     x: [240.0, 430.0]
