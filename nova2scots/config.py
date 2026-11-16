@@ -61,6 +61,9 @@ def derived(cfg, arm):
     out = Node()
     out.inflation = base + z.free * dt                      # keep-outs: anywhere in the cell + one step at free speed
     out.inflation_depth = base + z.sponge * dt              # depth limit: only the sponge speed is allowed there
+    touch = (cfg.errors.get("depth_touch") or {}).get(arm)
+    if touch is not None:                                   # tip height AT the sponge measured by touching it (touch
+        out.inflation_depth = float(touch) + eta + z.sponge * dt   # check): replaces the tip and sponge-pose terms
     out.slow_zone_height = out.inflation + stopping_distance(z.free, cfg.timing.tau, cfg.model.b_decel)
     out.sponge_zone_margin = stopping_distance(z.slow, cfg.timing.tau, cfg.model.b_decel)
     out.usable_depth = cfg.task.sponge.d_max - out.inflation_depth

@@ -139,6 +139,11 @@ sanity_checks:                  # measured, Nov 2026 (current arm pose = assumed
 # inflation terms (the tip error per arm comes from tip_error / arms.<arm>.tcp_status)
 errors:
   camera_pose: 5.0              # mm, camera-to-robot / sponge pose error # TBD
+  depth_touch:                  # mm, per arm: the tip's height AT the sponge measured by touching it (scripts/touch_check.py);
+    right: 4.0                  # replaces tip error + sponge pose in the DEPTH limit only (user 2026-11-16: probe into the
+                                # sponge). Knife: 5 touches, model z 52.7-59.8 -> +-3.6 mm around the set top. Depth
+                                # inflation 4 + 5 (cell) + 1 (step) = 10 mm: certified probing down to ~6 mm below the top,
+                                # guaranteed never deeper than d_max (16 mm, 4 mm above the load cells)
 timing:
   delta: 0.1                    # s, SCOTS sampling period
   stream_hz: 50.0               # Hz, ServoJ stream (t = 0.02 s)

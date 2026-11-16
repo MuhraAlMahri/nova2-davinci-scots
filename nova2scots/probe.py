@@ -95,7 +95,8 @@ def probe_paths(cfg, task, controllers=None, dt=0.1):
         if assist is None:
             raise RuntimeError(f"probe: no assist position with a certified hold for ({px:g}, {py:g})")
         transfer({"right": (px, py, pr.hover_z), "left": assist})
-        low = lowest_certified_z(cfg, controllers["right"], (px, py), pr.hover_z, float(cfg.task.sponge.top_z), dt)
+        floor = float(cfg.task.sponge.top_z) - float(cfg.task.sponge.d_max)      # the depth limit (never below)
+        low = lowest_certified_z(cfg, controllers["right"], (px, py), pr.hover_z, floor, dt)
         if low is None:
             raise RuntimeError(f"probe: no certified descent and ascent above ({px:g}, {py:g})")
         knife = np.vstack([np.array([[px, py, z] for z in np.arange(pr.hover_z - 1.0, low - 0.5, -1.0)]),

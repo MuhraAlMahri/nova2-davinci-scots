@@ -9,6 +9,7 @@ tip, measured wrist) and compares its height with the surface height in the conf
 
     .venv/bin/python scripts/touch_check.py                 # knife: 4 T2 probe points + sponge centre + plate corner
     .venv/bin/python scripts/touch_check.py --arm left      # the gripper
+    .venv/bin/python scripts/touch_check.py --corners       # knife on the 4 sponge-top corners: its real position
 
 model z - surface z > 0: the model thinks the tip is HIGHER than it is (a task planned "6 mm above" is lower in reality);
 < 0: the model thinks it is LOWER (the real tip stays higher than planned, as in the 2026-11-16 T2 run).
@@ -45,13 +46,40 @@ def points(cfg):
     return out
 
 
+def corner_points(cfg):
+    sp = cfg.task.sponge
+    cx, cy = sp.center_xy
+    hx, hy = sp.size_xy[0] / 2, sp.size_xy[1] / 2
+    names = (("front_knife", -1, -1, "FRONT corner on the KNIFE side"), ("front_gripper", 1, -1, "FRONT corner on the GRIPPER side"),
+             ("back_gripper", 1, 1, "BACK corner (pole side) on the GRIPPER side"), ("back_knife", -1, 1, "BACK corner on the KNIFE side"))
+    return [{"name": f"sponge_corner_{n}", "world": [cx + sx * hx, cy + sy * hy, float(sp.top_z)],
+             "what": f"SPONGE TOP, {w}: put the knife tip ON the sponge just inside that corner (about 3 mm in from both "
+                     "edges), just touching"} for n, sx, sy, w in names]
+
+
+def fit_sponge(cfg, rows):
+    """Sponge centre, yaw and top from the 4 corner touches (tips ~3 mm inside the corners)."""
+    pts = {r["name"].replace("sponge_corner_", ""): np.asarray(r["model_tip"], float) for r in rows if r["name"].startswith("sponge_corner_")}
+    if len(pts) < 4:
+        return None
+    c = np.mean(list(pts.values()), axis=0)
+    along = (pts["front_gripper"] + pts["back_gripper"]) / 2 - (pts["front_knife"] + pts["back_knife"]) / 2     # +x edge direction
+    yaw = float(np.degrees(np.arctan2(along[1], along[0])))
+    size_x = float(np.linalg.norm(along[:2])) + 6.0
+    size_y = float(np.linalg.norm(((pts["back_gripper"] + pts["back_knife"]) - (pts["front_gripper"] + pts["front_knife"]))[:2] / 2)) + 6.0
+    return {"center_xy": c[:2].round(1).tolist(), "top_z": round(float(c[2]), 1), "yaw_deg": round(yaw, 1),
+            "size_xy_measured": [round(size_x, 1), round(size_y, 1)], "size_xy_config": list(cfg.task.sponge.size_xy),
+            "top_z_spread": round(float(np.ptp([p[2] for p in pts.values()])), 1)}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--arm", choices=("right", "left"), default="right")
+    ap.add_argument("--corners", action="store_true", help="touch the 4 sponge-top corners: fits the sponge's real position")
     ap.add_argument("--robots", choices=("lab", "fake"), default="lab")
     args = ap.parse_args()
     cfg = config.load()
-    pts = points(cfg)
+    pts = corner_points(cfg) if args.corners else points(cfg)
     from nova2scots import live
     from nova2scots.fake import IPS
     ips = {a: (IPS[a] if args.robots == "fake" else cfg.arms[a].ip) for a in ("right", "left")}
@@ -91,6 +119,12 @@ def main():
     if pl:
         lines += [f"Plate top: {np.mean(pl):+.1f} mm. If the plate agrees (~0) but the sponge does not, the sponge top height "
                   "in the config is off; if both are off by the same amount, the tip / base height is."]
+    fit = fit_sponge(cfg, rows) if args.corners else None
+    if fit:
+        lines += ["", f"Sponge from the corners: centre {fit['center_xy']} (config {list(cfg.task.sponge.center_xy)}), top z "
+                  f"{fit['top_z']} (config {cfg.task.sponge.top_z:g}; corner spread {fit['top_z_spread']} mm), yaw "
+                  f"{fit['yaw_deg']} deg, size {fit['size_xy_measured']} (config {fit['size_xy_config']})."]
+        (out / "sponge_fit.json").write_text(json.dumps(fit, indent=1))
     (out / "summary.md").write_text("\n".join(lines) + "\n")
     print("\n" + "\n".join(lines) + f"\n\n(saved: {out})")
 

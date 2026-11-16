@@ -314,7 +314,7 @@ def test_demo_legs_alternate_and_are_rechecked():
     assert demo.nearest_end(p, {a: p[f"q_{a}"][-1] for a in ("right", "left")})[0] == "back"
 
 
-def test_t2_dry_probe_plan_is_certified_and_stays_above_the_sponge():
+def test_t2_probe_plan_is_certified_and_stays_above_the_depth_limit():
     from nova2scots import plan as P, synthesis
     cfg = config.load()
     ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
@@ -322,7 +322,7 @@ def test_t2_dry_probe_plan_is_certified_and_stays_above_the_sponge():
     c = p["report"]["checks"]
     assert c["ok"] and c["uncertified_substeps"] == 0
     knife = np.asarray(p["right_nodes"])
-    assert knife[:, 2].min() > cfg.task.sponge.top_z                                   # dry: never into the sponge
+    assert knife[:, 2].min() > cfg.task.sponge.top_z - cfg.task.sponge.d_max          # never below the depth limit
     assert np.allclose(knife[0], knife[-1]) and np.allclose(knife[0], cfg.tasks.probe.start_right)   # back at start
     pts = p["report"]["probe_points"]
     assert len(pts) == cfg.tasks.probe.probe.n_points and all(85.0 <= q["assist_mm"] <= 100.0 for q in pts)
