@@ -376,3 +376,13 @@ def test_t3_dry_gripper_holds_while_the_knife_cuts_inside_the_depth_limit():
     assert at_depth.sum() >= rep["cut_length_mm"]                          # a real cut: the knife moves at depth
     assert np.allclose(g[at_depth], rep["hold"])                           # ... while the gripper holds still
     assert np.allclose(k[0], k[-1]) and np.allclose(g[0], g[-1])           # back at the start
+
+
+def test_t5_gripper_holds_next_to_the_cut_and_the_tips_keep_their_distance():
+    from nova2scots import plan as P, synthesis
+    cfg = config.load()
+    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+    p = P.load_or_make_plan(cfg, ctrls, "t5", "auto", log=lambda *a: None)
+    c, rep = p["report"]["checks"], p["report"]["cut"]
+    assert c["ok"] and c["uncertified_substeps"] == 0 and c["min_tip_separation"] >= c["tip_separation_threshold"]
+    assert np.linalg.norm(np.asarray(rep["cut"][1][:2]) - np.asarray(rep["hold"][:2])) <= 60.0     # next to each other

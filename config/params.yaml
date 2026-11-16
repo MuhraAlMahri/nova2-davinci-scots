@@ -370,6 +370,40 @@ tasks:
       settle: 3.0
       schedule_pause_dev: 24.0
 
+  t5:                           # T5 (user 2026-11-16): "two surgeons' arms working next to each other": the gripper holds
+                                # the side to be cut (the sponge's gripper-side edge, at its lowest certified hold, jaws
+                                # closed) and the knife cuts TOWARD it along the sponge's back strip, ending 52 mm from the
+                                # gripper tip (the limit is 46 = R_sep 30 + 2 x 8 mm CAD tip allowance; every arrangement
+                                # down to 46.0 passes, 6 mm kept in hand on the real arms)
+    start_right: [265.0, 315.0, 140.0]
+    goal_right: [265.0, 315.0, 140.0]
+    start_left: [355.0, 340.0, 140.0]
+    goal_left: [355.0, 340.0, 140.0]
+    mode: cut
+    cut:
+      start_xy: [334.0, 294.0]  # knife cut along the back strip (x 330-394 certified to z 52 there), toward the gripper
+      end_xy: [358.0, 294.0]
+      hover_z: 100.0
+      hold_xy: [410.0, 294.0]   # gripper at the measured sponge edge on its side, in line with the cut
+      hold_approach_z: 150.0
+      transfer_speed: 15.0
+    goal_tolerance: 10.0
+    plan:
+      leader: right
+      delta: 0.5
+      eta_x: 5.0
+      u_max: 20.0
+      horizon: 18.0
+      band_z: [125.0, 170.0]
+      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      slices_per_box: 2
+      leader_delay: 8.0
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+
   probe:                        # T2 DRY version (2026-11-16): the knife visits sponge points while the gripper assists;
                                 # at each point it descends to the LOWEST CERTIFIED height (above the sponge: no
                                 # certified depth with the current error budget) and straight back up (nova2scots/probe.py)
