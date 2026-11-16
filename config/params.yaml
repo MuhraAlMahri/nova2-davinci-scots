@@ -264,6 +264,38 @@ tasks:
                                           # add up to this (= the plan's tip-tip slack, 70 vs 46 mm); it slows linearly
                                           # from monitors.schedule_max_dev (12 mm combined)
 
+  swap_around:                  # T1.2 (2026-11-16): the same swap, but the tips pass AROUND each other at the same height
+                                # (plan.orbit_paths, clockwise seen from above): the knife passes BEHIND the gripper (pole
+                                # side), the gripper in front. The knife can NOT pass in front with the held orientations:
+                                # right after the pass the knife would be on the right and in front, and the shafts (both
+                                # leaning back to their bases) would cross in an X (-7.8 mm, any lift up to +-60 mm).
+    start_right: [265.0, 315.0, 140.0]    # = the swap's start and goal (T1 and T1.2 can follow each other)
+    goal_right: [355.0, 325.0, 140.0]
+    start_left: [355.0, 340.0, 140.0]
+    goal_left: [265.0, 270.0, 140.0]
+    mode: orbit
+    orbit:
+      clockwise: true           # the knife goes behind (counter-clockwise = in front: shafts cross, see above)
+      y_scale: 0.8              # the turn squashed in y mid-way (the certified region ends at y ~342)
+      front_dip: 20.0           # mm, the midpoint dips toward the front mid-way (room behind)
+      speed: 12.0               # mm/s mean tip speed along the turn
+    goal_tolerance: 10.0
+    plan:
+      leader: right
+      delta: 0.5
+      eta_x: 5.0
+      u_max: 20.0
+      horizon: 18.0
+      band_z: [125.0, 170.0]
+      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      slices_per_box: 2
+      leader_delay: 8.0
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+
   probe:                        # T2 DRY version (2026-11-16): the knife visits sponge points while the gripper assists;
                                 # at each point it descends to the LOWEST CERTIFIED height (above the sponge: no
                                 # certified depth with the current error budget) and straight back up (nova2scots/probe.py)

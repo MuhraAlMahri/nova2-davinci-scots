@@ -325,3 +325,19 @@ def test_t2_dry_probe_plan_is_certified_and_stays_above_the_sponge():
     assert np.allclose(knife[0], knife[-1]) and np.allclose(knife[0], cfg.tasks.probe.start_right)   # back at start
     pts = p["report"]["probe_points"]
     assert len(pts) == cfg.tasks.probe.probe.n_points and all(85.0 <= q["assist_mm"] <= 100.0 for q in pts)
+
+
+def test_t1_2_tips_pass_around_with_the_knife_behind():
+    from nova2scots import plan as P, synthesis
+    cfg = config.load()
+    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+    p = P.load_or_make_plan(cfg, ctrls, "swap_around", "auto", log=lambda *a: None)
+    c = p["report"]["checks"]
+    assert c["ok"] and c["uncertified_substeps"] == 0
+    r, l = np.asarray(p["right"]), np.asarray(p["left"])
+    k = int(np.argmin(np.abs(r[:, 0] - l[:, 0])))                 # where the tips pass each other in x
+    assert r[k, 1] > l[k, 1] + 46.0                                # the knife passes BEHIND the gripper
+    assert np.ptp(r[:, 2]) < 5 and np.ptp(l[:, 2]) < 5             # at (about) the same height: around, not over
+    for a in ("right", "left"):                                    # same start and goal as T1 (they can follow each other)
+        assert np.allclose(cfg.tasks.swap_around[f"start_{a}"], cfg.tasks.swap[f"start_{a}"])
+        assert np.allclose(cfg.tasks.swap_around[f"goal_{a}"], cfg.tasks.swap[f"goal_{a}"])
