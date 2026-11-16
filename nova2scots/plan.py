@@ -530,7 +530,8 @@ class PlanOperator:
     """Plan follower for one arm (arm base frame, mm): u_N(t) = v_ref(t + lead) + K (p_ref(t + lead) - p),
     |u_N|_inf <= u_max; lead = tau aims ahead so the arm is on schedule when the command takes effect."""
 
-    def __init__(self, t, ref_world, offset, gain, u_max, settle, lead=0.0):
+    def __init__(self, t, ref_world, offset, gain, u_max, settle, lead=0.0, arrived=None):
+        self.arrived = arrived            # mm: after the plan's end, hold once within this of the end point (no hunting)
         self.t, self.ref = np.asarray(t, float), np.asarray(ref_world, float) + offset
         self.lead = lead
         self.vel = np.gradient(self.ref, self.t, axis=0)
@@ -549,6 +550,9 @@ class PlanOperator:
         """now: plan-clock time; rate: plan-clock speed (0 = schedule stopped: no feed-forward, hold the point)."""
         self._now = now
         p_ref, v_ref = self.reference(now + self.lead * rate)
+        if (self.arrived is not None and now >= self.t[-1]
+                and np.linalg.norm(self.ref[-1] - np.asarray(p, float)) <= self.arrived):
+            return np.zeros(3)            # arrived: a 2-3 mm correction rounds to a full grid step and overshoots
         u = rate * v_ref + self.gain * (p_ref - np.asarray(p, float))
         n = np.max(np.abs(u))
         return u * (self.u_max / n) if n > self.u_max else u

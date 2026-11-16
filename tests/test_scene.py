@@ -95,7 +95,7 @@ def test_measured_rig_geometry(cfg):
     w = geometry.build_world(cfg)
     names = [b.name for b in w.keepouts]
     assert not any("clamp" in n for n in names)
-    sp = geometry.Box([300.5, 230, 36], [384.5, 300, 56])                       # sponge 8.4 x 7 x 2 cm, bottom z 36
+    sp = geometry.Box([326.5, 242.7, 36], [410.5, 312.7, 56])                   # sponge 8.4 x 7 x 2 cm at the touch, bottom z 36
     f = cfg.task.frame
     for b in geometry.load_cell_boxes(cfg):                                      # exposed parts: sponge edge -> plate edge
         assert b.hi[2] == 36.0 and b.lo[2] == 22.0
@@ -103,7 +103,9 @@ def test_measured_rig_geometry(cfg):
         overlap = np.minimum(b.hi, sp.hi) - np.maximum(b.lo, sp.lo)
         assert np.any(overlap <= 1e-9)                                           # not under the sponge
     f = cfg.task.frame
-    assert (f.origin_xy[0] + f.outer_xy[0] / 2, f.origin_xy[1] + f.outer_xy[1] / 2) == tuple(cfg.task.sponge.center_xy)
+    sp_c, w = np.asarray(cfg.task.sponge.center_xy), geometry.frame_inner(cfg)              # measured (touch), not
+    assert np.all(sp_c - np.asarray(cfg.task.sponge.size_xy) / 2 >= w.lo[:2]) and np.all(  # assumed centred: inside
+        sp_c + np.asarray(cfg.task.sponge.size_xy) / 2 <= w.hi[:2])                         # the window
     centre, R = geometry.camera_pose(cfg)
     aim = np.asarray(cfg.task.camera.look_at) - centre
     assert np.allclose(-R[:, 2], aim / np.linalg.norm(aim)) and np.allclose(R.T @ R, np.eye(3))

@@ -155,7 +155,8 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
             u_max = pl.u_max
         t = np.asarray(plan["t"]) * scale
         lead = cfg.timing.tau if ex.lookahead else 0.0
-        ops = {a: PlanOperator(t, plan[a], arm_offset(cfg, a), ex.gain, u_max, ex.settle, lead=lead) for a in ARMS}
+        ops = {a: PlanOperator(t, plan[a], arm_offset(cfg, a), ex.gain, u_max, ex.settle, lead=lead,
+                               arrived=settle_mm(cfg, task_name)) for a in ARMS}
         offsets = {a: arm_offset(cfg, a) for a in ARMS}
         clock = PlanClock(cfg, task)
         seq = {"n": 0}

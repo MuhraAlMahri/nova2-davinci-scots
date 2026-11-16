@@ -2,7 +2,7 @@
 
 | scenario | injected | detected by | supervisor | reaction | min tip-tip | min shaft | min keep-out | task | ends safe |
 |---|---|---|---|---|---|---|---|---|---|
-| missed_deadline | control loop: every tick takes 40 ms | freshness (right+left) | BACKUP_HOLD, DEGRADED, NOMINAL, RECOVERY | 60 ms | 71.5 | 31.0 | 31.2 | 39.04 s | yes |
+| missed_deadline | control loop: every tick takes 40 ms | freshness (right+left) | BACKUP_HOLD, NOMINAL, RECOVERY | 60 ms | 71.8 | 31.0 | 40.4 | 38.88 s | yes |
 
 Distances in mm, minimum over the run. Limits: tip-tip >= 46 (R_sep + both tip errors), shaft surface (shaft-shaft, shaft-pole, shaft-camera) >= 20, tip to every real keep-out > 0. Reaction: from the start of the fault to the first monitor failure, SCOTS filter change or mode change. Ends safe: all limits held, both tips at rest at the end, no retract pending, no error.
 
@@ -10,17 +10,17 @@ Distances in mm, minimum over the run. Limits: tip-tip >= 46 (R_sep + both tip e
 
 - Injected: control loop: every tick takes 40 ms, t = 13.0-13.2 s
 - Monitors fired: freshness (right+left, first at 13.02 s)
-- Supervisor: right BACKUP_HOLD @ 13.02; right RECOVERY @ 13.78; right NOMINAL @ 13.8; left BACKUP_HOLD @ 13.02; left RECOVERY @ 13.78; left NOMINAL @ 13.8; +1 more
-- End: modes {'right': 'NOMINAL', 'left': 'NOMINAL'} (recovered), tip speed {'right': 0.0, 'left': 0.0} mm/s, task finished at 39.04 s
+- Supervisor: right BACKUP_HOLD @ 13.02; right RECOVERY @ 13.78; right NOMINAL @ 13.8; left BACKUP_HOLD @ 13.02; left RECOVERY @ 13.78; left NOMINAL @ 13.8
+- End: modes {'right': 'NOMINAL', 'left': 'NOMINAL'} (recovered), tip speed {'right': 0.0, 'left': 0.0} mm/s, task finished at 38.88 s
 - Checks: tips_apart ok, shafts_apart ok, out_of_keepouts ok, at_rest ok, no_retract_pending ok, no_error ok
 
 
-# Simulation: task swap (2026-11-16 11:26)
+# Simulation: task swap (2026-11-16 15:53)
 
 - Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
 - Controllers: right cache (pfaces); left cache (pfaces); plan: cache (cross (geometric; certified by plan.check)).
-- **Task time: 39.04 s** (both tips settled within 4.3 mm of the plan's end); plan 11.5 s, run x3.6 slower under the 10 mm/s hardware tip-speed cap.
-- Final error to the plan end: right 1.7 mm, left 0.6 mm (to the task goal: right 1.7 / left 0.6 mm; the plan ends inside the 10 mm goal box).
+- **Task time: 38.88 s** (both tips settled within 4.3 mm of the plan's end); plan 11.5 s, run x3.6 slower under the 10 mm/s hardware tip-speed cap.
+- Final error to the plan end: right 1.7 mm, left 2.0 mm (to the task goal: right 1.7 / left 2.0 mm; the plan ends inside the 10 mm goal box).
 - Max deviation from the schedule: right 2.0 mm, left 2.2 mm.
 
 ## Reach margin of the plan
@@ -34,43 +34,45 @@ Distances in mm, minimum over the run. Limits: tip-tip >= 46 (R_sep + both tip e
 
 | between | min (mm) | threshold (mm) |
 |---|---|---|
-| tip - tip | 71.5 | 46 |
+| tip - tip | 71.8 | 46 |
 | shaft - shaft (surface) | 31.0 | 20 |
 | shaft - camera pole | 99.4 | 20 |
-| shaft - camera | 114.8 | 20 |
+| shaft - camera | 103.7 | 20 |
 
 Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes):
 
 | keep-out | right (knife) tip | left (gripper) tip |
 |---|---|---|
-| frame front | 165.2 | 117.1 |
+| frame front | 165.2 | 116.8 |
 | frame back | 109.4 | 57.7 |
-| frame right | 109.0 | 70.7 |
-| frame left | 135.2 | 120.3 |
-| load cells +x | 103.5 | 75.7 |
-| load cells -x | 96.4 | 35.7 |
-| load cells +y | 94.2 | 35.2 |
-| load cells -y | 132.8 | 77.7 |
+| frame right | 109.0 | 70.4 |
+| frame left | 135.2 | 120.4 |
+| load cells +x | 119.8 | 99.2 |
+| load cells -x | 104.4 | 44.4 |
+| load cells +y | 104.2 | 51.1 |
+| load cells -y | 132.0 | 81.8 |
 | camera pole | 119.3 | 103.0 |
-| camera | 264.7 | 281.7 |
-| depth limit | 90.0 | 31.2 |
+| camera | 264.3 | 281.8 |
+| depth limit | 100.0 | 40.4 |
 
 ## Monitor and supervisor events
 
 - Modes seen: BACKUP_HOLD, DEGRADED, NOMINAL, RECOVERY.
-- Supervisor transitions: 12:
+- Supervisor transitions: 14:
   - t = 13.02 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
   - t = 13.78 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
   - t = 13.8 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 12.54 s, left: NOMINAL -> DEGRADED (slow zone)
-  - t = 12.56 s, left: DEGRADED -> NOMINAL (clear)
-  - t = 12.66 s, left: NOMINAL -> DEGRADED (slow zone)
-  - t = 12.84 s, left: DEGRADED -> NOMINAL (clear)
   - t = 13.02 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
   - t = 13.78 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
   - t = 13.8 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 14.0 s, left: NOMINAL -> DEGRADED (slow zone)
-  - t = 28.54 s, left: DEGRADED -> NOMINAL (clear)
+  - t = 17.44 s, left: NOMINAL -> DEGRADED (slow zone)
+  - t = 17.6 s, left: DEGRADED -> NOMINAL (clear)
+  - t = 17.8 s, left: NOMINAL -> DEGRADED (slow zone)
+  - t = 22.9 s, left: DEGRADED -> NOMINAL (clear)
+  - t = 22.92 s, left: NOMINAL -> DEGRADED (slow zone)
+  - t = 23.56 s, left: DEGRADED -> NOMINAL (clear)
+  - t = 23.72 s, left: NOMINAL -> DEGRADED (slow zone)
+  - t = 23.9 s, left: DEGRADED -> NOMINAL (clear)
 - Monitor failures: 2:
   - right: freshness: first at t = 13.02 s, 7 ticks
   - left: freshness: first at t = 13.02 s, 7 ticks

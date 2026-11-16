@@ -60,11 +60,11 @@ def lowest_certified_z(cfg, ctrl, xy, top_z, floor_z, dt=0.1):
 
 def assist_position(cfg, ctrl, point, pr):
     """The configured assist position if the gripper may hold still there (certified zero input), else the nearest
-    candidate 85-100 mm from the point (gripper side, assist_z) where it may."""
+    candidate 85-100 mm from the point (directions -30..180 deg, assist_z) where it may."""
     zero = np.zeros(3)
     base = np.array([point[0] + pr.assist_offset_xy[0], point[1] + pr.assist_offset_xy[1], pr.assist_z])
     cands = [base] + [np.array([point[0] + r * np.cos(a), point[1] + r * np.sin(a), pr.assist_z])
-                      for r in (88.0, 85.0, 92.0, 96.0, 100.0) for a in np.radians(np.arange(0, 91, 5))]
+                      for r in (88.0, 85.0, 92.0, 96.0, 100.0) for a in np.radians(np.arange(-30, 181, 5))]
     cands = [np.round(c) for c in cands]
     for c in sorted(cands, key=lambda c: float(np.linalg.norm(c - base))):
         if _certified(ctrl, cfg, "left", c, zero):

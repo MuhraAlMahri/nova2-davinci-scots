@@ -72,10 +72,14 @@ class SafetyController:
         return self.inputs[self.allowed[c]]
 
 
+GEOMETRY_VERSION = 2       # 2 (2026-11-16): load cells padded vertically by the touch-measured depth margin
+
+
 def config_hash(cfg):
     """Hash of the config values a controller depends on (resynthesis needed when it changes)."""
     keys = ("instrument", "arms", "robots", "tip_error", "task", "errors", "model", "grid", "speed_zones", "reach")
     blob = {k: cfg[k] for k in keys}
     blob["timing"] = {k: cfg.timing[k] for k in ("delta", "tau")}      # the runtime-only timing values do not matter
+    blob["geometry_version"] = GEOMETRY_VERSION                      # how the config becomes keep-outs (code)
     blob = json.dumps(blob, sort_keys=True, default=str)
     return hashlib.sha1(blob.encode()).hexdigest()[:16]

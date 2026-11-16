@@ -77,7 +77,9 @@ task:
     size_xy: [605.0, 510.0]     # ruler, 2026-11-13 (x along the front edge)
     height: 750.0               # mm, floor to table top (viewer only; estimate) # TBD
   sponge:
-    center_xy: [342.5, 265.0]   # assumed centred in the frame (photo 2026-11-13: it sits in the middle of the window)
+    center_xy: [368.5, 277.7]   # MEASURED: the knife touched the sponge-top centre here (touch_check 2026-11-16 15:02;
+                                # one touch, +-10 mm; the real T2 probes beside it confirmed the shift). Was assumed
+                                # centred in the frame window [342.5, 265.0]. scripts/touch_check.py --corners refines it
     size_xy: [84.0, 70.0]       # ruler, 2026-11-13 (long side along the front edge)
     top_z: 56.0                 # MEASURED with the knife (scripts/touch_check.py, 2026-11-16 15:02: 5 touches, model z
                                 # 52.7-59.8, mean 55.6): the bars sit IN the plate window, not on the plate (was 66 = 32 +
@@ -121,12 +123,13 @@ task:
     offset: 50.0                # mm, camera centre in front of the pole toward the sponge (estimate from photo)
     underside_z: 430.0          # mm, "camera vertical height to the table 43 cm" (ruler, 2026-11-13), taken as the
                                 # lowest point (the conservative reading for the keep-out)
-    look_at: [342.5, 265.0, 56.0]   # mm, optical axis aims at the sponge top centre (estimate)
+    look_at: [368.5, 277.7, 56.0]   # mm, optical axis aims at the sponge top centre (estimate)
   workspace:                    # tip workspace box above the frame (both arms); x from 240 (10 mm inside the frame's
                                 # knife-side edge at 230) for the 2026-11-12 swap targets
     x: [240.0, 430.0]
     y: [180.0, 350.0]
-    z: [55.0, 170.0]            # top 170: higher up the right arm stretches (J3 -> 0) (rob8501 block 1)
+    z: [35.0, 170.0]            # floor 35 (was 55): below the depth limit (sponge top 56 - d_max 16 = 40), so the knife can
+                                # probe into the sponge (2026-11-16); top 170: higher up the right arm stretches (J3 -> 0)
   slow_zone_lateral_margin: 20.0  # mm, slow zone extends this far beyond the sponge footprint
 
 sanity_checks:                  # measured, Nov 2026 (current arm pose = assumed teleop start pose); scripts/show_scene.py
@@ -158,7 +161,7 @@ model:
   w_max: 8.0                    # mm/s, tracking error bound # TBD
   b_decel: 100.0                # mm/s^2, deceleration after a stop command # TBD
 grid:
-  eta_x: 5.0                    # mm, state cell size
+  eta_x: 2.5                    # mm, state cell size (2.5 since 2026-11-16: the knife probes into the sponge; was 5)
   eta_u: 10.0                   # mm/s, input step
   u_max: 30.0                   # mm/s, largest input per axis
 speed_zones:
@@ -342,12 +345,14 @@ tasks:
     goal_left: [355.0, 340.0, 140.0]
     mode: probe
     probe:
-      points: [[303.0, 286.0], [315.0, 286.0], [315.0, 298.0], [303.0, 298.0]]   # a 12 mm square in the sponge's
-                                # BACK-LEFT corner: with its held orientation the knife has a certified way down AND back
-                                # up over the sponge only at x ~301-317, y ~284-299 (elsewhere: its reach limits),
-                                # 2026-11-16 map; down to z 72 (6 mm above the sponge top)
+      points: [[338.0, 262.0], [338.0, 286.0], [346.0, 298.0], [346.0, 274.0]]   # inside the MEASURED sponge (x 326-410,
+                                # y 243-313; >= 12 mm from its edges, its position is known to ~+-10 mm) where the knife
+                                # has a certified way down to z 51 (5 mm into the sponge) and back up (2026-11-16 map,
+                                # 2.5 mm grid, touch-measured depth margin); all in its left part so the gripper
+                                # assists from its own side (from the back-left it crosses the knife's way home)
       n_points: 4               # 2, 3 or 4 (levels 0-2 of the T2 simulation)
-      hover_z: 135.0            # mm, knife above the point before / after each probe
+      hover_z: 100.0            # mm, knife above the point before / after each probe (over the measured sponge the
+                                # knife's reach ends at z ~115-135)
       assist_offset_xy: [75.0, 45.0]    # mm, gripper assist position from the point (87 mm away, gripper side, back)
       assist_z: 150.0
       transfer_speed: 15.0      # mm/s per axis on the transfers (constant speed, whole-mm steps <= 2)

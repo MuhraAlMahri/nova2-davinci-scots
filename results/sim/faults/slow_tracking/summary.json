@@ -1,16 +1,16 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 41.56,
+ "task_time_s": 41.58,
  "plan_duration_s": 11.5,
  "time_scale": 3.6,
  "executed_duration_s": 48.84,
  "final_error_to_plan_end_mm": {
   "right": 2.2,
-  "left": 1.7
+  "left": 1.8
  },
  "final_error_to_task_goal_mm": {
   "right": 2.2,
-  "left": 1.7
+  "left": 1.8
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
@@ -21,7 +21,7 @@
  "tip_tip_threshold_mm": 46.0,
  "min_shaft_shaft_mm": 31.3,
  "min_shaft_pole_mm": 99.4,
- "min_shaft_camera_mm": 114.4,
+ "min_shaft_camera_mm": 103.7,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
@@ -29,26 +29,26 @@
    "frame back": 110.3,
    "frame right": 109.0,
    "frame left": 136.1,
-   "load cells +x": 104.4,
-   "load cells -x": 96.4,
-   "load cells +y": 95.1,
-   "load cells -y": 133.5,
+   "load cells +x": 120.8,
+   "load cells -x": 104.4,
+   "load cells +y": 105.1,
+   "load cells -y": 132.7,
    "camera pole": 119.3,
-   "camera": 264.3,
-   "depth limit": 90.0
+   "camera": 264.0,
+   "depth limit": 100.0
   },
   "left": {
    "frame front": 117.0,
    "frame back": 61.6,
    "frame right": 71.0,
    "frame left": 123.6,
-   "load cells +x": 80.0,
-   "load cells -x": 38.7,
-   "load cells +y": 38.6,
-   "load cells -y": 77.9,
+   "load cells +x": 103.7,
+   "load cells -x": 48.6,
+   "load cells +y": 54.8,
+   "load cells -y": 82.5,
    "camera pole": 103.0,
-   "camera": 281.7,
-   "depth limit": 34.6
+   "camera": 281.8,
+   "depth limit": 44.6
   }
  },
  "modes": [
@@ -63,7 +63,19 @@
    "reason": "schedule (behind / off the plan)"
   },
   {
-   "t": 31.16,
+   "t": 22.0,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 23.4,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "slow zone"
+  },
+  {
+   "t": 26.54,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
@@ -142,20 +154,38 @@
     "arm": "left",
     "event": "NOMINAL -> DEGRADED",
     "reason": "schedule (behind / off the plan)"
+   },
+   {
+    "t": 22.0,
+    "arm": "left",
+    "event": "DEGRADED -> NOMINAL",
+    "reason": "clear"
+   },
+   {
+    "t": 23.4,
+    "arm": "left",
+    "event": "NOMINAL -> DEGRADED",
+    "reason": "slow zone"
+   },
+   {
+    "t": 26.54,
+    "arm": "left",
+    "event": "DEGRADED -> NOMINAL",
+    "reason": "clear"
    }
   ],
-  "later_mode_changes": 1,
+  "later_mode_changes": 0,
   "reaction_s": 7.88,
   "min_tip_tip_mm": 66.0,
   "min_shaft_mm": 31.3,
   "min_shaft_shaft_mm": 31.3,
-  "min_keepout_mm": 34.6,
+  "min_keepout_mm": 44.6,
   "limits": {
    "tip_tip": 46.0,
    "shaft": 20.0,
    "keepout": 0.0
   },
-  "task_time_s": 41.56,
+  "task_time_s": 41.58,
   "final_modes": {
    "right": "NOMINAL",
    "left": "NOMINAL"

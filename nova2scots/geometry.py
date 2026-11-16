@@ -107,7 +107,17 @@ def build_world(cfg, arm="right"):
     inner = frame_inner(cfg)
     depth_z = sp.top_z - sp.d_max
     depth = Box([inner.lo[0], inner.lo[1], zlo], [inner.hi[0], inner.hi[1], depth_z], "depth limit")
-    avoid = [b.inflate(d.inflation, b.name) for b in keep] + [depth.inflate(d.inflation_depth, "depth limit")]
+    touch = (cfg.errors.get("depth_touch") or {}).get(arm) is not None
+    lc_names = {b.name for b in load_cell_boxes(cfg)}
+
+    def grow(b):
+        # load cells, for an arm whose tip height at the sponge was measured by touch: sideways the full inflation,
+        # vertically the touch-measured depth inflation (the same height error the depth limit uses; the bars lie
+        # under the sponge's edges, below the depth limit)
+        if touch and b.name in lc_names:
+            return b.inflate([d.inflation, d.inflation, d.inflation_depth], b.name)
+        return b.inflate(d.inflation, b.name)
+    avoid = [grow(b) for b in keep] + [depth.inflate(d.inflation_depth, "depth limit")]
     keep.append(depth)
     # zones: a cell centre inside the box gets the cap; laterally grown by half a cell plus one step at
     # the outer speed (the tip may sit anywhere in the cell and moves between samples)
