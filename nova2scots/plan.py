@@ -403,8 +403,8 @@ def plan_task(cfg, task_name="swap", backend="auto", log=print):
     if mode == "cut":
         from .probe import cut_paths
         paths, rep = cut_paths(cfg, task)
-        log(f"  cut (T3 dry): gripper holds at {rep['hold']} ({rep['hold_above_sponge_mm']:+g} mm), knife cuts "
-            f"{rep['cut_length_mm']:.0f} mm at {rep['cut_depth_mm']:g} mm deep")
+        log(f"  cut: gripper holds at {rep['hold']} ({rep['hold_above_sponge_mm']:+g} mm), knife cuts "
+            f"{rep['cut_length_mm']:.0f} mm at {rep['cut_depth_mm']:g} mm deep, {rep.get('strokes', 1)} stroke(s)")
         return paths, {"backend": "cut (geometric; certified by plan.check)", "cut": rep}
     if mode == "probe":
         from .probe import probe_paths

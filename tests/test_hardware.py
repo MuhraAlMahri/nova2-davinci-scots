@@ -417,3 +417,19 @@ def test_t4_sponge_move_holds_then_resumes_on_the_moved_scene():
     held = (series["t"] > dist.t_hold + 2.0) & (series["t"] < dist.t_resume)        # the arms stand still while held
     assert max(np.ptp(series["tips"][a][held], axis=0).max() for a in ("right", "left")) < 3.0   # (sim plant: +-1 mm around the held point)
     assert s["min_tip_tip_mm"] >= s["tip_tip_threshold_mm"]
+
+
+def test_t6_knife_saws_along_x_next_to_the_gripper_hold():
+    """T6: the cut runs along x (the blade's edge, user 2026-11-18), back and forth, in line with the gripper's hold."""
+    from nova2scots import plan as P, synthesis
+    cfg = config.load()
+    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+    p = P.load_or_make_plan(cfg, ctrls, "t6", "auto", log=lambda *a: None)
+    c, rep = p["report"]["checks"], p["report"]["cut"]
+    assert c["ok"] and c["uncertified_substeps"] == 0 and c["min_tip_separation"] >= c["tip_separation_threshold"]
+    a, b = np.asarray(rep["cut"][0]), np.asarray(rep["cut"][1])
+    assert rep["strokes"] == cfg.tasks.t6.cut.strokes >= 2 and a[1] == b[1] and a[2] == b[2]    # along x, one depth
+    assert rep["cut_depth_mm"] > 0 and rep["gripper_to_cut_mm"] <= 60.0
+    r = np.asarray(p["right_nodes"])
+    at_depth = r[np.isclose(r[:, 2], a[2])]
+    assert np.sum(np.abs(np.diff(at_depth[:, 0])) > 0) >= rep["strokes"] * (rep["cut_length_mm"] - 1)   # every stroke

@@ -167,6 +167,10 @@ def cut_paths(cfg, task, controllers=None, dt=0.1):
     if hold_z is None:
         raise RuntimeError(f"cut: no certified hold for the gripper above {hold_xy.tolist()}")
     depth, line = cut_depth(cfg, controllers["right"], ct.start_xy, ct.end_xy, float(ct.hover_z), floor)
+    strokes = int(ct.get("strokes", 1))                     # T6: saw strokes along the same line (1 = one pass)
+    if strokes > 1 and depth is not None:                   # the way back must be certified at the same depth
+        back, _ = cut_depth(cfg, controllers["right"], ct.end_xy, ct.start_xy, float(ct.hover_z), floor)
+        depth = None if back is None else max(depth, back)
     if depth is None:
         raise RuntimeError("cut: no certified cutting depth along the line")
     pos = dict(start)
@@ -186,8 +190,10 @@ def cut_paths(cfg, task, controllers=None, dt=0.1):
     both(_move(pos["right"], knife_hover, step, n), _move(pos["left"], hold_top, step, n))          # 1 transfer
     both(np.empty((0, 3)), _move(pos["left"], np.r_[hold_xy, hold_z], 1.0))                          # 2 gripper down
     knife_down = _move(pos["right"], np.r_[line[0], depth], 1.0)                                     # 3 knife down,
-    cut = np.array([np.r_[p, depth] for p in line[1:]])                                              #   cuts,
-    knife_up = _move(np.r_[line[-1], depth], np.r_[line[-1], ct.hover_z], 1.0)                       #   up
+    fwd = np.array([np.r_[p, depth] for p in line])
+    legs = [fwd[1:] if k % 2 == 0 else fwd[::-1][1:] for k in range(strokes)]                       #   cuts (saw),
+    cut = np.vstack(legs)
+    knife_up = _move(cut[-1], np.r_[cut[-1][:2], ct.hover_z], 1.0)                                  #   up
     knife = np.vstack([knife_down, cut, knife_up])
     seq["right"].append(knife), seq["left"].append(np.repeat(pos["left"][None, :], len(knife), axis=0))
     pos["right"] = knife[-1].copy()
@@ -200,5 +206,6 @@ def cut_paths(cfg, task, controllers=None, dt=0.1):
         paths[a] = {"p": p, "u": np.diff(p, axis=0) / dt, "t": np.arange(len(p)) * dt}
     report = {"hold": np.r_[hold_xy, hold_z].tolist(), "hold_above_sponge_mm": float(hold_z - sp.top_z),
               "cut": [np.r_[line[0], depth].tolist(), np.r_[line[-1], depth].tolist()], "cut_depth_mm": float(sp.top_z - depth),
-              "cut_length_mm": float(np.linalg.norm(np.asarray(line[-1]) - line[0]))}
+              "cut_length_mm": float(np.linalg.norm(np.asarray(line[-1]) - line[0])), "strokes": strokes,
+              "gripper_to_cut_mm": float(min(np.linalg.norm(np.asarray(q) - hold_xy) for q in line))}
     return paths, report

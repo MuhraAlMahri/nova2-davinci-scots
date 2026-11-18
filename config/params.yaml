@@ -416,6 +416,46 @@ tasks:
       settle: 3.0
       schedule_pause_dev: 24.0
 
+  t6:                           # T6 (user 2026-11-18: "let the gripper hold the place we want to cut so we can actually
+                                # cut the sponge"): T5's layout through the sponge's MIDDLE, cut along x = along the
+                                # knife blade's edge (user 2026-11-18: the edge points left-right; T3 cut front-back,
+                                # i.e. dragged the blade sideways). The gripper pins the sponge at the cut line's end on
+                                # its side (closest allowed: tips >= 46 mm, 52 kept), then the knife saws back and forth
+                                # along the line at the lowest certified depth. Depth limits: knife z 52 = 4 mm into the
+                                # sponge (depth limit 40 + touch-measured margin 7.5 + one 0.5 s step of disturbance); the
+                                # gripper stays 3 mm ABOVE the sponge until its height is touch-checked
+                                # (scripts/touch_check.py --arm left -> errors.depth_touch.left), then it presses in.
+    start_right: [265.0, 315.0, 140.0]
+    goal_right: [265.0, 315.0, 140.0]
+    start_left: [355.0, 340.0, 140.0]
+    goal_left: [355.0, 340.0, 140.0]
+    mode: cut
+    cut:
+      start_xy: [330.0, 280.0]  # knife: 22 mm along x through the sponge middle (centre y 277.7; at y 278 x 352 is not
+                                # certified at z 52 both ways), toward the gripper
+      end_xy: [352.0, 280.0]
+      strokes: 4                # saw: forward, back, forward, back at the same depth
+      hover_z: 100.0
+      hold_xy: [404.0, 280.0]   # gripper: on the sponge 6 mm inside its gripper-side edge, in line with the cut
+      hold_approach_z: 150.0
+      transfer_speed: 15.0
+    goal_tolerance: 10.0
+    plan:
+      leader: right
+      delta: 0.5
+      eta_x: 5.0
+      u_max: 20.0
+      horizon: 18.0
+      band_z: [125.0, 170.0]
+      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      slices_per_box: 2
+      leader_delay: 8.0
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+
   probe:                        # T2 DRY version (2026-11-16): the knife visits sponge points while the gripper assists;
                                 # at each point it descends to the LOWEST CERTIFIED height (above the sponge: no
                                 # certified depth with the current error budget) and straight back up (nova2scots/probe.py)
