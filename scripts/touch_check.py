@@ -10,6 +10,7 @@ tip, measured wrist) and compares its height with the surface height in the conf
     .venv/bin/python scripts/touch_check.py                 # knife: 4 T2 probe points + sponge centre + plate corner
     .venv/bin/python scripts/touch_check.py --arm left      # the gripper: its T6 hold point (+-2 cm), centre, plate
     .venv/bin/python scripts/touch_check.py --corners       # knife on the 4 sponge-top corners: its real position
+    .venv/bin/python scripts/touch_check.py --corners --arm left   # the same corners with the gripper: both arms must agree
 
 model z - surface z > 0: the model thinks the tip is HIGHER than it is (a task planned "6 mm above" is lower in reality);
 < 0: the model thinks it is LOWER (the real tip stays higher than planned, as in the 2026-11-16 T2 run).
@@ -72,7 +73,7 @@ def corner_points(cfg):
     names = (("front_knife", -1, -1, "FRONT corner on the KNIFE side"), ("front_gripper", 1, -1, "FRONT corner on the GRIPPER side"),
              ("back_gripper", 1, 1, "BACK corner (pole side) on the GRIPPER side"), ("back_knife", -1, 1, "BACK corner on the KNIFE side"))
     return [{"name": f"sponge_corner_{n}", "world": [cx + sx * hx, cy + sy * hy, float(sp.top_z)],
-             "what": f"SPONGE TOP, {w}: put the knife tip ON the sponge just inside that corner (about 3 mm in from both "
+             "what": f"SPONGE TOP, {w}: put the tip ON the sponge just inside that corner (about 3 mm in from both "
                      "edges), just touching"} for n, sx, sy, w in names]
 
 
