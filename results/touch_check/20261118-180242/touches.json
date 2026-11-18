@@ -1,0 +1,177 @@
+{
+ "arm": "left",
+ "points": [
+  {
+   "name": "sponge_corner_front_knife",
+   "world": [
+    326.5,
+    242.7,
+    56.0
+   ],
+   "what": "SPONGE TOP, FRONT corner on the KNIFE side: put the tip ON the sponge just inside that corner (about 3 mm in from both edges), just touching"
+  },
+  {
+   "name": "sponge_corner_front_gripper",
+   "world": [
+    410.5,
+    242.7,
+    56.0
+   ],
+   "what": "SPONGE TOP, FRONT corner on the GRIPPER side: put the tip ON the sponge just inside that corner (about 3 mm in from both edges), just touching"
+  },
+  {
+   "name": "sponge_corner_back_gripper",
+   "world": [
+    410.5,
+    312.7,
+    56.0
+   ],
+   "what": "SPONGE TOP, BACK corner (pole side) on the GRIPPER side: put the tip ON the sponge just inside that corner (about 3 mm in from both edges), just touching"
+  },
+  {
+   "name": "sponge_corner_back_knife",
+   "world": [
+    326.5,
+    312.7,
+    56.0
+   ],
+   "what": "SPONGE TOP, BACK corner on the KNIFE side: put the tip ON the sponge just inside that corner (about 3 mm in from both edges), just touching"
+  }
+ ],
+ "samples": {
+  "sponge_corner_front_knife": {
+   "tip_base": [
+    -507.1788907925831,
+    -384.4411778955216,
+    56.8290811708729
+   ],
+   "spread_mm": 0.0008634869233787867,
+   "q": [
+    33.255012359619144,
+    10.512325744628903,
+    86.34409442138671,
+    -65.92083233642576,
+    -21.204793762207032,
+    31.498220764160166
+   ],
+   "theta": [
+    0.0,
+    0.0,
+    0.0030543261909900766
+   ]
+  },
+  "sponge_corner_front_gripper": {
+   "tip_base": [
+    -434.43228036284546,
+    -379.9957491127862,
+    57.99021148686874
+   ],
+   "spread_mm": 0.0009042123422204895,
+   "q": [
+    33.29650827026368,
+    7.499291198730468,
+    85.76355679321287,
+    -70.11087698364258,
+    -20.056721923828125,
+    43.79534692382813
+   ],
+   "theta": [
+    0.0,
+    0.0,
+    0.0030543261909900766
+   ]
+  },
+  "sponge_corner_back_gripper": {
+   "tip_base": [
+    -439.01643069864133,
+    -320.8334096766955,
+    57.5392780020966
+   ],
+   "spread_mm": 0.0006445709503850594,
+   "q": [
+    32.909607971191406,
+    7.46958526611328,
+    85.94209506225585,
+    -75.05854953002928,
+    -29.048330291748044,
+    50.10411676025391
+   ],
+   "theta": [
+    0.0,
+    0.0,
+    0.0030543261909900766
+   ]
+  },
+  "sponge_corner_back_knife": {
+   "tip_base": [
+    -507.3586005869206,
+    -325.9297555953588,
+    54.57459261946473
+   ],
+   "spread_mm": 0.0051578587645622065,
+   "q": [
+    32.14227667236328,
+    13.31586199951172,
+    84.56582730102541,
+    -78.68001818847658,
+    -29.9832017211914,
+    45.15461251831054
+   ],
+   "theta": [
+    0.0,
+    0.0,
+    0.0030543261909900766
+   ]
+  }
+ },
+ "rows": [
+  {
+   "name": "sponge_corner_front_knife",
+   "surface_z": 56.0,
+   "model_tip": [
+    309.0,
+    231.8,
+    61.1
+   ],
+   "dz_model_minus_surface": 5.1,
+   "dxy_from_point": 20.6,
+   "tilt_vs_held_deg": 7.6
+  },
+  {
+   "name": "sponge_corner_front_gripper",
+   "surface_z": 56.0,
+   "model_tip": [
+    381.8,
+    235.9,
+    62.3
+   ],
+   "dz_model_minus_surface": 6.3,
+   "dxy_from_point": 29.5,
+   "tilt_vs_held_deg": 10.9
+  },
+  {
+   "name": "sponge_corner_back_gripper",
+   "surface_z": 56.0,
+   "model_tip": [
+    377.5,
+    295.1,
+    61.8
+   ],
+   "dz_model_minus_surface": 5.8,
+   "dxy_from_point": 37.4,
+   "tilt_vs_held_deg": 10.3
+  },
+  {
+   "name": "sponge_corner_back_knife",
+   "surface_z": 56.0,
+   "model_tip": [
+    309.2,
+    290.4,
+    58.9
+   ],
+   "dz_model_minus_surface": 2.9,
+   "dxy_from_point": 28.3,
+   "tilt_vs_held_deg": 7.6
+  }
+ ]
+}

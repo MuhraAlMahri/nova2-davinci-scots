@@ -77,9 +77,11 @@ task:
     size_xy: [605.0, 510.0]     # ruler, 2026-11-13 (x along the front edge)
     height: 750.0               # mm, floor to table top (viewer only; estimate) # TBD
   sponge:
-    center_xy: [368.5, 277.7]   # MEASURED: the knife touched the sponge-top centre here (touch_check 2026-11-16 15:02;
-                                # one touch, +-10 mm; the real T2 probes beside it confirmed the shift). Was assumed
-                                # centred in the frame window [342.5, 265.0]. scripts/touch_check.py --corners refines it
+    center_xy: [345.3, 262.0]   # MEASURED 2026-11-18: the same 4 sponge-top corners touched with BOTH arms
+                                # (results/touch_check/20261118-180027 knife: [346.2, 260.7]; -180242 gripper: [344.4,
+                                # 263.3]): the arms agree to 3 mm; the mean. A front photo agrees (sponge centred on the
+                                # frame). Before: [368.5, 277.7] from one knife touch (2026-11-16): the gripper then came
+                                # down beside the sponge. Corner fits also give yaw 4-7 deg (not modelled: axis-aligned)
     size_xy: [84.0, 70.0]       # ruler, 2026-11-13 (long side along the front edge)
     top_z: 56.0                 # MEASURED with the knife (scripts/touch_check.py, 2026-11-16 15:02: 5 touches, model z
                                 # 52.7-59.8, mean 55.6): the bars sit IN the plate window, not on the plate (was 66 = 32 +
@@ -364,10 +366,10 @@ tasks:
     goal_left: [355.0, 340.0, 140.0]
     mode: cut
     cut:
-      start_xy: [338.0, 262.0]  # knife cut line, in the sponge's left part (certified down to z 51 there), along y
-      end_xy: [338.0, 296.0]    # 34 mm long, >= 12 mm inside the measured sponge edges
+      start_xy: [318.0, 256.0]  # knife cut line in the sponge's left part, along y (2026-11-18: moved with the
+      end_xy: [318.0, 290.0]    # measured sponge; knife certified to z 51 for x <= 348, y 254-296)
       hover_z: 100.0            # knife above the cut (over the sponge its reach ends at z ~115-135)
-      hold_xy: [404.0, 278.0]   # gripper: over the sponge 6 mm inside its gripper-side edge, at mid-length
+      hold_xy: [381.0, 273.0]   # gripper: over the sponge 6 mm inside its gripper-side edge, at mid-length
       hold_approach_z: 150.0
       transfer_speed: 15.0      # mm/s per axis on the transfers
     goal_tolerance: 10.0
@@ -398,10 +400,10 @@ tasks:
     goal_left: [355.0, 340.0, 140.0]
     mode: cut
     cut:
-      start_xy: [334.0, 294.0]  # knife cut along the back strip (x 330-394 certified to z 52 there), toward the gripper
-      end_xy: [358.0, 294.0]
+      start_xy: [311.0, 278.0]  # knife cut along x toward the gripper (2026-11-18: shifted -23, -16 with the sponge)
+      end_xy: [335.0, 278.0]
       hover_z: 100.0
-      hold_xy: [410.0, 294.0]   # gripper at the measured sponge edge on its side, in line with the cut
+      hold_xy: [387.0, 278.0]   # gripper at the measured sponge edge on its side, in line with the cut
       hold_approach_z: 150.0
       transfer_speed: 15.0
     goal_tolerance: 10.0
@@ -436,12 +438,12 @@ tasks:
     goal_left: [355.0, 340.0, 140.0]
     mode: cut
     cut:
-      start_xy: [330.0, 280.0]  # knife: 22 mm along x through the sponge middle (centre y 277.7; at y 278 x 352 is not
-                                # certified at z 52 both ways), toward the gripper
-      end_xy: [352.0, 280.0]
+      start_xy: [307.0, 264.0]  # knife: 22 mm along x through the sponge middle (2026-11-18: shifted -23, -16 with the
+                                # measured sponge), toward the gripper
+      end_xy: [329.0, 264.0]
       strokes: 4                # saw: forward, back, forward, back at the same depth
       hover_z: 100.0
-      hold_xy: [404.0, 280.0]   # gripper: on the sponge 6 mm inside its gripper-side edge, in line with the cut
+      hold_xy: [381.0, 264.0]   # gripper: on the sponge 6 mm inside its gripper-side edge, in line with the cut
       hold_approach_z: 150.0
       transfer_speed: 15.0
     goal_tolerance: 10.0
@@ -470,7 +472,7 @@ tasks:
     goal_left: [355.0, 340.0, 140.0]
     mode: probe
     probe:
-      points: [[338.0, 262.0], [338.0, 286.0], [346.0, 298.0], [346.0, 274.0]]   # inside the MEASURED sponge (x 326-410,
+      points: [[318.0, 260.0], [318.0, 278.0], [336.0, 288.0], [336.0, 266.0]]   # 2026-11-18: inside the corner-measured sponge (x 303-387, y 227-297); was (x 326-410,
                                 # y 243-313; >= 12 mm from its edges, its position is known to ~+-10 mm) where the knife
                                 # has a certified way down to z 51 (5 mm into the sponge) and back up (2026-11-16 map,
                                 # 2.5 mm grid, touch-measured depth margin); all in its left part so the gripper
