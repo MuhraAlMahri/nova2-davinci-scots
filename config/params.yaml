@@ -147,6 +147,11 @@ errors:
                                 # sponge). Knife: 5 touches, model z 52.7-59.8 -> +-3.6 mm around the set top. Depth
                                 # inflation 4 + 5 (cell) + 1 (step) = 10 mm: certified probing down to ~6 mm below the top,
                                 # guaranteed never deeper than d_max (16 mm, 4 mm above the load cells)
+    left: 7.5                   # gripper, touch check 2026-11-18 (results/touch_check/20261118-170534): 5 touches on the
+                                # sponge top (the "plate" touch landed on the sponge too, z 58 at (381, 288)): model z -
+                                # real z = +7.4, +0.2, +3.0, +2.1, +2.0 (mean +2.9: the real gripper tip is LOWER than the
+                                # model). The margin covers the worst touch (7.4); jaws closed, held ~10 deg off the task
+                                # orientation
 timing:
   delta: 0.1                    # s, SCOTS sampling period
   stream_hz: 50.0               # Hz, ServoJ stream (t = 0.02 s)

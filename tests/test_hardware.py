@@ -370,7 +370,7 @@ def test_t3_dry_gripper_holds_while_the_knife_cuts_inside_the_depth_limit():
     c, rep = p["report"]["checks"], p["report"]["cut"]
     assert c["ok"] and c["uncertified_substeps"] == 0
     sp = cfg.task.sponge
-    assert 0 < rep["cut_depth_mm"] <= sp.d_max and rep["hold_above_sponge_mm"] >= 0
+    assert 0 < rep["cut_depth_mm"] <= sp.d_max and -rep["hold_above_sponge_mm"] <= sp.d_max   # gripper may press in
     k, g = np.asarray(p["right_nodes"]), np.asarray(p["left_nodes"])
     at_depth = np.isclose(k[:, 2], sp.top_z - rep["cut_depth_mm"])
     assert at_depth.sum() >= rep["cut_length_mm"]                          # a real cut: the knife moves at depth
@@ -430,6 +430,8 @@ def test_t6_knife_saws_along_x_next_to_the_gripper_hold():
     a, b = np.asarray(rep["cut"][0]), np.asarray(rep["cut"][1])
     assert rep["strokes"] == cfg.tasks.t6.cut.strokes >= 2 and a[1] == b[1] and a[2] == b[2]    # along x, one depth
     assert rep["cut_depth_mm"] > 0 and rep["gripper_to_cut_mm"] <= 60.0
+    if (cfg.errors.get("depth_touch") or {}).get("left"):                 # touch-checked gripper: it presses in
+        assert -cfg.task.sponge.d_max <= rep["hold_above_sponge_mm"] < 0
     r = np.asarray(p["right_nodes"])
     at_depth = r[np.isclose(r[:, 2], a[2])]
     assert np.sum(np.abs(np.diff(at_depth[:, 0])) > 0) >= rep["strokes"] * (rep["cut_length_mm"] - 1)   # every stroke

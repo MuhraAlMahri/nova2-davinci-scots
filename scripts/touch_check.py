@@ -8,7 +8,7 @@ as it is held during the tasks. For each touch the tool computes the model's tip
 tip, measured wrist) and compares its height with the surface height in the config (sponge top 66 mm, plate top 32 mm).
 
     .venv/bin/python scripts/touch_check.py                 # knife: 4 T2 probe points + sponge centre + plate corner
-    .venv/bin/python scripts/touch_check.py --arm left      # the gripper
+    .venv/bin/python scripts/touch_check.py --arm left      # the gripper: its T6 hold point (+-2 cm), centre, plate
     .venv/bin/python scripts/touch_check.py --corners       # knife on the 4 sponge-top corners: its real position
 
 model z - surface z > 0: the model thinks the tip is HIGHER than it is (a task planned "6 mm above" is lower in reality);
@@ -31,6 +31,25 @@ from nova2scots import config  # noqa: E402
 from nova2scots.arm import Arm  # noqa: E402
 from nova2scots.geometry import base_pose  # noqa: E402
 from teach_points import teach  # noqa: E402
+
+
+def gripper_points(cfg):
+    """Gripper (left arm): where it holds the sponge in T6 / T3, the sponge centre, the plate on its side."""
+    sp, f = cfg.task.sponge, cfg.task.frame
+    top, plate = float(sp.top_z), float(f.plate_z[1])
+    hx, hy = cfg.tasks.t6.cut.hold_xy
+    cx, cy = sp.center_xy
+    return [{"name": "sponge_hold_t6", "world": [hx, hy, top],
+             "what": f"SPONGE TOP where the gripper holds in T6 ({hx:g}, {hy:g}): ~6 mm in from the sponge's RIGHT edge "
+                     "(seen from the front), middle front-to-back; just touch, do not press"},
+            {"name": "sponge_hold_front", "world": [hx, hy - 20.0, top],
+             "what": "SPONGE TOP 2 cm in front of the previous point (same distance from the right edge); just touch"},
+            {"name": "sponge_hold_back", "world": [hx, hy + 20.0, top],
+             "what": "SPONGE TOP 2 cm behind the first point (same distance from the right edge); just touch"},
+            {"name": "sponge_centre", "world": [cx, cy, top], "what": "SPONGE TOP at its centre; just touch, do not press"},
+            {"name": "plate_back_gripper", "world": [f.origin_xy[0] + f.outer_xy[0] - f.rim / 2,
+                                                     f.origin_xy[1] + f.outer_xy[1] - f.rim / 2, plate],
+             "what": "PLATE TOP near its back corner on the GRIPPER side (right, seen from the front; on the rim)"}]
 
 
 def points(cfg):
@@ -79,7 +98,7 @@ def main():
     ap.add_argument("--robots", choices=("lab", "fake"), default="lab")
     args = ap.parse_args()
     cfg = config.load()
-    pts = corner_points(cfg) if args.corners else points(cfg)
+    pts = corner_points(cfg) if args.corners else (gripper_points(cfg) if args.arm == "left" else points(cfg))
     from nova2scots import live
     from nova2scots.fake import IPS
     ips = {a: (IPS[a] if args.robots == "fake" else cfg.arms[a].ip) for a in ("right", "left")}
