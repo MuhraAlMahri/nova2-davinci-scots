@@ -438,12 +438,13 @@ tasks:
     goal_left: [355.0, 340.0, 140.0]
     mode: cut
     cut:
-      start_xy: [307.0, 264.0]  # knife: 22 mm along x through the sponge middle (2026-11-18: shifted -23, -16 with the
-                                # measured sponge), toward the gripper
-      end_xy: [329.0, 264.0]
+      start_xy: [314.0, 288.0]  # knife: 22 mm along x in the sponge's BACK-LEFT part (11 mm in from the left edge,
+                                # 9 from the back; 2026-11-18: at the left edge it tore the corner off)
+      end_xy: [336.0, 288.0]
       strokes: 4                # saw: forward, back, forward, back at the same depth
       hover_z: 100.0
-      hold_xy: [381.0, 264.0]   # gripper: on the sponge 6 mm inside its gripper-side edge, in line with the cut
+      hold_xy: [368.0, 246.0]   # gripper: FRONT-RIGHT, 19 mm inside the right and front edges (user 2026-11-18:
+                                # it pressed the very corner), diagonal to the cut, 52 mm from it (tips >= 46)
       hold_approach_z: 150.0
       transfer_speed: 15.0
     goal_tolerance: 10.0
