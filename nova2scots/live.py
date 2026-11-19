@@ -252,7 +252,7 @@ class LiveRobot:
     def theta(self, arm):
         """Measured wrist angles (rad); straight (0) with no read-back, which the wrist-age monitor turns into HOLD."""
         th = self.wrist.theta[arm] if self.wrist is not None else None
-        return np.zeros(3) if th is None else th.copy()
+        return self.arms[arm].theta_held.copy() if th is None else th.copy()
 
     def state(self):
         out = {}

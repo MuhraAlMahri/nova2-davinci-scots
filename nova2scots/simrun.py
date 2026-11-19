@@ -27,6 +27,9 @@ from .runtime import Runtime
 END_DWELL = 1.0          # s, a fault run continues this long after it finished and recovered (the end state is judged at rest)
 
 
+WRIST_CLEAR_Z = 80.0       # mm: both tips at least this high before the wrists bend to / from a held pose (T8)
+
+
 def settle_mm(cfg, task_name="swap"):
     """"Arrived": tip within this of the plan's end point. The SCOTS filter picks inputs on the eta_u grid, so a
     per-axis error below eta_u / (2 gain) gives a zero input and the arm stops there: up to sqrt(3) x that."""
@@ -133,7 +136,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
     starts = {a: plan[a][0] for a in ARMS}
     hz = cfg.timing.stream_hz
     clock_now = {"t": 0.0}
-    fake = base = wrist = None
+    fake = base = wrist = instr = None
     late, error, finished_since = 0, None, None
     truth, plan_s = [], []
     try:                                                    # everything after the fake start: never leak the process
@@ -142,7 +145,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
             fake = FakeControllers(cfg, {a: plan[f"q_{a}"][0] for a in ARMS}).__enter__()
             base = HardwareRobot(cfg, list(ARMS), fake=True)
         elif robot in ("hardware", "rehearsal"):
-            base, fake, wrist = _real_path(cfg, plan, robot, confirmation, goto, log)
+            base, fake, wrist, instr = _real_path(cfg, plan, robot, confirmation, goto, log)
         else:
             base = DryRunRobot(cfg, {a: starts[a] + arm_offset(cfg, a) for a in ARMS})
         scale = time_scale(cfg, task_name, robot, plan)
@@ -223,6 +226,11 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                         clock_now["t"] = now
                         injected = max(lateness, rt.last_tick)
                 rt.injected_tick_duration = injected
+                if instr is not None:                       # T8: the jaw opening along the plan (plan-clock time)
+                    for a in ARMS:
+                        if f"{a}_jaw" in plan_used:
+                            instr.set(a, jaw=float(np.interp(clock.s / scale, np.asarray(plan_used[f"{a}_node_t"]),
+                                                             np.asarray(plan_used[f"{a}_jaw"]))))
                 if dist is not None:
                     ev = dist.poll(now, clock.s, t[-1])
                     if ev == "hold":
@@ -272,6 +280,11 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
         gc.enable()
         if robot != "sim" and base is not None:
             base.stop()
+        if instr is not None:                              # wrists back to straight, jaws closed (arms stopped)
+            try:
+                instr.close()
+            except Exception as e:                         # never hide the run's own error behind this one
+                log(f"  instruments: could not return the wrists to straight: {e}")
         if wrist is not None:
             wrist.close()
         if fake:
@@ -313,7 +326,7 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
         if os.environ.get("ROS_DOMAIN_ID") == FAKE_ROS_DOMAIN:
             raise PermissionError(f"Hardware motion refused: ROS_DOMAIN_ID is the fake wrist's domain ({FAKE_ROS_DOMAIN})")
     wrist = live.WristReader(ARMS)
-    base = None
+    base = cmd = None
     try:
         if not wrist.available:
             raise RuntimeError(f"wrist read-back unavailable: {wrist.error}")
@@ -331,6 +344,27 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
                              confirmation=confirmation, wrist=wrist)
         for w in base.gate_warnings:
             log(f"  [rehearsal] on the real arms this would be REFUSED: {w}")
+        held = {a: [float(v) for v in (cfg.arms[a].get("held_wrist_deg") or (0.0, 0.0, 0.0))] for a in ARMS}
+        if any(any(v) for v in held.values()) or any(f"{a}_jaw" in plan for a in ARMS):
+            # T8: hold the instrument wrists bent for the whole task BEFORE moving (the model, the controllers and the
+            # plan assume it); verified on the read-back
+            st = base.state()
+            low = {a: float(st[a][0][2] - arm_offset(cfg, a)[2]) for a in ARMS}
+            if min(low.values()) < WRIST_CLEAR_Z:
+                raise RuntimeError(f"the tips are too low to bend the wrists (z {low} mm < {WRIST_CLEAR_Z:g}: the tip moves up "
+                                   "to ~35 mm): move the arms up first (nova2 Go to start)")
+            if robot == "hardware":
+                from .instrument_cmd import InstrumentCommander, verify_held
+                cmd = InstrumentCommander(ARMS, log=log)
+                for a in ARMS:
+                    cmd.set(a, held[a], 0.0)
+                log(f"  instruments: wrists to the held pose {held} (15 deg/s, the arms do not move) ...")
+                cmd.wait_reached(60.0)
+                err = verify_held(wrist, held)
+                log("  instruments: wrists at the held pose (read-back error " + ", ".join(f"{a} {e:.1f}" for a, e in err.items()) + " deg)")
+            else:
+                log("  [rehearsal] instruments: the fake wrist publishes the held pose; on the real arms the wrists would "
+                    "be commanded there and verified first")
         q0 = {a: np.asarray(plan[f"q_{a}"][0], float) for a in ARMS}
         off = hardware.distance_to(cfg, base, q0)
         if off > hardware.START_TOL_MM:
@@ -341,11 +375,13 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
     except BaseException:                                  # incl. Ctrl+C: stop the arms, release everything
         if base is not None:
             base.stop()
+        if cmd is not None:
+            cmd.close()
         wrist.close()
         if fake:
             fake.__exit__(None, None, None)
         raise
-    return base, fake, wrist
+    return base, fake, wrist, cmd
 
 
 def live_enable(ip):

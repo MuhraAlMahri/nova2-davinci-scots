@@ -180,7 +180,9 @@ def real_arm_run(cfg, args, p, ctrls, info, t_all):
     if args.rehearse:
         from nova2scots.fake_wrist import FAKE_ROS_DOMAIN
         os.environ["ROS_DOMAIN_ID"], os.environ["ROS_LOCALHOST_ONLY"] = FAKE_ROS_DOMAIN, "1"
-        procs.append(subprocess.Popen([sys.executable, "-m", "nova2scots.fake_wrist", "--duration", "600"],
+        held = [f"--held={a}:" + ":".join(f"{v:g}" for v in cfg.arms[a].held_wrist_deg) for a in ARMS
+                if cfg.arms[a].get("held_wrist_deg")]
+        procs.append(subprocess.Popen([sys.executable, "-m", "nova2scots.fake_wrist", "--duration", "600", *held],
                                       cwd=config.ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT))
         time.sleep(1.0)
     c = p["report"]["checks"]
@@ -244,8 +246,11 @@ def main():
                     help="fault injection scenario (faults.<name> in the config); 'all' runs every one and writes "
                          "results/sim/fault_table.md")
     args = ap.parse_args()
-    cfg = config.load()
+    cfg = config.for_task(config.load(), args.task)            # held wrists for a task that sets them (T8)
     t_all = time.monotonic()
+    for a in ARMS:
+        if cfg.arms[a].get("held_wrist_deg"):
+            print(f"  {a} wrist held at roll / pitch / yaw {cfg.arms[a].held_wrist_deg} deg for this task")
 
     print("1/5 safety controllers (SCOTS safety, both arms)")
     ctrls, srcs = {}, []

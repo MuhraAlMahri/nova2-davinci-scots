@@ -406,6 +406,12 @@ def plan_task(cfg, task_name="swap", backend="auto", log=print):
         log(f"  cut: gripper holds at {rep['hold']} ({rep['hold_above_sponge_mm']:+g} mm), knife cuts "
             f"{rep['cut_length_mm']:.0f} mm at {rep['cut_depth_mm']:g} mm deep, {rep.get('strokes', 1)} stroke(s)")
         return paths, {"backend": "cut (geometric; certified by plan.check)", "cut": rep}
+    if mode == "side_cut":
+        from .probe import side_cut_paths
+        paths, rep = side_cut_paths(cfg, task)
+        log(f"  side cut (T8): knife slices at z {rep['cut_z']:g} ({rep['below_top_mm']:g} mm below the top), passes at x "
+            f"{rep['passes_x']}, {rep['slice_into_sponge_mm']:g} mm in; gripper grips at {rep['grip']}")
+        return paths, {"backend": "side cut (geometric; certified by plan.check)", "side_cut": rep}
     if mode == "probe":
         from .probe import probe_paths
         paths, points = probe_paths(cfg, task)
@@ -586,6 +592,9 @@ def load_or_make_plan(cfg, controllers, task_name="swap", backend="auto", log=pr
     data = {"t": t, "right": ref["right"], "left": ref["left"], "q_right": joints["right"], "q_left": joints["left"],
             "right_nodes": paths["right"]["p"], "left_nodes": paths["left"]["p"],
             "right_node_t": paths["right"]["t"], "left_node_t": paths["left"]["t"]}
+    for a in ARMS:                                        # jaw opening per node (T8), when the task sets one
+        if "jaw" in paths[a]:
+            data[f"{a}_jaw"] = np.asarray(paths[a]["jaw"], float)
     OUT.mkdir(parents=True, exist_ok=True)
     np.savez(path, plan_hash=h, report=json.dumps(report, default=float), **data)
     data.update(report=json.loads(json.dumps(report, default=float)), source="planned")

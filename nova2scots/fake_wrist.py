@@ -29,6 +29,7 @@ def main():
     ap.add_argument("--rate", type=float, default=10.0)
     ap.add_argument("--bend", action="append", default=[])
     ap.add_argument("--silence", action="append", default=[])
+    ap.add_argument("--held", action="append", default=[], help="arm:roll:pitch:yaw (deg): the wrist's resting pose (T8)")
     ap.add_argument("--duration", type=float, default=3600.0)
     args = ap.parse_args()
     os.environ["ROS_DOMAIN_ID"], os.environ["ROS_LOCALHOST_ONLY"] = FAKE_ROS_DOMAIN, "1"   # before rclpy loads
@@ -39,6 +40,7 @@ def main():
 
     bends = [(a, j, math.radians(float(d)), float(t0), float(t1)) for a, j, d, t0, t1 in (b.split(":") for b in args.bend)]
     silences = [(a, float(t0), float(t1)) for a, t0, t1 in (b.split(":") for b in args.silence)]
+    held = {h.split(":")[0]: [math.radians(float(v)) for v in h.split(":")[1:4]] for h in args.held}
     rclpy.init()
     node = rclpy.create_node("nova2scots_fake_wrist")
     latched = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
@@ -54,10 +56,10 @@ def main():
             for a in args.arms:
                 if any(sa == a and t0 <= t < t1 for sa, t0, t1 in silences):
                     continue
-                pos = [0.0, 0.0, 0.0, 0.0]
+                pos = list(held.get(a, [0.0, 0.0, 0.0])) + [0.0]
                 for ba, j, rad, t0, t1 in bends:
                     if ba == a and t0 <= t < t1:
-                        pos[names.index(j)] = rad
+                        pos[names.index(j)] += rad
                 msg = JointState(name=names, position=pos)
                 msg.header.stamp = node.get_clock().now().to_msg()
                 pubs[a].publish(msg)

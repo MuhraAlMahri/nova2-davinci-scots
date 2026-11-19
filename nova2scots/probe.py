@@ -252,3 +252,82 @@ def cut_paths(cfg, task, controllers=None, dt=0.1):
               "cut_length_mm": float(np.linalg.norm(np.asarray(line[-1]) - line[0])), "strokes": strokes,
               "gripper_to_cut_mm": float(min(np.linalg.norm(np.asarray(q) - hold_xy) for q in line))}
     return paths, report
+
+
+# ------------------------------------------------------------------ T8: side cut between the layers, gripper grips
+def side_cut_paths(cfg, task, controllers=None, dt=0.1):
+    """T8 (tasks.<task>, mode side_cut; user 2026-11-19): both wrists held bent (arms.<arm>.held_wrist_deg from
+    tasks.<task>.wrist): the knife blade lies FLAT, pointing +x, its sharp edge facing the front; the gripper jaws are
+    level, pointing -x, opening up / down. The gripper comes in from the sponge's right side with its jaws open,
+    closes on the sponge's right edge (one jaw over the black layer, one under it) and holds it; the knife comes down
+    BEHIND the sponge to the black / white boundary (cut_z) and slices toward the front (-y) and back out, one pass per
+    passes_x (the knife tip's x; the blade lies to its left); then the gripper opens and both withdraw and return.
+    Returns (paths, report); paths[left]["jaw"] = jaw opening %% per node."""
+    sc = task.side_cut
+    start = {a: np.round(np.asarray(task[f"start_{a}"], float)) for a in ARMS}
+    step = float(sc.transfer_speed) * dt
+    z, hz = float(sc.cut_z), float(sc.hover_z)
+    xs = [float(x) for x in sc.passes_x]
+    k0 = np.array([xs[0], sc.y_out, hz])
+    g = sc.grip
+    gy, gz = float(g.y), float(g.z)
+    g0 = np.array([g.approach_x, gy, hz])
+    seq = {a: [start[a][None, :]] for a in ARMS}
+    jaw = [0.0]
+    pos = dict(start)
+
+    def add(r, l, j):
+        n = max(len(r), len(l))
+        for a, s in (("right", r), ("left", l)):
+            s = np.asarray(s, float).reshape(-1, 3)
+            s = np.vstack([s, np.repeat((s[-1] if len(s) else pos[a])[None, :], n - len(s), axis=0)]) if n > len(s) else s
+            seq[a].append(s)
+            pos[a] = s[-1].copy()
+        jaw.extend(list(j) + [j[-1] if len(j) else jaw[-1]] * (n - len(j)))
+
+    open_pct = float(g.open_pct)
+    # A: transfer both (the gripper opens its jaws on the way)
+    n = max(int(np.ceil(np.max(np.abs(k0 - pos["right"])) / step)), int(np.ceil(np.max(np.abs(g0 - pos["left"])) / step)))
+    add(_move(pos["right"], k0, step, n), _move(pos["left"], g0, step, n), np.linspace(0.0, open_pct, n))
+    # B: knife down behind the sponge; gripper down beside it, in to the grip point, closes (1 s)
+    kd = _move(pos["right"], np.r_[k0[:2], z], 1.0)
+    gd = _move(pos["left"], np.r_[g0[:2], gz], 1.0)
+    gi = _move(np.r_[g0[:2], gz], np.r_[g.grip_x, gy, gz], 1.0)
+    nclose = int(round(1.0 / dt))
+    gseq = np.vstack([gd, gi, np.repeat(gi[-1][None, :], nclose, axis=0)])
+    gjaw = [open_pct] * (len(gd) + len(gi)) + list(np.linspace(open_pct, 0.0, nclose))
+    add(kd, gseq, gjaw)
+    hold = pos["left"].copy()
+    # C: the knife slices; the gripper holds the sponge (jaws closed)
+    knife = []
+    p = pos["right"].copy()
+    for i, x in enumerate(xs):
+        if i:
+            knife.append(_move(p, np.r_[x, sc.y_out, z], 1.0))
+            p = knife[-1][-1]
+        inn = _move(p, np.r_[x, sc.y_in, z], 1.0)
+        out = _move(inn[-1], np.r_[x, sc.y_out, z], 1.0)
+        knife += [inn, out]
+        p = out[-1]
+    knife = np.vstack(knife)
+    add(knife, np.repeat(hold[None, :], len(knife), axis=0), [0.0] * len(knife))
+    # D: the gripper opens (1 s), backs out and goes up; the knife goes up at the same time
+    ku = _move(pos["right"], np.r_[pos["right"][:2], hz], 1.0)
+    go = _move(hold, np.r_[g.approach_x, gy, gz], 1.0)
+    gu = _move(go[-1], np.r_[g.approach_x, gy, hz], 1.0)
+    gseq = np.vstack([np.repeat(hold[None, :], nclose, axis=0), go, gu])
+    add(ku, gseq, list(np.linspace(0.0, open_pct, nclose)) + [open_pct] * (len(go) + len(gu)))
+    # E: both return (the jaws close on the way)
+    n = max(int(np.ceil(np.max(np.abs(start["right"] - pos["right"])) / step)),
+            int(np.ceil(np.max(np.abs(start["left"] - pos["left"])) / step)))
+    add(_move(pos["right"], start["right"], step, n), _move(pos["left"], start["left"], step, n), np.linspace(open_pct, 0.0, n))
+    paths = {}
+    for a in ARMS:
+        pa = np.vstack([s for s in seq[a] if len(s)])
+        paths[a] = {"p": pa, "u": np.diff(pa, axis=0) / dt, "t": np.arange(len(pa)) * dt}
+    paths["left"]["jaw"] = np.asarray(jaw, float)
+    sp = cfg.task.sponge
+    report = {"cut_z": z, "below_top_mm": float(sp.top_z - z), "passes_x": xs, "slice_y": [float(sc.y_out), float(sc.y_in)],
+              "slice_into_sponge_mm": float(sp.center_xy[1] + sp.size_xy[1] / 2 - sc.y_in),
+              "grip": [float(g.grip_x), gy, gz], "wrist_deg": {a: list(task.wrist[a]) for a in ARMS}}
+    return paths, report

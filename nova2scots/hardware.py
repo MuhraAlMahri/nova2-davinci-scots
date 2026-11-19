@@ -141,7 +141,7 @@ def densify(arm, q_from, path, theta, step_mm=CHECK_STEP_MM):
 def plan_goto(cfg, q_now, q_goal, theta=None):
     """A checked dense way from q_now to q_goal. Returns (steps [(arm, q)], description) or (None, reasons)."""
     arms = {a: Arm(cfg, a) for a in q_now}
-    theta = theta or {a: np.zeros(3) for a in q_now}
+    theta = theta or {a: None for a in q_now}                      # None: each arm's held wrist
     start_q = {a: np.asarray(v, float) for a, v in q_now.items()}
     start = pose_metrics(cfg, arms, start_q, theta)
     problem = start_problem(start)

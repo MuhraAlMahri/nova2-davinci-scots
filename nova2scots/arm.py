@@ -41,21 +41,24 @@ class Arm:
         self.geo = ins.Geometry.from_config(cfg, name)
         self.q_start = np.array(cfg.arms[name].start_joints_deg, float)
         self.R_flange = kin.flange_pose(self.q_start)[:3, :3] @ tilt_rotation(cfg.arms[name].get("tool_tilt_deg"))
+        # held wrist (rad): straight, or arms.<arm>.held_wrist_deg (T8 side cut, 2026-11-19: the knife blade laid flat /
+        # the gripper jaws level); every tip / shaft / IK below uses it unless measured angles are passed
+        self.theta_held = np.radians(np.asarray(cfg.arms[name].get("held_wrist_deg") or STRAIGHT, float))
         self.T_straight = ins.flange_to_tip(name, self.geo)
         self.R_tip = self.R_flange @ self.T_straight[:3, :3]
 
-    def T_tcp(self, theta=STRAIGHT):
-        return ins.flange_to_tip(self.name, self.geo, theta)
+    def T_tcp(self, theta=None):
+        return ins.flange_to_tip(self.name, self.geo, self.theta_held if theta is None else theta)
 
-    def tip_base(self, q, theta=STRAIGHT):
+    def tip_base(self, q, theta=None):
         """Tip position in the robot's own base frame (what its controller sees)."""
         return (kin.flange_pose(q) @ self.T_tcp(theta))[:3, 3]
 
-    def tip(self, q, theta=STRAIGHT):
+    def tip(self, q, theta=None):
         """Tip position in this arm's planning frame (world-aligned, origin at the base)."""
         return self.R_yaw @ self.tip_base(q, theta)
 
-    def shaft(self, q, theta=STRAIGHT):
+    def shaft(self, q, theta=None):
         """(tip, housing end of the exposed shaft) in the base frame. The straight part of the shaft runs from
         the wrist {2} back along -z1; with a bent wrist the short links d + e are added at the tip side."""
         F = kin.flange_pose(q)
@@ -64,7 +67,7 @@ class Arm:
         housing_end = (T1 @ [0.0, 0.0, I.housing.z[1], 1.0])[:3]
         return self.R_yaw @ (F @ self.T_tcp(theta))[:3, 3], self.R_yaw @ housing_end
 
-    def ik(self, p_tip, seed, theta=STRAIGHT):
+    def ik(self, p_tip, seed, theta=None):
         """Joints putting the tip at p_tip with the held flange orientation (wrist at theta), or None."""
         T = np.eye(4)
         T_tcp = self.T_tcp(theta)

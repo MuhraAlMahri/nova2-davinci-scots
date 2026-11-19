@@ -1,0 +1,23 @@
+{
+ "date": "2026-11-19",
+ "frame": "node angles (roll, pitch, yaw) deg = instrument model theta",
+ "knife_flat_blade_edge_front": [
+  80,
+  10,
+  -58
+ ],
+ "knife_flat_blade_edge_back": [
+  -100,
+  -10,
+  58
+ ],
+ "gripper_jaws_point_minus_x_open_vertical": [
+  -76,
+  -8,
+  -56
+ ],
+ "observed": {
+  "knife": "blade flat, pointing +x (photos 2026-11-19); edge direction to be confirmed",
+  "gripper": "jaws point left toward the sponge, level with the table, open up / down (user)"
+ }
+}

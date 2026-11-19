@@ -46,7 +46,7 @@ class SimRobot:
         b = cfg.model.b_decel if b is None else b
         w_max = cfg.model.w_max if w_max is None else w_max
         self.arms = {a: Arm(cfg, a) for a in start_tips}
-        self.theta = {a: np.zeros(3) for a in start_tips}             # measured wrist angles (simulated: straight)
+        self.theta = {a: self.arms[a].theta_held.copy() for a in start_tips}   # measured wrist (simulated: the held one)
         self.plants = {a: TipPlant(p, w_max=w_max, tau=tau, b=b, seed=seed + i) for i, (a, p) in enumerate(start_tips.items())}
         self.q = {a: self.arms[a].ik(p, self.arms[a].q_start) for a, p in start_tips.items()}
         self.t = 0.0
@@ -293,7 +293,7 @@ class HardwareRobot:
         """Measured wrist angles (rad) from the fork's read-back; straight when there is none (the wrist_age monitor
         then holds on the real path)."""
         th = self.wrist.theta[arm] if (self.wrist is not None and self.wrist.available) else None
-        return np.zeros(3) if th is None else th.copy()
+        return self.arms[arm].theta_held.copy() if th is None else th.copy()
 
     def health_monitors(self, arm, now):
         """Real path: robot status and wrist read-back (shared with the live dry run); fake harness: none."""

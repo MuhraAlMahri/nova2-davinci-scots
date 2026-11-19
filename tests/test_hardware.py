@@ -449,3 +449,22 @@ def test_t7_gripper_holds_on_the_knife_side_after_the_swap():
     assert w.hold_xy[0] < cfg.task.sponge.center_xy[0] < min(w.start_xy[0], w.end_xy[0])   # gripper left, knife right
     k, g = np.asarray(p["right_nodes"]), np.asarray(p["left_nodes"])
     assert np.allclose(k[0], k[-1]) and np.allclose(g[0], g[-1])                            # back at the start
+
+
+def test_t8_side_cut_slices_at_the_layer_boundary_with_bent_wrists_and_the_gripper_grips():
+    """T8: both wrists held bent (model, controllers, plan), the knife slices at the black / white boundary from behind
+    the sponge, the gripper closes its jaws on the sponge's right side while the knife slices."""
+    from nova2scots import plan as P, synthesis
+    from nova2scots.arm import Arm
+    cfg = config.for_task(config.load(), "t8")
+    assert Arm(cfg, "right").theta_held.tolist() == pytest.approx(np.radians(cfg.tasks.t8.wrist.right).tolist())
+    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+    p = P.load_or_make_plan(cfg, ctrls, "t8", "auto", log=lambda *a: None)
+    c, sc = p["report"]["checks"], cfg.tasks.t8.side_cut
+    assert c["ok"] and c["uncertified_substeps"] == 0 and c["min_tip_separation"] >= c["tip_separation_threshold"]
+    k, g, jaw = np.asarray(p["right_nodes"]), np.asarray(p["left_nodes"]), np.asarray(p["left_jaw"])
+    slicing = np.isclose(k[:, 2], sc.cut_z) & (k[:, 1] < cfg.task.sponge.center_xy[1] + cfg.task.sponge.size_xy[1] / 2)
+    assert slicing.any() and k[slicing, 1].min() == pytest.approx(sc.y_in)               # inside the sponge, at the boundary
+    assert np.all(jaw[slicing] == 0.0) and np.allclose(g[slicing], [sc.grip.grip_x, sc.grip.y, sc.grip.z])   # gripped
+    assert jaw.max() == pytest.approx(sc.grip.open_pct) and jaw[0] == 0.0 and jaw[-1] == 0.0
+    assert np.allclose(k[0], k[-1]) and np.allclose(g[0], g[-1])

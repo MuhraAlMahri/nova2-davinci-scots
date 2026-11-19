@@ -44,6 +44,20 @@ def load(path=CONFIG_PATH):
         return _wrap(yaml.safe_load(stream))
 
 
+def for_task(cfg, task_name):
+    """The config for running `task_name`: a task with a `wrist` section (T8 side cut) holds each instrument wrist at
+    those (roll, pitch, yaw) deg for the whole task (arms.<arm>.held_wrist_deg: the arm model, the safety controllers,
+    the plan and the wrist monitor all use it). Other tasks: unchanged (straight wrists)."""
+    import copy
+    w = cfg.tasks[task_name].get("wrist")
+    if not w:
+        return cfg
+    c = copy.deepcopy(cfg)
+    for arm, deg in w.items():
+        c.arms[arm].held_wrist_deg = [float(v) for v in deg]
+    return c
+
+
 def tip_error(cfg, arm):
     """Tip-error allowance (mm) for an arm: the CAD allowance until its TCP is verified on the robot."""
     return cfg["tip_error"]["verified" if cfg["arms"][arm]["tcp_status"] == "verified" else "cad"]

@@ -128,7 +128,7 @@ task:
   workspace:                    # tip workspace box above the frame (both arms); x from 240 (10 mm inside the frame's
                                 # knife-side edge at 230) for the 2026-11-12 swap targets
     x: [240.0, 430.0]
-    y: [180.0, 350.0]
+    y: [180.0, 370.0]           # 370 (was 350; 2026-11-19): T8 knife comes down behind the sponge (back edge 335)
     z: [5.0, 170.0]             # floor 5 (2026-11-19, sponge top 30, depth limit 10); was 35:: below the depth limit (sponge top 56 - d_max 16 = 40), so the knife can
                                 # probe into the sponge (2026-11-16); top 170: higher up the right arm stretches (J3 -> 0)
   slow_zone_lateral_margin: 20.0  # mm, slow zone extends this far beyond the sponge footprint
@@ -527,6 +527,50 @@ tasks:
       lookahead: true
       settle: 3.0
       schedule_pause_dev: 24.0
+
+  t8:                           # T8 (user 2026-11-19): SIDE CUT between the black and white layers, the gripper GRIPS.
+                                # Both wrists held bent for the whole task (scripts/wrist_pose.py, photos 2026-11-19,
+                                # results/wrist_pose/poses.json): knife blade FLAT, pointing +x, sharp edge to the FRONT;
+                                # gripper jaws level, pointing -x (at the sponge), opening up / down. The instrument nodes
+                                # must run in wrist_mode full (they follow our wrist / jaw commands).
+    start_right: [265.0, 315.0, 140.0]
+    goal_right: [265.0, 315.0, 140.0]
+    start_left: [355.0, 340.0, 140.0]
+    goal_left: [355.0, 340.0, 140.0]
+    mode: side_cut
+    wrist:                      # (roll, pitch, yaw) deg, the fork's node angles (= the instrument model's theta)
+      right: [80.0, 10.0, -58.0]
+      left: [-76.0, -8.0, -56.0]
+    side_cut:
+      cut_z: 25.0               # the black / white boundary (top 30, black layer 5 mm)
+      passes_x: [325.0, 340.0]  # knife TIP x per pass (the flat blade reaches ~20 mm to its left): slices x ~305-340
+      y_out: 352.0              # behind the sponge (back edge y 335, +-10 until touched), where each pass starts and ends
+      y_in: 280.0               # each pass slices toward the front to here: 55 mm into the sponge
+      hover_z: 100.0
+      transfer_speed: 15.0
+      grip:                     # the gripper: in from the right at the boundary height, jaws open, then closed
+        approach_x: 420.0       # beside the sponge's right side (x 402.5)
+        grip_x: 396.0           # jaw tip 6.5 mm in over / under the black layer
+        y: 300.0                # the sponge's middle (front-back)
+        z: 28.0                 # jaws straddle the boundary (black 25-30)
+        open_pct: 60.0          # jaw opening while approaching / releasing (%)
+    goal_tolerance: 10.0
+    plan:
+      leader: right
+      delta: 0.5
+      eta_x: 5.0
+      u_max: 20.0
+      horizon: 18.0
+      band_z: [125.0, 170.0]
+      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      slices_per_box: 2
+      leader_delay: 8.0
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+
 
   probe:                        # T2 DRY version (2026-11-16): the knife visits sponge points while the gripper assists;
                                 # at each point it descends to the LOWEST CERTIFIED height (above the sponge: no

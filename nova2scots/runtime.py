@@ -134,7 +134,7 @@ class Runtime:
                 if a.p_pred is not None:
                     a.results["residual"] = mon.residual(p_hat, a.p_pred, cfg)
             fresh = mon.freshness(now, sample.stamp if sample else None, tick_duration, cfg)
-            results = shared + list(a.results.values()) + [fresh, mon.wrist(theta, cfg),
+            results = shared + list(a.results.values()) + [fresh, mon.wrist(theta, cfg, a.arm.theta_held),
                                                             mon.feedback(self.robot.now() - states[name][2], cfg)]
             if sample is not None and getattr(sample, "ref", None) is not None:
                 results.append(mon.schedule(p_meas, sample.ref, cfg))

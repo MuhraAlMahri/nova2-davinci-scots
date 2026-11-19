@@ -56,12 +56,25 @@ def demo_plan(cfg_demo, plan, controllers, legs, start="forward", pause=1.0):
     checks, t, ref, joints = check(cfg_demo, paths, controllers)
     if not checks["ok"]:
         raise RuntimeError(f"the {legs}-leg demo fails its checks: {checks}")
+    jaws = {}
+    for a in ARMS:                                        # jaw opening per node (T8): follows the legs like the nodes
+        if f"{a}_jaw" in plan:
+            j = np.asarray(plan[f"{a}_jaw"], float)
+            order = ["forward", "back"] if start == "forward" else ["back", "forward"]
+            seq = []
+            for k in range(legs):
+                leg = j if order[k % 2] == "forward" else j[::-1]
+                if seq:
+                    seq.append(np.repeat(seq[-1][-1:], int(round(pause / float(cfg_demo.timing.delta)))))
+                    leg = leg[1:]
+                seq.append(leg)
+            jaws[f"{a}_jaw"] = np.concatenate(seq)
     report = dict(plan["report"], checks=checks, demo={"legs": legs, "start": start, "pause_s": pause,
                                                        "speed_cap": cfg_demo.demo_active["speed_cap"]})
     return {"t": t, "right": ref["right"], "left": ref["left"], "q_right": joints["right"], "q_left": joints["left"],
             "right_nodes": paths["right"]["p"], "left_nodes": paths["left"]["p"],
             "right_node_t": paths["right"]["t"], "left_node_t": paths["left"]["t"],
-            "report": report, "source": f"{plan['source']}, demo {legs} legs from the {start} end, re-checked"}
+            "report": report, "source": f"{plan['source']}, demo {legs} legs from the {start} end, re-checked", **jaws}
 
 
 def nearest_end(plan, q_now):
