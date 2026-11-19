@@ -17,9 +17,9 @@
   "right": 3.1,
   "left": 4.4
  },
- "min_tip_tip_mm": 50.6,
+ "min_tip_tip_mm": 50.5,
  "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 42.6,
+ "min_shaft_shaft_mm": 42.5,
  "min_shaft_pole_mm": 98.3,
  "min_shaft_camera_mm": 113.8,
  "shaft_threshold_mm": 20.0,
@@ -27,7 +27,7 @@
   "right": {
    "camera pole": 131.6,
    "camera": 284.4,
-   "depth limit": 14.8
+   "depth limit": 15.8
   },
   "left": {
    "camera pole": 101.8,
@@ -47,7 +47,7 @@
    "reason": "slow zone"
   },
   {
-   "t": 54.3,
+   "t": 54.2,
    "arm": "right",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"

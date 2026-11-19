@@ -1,4 +1,4 @@
-# Simulation: task t8 (2026-11-20 01:07)
+# Simulation: task t8 (2026-11-20 01:11)
 
 - Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
 - Controllers: right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap; plan: cache, demo 1 legs from the forward end, re-checked (side cut (geometric; certified by plan.check)).
@@ -10,8 +10,8 @@
 
 | between | min (mm) | threshold (mm) |
 |---|---|---|
-| tip - tip | 50.6 | 46 |
-| shaft - shaft (surface) | 42.6 | 20 |
+| tip - tip | 50.5 | 46 |
+| shaft - shaft (surface) | 42.5 | 20 |
 | shaft - camera pole | 98.3 | 20 |
 | shaft - camera | 113.8 | 20 |
 
@@ -21,14 +21,14 @@ Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED box
 |---|---|---|
 | camera pole | 131.6 | 101.8 |
 | camera | 284.4 | 281.6 |
-| depth limit | 14.8 | 15.2 |
+| depth limit | 15.8 | 15.2 |
 
 ## Monitor and supervisor events
 
 - Modes seen: DEGRADED, NOMINAL.
 - Supervisor transitions: 4:
   - t = 8.9 s, right: NOMINAL -> DEGRADED (slow zone)
-  - t = 54.3 s, right: DEGRADED -> NOMINAL (clear)
+  - t = 54.2 s, right: DEGRADED -> NOMINAL (clear)
   - t = 8.9 s, left: NOMINAL -> DEGRADED (slow zone)
   - t = 55.24 s, left: DEGRADED -> NOMINAL (clear)
 - Monitor failures: 0

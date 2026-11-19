@@ -368,8 +368,8 @@ tasks:
       right: [80.0, 10.0, -58.0]
       left: [-76.0, -8.0, -56.0]   # jaws point -x (grip the sponge's RIGHT side), open up / down
     side_cut:
-      cut_z: 26.0               # the black / white boundary; 26, 1 mm above the nominal 25 (user 2026-11-20: the real T8
-                                # slice ran just inside the white layer)
+      cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
+                                # slice ran just inside the white layer; then 1 mm more)
       y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
@@ -414,8 +414,8 @@ tasks:
       right: [80.0, 10.0, -58.0]
       left: [-172.0, -34.0, 80.0]  # jaws point +y (grip the sponge's FRONT face), open up / down (model; check on the robot)
     side_cut:
-      cut_z: 26.0               # the black / white boundary; 26, 1 mm above the nominal 25 (user 2026-11-20: the real T8
-                                # slice ran just inside the white layer)
+      cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
+                                # slice ran just inside the white layer; then 1 mm more)
       y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
@@ -454,8 +454,8 @@ tasks:
       right: [80.0, 10.0, -58.0]
       left: [-76.0, -8.0, -56.0]   # jaws point -x (grip the sponge's RIGHT side), open up / down
     side_cut:
-      cut_z: 26.0               # the black / white boundary; 26, 1 mm above the nominal 25 (user 2026-11-20: the real T8
-                                # slice ran just inside the white layer)
+      cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
+                                # slice ran just inside the white layer; then 1 mm more)
       y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
@@ -529,8 +529,8 @@ tasks:
       right: [80.0, 10.0, -58.0]
       left: [-172.0, -34.0, 80.0]  # jaws point +y (grip the sponge's FRONT face), open up / down (model; check on the robot)
     side_cut:
-      cut_z: 26.0               # the black / white boundary; 26, 1 mm above the nominal 25 (user 2026-11-20: the real T8
-                                # slice ran just inside the white layer)
+      cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
+                                # slice ran just inside the white layer; then 1 mm more)
       y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
@@ -571,8 +571,8 @@ tasks:
       right: [80.0, 10.0, -58.0]
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
     side_cut:
-      cut_z: 26.0               # the black / white boundary; 26, 1 mm above the nominal 25 (user 2026-11-20: the real T8
-                                # slice ran just inside the white layer)
+      cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
+                                # slice ran just inside the white layer; then 1 mm more)
       y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
