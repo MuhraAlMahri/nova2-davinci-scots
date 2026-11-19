@@ -29,10 +29,10 @@
    "frame back": 108.4,
    "frame right": 109.0,
    "frame left": 134.5,
-   "load cells +x": 119.6,
-   "load cells -x": 104.4,
+   "load cells +x": 114.4,
+   "load cells -x": 106.8,
    "load cells +y": 103.5,
-   "load cells -y": 133.1,
+   "load cells -y": 143.4,
    "camera pole": 116.7,
    "camera": 263.3,
    "depth limit": 99.5
@@ -42,10 +42,10 @@
    "frame back": 58.0,
    "frame right": 67.4,
    "frame left": 120.6,
-   "load cells +x": 99.4,
-   "load cells -x": 44.4,
-   "load cells +y": 51.0,
-   "load cells -y": 84.6,
+   "load cells +x": 84.9,
+   "load cells -x": 46.3,
+   "load cells +y": 45.9,
+   "load cells -y": 88.5,
    "camera pole": 103.0,
    "camera": 281.8,
    "depth limit": 40.4
@@ -63,7 +63,7 @@
    "reason": "slow zone"
   },
   {
-   "t": 9.56,
+   "t": 10.48,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"

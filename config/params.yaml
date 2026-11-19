@@ -192,7 +192,7 @@ safety:
     speed_cap: 36.0             # mm/s 3D tip cap: 1.2 x the plan's 30 mm/s peak, so the plan is not stretched (no
                                 # stop-go between grid inputs) and no requestable grid input (<= 34.6) is scaled down
     allow_cad_tips: true        # user 2026-11-16 (professor demo): PDF tips with the 8 mm allowance at this speed
-    pause_s: 1.0                # hold between legs
+    pause_s: 0.0                # hold between legs (0 since 2026-11-19: continuous motion, no stop at the turns)
 
 filter:                         # minimal-intervention filter (runtime, does not change the certificate)
   hysteresis: true              # anti-chatter at boundaries (safety_filter.py)
@@ -338,7 +338,7 @@ tasks:
     legs:
       - {task: swap_around, direction: forward}
       - {task: swap_around, direction: back}
-    pause_s: 1.0
+    pause_s: 0.0               # continuous (user 2026-11-19)
     goal_tolerance: 10.0
     plan:
       leader: right
@@ -370,7 +370,7 @@ tasks:
       end_xy: [318.0, 290.0]    # measured sponge; knife certified to z 51 for x <= 348, y 254-296)
       hover_z: 100.0            # knife above the cut (over the sponge its reach ends at z ~115-135)
       hold_xy: [381.0, 273.0]   # gripper: over the sponge 6 mm inside its gripper-side edge, at mid-length
-      hold_approach_z: 150.0
+      hold_approach_z: 100.0    # = the knife hover: both go down and up together (2026-11-19)
       transfer_speed: 15.0      # mm/s per axis on the transfers
     goal_tolerance: 10.0
     plan:
@@ -404,7 +404,7 @@ tasks:
       end_xy: [335.0, 278.0]
       hover_z: 100.0
       hold_xy: [387.0, 278.0]   # gripper at the measured sponge edge on its side, in line with the cut
-      hold_approach_z: 150.0
+      hold_approach_z: 100.0    # = the knife hover: both go down and up together (2026-11-19)
       transfer_speed: 15.0
     goal_tolerance: 10.0
     plan:
@@ -445,7 +445,7 @@ tasks:
       hover_z: 100.0
       hold_xy: [368.0, 246.0]   # gripper: FRONT-RIGHT, 19 mm inside the right and front edges (user 2026-11-18:
                                 # it pressed the very corner), diagonal to the cut, 52 mm from it (tips >= 46)
-      hold_approach_z: 150.0
+      hold_approach_z: 100.0    # = the knife hover: both go down and up together (2026-11-19)
       transfer_speed: 15.0
     goal_tolerance: 10.0
     plan:
@@ -478,7 +478,7 @@ tasks:
       - {task: swap, direction: forward}
       - {task: t7_work, direction: forward}
       - {task: swap, direction: back}
-    pause_s: 1.0
+    pause_s: 0.0               # continuous (user 2026-11-19)
     goal_tolerance: 10.0
     plan:
       leader: right

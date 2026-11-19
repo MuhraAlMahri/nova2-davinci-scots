@@ -41,7 +41,7 @@ STREAM_HZ = 50.0
 ARMS = ("right", "left")
 
 
-PLAN_VERSION = 2          # 2: final approach from the goal-box edge to the goal centre
+PLAN_VERSION = 5          # 2: final approach from the goal-box edge to the goal centre; 3: cut tasks go down / up together; 5: T2 gripper glides (dips)
 
 
 def plan_hash(cfg, task="swap"):

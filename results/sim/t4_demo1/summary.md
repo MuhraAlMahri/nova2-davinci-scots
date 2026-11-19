@@ -1,4 +1,4 @@
-# Simulation: task t4 (2026-11-16 17:48)
+# Simulation: task t4 (2026-11-19 21:31)
 
 - Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
 - **T4 sponge move [8.0, 0.0] mm:** hold at 4.62 s (plan clock 4.62 s), resume at 8.64 s (plan clock 4.86 s); held 4.02 s
@@ -24,10 +24,10 @@ Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED box
 | frame back | 108.4 | 58.0 |
 | frame right | 109.0 | 67.4 |
 | frame left | 134.5 | 120.6 |
-| load cells +x | 119.6 | 99.4 |
-| load cells -x | 104.4 | 44.4 |
-| load cells +y | 103.5 | 51.0 |
-| load cells -y | 133.1 | 84.6 |
+| load cells +x | 114.4 | 84.9 |
+| load cells -x | 106.8 | 46.3 |
+| load cells +y | 103.5 | 45.9 |
+| load cells -y | 143.4 | 88.5 |
 | camera pole | 116.7 | 103.0 |
 | camera | 263.3 | 281.8 |
 | depth limit | 99.5 | 40.4 |
@@ -37,7 +37,7 @@ Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED box
 - Modes seen: DEGRADED, NOMINAL.
 - Supervisor transitions: 2:
   - t = 4.24 s, left: NOMINAL -> DEGRADED (slow zone)
-  - t = 9.56 s, left: DEGRADED -> NOMINAL (clear)
+  - t = 10.48 s, left: DEGRADED -> NOMINAL (clear)
 - Monitor failures: 0
 - SCOTS filter changed 0.0 % of the nominal commands.
 - ServoJ commands streamed: 1936; late control ticks: 0.

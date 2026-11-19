@@ -1,9 +1,9 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 24.84,
- "plan_duration_s": 26.2,
+ "task_time_s": 23.84,
+ "plan_duration_s": 25.2,
  "time_scale": 1.0,
- "executed_duration_s": 29.22,
+ "executed_duration_s": 28.22,
  "final_error_to_plan_end_mm": {
   "right": 1.4,
   "left": 1.4
@@ -29,10 +29,10 @@
    "frame back": 108.2,
    "frame right": 108.7,
    "frame left": 134.0,
-   "load cells +x": 119.0,
-   "load cells -x": 104.3,
+   "load cells +x": 113.8,
+   "load cells -x": 106.6,
    "load cells +y": 104.0,
-   "load cells -y": 132.1,
+   "load cells -y": 142.3,
    "camera pole": 109.0,
    "camera": 282.2,
    "depth limit": 100.0
@@ -42,10 +42,10 @@
    "frame back": 108.0,
    "frame right": 108.9,
    "frame left": 133.1,
-   "load cells +x": 116.9,
+   "load cells +x": 108.9,
    "load cells -x": 104.0,
    "load cells +y": 104.0,
-   "load cells -y": 105.1,
+   "load cells -y": 106.4,
    "camera pole": 102.1,
    "camera": 281.8,
    "depth limit": 100.0
@@ -57,10 +57,10 @@
  "supervisor_events": [],
  "monitor_failures": {},
  "filter_modified_fraction": 0.0,
- "servoj_commands_streamed": 2924,
+ "servoj_commands_streamed": 2824,
  "controller_replies": {
-  "right": 1462,
-  "left": 1462
+  "right": 1412,
+  "left": 1412
  },
  "controller_rejections": {
   "right": 0,

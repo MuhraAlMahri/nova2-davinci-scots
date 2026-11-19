@@ -39,6 +39,23 @@ def _move(a, b, step, n=None):
     return np.round(a + (b - a) * (np.arange(1, n + 1) / n)[:, None])
 
 
+def _glide(a, b, k, away_xy=None):
+    """k whole-mm nodes from a to b (exclusive of a) that MOVE on every step (no stop-go): when b is closer than k
+    steps (Chebyshev, 1 mm per axis per step), the path dips straight DOWN through a waypoint below the midpoint,
+    just deep enough to use all k steps (a sideways bend left the certified region; 2026-11-19)."""
+    a, b = np.round(np.asarray(a, float)), np.round(np.asarray(b, float))
+    cheb = lambda v: float(np.max(np.abs(v)))                                   # noqa: E731
+    if cheb(b - a) >= k:
+        return _move(a, b, 1.0, k)
+    mid = np.round((a + b) / 2)
+    for h in np.arange(0.0, 400.0, 1.0):
+        w = mid - np.array([0.0, 0.0, h])
+        if cheb(w - a) + cheb(b - w) >= k:
+            break
+    n1 = max(1, min(int(cheb(w - a)), k - int(cheb(b - w))))
+    return np.vstack([_move(a, w, 1.0, n1), _move(w, b, 1.0, k - n1)])
+
+
 def _certified(ctrl, cfg, arm, x, u):
     safe = ctrl.safe_inputs(np.asarray(x, float) + arm_offset(cfg, arm))
     return bool(len(safe)) and bool(np.any(np.all(np.isclose(safe, u), axis=1)))
@@ -82,6 +99,7 @@ def probe_paths(cfg, task, controllers=None, dt=0.1):
     pos = dict(start)
     seq = {a: [start[a][None, :]] for a in ARMS}
     report = []
+    bottoms = []                                               # (node index of each probe's bottom, assist position)
 
     def transfer(to):
         n = max(max(1, int(np.ceil(np.max(np.abs(np.round(to[a]) - pos[a])) / step))) for a in ARMS)
@@ -102,9 +120,22 @@ def probe_paths(cfg, task, controllers=None, dt=0.1):
         knife = np.vstack([np.array([[px, py, z] for z in np.arange(pr.hover_z - 1.0, low - 0.5, -1.0)]),
                            np.array([[px, py, z] for z in np.arange(low + 1.0, pr.hover_z + 0.5, 1.0)])])
         seq["right"].append(knife), seq["left"].append(np.repeat(pos["left"][None, :], len(knife), axis=0))
+        bottoms.append((sum(len(x) for x in seq["right"]) - 1 - (len(knife) - 1 - int(np.argmin(knife[:, 2]))), assist))
         report.append({"point": [px, py], "lowest_z": float(low), "above_sponge_mm": float(low - cfg.task.sponge.top_z),
                        "assist": assist.tolist(), "assist_mm": float(np.linalg.norm(assist[:2] - (px, py)))})
     transfer(start)
+    if pr.get("gripper_follows", True):
+        # user 2026-11-19 (no arm waits for the other): the gripper never stands still for the knife; it glides from
+        # one assist position to the next, arriving as the knife reaches the bottom of that probe, and from the last
+        # one back to the start as the knife returns. plan.check certifies it like any plan.
+        n_total = sum(len(x) for x in seq["right"])
+        marks = [(0, start["left"], None)] + [(k, a, q["point"]) for (k, a), q in zip(bottoms, report)] \
+            + [(n_total - 1, start["left"], None)]
+        g = [start["left"][None, :]]
+        for (k0, a0, _), (k1, a1, pt) in zip(marks[:-1], marks[1:]):
+            pt = pt if pt is not None else report[-1]["point"]
+            g.append(_glide(a0, a1, k1 - k0, pt))
+        seq["left"] = g
     paths = {}
     for a in ARMS:
         p = np.vstack([s for s in seq[a] if len(s)])
@@ -188,16 +219,28 @@ def cut_paths(cfg, task, controllers=None, dt=0.1):
     hold_top = np.r_[hold_xy, ct.hold_approach_z]
     n = max(int(np.ceil(np.max(np.abs(knife_hover - pos["right"])) / step)), int(np.ceil(np.max(np.abs(hold_top - pos["left"])) / step)))
     both(_move(pos["right"], knife_hover, step, n), _move(pos["left"], hold_top, step, n))          # 1 transfer
-    both(np.empty((0, 3)), _move(pos["left"], np.r_[hold_xy, hold_z], 1.0))                          # 2 gripper down
-    knife_down = _move(pos["right"], np.r_[line[0], depth], 1.0)                                     # 3 knife down,
+    # 2-4 (user 2026-11-19: no arm waits for the other): both go down TOGETHER (the gripper is pressing before the
+    # knife reaches the sponge top), the knife saws while the gripper holds the sponge (the hold IS the gripper's
+    # task), then both come up TOGETHER (the gripper lets go once the knife is out of the sponge)
+    top = float(sp.top_z)
+    g_down = _move(pos["left"], np.r_[hold_xy, hold_z], 1.0)
+    knife_down = _move(pos["right"], np.r_[line[0], depth], 1.0)
+    touch = int(np.argmax(knife_down[:, 2] <= top)) if np.any(knife_down[:, 2] <= top) else len(knife_down)
+    lag = max(0, len(g_down) - touch)                         # knife starts this many steps later (normally 0-3)
     fwd = np.array([np.r_[p, depth] for p in line])
-    legs = [fwd[1:] if k % 2 == 0 else fwd[::-1][1:] for k in range(strokes)]                       #   cuts (saw),
+    legs = [fwd[1:] if k % 2 == 0 else fwd[::-1][1:] for k in range(strokes)]
     cut = np.vstack(legs)
-    knife_up = _move(cut[-1], np.r_[cut[-1][:2], ct.hover_z], 1.0)                                  #   up
-    knife = np.vstack([knife_down, cut, knife_up])
-    seq["right"].append(knife), seq["left"].append(np.repeat(pos["left"][None, :], len(knife), axis=0))
-    pos["right"] = knife[-1].copy()
-    both(np.empty((0, 3)), _move(pos["left"], hold_top, 1.0))                                        # 4 gripper up
+    knife_up = _move(cut[-1], np.r_[cut[-1][:2], ct.hover_z], 1.0)
+    clear = int(np.argmax(knife_up[:, 2] > top)) + 1 if np.any(knife_up[:, 2] > top) else len(knife_up)
+    g_up = _move(np.r_[hold_xy, hold_z], hold_top, 1.0)
+    knife = np.vstack([np.repeat(pos["right"][None, :], lag, axis=0), knife_down, cut, knife_up])
+    t_up = lag + len(knife_down) + len(cut) + clear           # gripper starts up once the knife is out
+    grip = np.vstack([g_down, np.repeat(g_down[-1][None, :], t_up - len(g_down), axis=0), g_up])
+    n = max(len(knife), len(grip))
+    knife = np.vstack([knife, np.repeat(knife[-1][None, :], n - len(knife), axis=0)])
+    grip = np.vstack([grip, np.repeat(grip[-1][None, :], n - len(grip), axis=0)])
+    seq["right"].append(knife), seq["left"].append(grip)
+    pos["right"], pos["left"] = knife[-1].copy(), grip[-1].copy()
     n = max(int(np.ceil(np.max(np.abs(start["right"] - pos["right"])) / step)), int(np.ceil(np.max(np.abs(start["left"] - pos["left"])) / step)))
     both(_move(pos["right"], start["right"], step, n), _move(pos["left"], start["left"], step, n))  # 5 return
     paths = {}
