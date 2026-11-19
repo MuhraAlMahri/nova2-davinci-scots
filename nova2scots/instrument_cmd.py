@@ -81,6 +81,8 @@ class InstrumentCommander:
         from std_msgs.msg import Float32
         self.arms, self.log = list(arms), log
         self.step = speed_deg_s / RATE_HZ
+        self.jaw_step = 100.0 / RATE_HZ                      # %/tick: full open / close in 1 s (2026-11-20: 15 %/s was
+                                                             # too slow, the jaws were still closing when the knife came)
         self.cur = {a: [0.0, 0.0, 0.0, 0.0] for a in self.arms}
         self.target = {a: [0.0, 0.0, 0.0, 0.0] for a in self.arms}
         self.lock = threading.Lock()
@@ -113,7 +115,8 @@ class InstrumentCommander:
             with self.lock:
                 for a in self.arms:
                     for i in range(4):
-                        self.cur[a][i] += max(-self.step, min(self.step, self.target[a][i] - self.cur[a][i]))
+                        st = self.jaw_step if i == 3 else self.step     # the jaw follows the plan's 1 s open / close
+                        self.cur[a][i] += max(-st, min(st, self.target[a][i] - self.cur[a][i]))
                     self._send(a, master_quaternion(a, *self.cur[a][:3]), self.cur[a][3])
             time.sleep(1.0 / RATE_HZ)
 

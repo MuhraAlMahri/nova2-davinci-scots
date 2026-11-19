@@ -382,9 +382,9 @@ tasks:
       knife_park: [280.0, 313.0, 100.0]   # where the knife waits (back-left, up) while the gripper peels
       grip:
         when: after             # the gripper comes in once the knife has left
-        approach: [400.0, 279.0, 32.0]
-        point: [377.0, 279.0, 32.0]       # jaws over / under the cut black layer, 5.5 mm in from the right edge
-        open_pct: 60.0
+        approach: [400.0, 279.0, 37.0]
+        point: [377.0, 279.0, 37.0]       # jaws over / under the cut black layer, 5.5 mm in from the right edge
+        open_pct: 100.0
         peel: [[377.0, 279.0, 40.0], [362.0, 279.0, 50.0]]   # lift 12 mm, then up and back toward the middle
     goal_tolerance: 10.0
     plan:
@@ -423,9 +423,9 @@ tasks:
         - {x: 310.0, y_in: 243.0}
       grip:
         when: hold
-        approach: [365.0, 206.0, 32.0]    # in front of the sponge (front edge y 226)
-        point: [365.0, 232.0, 32.0]       # 6 mm into the front face
-        open_pct: 60.0
+        approach: [365.0, 206.0, 37.0]    # in front of the sponge (front edge y 226)
+        point: [365.0, 232.0, 37.0]       # 6 mm into the front face
+        open_pct: 100.0
     goal_tolerance: 10.0
     plan:
       leader: right
@@ -463,9 +463,9 @@ tasks:
         - {x: 315.0, y_in: 246.0, strokes: 4}
       grip:
         when: hold
-        approach: [400.0, 243.0, 32.0]
-        point: [376.0, 243.0, 32.0]
-        open_pct: 60.0
+        approach: [400.0, 243.0, 37.0]
+        point: [376.0, 243.0, 37.0]
+        open_pct: 100.0
     goal_tolerance: 10.0
     plan:
       leader: right
@@ -539,9 +539,9 @@ tasks:
         - {x: 376.0, y_in: 273.0}   # 305: 24; the gripper sits LEFT of the knife, so the shafts cross above)
       grip:
         when: hold
-        approach: [298.0, 206.0, 32.0]
-        point: [298.0, 232.0, 32.0]
-        open_pct: 60.0
+        approach: [298.0, 206.0, 37.0]
+        point: [298.0, 232.0, 37.0]
+        open_pct: 100.0
     goal_tolerance: 10.0
     plan:
       leader: right
@@ -580,11 +580,11 @@ tasks:
         - {x: 305.0, y_in: 223.0}    # (front edge y 226), in the left part; the gripper holds the right side's middle
         - {x: 320.0, y_in: 223.0}    # (tips >= 50 mm all along the slice)
       grip:                     # user 2026-11-20: hold the sponge in the MIDDLE (of its right side), deeper than before;
-                                # z 32 (was 28: on the real arms the jaws sat too LOW, on the sponge's side face)
+                                # z 37 (28, then 32: on the real arms the jaws sat too LOW, pushing the sponge's side), jaws fully open
         when: hold
-        approach: [400.0, 261.0, 32.0]    # beside the sponge's right side (x 382.5), middle front-back (y 261)
-        point: [370.0, 261.0, 32.0]       # jaws 12.5 mm in (was 6.5: did not hold), over / under the black layer
-        open_pct: 60.0
+        approach: [400.0, 261.0, 37.0]    # beside the sponge's right side (x 382.5), middle front-back (y 261)
+        point: [370.0, 261.0, 37.0]       # jaws 12.5 mm in (was 6.5: did not hold), over / under the black layer
+        open_pct: 100.0
     goal_tolerance: 10.0
     plan:
       leader: right
