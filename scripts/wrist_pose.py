@@ -74,6 +74,8 @@ def main():
     ap.add_argument("--jaw", type=float, default=0.0, help="jaw opening %% (0 closed .. 100 open); ignored for the knife")
     ap.add_argument("--speed", type=float, default=15.0, help="deg/s (and %%/s for the jaw) ramp")
     ap.add_argument("--interactive", action="store_true", help='type "roll pitch yaw [jaw]" lines; empty line = straight')
+    ap.add_argument("--watch", metavar="FILE", help='follow FILE: its last "roll pitch yaw [jaw]" line is the target '
+                    "(written by someone else, e.g. the assistant); a missing or empty file = straight")
     args = ap.parse_args()
     for v, lim, name in zip((args.roll, args.pitch, args.yaw), LIMITS, ("roll", "pitch", "yaw")):
         if abs(v) > lim:
@@ -131,6 +133,29 @@ def main():
     if args.interactive:
         target[:] = [0.0, 0.0, 0.0, 0.0]
         threading.Thread(target=reader, daemon=True).start()
+
+    def watcher(path):
+        last = None
+        while not stop.is_set():
+            try:
+                lines = [ln for ln in Path(path).read_text().splitlines() if ln.strip()]
+                vals = [float(v) for v in lines[-1].split()] if lines else []
+            except (OSError, ValueError):
+                vals = None
+            if vals is not None:
+                vals = (vals + [0.0] * 4)[:4]
+                if vals != last:
+                    if any(abs(v) > lim for v, lim in zip(vals, LIMITS)):
+                        print(f"{vals}: beyond the node's limits, ignored")
+                    else:
+                        print(f"new target from {path}: roll {vals[0]:g} pitch {vals[1]:g} yaw {vals[2]:g} jaw {vals[3]:g}%")
+                        with lock:
+                            target[:] = vals
+                    last = vals
+            time.sleep(0.2)
+    if args.watch:
+        target[:] = [0.0, 0.0, 0.0, 0.0]
+        threading.Thread(target=watcher, args=(args.watch,), daemon=True).start()
 
     last_print = 0.0
     step = args.speed / RATE_HZ
