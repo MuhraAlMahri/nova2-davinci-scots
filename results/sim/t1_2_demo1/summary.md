@@ -1,4 +1,4 @@
-# Simulation: task t1_2 (2026-11-19 21:29)
+# Simulation: task t1_2 (2026-11-19 22:02)
 
 - Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
 - Controllers: right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap; plan: cache, demo 1 legs from the forward end, re-checked (sequence (swap_around forward, swap_around back; certified by plan.check)).
@@ -13,23 +13,15 @@
 | tip - tip | 81.8 | 46 |
 | shaft - shaft (surface) | 40.9 | 20 |
 | shaft - camera pole | 98.5 | 20 |
-| shaft - camera | 102.6 | 20 |
+| shaft - camera | 111.9 | 20 |
 
 Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes):
 
 | keep-out | right (knife) tip | left (gripper) tip |
 |---|---|---|
-| frame front | 164.5 | 122.2 |
-| frame back | 108.2 | 108.0 |
-| frame right | 108.7 | 108.9 |
-| frame left | 134.0 | 133.1 |
-| load cells +x | 113.8 | 108.9 |
-| load cells -x | 106.6 | 104.0 |
-| load cells +y | 104.0 | 104.0 |
-| load cells -y | 142.3 | 106.4 |
 | camera pole | 109.0 | 102.1 |
-| camera | 282.2 | 281.8 |
-| depth limit | 100.0 | 100.0 |
+| camera | 284.2 | 283.6 |
+| depth limit | 130.0 | 130.0 |
 
 ## Monitor and supervisor events
 

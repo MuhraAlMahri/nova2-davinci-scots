@@ -6,69 +6,39 @@
  "executed_duration_s": 19.34,
  "final_error_to_plan_end_mm": {
   "right": 1.6,
-  "left": 1.0
+  "left": 0.9
  },
  "final_error_to_task_goal_mm": {
   "right": 1.6,
-  "left": 1.0
+  "left": 0.9
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
   "right": 4.4,
-  "left": 5.1
+  "left": 5.3
  },
  "min_tip_tip_mm": 72.8,
  "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 33.1,
+ "min_shaft_shaft_mm": 33.3,
  "min_shaft_pole_mm": 99.4,
- "min_shaft_camera_mm": 103.5,
+ "min_shaft_camera_mm": 111.2,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
-   "frame front": 165.2,
-   "frame back": 108.4,
-   "frame right": 109.0,
-   "frame left": 134.5,
-   "load cells +x": 114.4,
-   "load cells -x": 106.8,
-   "load cells +y": 103.5,
-   "load cells -y": 143.4,
    "camera pole": 116.7,
-   "camera": 263.3,
-   "depth limit": 99.5
+   "camera": 265.6,
+   "depth limit": 129.5
   },
   "left": {
-   "frame front": 117.3,
-   "frame back": 58.0,
-   "frame right": 67.4,
-   "frame left": 120.6,
-   "load cells +x": 84.9,
-   "load cells -x": 46.3,
-   "load cells +y": 45.9,
-   "load cells -y": 88.5,
    "camera pole": 103.0,
-   "camera": 281.8,
-   "depth limit": 40.4
+   "camera": 283.7,
+   "depth limit": 69.9
   }
  },
  "modes": [
-  "DEGRADED",
   "NOMINAL"
  ],
- "supervisor_events": [
-  {
-   "t": 4.24,
-   "arm": "left",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 10.48,
-   "arm": "left",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  }
- ],
+ "supervisor_events": [],
  "monitor_failures": {},
  "filter_modified_fraction": 0.0,
  "servoj_commands_streamed": 1936,

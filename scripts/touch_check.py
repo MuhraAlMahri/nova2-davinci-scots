@@ -34,6 +34,21 @@ from nova2scots.geometry import base_pose  # noqa: E402
 from teach_points import teach  # noqa: E402
 
 
+def table_point(cfg, side):
+    """A rigid reference touch: the frame plate's back corner on that arm's side, or (frame removed, 2026-11-19) the
+    TABLE top 3 cm beside the sponge on that side (side -1 = knife / left, +1 = gripper / right)."""
+    sp, f = cfg.task.sponge, cfg.task.frame
+    if f.get("present", True):
+        x = f.origin_xy[0] + (f.outer_xy[0] - f.rim / 2 if side > 0 else f.rim / 2)
+        return {"name": "plate_back_" + ("gripper" if side > 0 else "knife"),
+                "world": [x, f.origin_xy[1] + f.outer_xy[1] - f.rim / 2, float(f.plate_z[1])],
+                "what": "PLATE TOP near its back corner on the " + ("GRIPPER" if side > 0 else "KNIFE") + " side (on the rim)"}
+    x = sp.center_xy[0] + side * (sp.size_xy[0] / 2 + 30.0)
+    return {"name": "table_" + ("gripper" if side > 0 else "knife"), "world": [x, sp.center_xy[1], 0.0],
+            "what": "TABLE TOP (on the cloth), 3 cm " + ("right" if side > 0 else "left") + " of the sponge (seen from the front), "
+                    "level with its middle; just touch"}
+
+
 def gripper_points(cfg):
     """Gripper (left arm): where it holds the sponge in T6 / T3, the sponge centre, the plate on its side."""
     sp, f = cfg.task.sponge, cfg.task.frame
@@ -48,9 +63,7 @@ def gripper_points(cfg):
             {"name": "sponge_hold_back", "world": [hx, hy + 20.0, top],
              "what": "SPONGE TOP 2 cm behind the first point (same distance from the right edge); just touch"},
             {"name": "sponge_centre", "world": [cx, cy, top], "what": "SPONGE TOP at its centre; just touch, do not press"},
-            {"name": "plate_back_gripper", "world": [f.origin_xy[0] + f.outer_xy[0] - f.rim / 2,
-                                                     f.origin_xy[1] + f.outer_xy[1] - f.rim / 2, plate],
-             "what": "PLATE TOP near its back corner on the GRIPPER side (right, seen from the front; on the rim)"}]
+            table_point(cfg, side=+1)]
 
 
 def points(cfg):
@@ -61,8 +74,7 @@ def points(cfg):
            for i, (x, y) in enumerate(cfg.tasks.probe.probe.points)]
     out.append({"name": "sponge_centre", "world": [sp.center_xy[0], sp.center_xy[1], top],
                 "what": "SPONGE TOP at its centre; just touch, do not press"})
-    out.append({"name": "plate_back_knife", "world": [f.origin_xy[0] + f.rim / 2, f.origin_xy[1] + f.outer_xy[1] - f.rim / 2, plate],
-                "what": "PLATE TOP surface near its back corner on the knife side (on the plate rim, not in the window)"})
+    out.append(table_point(cfg, side=-1))
     return out
 
 
@@ -133,11 +145,11 @@ def main():
     lines += [f"| {r['name']} | {r['surface_z']:g} | {r['model_tip']} | **{r['dz_model_minus_surface']:+.1f} mm** | "
               f"{r['dxy_from_point']:.1f} mm | {r['tilt_vs_held_deg']:.1f} deg |" for r in rows]
     sp = [r["dz_model_minus_surface"] for r in rows if r["name"].startswith("sponge")]
-    pl = [r["dz_model_minus_surface"] for r in rows if r["name"].startswith("plate")]
+    pl = [r["dz_model_minus_surface"] for r in rows if r["name"].startswith(("plate", "table"))]
     if sp:
         lines += ["", f"Sponge top: model z - real z = {np.mean(sp):+.1f} mm on average (range {min(sp):+.1f} .. {max(sp):+.1f})."]
     if pl:
-        lines += [f"Plate top: {np.mean(pl):+.1f} mm. If the plate agrees (~0) but the sponge does not, the sponge top height "
+        lines += [f"Plate / table top: {np.mean(pl):+.1f} mm. If it agrees (~0) but the sponge does not, the sponge top height "
                   "in the config is off; if both are off by the same amount, the tip / base height is."]
     fit = fit_sponge(cfg, rows) if args.corners else None
     if fit:

@@ -80,6 +80,9 @@ def test_segment_closest_and_clearances(cfg):
     assert c["tip_tip"] == pytest.approx(gap)
     assert c["shaft_shaft"] == pytest.approx(gap - 2 * cfg.instrument.shaft_radius)
     f = cfg.task.frame                                                           # back bar: y from (back - rim), z up to the plate top
+    if not f.get("present", True):                                               # 2026-11-19: no frame; the depth floor
+        assert c["keepout"]["right"]["depth limit"] == pytest.approx(tips["right"][2] - (cfg.task.sponge.top_z - cfg.task.sponge.d_max))
+        return
     back_lo = f.origin_xy[1] + f.outer_xy[1] - f.rim
     assert c["keepout"]["right"]["frame back"] == pytest.approx(np.hypot(back_lo - tips["right"][1], tips["right"][2] - f.plate_z[1]))
 
@@ -130,6 +133,9 @@ def test_sanity_checks_in_teleop_start_pose(cfg):
 def test_nothing_but_load_cells_above_the_plate(cfg):
     """The frame is a flat 3.2 cm plate; the load cells (bars in the window, z <= 36) stay below the sponge top."""
     rig = geometry.frame_boxes(cfg) + geometry.load_cell_boxes(cfg, exposed=False)
+    if not cfg.task.frame.get("present", True):                                  # 2026-11-19: sponge on the table
+        assert rig == [] and cfg.task.sponge.top_z == cfg.task.sponge.thickness
+        return
     assert max(b.hi[2] for b in rig) == 36.0 < cfg.task.sponge.top_z
     assert all(b.hi[2] <= 32.0 for b in geometry.frame_boxes(cfg))
 

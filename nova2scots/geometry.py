@@ -104,9 +104,13 @@ def build_world(cfg, arm="right"):
     r = t.camera_pole.radius
     keep.append(Box([px - r, py - r, t.camera_pole.z[0]], [px + r, py + r, t.camera_pole.z[1]], "camera pole"))
     keep.append(camera_box(cfg))
-    inner = frame_inner(cfg)
     depth_z = sp.top_z - sp.d_max
-    depth = Box([inner.lo[0], inner.lo[1], zlo], [inner.hi[0], inner.hi[1], depth_z], "depth limit")
+    if t.frame.get("present", True):
+        inner = frame_inner(cfg)
+        depth = Box([inner.lo[0], inner.lo[1], zlo], [inner.hi[0], inner.hi[1], depth_z], "depth limit")
+    else:                                                  # sponge on the table: the limit is a floor over the whole
+        depth = Box([ws.lo[0] - 100.0, ws.lo[1] - 100.0, zlo], [ws.hi[0] + 100.0, ws.hi[1] + 100.0, depth_z],
+                    "depth limit")                         # workspace (it also keeps the tips off the table)
     touch = (cfg.errors.get("depth_touch") or {}).get(arm) is not None
     lc_names = {b.name for b in load_cell_boxes(cfg)}
 
@@ -147,6 +151,8 @@ def frame_inner(cfg):
 def frame_boxes(cfg):
     """The frame: a flat plate with an open window = 4 bars, z = plate_z (nothing rises above it)."""
     f = cfg.task.frame
+    if not f.get("present", True):                        # 2026-11-19: frame removed, sponge on the table
+        return []
     x0, y0 = f.origin_xy
     x1, y1 = x0 + f.outer_xy[0], y0 + f.outer_xy[1]
     w, (z0, z1) = f.rim, f.plate_z
@@ -161,6 +167,8 @@ def load_cell_boxes(cfg, exposed=True):
     edge (the housings stand on the rim), pair_width wide, centred on the side, z 30..60. exposed=False also
     includes the part under the sponge (viewer)."""
     t, lc = cfg.task, cfg.task.load_cells
+    if not lc.get("present", True) or not cfg.task.frame.get("present", True):   # 2026-11-19: removed
+        return []
     cx, cy = t.sponge.center_xy
     hx, hy = t.sponge.size_xy[0] / 2.0, t.sponge.size_xy[1] / 2.0
     f = cfg.task.frame

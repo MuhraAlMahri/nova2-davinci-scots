@@ -21,34 +21,18 @@
  "tip_tip_threshold_mm": 46.0,
  "min_shaft_shaft_mm": 40.9,
  "min_shaft_pole_mm": 98.5,
- "min_shaft_camera_mm": 102.6,
+ "min_shaft_camera_mm": 111.9,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
-   "frame front": 164.5,
-   "frame back": 108.2,
-   "frame right": 108.7,
-   "frame left": 134.0,
-   "load cells +x": 113.8,
-   "load cells -x": 106.6,
-   "load cells +y": 104.0,
-   "load cells -y": 142.3,
    "camera pole": 109.0,
-   "camera": 282.2,
-   "depth limit": 100.0
+   "camera": 284.2,
+   "depth limit": 130.0
   },
   "left": {
-   "frame front": 122.2,
-   "frame back": 108.0,
-   "frame right": 108.9,
-   "frame left": 133.1,
-   "load cells +x": 108.9,
-   "load cells -x": 104.0,
-   "load cells +y": 104.0,
-   "load cells -y": 106.4,
    "camera pole": 102.1,
-   "camera": 281.8,
-   "depth limit": 100.0
+   "camera": 283.6,
+   "depth limit": 130.0
   }
  },
  "modes": [

@@ -1,12 +1,12 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 44.66,
+ "task_time_s": 44.68,
  "plan_duration_s": 46.0,
  "time_scale": 1.0,
  "executed_duration_s": 49.0,
  "final_error_to_plan_end_mm": {
   "right": 1.0,
-  "left": 1.1
+  "left": 1.4
  },
  "final_error_to_task_goal_mm": {
   "right": 90.8,
@@ -15,96 +15,30 @@
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
   "right": 4.1,
-  "left": 5.4
+  "left": 5.2
  },
- "min_tip_tip_mm": 72.7,
+ "min_tip_tip_mm": 72.8,
  "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 31.4,
+ "min_shaft_shaft_mm": 31.3,
  "min_shaft_pole_mm": 98.6,
- "min_shaft_camera_mm": 103.2,
+ "min_shaft_camera_mm": 112.2,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
-   "frame front": 164.3,
-   "frame back": 108.6,
-   "frame right": 108.6,
-   "frame left": 133.9,
-   "load cells +x": 113.9,
-   "load cells -x": 106.3,
-   "load cells +y": 103.6,
-   "load cells -y": 142.8,
    "camera pole": 117.8,
-   "camera": 263.3,
-   "depth limit": 99.6
+   "camera": 265.7,
+   "depth limit": 129.6
   },
   "left": {
-   "frame front": 116.8,
-   "frame back": 57.2,
-   "frame right": 70.6,
-   "frame left": 120.6,
-   "load cells +x": 84.6,
-   "load cells -x": 45.5,
-   "load cells +y": 43.5,
-   "load cells -y": 85.7,
-   "camera pole": 102.1,
-   "camera": 281.3,
-   "depth limit": 39.4
+   "camera pole": 102.2,
+   "camera": 282.5,
+   "depth limit": 69.1
   }
  },
  "modes": [
-  "DEGRADED",
   "NOMINAL"
  ],
- "supervisor_events": [
-  {
-   "t": 4.24,
-   "arm": "left",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 6.52,
-   "arm": "left",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 15.7,
-   "arm": "left",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 18.04,
-   "arm": "left",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 27.12,
-   "arm": "left",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 29.5,
-   "arm": "left",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 38.72,
-   "arm": "left",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 41.02,
-   "arm": "left",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  }
- ],
+ "supervisor_events": [],
  "monitor_failures": {},
  "filter_modified_fraction": 0.0,
  "servoj_commands_streamed": 4902,
