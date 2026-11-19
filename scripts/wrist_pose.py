@@ -36,7 +36,8 @@ sys.path.insert(0, str(FORK))
 from davinci_instrument_control import orientation_kinematics as ok  # noqa: E402  (the node's own mapping)
 
 SIGNS = {"right": (-1.0, +1.0, -1.0), "left": (-1.0, -1.0, +1.0)}   # CONSOLE_*_SIGN in each node (fork 29c34bb)
-BASIS = {"right": None, "left": None}                              # CONSOLE_BASIS_QUATERNION (None = default)
+BASIS = {"right": None, "left": None}
+BOARDS = {"right": (0x0A, 0x0B), "left": (0x08, 0x09)}                     # calibration.py INSTRUMENTS                              # CONSOLE_BASIS_QUATERNION (None = default)
 LIMITS = (ok.ROLL_LIMIT_DEG, ok.PITCH_LIMIT_DEG, ok.YAW_LIMIT_DEG)
 RATE_HZ = 100.0
 HOME_S = 2.5                      # > HOME_SAMPLE_COUNT (180) / 100 Hz
@@ -72,6 +73,7 @@ def main():
     ap.add_argument("--pitch", type=float, default=0.0)
     ap.add_argument("--yaw", type=float, default=0.0)
     ap.add_argument("--jaw", type=float, default=0.0, help="jaw opening %% (0 closed .. 100 open); ignored for the knife")
+    ap.add_argument("--no-unlock", action="store_true", help="do not send the boards' unlock command at the start")
     ap.add_argument("--speed", type=float, default=15.0, help="deg/s (and %%/s for the jaw) ramp")
     ap.add_argument("--interactive", action="store_true", help='type "roll pitch yaw [jaw]" lines; empty line = straight')
     ap.add_argument("--watch", metavar="FILE", help='follow FILE: its last "roll pitch yaw [jaw]" line is the target '
@@ -108,6 +110,15 @@ def main():
         pub_pose.publish(m)
         pub_jaw.publish(Float32(data=float(jaw)))
 
+    if not args.no_unlock:
+        # After a power cycle the instrument boards start LOCKED and ignore position commands; the fork's calibration,
+        # home and trim tools unlock them, its gripper nodes do not (2026-11-19: nothing moved until this was sent).
+        import can
+        bus = can.interface.Bus(interface="socketcan", channel="can0", bitrate=500000)
+        for board in BOARDS[args.arm]:
+            bus.send(can.Message(arbitration_id=0x1000 | board, data=bytes(8), is_extended_id=True))
+        bus.shutdown()
+        print(f"unlocked the {args.arm} instrument boards " + ", ".join(f"0x{b:02X}" for b in BOARDS[args.arm]))
     print(f"home: sending straight / closed for {HOME_S:g} s (the node captures it)")
     t_end = time.monotonic() + HOME_S
     while time.monotonic() < t_end:
