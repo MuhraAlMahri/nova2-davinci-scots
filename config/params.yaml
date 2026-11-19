@@ -577,13 +577,13 @@ tasks:
       hover_z: 100.0
       transfer_speed: 15.0
       passes:                   # user 2026-11-20: slice much further toward the front: all the way THROUGH the sponge
-        - {x: 305.0, y_in: 223.0}    # (front edge y 226), in the left part; the gripper holds the right side's middle
-        - {x: 320.0, y_in: 223.0}    # (tips >= 50 mm all along the slice)
+        - {x: 298.0, y_in: 223.0}    # (front edge y 226), in the left part; the gripper holds the right side's middle
+        - {x: 312.0, y_in: 223.0}    # (tips >= 50 mm all along the slice)
       grip:                     # user 2026-11-20: hold the sponge in the MIDDLE (of its right side), deeper than before;
                                 # z 37 (28, then 32: on the real arms the jaws sat too LOW, pushing the sponge's side), jaws fully open
         when: hold
         approach: [400.0, 261.0, 37.0]    # beside the sponge's right side (x 382.5), middle front-back (y 261)
-        point: [370.0, 261.0, 37.0]       # jaws 12.5 mm in (was 6.5: did not hold), over / under the black layer
+        point: [360.0, 261.0, 37.0]       # jaws 22.5 mm in (6.5, 12.5: did not hold; user 2026-11-20: push in more)
         open_pct: 100.0
     goal_tolerance: 10.0
     plan:
