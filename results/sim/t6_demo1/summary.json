@@ -1,38 +1,38 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 83.82,
- "plan_duration_s": 84.2,
+ "task_time_s": 85.58,
+ "plan_duration_s": 86.0,
  "time_scale": 1.0,
- "executed_duration_s": 87.22,
+ "executed_duration_s": 89.02,
  "final_error_to_plan_end_mm": {
-  "right": 0.9,
+  "right": 0.5,
   "left": 0.8
  },
  "final_error_to_task_goal_mm": {
-  "right": 0.9,
+  "right": 0.5,
   "left": 0.8
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 4.5,
-  "left": 5.3
+  "right": 2.8,
+  "left": 4.6
  },
- "min_tip_tip_mm": 60.0,
+ "min_tip_tip_mm": 60.8,
  "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 52.0,
- "min_shaft_pole_mm": 86.7,
- "min_shaft_camera_mm": 117.1,
+ "min_shaft_shaft_mm": 52.8,
+ "min_shaft_pole_mm": 99.1,
+ "min_shaft_camera_mm": 118.8,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
-   "camera pole": 90.4,
-   "camera": 286.7,
-   "depth limit": 14.3
+   "camera pole": 129.6,
+   "camera": 284.4,
+   "depth limit": 16.7
   },
   "left": {
    "camera pole": 102.5,
-   "camera": 283.7,
-   "depth limit": 17.3
+   "camera": 281.8,
+   "depth limit": 26.7
   }
  },
  "modes": [
@@ -41,25 +41,25 @@
  ],
  "supervisor_events": [
   {
-   "t": 8.36,
+   "t": 10.2,
    "arm": "right",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 72.14,
+   "t": 72.8,
    "arm": "right",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
   },
   {
-   "t": 8.36,
+   "t": 10.2,
    "arm": "left",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 75.24,
+   "t": 75.2,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
@@ -67,10 +67,10 @@
  ],
  "monitor_failures": {},
  "filter_modified_fraction": 0.0,
- "servoj_commands_streamed": 8724,
+ "servoj_commands_streamed": 8904,
  "controller_replies": {
-  "right": 4362,
-  "left": 4362
+  "right": 4452,
+  "left": 4452
  },
  "controller_rejections": {
   "right": 0,

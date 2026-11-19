@@ -1,38 +1,38 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 47.96,
- "plan_duration_s": 48.4,
+ "task_time_s": 51.34,
+ "plan_duration_s": 51.8,
  "time_scale": 1.0,
- "executed_duration_s": 51.4,
+ "executed_duration_s": 54.8,
  "final_error_to_plan_end_mm": {
-  "right": 1.1,
-  "left": 1.0
+  "right": 0.5,
+  "left": 1.2
  },
  "final_error_to_task_goal_mm": {
-  "right": 1.1,
-  "left": 1.0
+  "right": 0.5,
+  "left": 1.2
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 3.5,
-  "left": 4.4
+  "right": 3.1,
+  "left": 4.2
  },
- "min_tip_tip_mm": 58.5,
+ "min_tip_tip_mm": 59.3,
  "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 50.5,
- "min_shaft_pole_mm": 86.8,
- "min_shaft_camera_mm": 113.1,
+ "min_shaft_shaft_mm": 51.3,
+ "min_shaft_pole_mm": 99.0,
+ "min_shaft_camera_mm": 113.5,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
-   "camera pole": 89.8,
-   "camera": 286.7,
-   "depth limit": 14.8
+   "camera pole": 130.6,
+   "camera": 284.0,
+   "depth limit": 16.1
   },
   "left": {
    "camera pole": 102.5,
-   "camera": 283.7,
-   "depth limit": 17.8
+   "camera": 281.1,
+   "depth limit": 26.0
   }
  },
  "modes": [
@@ -41,25 +41,25 @@
  ],
  "supervisor_events": [
   {
-   "t": 10.1,
+   "t": 12.64,
    "arm": "right",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 34.4,
+   "t": 35.96,
    "arm": "right",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
   },
   {
-   "t": 10.1,
+   "t": 12.62,
    "arm": "left",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 37.7,
+   "t": 38.58,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
@@ -67,10 +67,10 @@
  ],
  "monitor_failures": {},
  "filter_modified_fraction": 0.0,
- "servoj_commands_streamed": 5142,
+ "servoj_commands_streamed": 5482,
  "controller_replies": {
-  "right": 2571,
-  "left": 2571
+  "right": 2741,
+  "left": 2741
  },
  "controller_rejections": {
   "right": 0,
