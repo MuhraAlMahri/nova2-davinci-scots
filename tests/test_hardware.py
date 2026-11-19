@@ -435,3 +435,17 @@ def test_t6_knife_saws_along_x_next_to_the_gripper_hold():
     r = np.asarray(p["right_nodes"])
     at_depth = r[np.isclose(r[:, 2], a[2])]
     assert np.sum(np.abs(np.diff(at_depth[:, 0])) > 0) >= rep["strokes"] * (rep["cut_length_mm"] - 1)   # every stroke
+
+
+def test_t7_gripper_holds_on_the_knife_side_after_the_swap():
+    """T7: swap, the gripper presses the sponge on the KNIFE side (left) while the knife saws on the right, swap back."""
+    from nova2scots import plan as P, synthesis
+    cfg = config.load()
+    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+    p = P.load_or_make_plan(cfg, ctrls, "t7", "auto", log=lambda *a: None)
+    c = p["report"]["checks"]
+    assert c["ok"] and c["uncertified_substeps"] == 0 and c["min_shaft_distance"] >= 30.0
+    w = cfg.tasks.t7_work.cut
+    assert w.hold_xy[0] < cfg.task.sponge.center_xy[0] < min(w.start_xy[0], w.end_xy[0])   # gripper left, knife right
+    k, g = np.asarray(p["right_nodes"]), np.asarray(p["left_nodes"])
+    assert np.allclose(k[0], k[-1]) and np.allclose(g[0], g[-1])                            # back at the start
