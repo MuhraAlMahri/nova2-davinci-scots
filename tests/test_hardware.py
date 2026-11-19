@@ -362,32 +362,6 @@ def test_t1_2_loop_goes_around_behind_both_ways_and_no_arm_goes_down():
     assert "_legs" in json.dumps(P.plan_hash(cfg, "t1_2")) or P.plan_hash(cfg, "t1_2") != P.plan_hash(cfg, "swap")
 
 
-def test_t3_dry_gripper_holds_while_the_knife_cuts_inside_the_depth_limit():
-    from nova2scots import plan as P, synthesis
-    cfg = config.load()
-    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
-    p = P.load_or_make_plan(cfg, ctrls, "cut", "auto", log=lambda *a: None)
-    c, rep = p["report"]["checks"], p["report"]["cut"]
-    assert c["ok"] and c["uncertified_substeps"] == 0
-    sp = cfg.task.sponge
-    assert 0 < rep["cut_depth_mm"] <= sp.d_max and -rep["hold_above_sponge_mm"] <= sp.d_max   # gripper may press in
-    k, g = np.asarray(p["right_nodes"]), np.asarray(p["left_nodes"])
-    at_depth = np.isclose(k[:, 2], sp.top_z - rep["cut_depth_mm"])
-    assert at_depth.sum() >= rep["cut_length_mm"]                          # a real cut: the knife moves at depth
-    assert np.allclose(g[at_depth], rep["hold"])                           # ... while the gripper holds still
-    assert np.allclose(k[0], k[-1]) and np.allclose(g[0], g[-1])           # back at the start
-
-
-def test_t5_gripper_holds_next_to_the_cut_and_the_tips_keep_their_distance():
-    from nova2scots import plan as P, synthesis
-    cfg = config.load()
-    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
-    p = P.load_or_make_plan(cfg, ctrls, "t5", "auto", log=lambda *a: None)
-    c, rep = p["report"]["checks"], p["report"]["cut"]
-    assert c["ok"] and c["uncertified_substeps"] == 0 and c["min_tip_separation"] >= c["tip_separation_threshold"]
-    assert np.linalg.norm(np.asarray(rep["cut"][1][:2]) - np.asarray(rep["hold"][:2])) <= 60.0     # next to each other
-
-
 def test_t4_sponge_move_holds_then_resumes_on_the_moved_scene():
     """T4 keypress version: hold at the press, moved-scene controllers and plan on resume, ends at the moved goals."""
     from nova2scots import demo, disturbance as D, plan as P, simrun, synthesis
@@ -419,52 +393,32 @@ def test_t4_sponge_move_holds_then_resumes_on_the_moved_scene():
     assert s["min_tip_tip_mm"] >= s["tip_tip_threshold_mm"]
 
 
-def test_t6_knife_saws_along_x_next_to_the_gripper_hold():
-    """T6: the cut runs along x (the blade's edge, user 2026-11-18), back and forth, in line with the gripper's hold."""
-    from nova2scots import plan as P, synthesis
-    cfg = config.load()
-    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
-    p = P.load_or_make_plan(cfg, ctrls, "t6", "auto", log=lambda *a: None)
-    c, rep = p["report"]["checks"], p["report"]["cut"]
-    assert c["ok"] and c["uncertified_substeps"] == 0 and c["min_tip_separation"] >= c["tip_separation_threshold"]
-    a, b = np.asarray(rep["cut"][0]), np.asarray(rep["cut"][1])
-    assert rep["strokes"] == cfg.tasks.t6.cut.strokes >= 2 and a[1] == b[1] and a[2] == b[2]    # along x, one depth
-    assert rep["cut_depth_mm"] > 0 and rep["gripper_to_cut_mm"] <= 60.0
-    if (cfg.errors.get("depth_touch") or {}).get("left"):                 # touch-checked gripper: it presses in
-        assert -cfg.task.sponge.d_max <= rep["hold_above_sponge_mm"] < 0
-    r = np.asarray(p["right_nodes"])
-    at_depth = r[np.isclose(r[:, 2], a[2])]
-    assert np.sum(np.abs(np.diff(at_depth[:, 0])) > 0) >= rep["strokes"] * (rep["cut_length_mm"] - 1)   # every stroke
-
-
-def test_t7_gripper_holds_on_the_knife_side_after_the_swap():
-    """T7: swap, the gripper presses the sponge on the KNIFE side (left) while the knife saws on the right, swap back."""
-    from nova2scots import plan as P, synthesis
-    cfg = config.load()
-    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
-    p = P.load_or_make_plan(cfg, ctrls, "t7", "auto", log=lambda *a: None)
-    c = p["report"]["checks"]
-    assert c["ok"] and c["uncertified_substeps"] == 0 and c["min_shaft_distance"] >= 30.0
-    w = cfg.tasks.t7_work.cut
-    assert w.hold_xy[0] < cfg.task.sponge.center_xy[0] < min(w.start_xy[0], w.end_xy[0])   # gripper left, knife right
-    k, g = np.asarray(p["right_nodes"]), np.asarray(p["left_nodes"])
-    assert np.allclose(k[0], k[-1]) and np.allclose(g[0], g[-1])                            # back at the start
-
-
-def test_t8_side_cut_slices_at_the_layer_boundary_with_bent_wrists_and_the_gripper_grips():
-    """T8: both wrists held bent (model, controllers, plan), the knife slices at the black / white boundary from behind
-    the sponge, the gripper closes its jaws on the sponge's right side while the knife slices."""
+@pytest.mark.parametrize("task", ["cut", "t5", "t6", "t7", "t8"])
+def test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists(task):
+    """T3 (peel), T5, T6 (saw), T7 (swap + knife side), T8 (hold), 2026-11-19: both wrists held bent (model,
+    controllers, plan), the knife slices at the black / white boundary from behind the sponge; the gripper's jaws are
+    closed while it grips (hold: during the slicing; peel: after it, while it lifts the cut layer)."""
     from nova2scots import plan as P, synthesis
     from nova2scots.arm import Arm
-    cfg = config.for_task(config.load(), "t8")
-    assert Arm(cfg, "right").theta_held.tolist() == pytest.approx(np.radians(cfg.tasks.t8.wrist.right).tolist())
+    cfg = config.for_task(config.load(), task)
+    assert Arm(cfg, "right").theta_held.tolist() == pytest.approx(np.radians(cfg.tasks[task].wrist.right).tolist())
     ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
-    p = P.load_or_make_plan(cfg, ctrls, "t8", "auto", log=lambda *a: None)
-    c, sc = p["report"]["checks"], cfg.tasks.t8.side_cut
+    p = P.load_or_make_plan(cfg, ctrls, task, "auto", log=lambda *a: None)
+    c = p["report"]["checks"]
     assert c["ok"] and c["uncertified_substeps"] == 0 and c["min_tip_separation"] >= c["tip_separation_threshold"]
+    work = cfg.tasks["t7_work" if task == "t7" else task]
+    sc, sp = work.side_cut, cfg.task.sponge
     k, g, jaw = np.asarray(p["right_nodes"]), np.asarray(p["left_nodes"]), np.asarray(p["left_jaw"])
-    slicing = np.isclose(k[:, 2], sc.cut_z) & (k[:, 1] < cfg.task.sponge.center_xy[1] + cfg.task.sponge.size_xy[1] / 2)
-    assert slicing.any() and k[slicing, 1].min() == pytest.approx(sc.y_in)               # inside the sponge, at the boundary
-    assert np.all(jaw[slicing] == 0.0) and np.allclose(g[slicing], [sc.grip.grip_x, sc.grip.y, sc.grip.z])   # gripped
+    back = sp.center_xy[1] + sp.size_xy[1] / 2
+    slicing = np.isclose(k[:, 2], sc.cut_z) & (k[:, 1] < back)
+    assert slicing.any() and k[slicing, 1].min() == pytest.approx(min(q["y_in"] for q in sc.passes))
+    gripping = np.all(np.isclose(g, sc.grip.point), axis=1)
+    assert gripping.any() and np.all(jaw[gripping & (jaw < 1e-9)] == 0.0)
+    if sc.grip.when == "hold":
+        assert np.all(gripping[slicing]) and np.all(jaw[slicing] == 0.0)            # held, jaws closed, while slicing
+    else:
+        assert not np.any(gripping[slicing])                                        # peel: grips only after the cut
+        assert g[:, 2].max() >= sc.grip.peel[-1][2] - 1e-6
     assert jaw.max() == pytest.approx(sc.grip.open_pct) and jaw[0] == 0.0 and jaw[-1] == 0.0
     assert np.allclose(k[0], k[-1]) and np.allclose(g[0], g[-1])
+

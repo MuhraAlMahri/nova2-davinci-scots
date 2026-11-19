@@ -41,7 +41,7 @@ STREAM_HZ = 50.0
 ARMS = ("right", "left")
 
 
-PLAN_VERSION = 5          # 2: final approach from the goal-box edge to the goal centre; 3: cut tasks go down / up together; 5: T2 gripper glides (dips)
+PLAN_VERSION = 8          # 2: final approach from the goal-box edge to the goal centre; 3: cut tasks go down / up together; 5: T2 gripper glides (dips); 6: side cuts (hold / peel / saw)
 
 
 def plan_hash(cfg, task="swap"):
@@ -366,24 +366,34 @@ def cross_paths(task, dt=0.1):
 def sequence_paths(cfg, task, log=print, dt=0.1):
     """tasks.<task>.legs: other (geometric) tasks run one after the other, each forward (start -> goal) or back (the
     same path reversed), joined by pause_s holds; each leg must start where the previous one ended. plan.check then
-    checks the whole sequence like any plan."""
+    checks the whole sequence like any plan. Jaw openings (side-cut legs) are carried along; 0 elsewhere."""
     nodes = {a: [] for a in ARMS}
+    jaws = {a: [] for a in ARMS}
+    any_jaw = {a: False for a in ARMS}
     for leg in task.legs:
         sub, _ = plan_task(cfg, leg["task"], "auto", log=lambda *x: None)
         for a in ARMS:
             p = np.asarray(sub[a]["p"], float)
-            p = p[::-1] if leg.get("direction", "forward") == "back" else p
+            j = np.asarray(sub[a]["jaw"], float) if "jaw" in sub[a] else np.zeros(len(p))
+            any_jaw[a] |= "jaw" in sub[a]
+            if leg.get("direction", "forward") == "back":
+                p, j = p[::-1], j[::-1]
             if nodes[a]:
                 last = nodes[a][-1][-1]
                 if not np.allclose(last, p[0]):
                     raise RuntimeError(f"sequence: leg {leg['task']} starts at {p[0].tolist()} but {a} is at {last.tolist()}")
-                nodes[a].append(np.repeat(last[None, :], int(round(float(task.get('pause_s', 1.0)) / dt)), axis=0))
-                p = p[1:]
+                n_pause = int(round(float(task.get('pause_s', 1.0)) / dt))
+                nodes[a].append(np.repeat(last[None, :], n_pause, axis=0))
+                jaws[a].append(np.repeat(jaws[a][-1][-1:], n_pause))
+                p, j = p[1:], j[1:]
             nodes[a].append(p)
+            jaws[a].append(j)
     out = {}
     for a in ARMS:
         p = np.vstack(nodes[a])
         out[a] = {"p": p, "u": np.diff(p, axis=0) / dt, "t": np.arange(len(p)) * dt}
+        if any_jaw[a]:
+            out[a]["jaw"] = np.concatenate(jaws[a])
     log("  sequence: " + " -> ".join(f"{l['task']} ({l.get('direction', 'forward')})" for l in task.legs))
     return out
 
@@ -409,8 +419,9 @@ def plan_task(cfg, task_name="swap", backend="auto", log=print):
     if mode == "side_cut":
         from .probe import side_cut_paths
         paths, rep = side_cut_paths(cfg, task)
-        log(f"  side cut (T8): knife slices at z {rep['cut_z']:g} ({rep['below_top_mm']:g} mm below the top), passes at x "
-            f"{rep['passes_x']}, {rep['slice_into_sponge_mm']:g} mm in; gripper grips at {rep['grip']}")
+        log(f"  side cut: knife slices at z {rep['cut_z']:g} ({rep['below_top_mm']:g} mm below the top), passes "
+            f"{[(p['x'], p['y_in'], p.get('strokes', 1)) for p in rep['passes']]}; gripper grips at {rep['grip']} "
+            f"({rep['grip_when']})")
         return paths, {"backend": "side cut (geometric; certified by plan.check)", "side_cut": rep}
     if mode == "probe":
         from .probe import probe_paths

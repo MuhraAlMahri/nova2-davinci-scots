@@ -54,14 +54,14 @@
  "no_rig": false,
  "task": "swap",
  "controllers": "right cache (pfaces); left cache (pfaces); demo 4 legs at 36 mm/s cap",
- "plan": "cache, demo 4 legs from the forward end, re-checked (cross (geometric; certified by plan.check))",
+ "plan": "planned, demo 4 legs from the forward end, re-checked (cross (geometric; certified by plan.check))",
  "reach_margin": {
   "max_lift_mm": 0.0,
   "lift_step_mm": 10.0,
   "lift_searched_to_mm": 80.0,
   "reach_keepout_mm": {
-   "right": 22.0,
-   "left": 52.4
+   "right": 53.8,
+   "left": 61.8
   },
   "joints": {
    "right": {

@@ -1,4 +1,4 @@
-# Simulation: task t1_2 (2026-11-19 22:02)
+# Simulation: task t1_2 (2026-11-20 00:04)
 
 - Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
 - Controllers: right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap; plan: cache, demo 1 legs from the forward end, re-checked (sequence (swap_around forward, swap_around back; certified by plan.check)).

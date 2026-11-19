@@ -355,22 +355,36 @@ tasks:
       settle: 3.0
       schedule_pause_dev: 24.0
 
-  cut:                          # T3 DRY version (2026-11-16): the gripper goes down to the sponge's edge on its side and
-                                # holds there (jaws stay CLOSED: no jaw control in the system, nothing is grasped), the
-                                # knife cuts a straight line through the sponge top at the lowest certified depth while the
-                                # gripper holds; both go up and return (nova2scots/probe.py cut_paths)
-    start_right: [265.0, 315.0, 140.0]    # = the swap start
+  cut:                         # T3 (2026-11-19): SIDE CUT + PEEL. The knife slices the sponge's back part between the
+                                # layers across the whole width (5 passes); it leaves, then the gripper grips the cut black
+                                # layer at the right edge (lower jaw in the slit) and peels it up and back
+    start_right: [265.0, 315.0, 140.0]
     goal_right: [265.0, 315.0, 140.0]
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
-    mode: cut
-    cut:
-      start_xy: [325.0, 280.0]    # knife: 40 mm along y in the left part (z 21 = 9 mm in)
-      end_xy: [325.0, 320.0]
-      hover_z: 100.0            # knife above the cut (over the sponge its reach ends at z ~115-135)
-      hold_xy: [390.0, 300.0]   # gripper: 12 mm inside the right edge, mid-depth
-      hold_approach_z: 100.0    # = the knife hover: both go down and up together (2026-11-19)
-      transfer_speed: 15.0      # mm/s per axis on the transfers
+    mode: side_cut
+    wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
+      right: [80.0, 10.0, -58.0]
+      left: [-76.0, -8.0, -56.0]   # jaws point -x (grip the sponge's RIGHT side), open up / down
+    side_cut:
+      cut_z: 26.0               # the black / white boundary; 26, 1 mm above the nominal 25 (user 2026-11-20: the real T8
+                                # slice ran just inside the white layer)
+      y_out: 352.0              # behind the sponge (back edge y 335): each pass starts / ends here
+      hover_z: 100.0
+      transfer_speed: 15.0
+      passes:                   # knife TIP x (the flat blade reaches ~20 mm to its left), how far toward the front
+        - {x: 330.0, y_in: 285.0}
+        - {x: 348.0, y_in: 285.0}
+        - {x: 366.0, y_in: 285.0}
+        - {x: 384.0, y_in: 285.0}
+        - {x: 398.0, y_in: 285.0}
+      knife_park: [300.0, 352.0, 100.0]   # where the knife waits (back-left, up) while the gripper peels
+      grip:
+        when: after             # the gripper comes in once the knife has left
+        approach: [420.0, 318.0, 28.0]
+        point: [397.0, 318.0, 28.0]       # jaws over / under the cut black layer, 5.5 mm in from the right edge
+        open_pct: 60.0
+        peel: [[397.0, 318.0, 40.0], [382.0, 318.0, 50.0]]   # lift 12 mm, then up and back toward the middle
     goal_tolerance: 10.0
     plan:
       leader: right
@@ -388,23 +402,29 @@ tasks:
       settle: 3.0
       schedule_pause_dev: 24.0
 
-  t5:                           # T5 (user 2026-11-16): "two surgeons' arms working next to each other": the gripper holds
-                                # the side to be cut (the sponge's gripper-side edge, at its lowest certified hold, jaws
-                                # closed) and the knife cuts TOWARD it along the sponge's back strip, ending 52 mm from the
-                                # gripper tip (the limit is 46 = R_sep 30 + 2 x 8 mm CAD tip allowance; every arrangement
-                                # down to 46.0 passes, 6 mm kept in hand on the real arms)
+  t5:                          # T5 (2026-11-19): SIDE CUT, "two surgeons next to each other": the gripper grips the
+                                # sponge's FRONT face on the right; the knife slices the left part toward the front
     start_right: [265.0, 315.0, 140.0]
     goal_right: [265.0, 315.0, 140.0]
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
-    mode: cut
-    cut:
-      start_xy: [315.0, 300.0]    # knife: along x toward the gripper, mid-depth
-      end_xy: [340.0, 300.0]
+    mode: side_cut
+    wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
+      right: [80.0, 10.0, -58.0]
+      left: [-172.0, -34.0, 80.0]  # jaws point +y (grip the sponge's FRONT face), open up / down (model; check on the robot)
+    side_cut:
+      cut_z: 26.0               # the black / white boundary; 26, 1 mm above the nominal 25 (user 2026-11-20: the real T8
+                                # slice ran just inside the white layer)
+      y_out: 352.0              # behind the sponge (back edge y 335): each pass starts / ends here
       hover_z: 100.0
-      hold_xy: [392.0, 300.0]   # gripper: 10 mm inside the right edge, in line, 52 mm from the cut
-      hold_approach_z: 100.0    # = the knife hover: both go down and up together (2026-11-19)
       transfer_speed: 15.0
+      passes:
+        - {x: 330.0, y_in: 282.0}
+      grip:
+        when: hold
+        approach: [385.0, 245.0, 28.0]    # in front of the sponge (front edge y 265)
+        point: [385.0, 271.0, 28.0]       # 6 mm into the front face
+        open_pct: 60.0
     goal_tolerance: 10.0
     plan:
       leader: right
@@ -422,30 +442,29 @@ tasks:
       settle: 3.0
       schedule_pause_dev: 24.0
 
-  t6:                           # T6 (user 2026-11-18: "let the gripper hold the place we want to cut so we can actually
-                                # cut the sponge"): T5's layout through the sponge's MIDDLE, cut along x = along the
-                                # knife blade's edge (user 2026-11-18: the edge points left-right; T3 cut front-back,
-                                # i.e. dragged the blade sideways). The gripper pins the sponge at the cut line's end on
-                                # its side (closest allowed: tips >= 46 mm, 52 kept), then the knife saws back and forth
-                                # along the line at the lowest certified depth. Depth limits: knife z 52 = 4 mm into the
-                                # sponge (depth limit 40 + touch-measured margin 7.5 + one 0.5 s step of disturbance); the
-                                # gripper stays 3 mm ABOVE the sponge until its height is touch-checked
-                                # (scripts/touch_check.py --arm left -> errors.depth_touch.left), then it presses in.
+  t6:                          # T6 (2026-11-19): SIDE CUT, pin and SAW: the gripper grips the sponge's right side near the
+                                # front; the knife saws in and out 4 times on one line between the layers
     start_right: [265.0, 315.0, 140.0]
     goal_right: [265.0, 315.0, 140.0]
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
-    mode: cut
-    cut:
-      start_xy: [315.0, 322.0]    # knife: back-left strip, 12 mm in from the left, 13 from the back
-                                # 9 from the back; 2026-11-18: at the left edge it tore the corner off)
-      end_xy: [340.0, 322.0]
-      strokes: 4                # saw: forward, back, forward, back at the same depth
+    mode: side_cut
+    wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
+      right: [80.0, 10.0, -58.0]
+      left: [-76.0, -8.0, -56.0]   # jaws point -x (grip the sponge's RIGHT side), open up / down
+    side_cut:
+      cut_z: 26.0               # the black / white boundary; 26, 1 mm above the nominal 25 (user 2026-11-20: the real T8
+                                # slice ran just inside the white layer)
+      y_out: 352.0              # behind the sponge (back edge y 335): each pass starts / ends here
       hover_z: 100.0
-      hold_xy: [378.0, 282.0]   # gripper: front-right, 24 mm in from the right, 17 from the front; 55 mm from the cut
-                                # it pressed the very corner), diagonal to the cut, 52 mm from it (tips >= 46)
-      hold_approach_z: 100.0    # = the knife hover: both go down and up together (2026-11-19)
       transfer_speed: 15.0
+      passes:
+        - {x: 335.0, y_in: 285.0, strokes: 4}
+      grip:
+        when: hold
+        approach: [420.0, 282.0, 28.0]
+        point: [396.0, 282.0, 28.0]
+        open_pct: 60.0
     goal_tolerance: 10.0
     plan:
       leader: right
@@ -472,6 +491,9 @@ tasks:
     goal_right: [265.0, 315.0, 140.0]
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
+    wrist:                      # held for the whole of T7 (both swaps too): the t7_work leg grips the front face
+      right: [80.0, 10.0, -58.0]
+      left: [-172.0, -34.0, 80.0]  # jaws point +y (grip the sponge's FRONT face), open up / down (model; check on the robot)
     mode: sequence
     legs:
       - {task: swap, direction: forward}
@@ -495,22 +517,30 @@ tasks:
       settle: 3.0
       schedule_pause_dev: 24.0
 
-  t7_work:                      # T7's middle leg (from the swap's END: knife right-back, gripper left-front); mode cut
+  t7_work:                     # T7's middle leg (from the swap's END: knife right-back, gripper left-front): the gripper grips
+                                # the FRONT face on the KNIFE side (left); the knife slices the right part toward the front
     start_right: [355.0, 325.0, 140.0]    # = swap goal_right
     goal_right: [355.0, 325.0, 140.0]
     start_left: [265.0, 270.0, 140.0]     # = swap goal_left
     goal_left: [265.0, 270.0, 140.0]
-    mode: cut
-    cut:
-      start_xy: [360.0, 322.0]    # knife: back-right strip, 17 mm in from the right, 13 from the back
-      end_xy: [385.0, 322.0]
-      strokes: 4
+    mode: side_cut
+    wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
+      right: [80.0, 10.0, -58.0]
+      left: [-172.0, -34.0, 80.0]  # jaws point +y (grip the sponge's FRONT face), open up / down (model; check on the robot)
+    side_cut:
+      cut_z: 26.0               # the black / white boundary; 26, 1 mm above the nominal 25 (user 2026-11-20: the real T8
+                                # slice ran just inside the white layer)
+      y_out: 352.0              # behind the sponge (back edge y 335): each pass starts / ends here
       hover_z: 100.0
-      hold_xy: [322.0, 280.0]   # gripper on the KNIFE side: front-left, 20 mm in from the left, 15 from the front; 57 mm from the cut
-                                # front; 54 mm from the cut's start (tips >= 46)
-      hold_approach_z: 100.0    # gripper comes in at the knife's hover height: shafts >= 30.9 mm (at 150: 22.9, and
-                                # the shaft monitor held both arms briefly on the way in and out)
       transfer_speed: 15.0
+      passes:
+        - {x: 380.0, y_in: 312.0}   # only the back 23 mm: deeper toward the front the shafts close in (y_in 285: 4.5 mm,
+        - {x: 396.0, y_in: 312.0}   # 305: 24; the gripper sits LEFT of the knife, so the shafts cross above)
+      grip:
+        when: hold
+        approach: [318.0, 245.0, 28.0]
+        point: [318.0, 271.0, 28.0]
+        open_pct: 60.0
     goal_tolerance: 10.0
     plan:
       leader: right
@@ -528,32 +558,31 @@ tasks:
       settle: 3.0
       schedule_pause_dev: 24.0
 
-  t8:                           # T8 (user 2026-11-19): SIDE CUT between the black and white layers, the gripper GRIPS.
-                                # Both wrists held bent for the whole task (scripts/wrist_pose.py, photos 2026-11-19,
-                                # results/wrist_pose/poses.json): knife blade FLAT, pointing +x, sharp edge to the FRONT;
-                                # gripper jaws level, pointing -x (at the sponge), opening up / down. The instrument nodes
-                                # must run in wrist_mode full (they follow our wrist / jaw commands).
+  t8:                          # T8 (user 2026-11-19): SIDE CUT between the black and white layers; the gripper GRIPS the
+                                # sponge's right side and holds it while the knife slices twice. Wrist poses from the lab
+                                # (scripts/wrist_pose.py, results/wrist_pose/poses.json); instrument nodes in wrist_mode full
     start_right: [265.0, 315.0, 140.0]
     goal_right: [265.0, 315.0, 140.0]
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
     mode: side_cut
-    wrist:                      # (roll, pitch, yaw) deg, the fork's node angles (= the instrument model's theta)
+    wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [80.0, 10.0, -58.0]
-      left: [-76.0, -8.0, -56.0]
+      left: [-76.0, -8.0, -56.0]   # jaws point -x (grip the sponge's RIGHT side), open up / down (checked at the lab)
     side_cut:
-      cut_z: 25.0               # the black / white boundary (top 30, black layer 5 mm)
-      passes_x: [325.0, 340.0]  # knife TIP x per pass (the flat blade reaches ~20 mm to its left): slices x ~305-340
-      y_out: 352.0              # behind the sponge (back edge y 335, +-10 until touched), where each pass starts and ends
-      y_in: 280.0               # each pass slices toward the front to here: 55 mm into the sponge
+      cut_z: 26.0               # the black / white boundary; 26, 1 mm above the nominal 25 (user 2026-11-20: the real T8
+                                # slice ran just inside the white layer)
+      y_out: 352.0              # behind the sponge (back edge y 335): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
-      grip:                     # the gripper: in from the right at the boundary height, jaws open, then closed
-        approach_x: 420.0       # beside the sponge's right side (x 402.5)
-        grip_x: 396.0           # jaw tip 6.5 mm in over / under the black layer
-        y: 300.0                # the sponge's middle (front-back)
-        z: 28.0                 # jaws straddle the boundary (black 25-30)
-        open_pct: 60.0          # jaw opening while approaching / releasing (%)
+      passes:                   # user 2026-11-20: slice much further toward the front: all the way THROUGH the sponge
+        - {x: 325.0, y_in: 262.0}    # (front edge y 265), in the left part; the gripper holds the right side's middle
+        - {x: 340.0, y_in: 262.0}    # (tips >= 50 mm all along the slice)
+      grip:                     # user 2026-11-20: hold the sponge in the MIDDLE (of its right side), deeper than before
+        when: hold
+        approach: [420.0, 300.0, 28.0]    # beside the sponge's right side (x 402.5), middle front-back (y 300)
+        point: [390.0, 300.0, 28.0]       # jaws 12.5 mm in (was 6.5: did not hold), over / under the black layer
+        open_pct: 60.0
     goal_tolerance: 10.0
     plan:
       leader: right
@@ -570,7 +599,6 @@ tasks:
       lookahead: true
       settle: 3.0
       schedule_pause_dev: 24.0
-
 
   probe:                        # T2 DRY version (2026-11-16): the knife visits sponge points while the gripper assists;
                                 # at each point it descends to the LOWEST CERTIFIED height (above the sponge: no

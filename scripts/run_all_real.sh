@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Run every task on the REAL arms, one after the other (each asks for the typed confirmation; Ctrl+C or a failure
+# stops the sequence). Setup (docs: the chat of 2026-11-19 / LAB_RUNBOOK):
+#   - can0 up; instruments calibrated in nova2; both gripper nodes in wrist_mode FULL (every run commands them);
+#   - arms enabled in nova2, tips >= 8 cm above the table, then nova2 CLOSED; two people, one at the e-stop.
+# Usage:  bash scripts/run_all_real.sh            # T1 T1.2 T2 T3 T4 T5 T6 T7 T8
+#         bash scripts/run_all_real.sh t5 t6      # only these (task names: swap t1_2 probe cut t4 t5 t6 t7 t8)
+set -u
+cd "$(dirname "$0")/.."
+declare -A LABEL=([swap]="T1 swap x4" [t1_2]="T1.2 around" [probe]="T2 probe" [cut]="T3 side cut + peel" [t4]="T4 sponge moves"
+                  [t5]="T5 front grip" [t6]="T6 pin and saw" [t7]="T7 swap + knife side" [t8]="T8 side cut, grip and hold")
+declare -A LEGS=([swap]=4)
+tasks=("$@")
+[ ${#tasks[@]} -eq 0 ] && tasks=(swap t1_2 probe cut t4 t5 t6 t7 t8)
+for t in "${tasks[@]}"; do
+  echo
+  echo "=================== ${LABEL[$t]:-$t} ==================="
+  if [ "$t" = "t4" ]; then
+    echo "T4: during the swap press Enter (both arms hold), slide the sponge 8 mm to the RIGHT (seen from the front),"
+    echo "    hand out, press Enter again. AFTER T4: slide the sponge back to its place before the next task."
+  fi
+  .venv/bin/python scripts/run_sim.py --task "$t" --demo "${LEGS[$t]:-1}" --hardware --goto-start || {
+    echo "STOPPED at ${LABEL[$t]:-$t} (see the message above); the remaining tasks were not run."; exit 1; }
+done
+echo
+echo "All done: ${tasks[*]}"

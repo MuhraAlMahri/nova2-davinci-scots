@@ -330,13 +330,19 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
     try:
         if not wrist.available:
             raise RuntimeError(f"wrist read-back unavailable: {wrist.error}")
-        deadline = time.monotonic() + 3.0
+        if robot == "hardware":
+            # command the instruments first (straight, jaws closed): in wrist_mode full the fork's nodes publish the
+            # read-back only while something commands them
+            from .instrument_cmd import InstrumentCommander
+            cmd = InstrumentCommander(ARMS, log=log)
+        deadline = time.monotonic() + 5.0
         while any(wrist.theta[a] is None or not wrist.calibration[a] for a in ARMS) and time.monotonic() < deadline:
             time.sleep(0.05)
         missing = [a for a in ARMS if wrist.theta[a] is None or not wrist.calibration[a]]
         if missing:
-            raise RuntimeError(f"no wrist read-back / calibration from {missing}: start the fork's gripper nodes in "
-                               "locked mode (docs/LAB_RUNBOOK.md, step 8)")
+            raise RuntimeError(f"no wrist read-back / calibration from {missing}: start the fork's gripper node for each "
+                               "of them in wrist_mode full (ros2 run davinci_instrument_control <right|left>_gripper_node "
+                               "--ros-args -p wrist_mode:=full)")
         if robot == "hardware" and any('"fake": true' in (wrist.calibration[a] or "").replace(" ", "").replace(
                 '"fake":true', '"fake": true') for a in ARMS):
             raise PermissionError("Hardware motion refused: the wrist read-back comes from the FAKE wrist publisher")
@@ -345,7 +351,9 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
         for w in base.gate_warnings:
             log(f"  [rehearsal] on the real arms this would be REFUSED: {w}")
         held = {a: [float(v) for v in (cfg.arms[a].get("held_wrist_deg") or (0.0, 0.0, 0.0))] for a in ARMS}
-        if any(any(v) for v in held.values()) or any(f"{a}_jaw" in plan for a in ARMS):
+        if robot == "hardware" or any(any(v) for v in held.values()) or any(f"{a}_jaw" in plan for a in ARMS):
+            # Every real run commands the instruments (straight for T1 / T1.2 / T2 / T4): with the fork's nodes in
+            # wrist_mode full they publish the wrist read-back only while something commands them (2026-11-19)
             # T8: hold the instrument wrists bent for the whole task BEFORE moving (the model, the controllers and the
             # plan assume it); verified on the read-back
             st = base.state()
@@ -354,11 +362,10 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
                 raise RuntimeError(f"the tips are too low to bend the wrists (z {low} mm < {WRIST_CLEAR_Z:g}: the tip moves up "
                                    "to ~35 mm): move the arms up first (nova2 Go to start)")
             if robot == "hardware":
-                from .instrument_cmd import InstrumentCommander, verify_held
-                cmd = InstrumentCommander(ARMS, log=log)
+                from .instrument_cmd import verify_held
                 for a in ARMS:
                     cmd.set(a, held[a], 0.0)
-                log(f"  instruments: wrists to the held pose {held} (15 deg/s, the arms do not move) ...")
+                log(f"  instruments: wrists to {held} deg (15 deg/s, the arms do not move) ...")
                 cmd.wait_reached(60.0)
                 err = verify_held(wrist, held)
                 log("  instruments: wrists at the held pose (read-back error " + ", ".join(f"{a} {e:.1f}" for a, e in err.items()) + " deg)")

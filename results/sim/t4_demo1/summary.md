@@ -1,8 +1,8 @@
-# Simulation: task t4 (2026-11-19 22:05)
+# Simulation: task t4 (2026-11-20 00:09)
 
 - Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
 - **T4 sponge move [8.0, 0.0] mm:** hold at 4.62 s (plan clock 4.62 s), resume at 8.64 s (plan clock 4.86 s); held 4.02 s
-- Controllers: right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap; plan: cache, demo 1 legs from the forward end, re-checked (cross (geometric; certified by plan.check)).
+- Controllers: right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap; plan: planned, demo 1 legs from the forward end, re-checked (cross (geometric; certified by plan.check)).
 - **Task time: 15.86 s** (both tips settled within 4.3 mm of the plan's end); plan 11.5 s, run x1.0 slower under the 36 mm/s hardware tip-speed cap.
 - Final error to the plan end: right 1.6 mm, left 0.9 mm (to the task goal: right 1.6 / left 0.9 mm; the plan ends inside the 10 mm goal box).
 - Max deviation from the schedule: right 4.4 mm, left 5.3 mm.

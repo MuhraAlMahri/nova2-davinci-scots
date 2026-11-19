@@ -314,7 +314,10 @@ def main():
             raise SystemExit("--demo needs at least 1 leg")
         from nova2scots import demo
         start = "forward"
-        if (args.hardware or args.rehearse_from_lab) and not cfg.tasks[args.task].get("disturbance"):
+        reversible = cfg.tasks[args.task].get("mode") in ("cross", "orbit") or args.task == "t1_2"
+        if (args.hardware or args.rehearse_from_lab) and reversible and not cfg.tasks[args.task].get("disturbance"):
+            # only the swaps may start from their END (run backwards they are the same task); a cut, probe or
+            # side cut always runs forward (2026-11-19: T8 started "back", i.e. reversed - fixed)
             q_now = read_lab_joints(cfg)                      # (T4 always runs forward: its goals move with the sponge)
             start, dist = demo.nearest_end(p, q_now)
             print(f"  demo: the arms are {dist:.1f} deg (max joint) from the plan's {'start' if start == 'forward' else 'end'}: "

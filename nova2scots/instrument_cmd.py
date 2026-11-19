@@ -60,15 +60,18 @@ def master_quaternion(arm, roll, pitch, yaw):
 
 
 def unlock_boards(arms):
-    """The boards start LOCKED after a power cycle and ignore position commands; the gripper nodes never unlock them."""
-    import can
-    bus = can.interface.Bus(interface="socketcan", channel="can0", bitrate=500000)
+    """The boards start LOCKED after a power cycle and ignore position commands; the gripper nodes never unlock them.
+    Raw SocketCAN (no python-can needed): extended id 0x1000 | board, 8 zero bytes (fork can_utils.unlock_rotation)."""
+    import socket
+    import struct
+    s = socket.socket(socket.AF_CAN, socket.SOCK_RAW, socket.CAN_RAW)
     try:
+        s.bind(("can0",))
         for a in arms:
             for b in BOARDS[a]:
-                bus.send(can.Message(arbitration_id=0x1000 | b, data=bytes(8), is_extended_id=True))
+                s.send(struct.pack("=IB3x8s", (0x1000 | b) | socket.CAN_EFF_FLAG, 8, bytes(8)))
     finally:
-        bus.shutdown()
+        s.close()
 
 
 class InstrumentCommander:
