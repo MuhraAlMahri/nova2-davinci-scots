@@ -81,9 +81,10 @@ task:
                                 # from the right, 27 cm from the front, 18 cm from the back -> x 300-400 (left gap) /
                                 # 305-405 (right gap), y 270-340 (front) / 260-330 (back): the means, +-5 mm.
                                 # The previous sponge (on the load cells): centre [345.3, 262.0], 84 x 70 x 20, top 56
-    center_xy: [352.5, 300.0]   # TBD touch: scripts/touch_check.py --corners (both arms)
+    center_xy: [332.5, 261.0]   # MEASURED 2026-11-20 (corner touches, both arms: knife [334.8, 259.8], gripper
+                                # [329.9, 262.7]; results/touch_check/20261120-0027*/0029*); the tape gave [352.5, 300]
     size_xy: [100.0, 70.0]      # ruler (photo 2026-11-19): 10 cm along the front edge, 7 cm deep
-    top_z: 30.0                 # 3 cm thick, on the table (z 0) # TBD touch
+    top_z: 30.0                 # 3 cm thick, on the table (z 0); corner touches: knife 30.2, gripper 26.8 (2026-11-20)
     thickness: 30.0
     d_max: 20.0                 # mm below the top the tips may go (depth limit z 10, 10 mm above the table; it must stay
                                 # below thickness - 3). The depth limit is a floor over the whole workspace now
@@ -124,7 +125,7 @@ task:
     offset: 50.0                # mm, camera centre in front of the pole toward the sponge (estimate from photo)
     underside_z: 430.0          # mm, "camera vertical height to the table 43 cm" (ruler, 2026-11-13), taken as the
                                 # lowest point (the conservative reading for the keep-out)
-    look_at: [352.5, 300.0, 30.0]   # mm, optical axis aims at the sponge top centre (estimate)
+    look_at: [332.5, 261.0, 30.0]   # mm, optical axis aims at the sponge top centre (estimate)
   workspace:                    # tip workspace box above the frame (both arms); x from 240 (10 mm inside the frame's
                                 # knife-side edge at 230) for the 2026-11-12 swap targets
     x: [240.0, 430.0]
@@ -369,22 +370,22 @@ tasks:
     side_cut:
       cut_z: 26.0               # the black / white boundary; 26, 1 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer)
-      y_out: 352.0              # behind the sponge (back edge y 335): each pass starts / ends here
+      y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
       passes:                   # knife TIP x (the flat blade reaches ~20 mm to its left), how far toward the front
-        - {x: 330.0, y_in: 285.0}
-        - {x: 348.0, y_in: 285.0}
-        - {x: 366.0, y_in: 285.0}
-        - {x: 384.0, y_in: 285.0}
-        - {x: 398.0, y_in: 285.0}
-      knife_park: [300.0, 352.0, 100.0]   # where the knife waits (back-left, up) while the gripper peels
+        - {x: 310.0, y_in: 246.0}
+        - {x: 328.0, y_in: 246.0}
+        - {x: 346.0, y_in: 246.0}
+        - {x: 364.0, y_in: 246.0}
+        - {x: 378.0, y_in: 246.0}
+      knife_park: [280.0, 313.0, 100.0]   # where the knife waits (back-left, up) while the gripper peels
       grip:
         when: after             # the gripper comes in once the knife has left
-        approach: [420.0, 318.0, 28.0]
-        point: [397.0, 318.0, 28.0]       # jaws over / under the cut black layer, 5.5 mm in from the right edge
+        approach: [400.0, 279.0, 28.0]
+        point: [377.0, 279.0, 28.0]       # jaws over / under the cut black layer, 5.5 mm in from the right edge
         open_pct: 60.0
-        peel: [[397.0, 318.0, 40.0], [382.0, 318.0, 50.0]]   # lift 12 mm, then up and back toward the middle
+        peel: [[377.0, 279.0, 40.0], [362.0, 279.0, 50.0]]   # lift 12 mm, then up and back toward the middle
     goal_tolerance: 10.0
     plan:
       leader: right
@@ -415,15 +416,15 @@ tasks:
     side_cut:
       cut_z: 26.0               # the black / white boundary; 26, 1 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer)
-      y_out: 352.0              # behind the sponge (back edge y 335): each pass starts / ends here
+      y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
       passes:
-        - {x: 330.0, y_in: 282.0}
+        - {x: 310.0, y_in: 243.0}
       grip:
         when: hold
-        approach: [385.0, 245.0, 28.0]    # in front of the sponge (front edge y 265)
-        point: [385.0, 271.0, 28.0]       # 6 mm into the front face
+        approach: [365.0, 206.0, 28.0]    # in front of the sponge (front edge y 226)
+        point: [365.0, 232.0, 28.0]       # 6 mm into the front face
         open_pct: 60.0
     goal_tolerance: 10.0
     plan:
@@ -455,15 +456,15 @@ tasks:
     side_cut:
       cut_z: 26.0               # the black / white boundary; 26, 1 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer)
-      y_out: 352.0              # behind the sponge (back edge y 335): each pass starts / ends here
+      y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
       passes:
-        - {x: 335.0, y_in: 285.0, strokes: 4}
+        - {x: 315.0, y_in: 246.0, strokes: 4}
       grip:
         when: hold
-        approach: [420.0, 282.0, 28.0]
-        point: [396.0, 282.0, 28.0]
+        approach: [400.0, 243.0, 28.0]
+        point: [376.0, 243.0, 28.0]
         open_pct: 60.0
     goal_tolerance: 10.0
     plan:
@@ -530,16 +531,16 @@ tasks:
     side_cut:
       cut_z: 26.0               # the black / white boundary; 26, 1 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer)
-      y_out: 352.0              # behind the sponge (back edge y 335): each pass starts / ends here
+      y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
       passes:
-        - {x: 380.0, y_in: 312.0}   # only the back 23 mm: deeper toward the front the shafts close in (y_in 285: 4.5 mm,
-        - {x: 396.0, y_in: 312.0}   # 305: 24; the gripper sits LEFT of the knife, so the shafts cross above)
+        - {x: 360.0, y_in: 273.0}   # only the back 23 mm: deeper toward the front the shafts close in (y_in 285: 4.5 mm,
+        - {x: 376.0, y_in: 273.0}   # 305: 24; the gripper sits LEFT of the knife, so the shafts cross above)
       grip:
         when: hold
-        approach: [318.0, 245.0, 28.0]
-        point: [318.0, 271.0, 28.0]
+        approach: [298.0, 206.0, 28.0]
+        point: [298.0, 232.0, 28.0]
         open_pct: 60.0
     goal_tolerance: 10.0
     plan:
@@ -572,16 +573,16 @@ tasks:
     side_cut:
       cut_z: 26.0               # the black / white boundary; 26, 1 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer)
-      y_out: 352.0              # behind the sponge (back edge y 335): each pass starts / ends here
+      y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
       passes:                   # user 2026-11-20: slice much further toward the front: all the way THROUGH the sponge
-        - {x: 325.0, y_in: 262.0}    # (front edge y 265), in the left part; the gripper holds the right side's middle
-        - {x: 340.0, y_in: 262.0}    # (tips >= 50 mm all along the slice)
+        - {x: 305.0, y_in: 223.0}    # (front edge y 226), in the left part; the gripper holds the right side's middle
+        - {x: 320.0, y_in: 223.0}    # (tips >= 50 mm all along the slice)
       grip:                     # user 2026-11-20: hold the sponge in the MIDDLE (of its right side), deeper than before
         when: hold
-        approach: [420.0, 300.0, 28.0]    # beside the sponge's right side (x 402.5), middle front-back (y 300)
-        point: [390.0, 300.0, 28.0]       # jaws 12.5 mm in (was 6.5: did not hold), over / under the black layer
+        approach: [400.0, 261.0, 28.0]    # beside the sponge's right side (x 382.5), middle front-back (y 261)
+        point: [370.0, 261.0, 28.0]       # jaws 12.5 mm in (was 6.5: did not hold), over / under the black layer
         open_pct: 60.0
     goal_tolerance: 10.0
     plan:
@@ -609,7 +610,7 @@ tasks:
     goal_left: [355.0, 340.0, 140.0]
     mode: probe
     probe:
-      points: [[320.0, 285.0], [320.0, 315.0], [345.0, 320.0], [345.0, 290.0]]   # 2026-11-19: the knife-side half of the sponge on the table (x 302-402, y 265-335), >= 15 mm from its edges
+      points: [[300.0, 246.0], [300.0, 276.0], [325.0, 281.0], [325.0, 251.0]]   # 2026-11-19: the knife-side half of the sponge on the table (x 282-382, y 226-296, measured 2026-11-20), >= 15 mm from its edges
                                 # y 243-313; >= 12 mm from its edges, its position is known to ~+-10 mm) where the knife
                                 # has a certified way down to z 51 (5 mm into the sponge) and back up (2026-11-16 map,
                                 # 2.5 mm grid, touch-measured depth margin); all in its left part so the gripper
