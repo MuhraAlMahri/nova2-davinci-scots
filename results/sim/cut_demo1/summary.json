@@ -5,27 +5,27 @@
  "time_scale": 1.15,
  "executed_duration_s": 137.3,
  "final_error_to_plan_end_mm": {
-  "right": 3.3,
+  "right": 3.6,
   "left": 2.8
  },
  "final_error_to_task_goal_mm": {
-  "right": 3.3,
+  "right": 3.6,
   "left": 2.8
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 5.2,
+  "right": 5.0,
   "left": 6.9
  },
- "min_tip_tip_mm": 50.8,
+ "min_tip_tip_mm": 50.9,
  "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 42.8,
+ "min_shaft_shaft_mm": 42.9,
  "min_shaft_pole_mm": 98.2,
  "min_shaft_camera_mm": 114.1,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
-   "camera pole": 127.4,
+   "camera pole": 128.3,
    "camera": 281.6,
    "depth limit": 14.5
   },
@@ -47,19 +47,7 @@
    "reason": "slow zone"
   },
   {
-   "t": 87.86,
-   "arm": "right",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 87.88,
-   "arm": "right",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 88.12,
+   "t": 87.96,
    "arm": "right",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
