@@ -1,38 +1,38 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 67.7,
- "plan_duration_s": 69.0,
+ "task_time_s": 60.6,
+ "plan_duration_s": 61.9,
  "time_scale": 1.0,
- "executed_duration_s": 72.0,
+ "executed_duration_s": 64.9,
  "final_error_to_plan_end_mm": {
-  "right": 1.2,
-  "left": 1.0
+  "right": 0.7,
+  "left": 1.2
  },
  "final_error_to_task_goal_mm": {
-  "right": 1.2,
-  "left": 1.0
+  "right": 0.7,
+  "left": 1.2
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 3.9,
-  "left": 4.8
+  "right": 4.1,
+  "left": 5.2
  },
- "min_tip_tip_mm": 72.0,
+ "min_tip_tip_mm": 72.2,
  "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 29.8,
- "min_shaft_pole_mm": 99.0,
- "min_shaft_camera_mm": 114.6,
+ "min_shaft_shaft_mm": 31.2,
+ "min_shaft_pole_mm": 98.9,
+ "min_shaft_camera_mm": 113.7,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
-   "camera pole": 117.4,
-   "camera": 263.1,
-   "depth limit": 16.5
+   "camera pole": 117.5,
+   "camera": 262.9,
+   "depth limit": 15.6
   },
   "left": {
    "camera pole": 102.4,
-   "camera": 281.7,
-   "depth limit": 26.3
+   "camera": 280.7,
+   "depth limit": 15.3
   }
  },
  "modes": [
@@ -41,36 +41,36 @@
  ],
  "supervisor_events": [
   {
-   "t": 19.48,
+   "t": 17.68,
    "arm": "right",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 46.32,
+   "t": 42.22,
    "arm": "right",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
   },
   {
-   "t": 19.46,
+   "t": 17.72,
    "arm": "left",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 48.94,
+   "t": 43.24,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
   }
  ],
  "monitor_failures": {},
- "filter_modified_fraction": 0.0,
- "servoj_commands_streamed": 7202,
+ "filter_modified_fraction": 0.002,
+ "servoj_commands_streamed": 6492,
  "controller_replies": {
-  "right": 3601,
-  "left": 3601
+  "right": 3246,
+  "left": 3246
  },
  "controller_rejections": {
   "right": 0,

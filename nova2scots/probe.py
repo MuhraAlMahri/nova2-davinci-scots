@@ -324,7 +324,8 @@ def side_cut_paths(cfg, task, controllers=None, dt=0.1):
         return nodes, list(np.linspace(0.0, open_pct, nclose)) + [open_pct] * (len(go) + len(gu))
 
     k0 = np.array([float(passes[0]["x"]), sc.y_out, hz])
-    g_top = np.r_[approach[:2], hz]
+    press = np.asarray(g.press, float) if g.get("press") is not None else None    # peel: press down while slicing
+    g_top = np.r_[(press if press is not None else approach)[:2], hz]
     # A: transfer both (the gripper opens its jaws on the way)
     tk, tg = transfer("right", k0), transfer("left", g_top)
     n = max(len(tk), len(tg))
@@ -340,12 +341,22 @@ def side_cut_paths(cfg, task, controllers=None, dt=0.1):
         add(ku, gn, gj)                                                  # D: up / let go
     else:                                                                # after: slice first, then grip and peel
         kn = np.vstack([kd, knife_slices(kd[-1])])
-        add(kn, np.repeat(pos["left"][None, :], len(kn), axis=0), [open_pct] * len(kn))
+        if press is not None:                     # the gripper presses the sponge down (jaws closed) while the knife slices
+            gp = _move(pos["left"], press, 1.0)
+            add(kn, gp, [0.0] * max(len(kn), len(gp)))
+        else:
+            add(kn, np.repeat(pos["left"][None, :], len(kn), axis=0), [open_pct] * len(kn))
         park = np.asarray(sc.knife_park, float)
         kx = _move(pos["right"], np.r_[park[0], sc.y_out, z], 1.0)   # first away from the gripper, low behind the sponge
         ku = np.vstack([kx, _move(kx[-1] if len(kx) else pos["right"], np.r_[park[0], sc.y_out, hz], 1.0)])
         kp = _move(ku[-1], park, step)
-        add(np.vstack([ku, kp]), np.repeat(pos["left"][None, :], len(ku) + len(kp), axis=0), [open_pct] * (len(ku) + len(kp)))
+        if press is not None:                     # the gripper lifts off and goes over to the peel approach as the knife leaves
+            gl = np.vstack([_move(pos["left"], np.r_[press[:2], hz], 1.0)])
+            gl = np.vstack([gl, _move(gl[-1], g_top2 := np.r_[approach[:2], hz], step)])
+            nk = len(ku) + len(kp)
+            add(np.vstack([ku, kp]), gl, list(np.linspace(0.0, open_pct, max(nk, len(gl)))))
+        else:
+            add(np.vstack([ku, kp]), np.repeat(pos["left"][None, :], len(ku) + len(kp), axis=0), [open_pct] * (len(ku) + len(kp)))
         gn, gj = gripper_in()
         peel, p = [], grip_pt
         for w in g.get("peel", []):

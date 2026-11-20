@@ -366,26 +366,27 @@ tasks:
     mode: side_cut
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [80.0, 10.0, -58.0]
-      left: [-76.0, -8.0, -56.0]   # jaws point -x (grip the sponge's RIGHT side), open up / down
+      left: [0.0, 0.0, 0.0]        # straight: presses the sponge down while slicing; its jaws open FRONT-BACK, so
+                                # they pinch the cut layer's back edge for the peel
     side_cut:
       cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer; then 1 mm more)
       y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
-      passes:                   # knife TIP x (the flat blade reaches ~20 mm to its left), how far toward the front
-        - {x: 310.0, y_in: 246.0}
-        - {x: 328.0, y_in: 246.0}
-        - {x: 346.0, y_in: 246.0}
-        - {x: 364.0, y_in: 246.0}
-        - {x: 378.0, y_in: 246.0}
-      knife_park: [280.0, 313.0, 100.0]   # where the knife waits (back-left, up) while the gripper peels
-      grip:
-        when: after             # the gripper comes in once the knife has left
-        approach: [400.0, 279.0, 37.0]
-        point: [377.0, 279.0, 37.0]       # jaws over / under the cut black layer, 5.5 mm in from the right edge
+      passes:                   # slice the sponge's LEFT part between the layers FULLY from the back to the front (front
+        - {x: 296.0, y_in: 223.0}    # edge y 226; user 2026-11-20): the black strip x ~282-324 comes free
+        - {x: 310.0, y_in: 223.0}
+        - {x: 324.0, y_in: 223.0}
+      knife_park: [250.0, 315.0, 140.0]   # the knife leaves (low behind the sponge to x 265, then up) for the peel
+      grip:                     # user 2026-11-20: hold the sponge still while cutting, then really peel
+        when: after
+        press: [376.0, 250.0, 24.0]       # pressed down on the right part while the knife slices (tips >= 50)
+        approach: [310.0, 302.0, 40.0]    # then: above, just behind the cut layer's back edge, jaws fully open
+        point: [310.0, 296.0, 29.0]       # jaws (opening front-back) straddle the black layer's back edge; close
         open_pct: 100.0
-        peel: [[377.0, 279.0, 40.0], [362.0, 279.0, 50.0]]   # lift 12 mm, then up and back toward the middle
+        peel: [[310.0, 296.0, 42.0], [310.0, 270.0, 60.0], [300.0, 330.0, 60.0]]   # lift the freed black strip off,
+                                # then carry it behind the sponge (back edge y 296), where the jaws open and drop it
     goal_tolerance: 10.0
     plan:
       leader: right
@@ -412,20 +413,21 @@ tasks:
     mode: side_cut
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [80.0, 10.0, -58.0]
-      left: [-172.0, -34.0, 80.0]  # jaws point +y (grip the sponge's FRONT face), open up / down (model; check on the robot)
+      left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
     side_cut:
       cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer; then 1 mm more)
       y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
-      passes:
-        - {x: 310.0, y_in: 243.0}
-      grip:
+      passes:                   # the knife slices the LEFT part through toward the front (front edge y 226)
+        - {x: 298.0, y_in: 223.0}
+        - {x: 310.0, y_in: 223.0}
+      grip:                     # user 2026-11-20: hold the sponge DOWN (it was in the air): pressed on the front-right
         when: hold
-        approach: [365.0, 206.0, 37.0]    # in front of the sponge (front edge y 226)
-        point: [365.0, 232.0, 37.0]       # 6 mm into the front face
-        open_pct: 100.0
+        approach: [360.0, 238.0, 45.0]
+        point: [360.0, 238.0, 24.0]       # pressed in (top 30); 50 mm from the knife's slices
+        open_pct: 0.0
     goal_tolerance: 10.0
     plan:
       leader: right
@@ -452,20 +454,20 @@ tasks:
     mode: side_cut
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [80.0, 10.0, -58.0]
-      left: [-76.0, -8.0, -56.0]   # jaws point -x (grip the sponge's RIGHT side), open up / down
+      left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
     side_cut:
       cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer; then 1 mm more)
       y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
-      passes:
-        - {x: 315.0, y_in: 246.0, strokes: 4}
-      grip:
+      passes:                   # the knife SAWS in and out 4 times on one line between the layers, through
+        - {x: 315.0, y_in: 223.0, strokes: 4}   # fully from the back through the front (user 2026-11-20)
+      grip:                     # user 2026-11-20: hold the sponge still (it only stood beside it): pressed on the right
         when: hold
-        approach: [400.0, 243.0, 37.0]
-        point: [376.0, 243.0, 37.0]
-        open_pct: 100.0
+        approach: [372.0, 261.0, 45.0]
+        point: [372.0, 261.0, 24.0]
+        open_pct: 0.0
     goal_tolerance: 10.0
     plan:
       leader: right
@@ -494,7 +496,7 @@ tasks:
     goal_left: [355.0, 340.0, 140.0]
     wrist:                      # held for the whole of T7 (both swaps too): the t7_work leg grips the front face
       right: [80.0, 10.0, -58.0]
-      left: [-172.0, -34.0, 80.0]  # jaws point +y (grip the sponge's FRONT face), open up / down (model; check on the robot)
+      left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
     mode: sequence
     legs:
       - {task: swap, direction: forward}
@@ -527,21 +529,21 @@ tasks:
     mode: side_cut
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [80.0, 10.0, -58.0]
-      left: [-172.0, -34.0, 80.0]  # jaws point +y (grip the sponge's FRONT face), open up / down (model; check on the robot)
+      left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
     side_cut:
       cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer; then 1 mm more)
       y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
-      passes:
-        - {x: 360.0, y_in: 273.0}   # only the back 23 mm: deeper toward the front the shafts close in (y_in 285: 4.5 mm,
-        - {x: 376.0, y_in: 273.0}   # 305: 24; the gripper sits LEFT of the knife, so the shafts cross above)
-      grip:
+      passes:                   # the knife slices the back-RIGHT part
+        - {x: 365.0, y_in: 276.0}    # the back 20 mm: deeper toward the front the shafts close in (the gripper is LEFT of
+        - {x: 380.0, y_in: 276.0}    # the knife, the shafts cross above; y_in 266: 21 mm)
+      grip:                     # user 2026-11-20: hold the sponge down on the KNIFE side (front-left), not above it
         when: hold
-        approach: [298.0, 206.0, 37.0]
-        point: [298.0, 232.0, 37.0]
-        open_pct: 100.0
+        approach: [292.0, 234.0, 45.0]
+        point: [292.0, 234.0, 24.0]       # front-left, 10 mm in from the left and 8 from the front edge
+        open_pct: 0.0
     goal_tolerance: 10.0
     plan:
       leader: right
