@@ -499,7 +499,8 @@ tasks:
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
     wrist:                      # held for the whole of T7 (both swaps too): the t7_work leg grips the front face
-      right: [80.0, 10.0, -58.0]
+      right: [124.0, 28.0, 87.0]   # knife blade points the OPPOSITE way, LEFT (user 2026-11-23), tilted 20 deg (a flat
+                                  # left-pointing blade is beyond the yaw limit 87.5); its body reaches 18 mm FRONT of the tip
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
     mode: sequence
     legs:
@@ -532,17 +533,19 @@ tasks:
     goal_left: [265.0, 270.0, 140.0]
     mode: side_cut
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
-      right: [80.0, 10.0, -58.0]
+      right: [124.0, 28.0, 87.0]   # knife blade points the OPPOSITE way, LEFT (user 2026-11-23), tilted 20 deg (a flat
+                                  # left-pointing blade is beyond the yaw limit 87.5); its body reaches 18 mm FRONT of the tip
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
     side_cut:
       cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer; then 1 mm more)
-      y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
+      y_out: 325.0              # behind the sponge (back edge 296) by more than the blade's 18 mm reach to the front,
+                                # so it enters at the very back edge instead of landing on the sponge
       hover_z: 100.0
       transfer_speed: 15.0
       passes:                   # the knife slices the back-RIGHT part
-        - {x: 365.0, y_in: 276.0}    # the back 20 mm: deeper toward the front the shafts close in (the gripper is LEFT of
-        - {x: 380.0, y_in: 276.0}    # the knife, the shafts cross above; y_in 266: 21 mm)
+        - {x: 352.0, y_in: 276.0}    # tip x (the blade's LEFT end; it reaches ~17 mm to the right): the second pass
+        - {x: 366.0, y_in: 276.0}    # reaches the very right edge (382.5); the back 20 mm (deeper, the shafts close in)
       grip:                     # user 2026-11-20: hold the sponge down on the KNIFE side (front-left), not above it
         when: hold
         approach: [292.0, 234.0, 45.0]
