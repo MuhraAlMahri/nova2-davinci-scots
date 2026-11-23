@@ -216,6 +216,10 @@ monitors:                       # (rob8501 values)
   recovery_dwell: 0.5           # s
   wrist_straight_max_deg: 3.0   # deg, |measured wrist pitch/yaw| while commanded straight (task a) -> tracking
                                 # error (DEGRADED); 3 deg moves the knife tip ~2.3 mm # TBD with instrument_state.py
+  stuck_max_s: 20.0             # s: 13 progress (20: longer than any handled fault keeps the clock stopped - the
+                                # unsafe-command scenario holds it ~10 s and then recovers) - the shared plan clock has not advanced this long (task unfinished, no
+                                # operator hold) -> BACKUP for both arms: retract up, hold, END the task (ROB8501 L16
+                                # slide 38: persistent intervention must revise the task, not wait forever)
   schedule_max_dev: 12.0        # mm, tip vs its point on the two-arm plan -> degraded (per arm); the shared plan clock
                                 # slows from 12 mm COMBINED deviation and stops at tasks.<task>.execute.schedule_pause_dev
 
@@ -639,6 +643,19 @@ tasks:
       lookahead: true
       settle: 3.0
       schedule_pause_dev: 24.0
+
+belief:                           # ROB8501 L17: belief over the sponge-pose error and the touch-scan decision
+                                  # (nova2scots/belief.py, scripts/scan_decision.py); advisory, never changes the safety layer
+  sigma_initial: [1.8, 1.4, 1.4]  # mm x / y / top z after the 2026-11-20 corner touches with BOTH arms (two fits of
+                                  # sigma_touch fused; the two arms' fits differ by
+                                  # 4.9 / 2.9 / 3.4 mm)
+  sigma_touch: [2.5, 2.0, 2.0]    # mm, one arm's corner-touch fit (same evidence)
+  sigma_move: [2.0, 2.0, 0.5]     # mm, a known slide by hand (T4) lands within this
+  sigma_unknown: [10.0, 10.0, 3.0]  # mm, the sponge was handled / replaced without measuring (tape: off by 20 / 39 mm)
+  tolerance: [8.0, 8.0, 2.0]      # mm a cutting task still succeeds within: x / y (passes and the press >= 10 mm inside
+                                  # the edges), z (the slice stays at the black / white boundary)
+  reward_fail: -10.0              # a missed cut: redo, sponge spoiled (~10 min)
+  reward_scan: -1.0               # corner touches with both arms (~1-2 min)
 
 faults:                           # fault injection: scripts/run_sim.py --task swap --inject <scenario> (or all)
                                   # kind: into_sponge | toward_other | freeze_feedback | slow | stall; t: [t0, t1] in PLAN

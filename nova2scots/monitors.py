@@ -18,6 +18,8 @@ value, its threshold and the response the supervisor must take when it fails.
                      (the shared plan clock also slows / stops, so the other arm waits)
    11 robot_status   live arms (nova2scots/live.py): feedback mode not 5/7, error flag or not enabled -> HOLD
    12 wrist_age      live instruments: wrist read-back older than timing.wrist_max_age -> HOLD
+   13 progress       (simrun) no plan-clock progress for monitors.stuck_max_s, task unfinished -> BACKUP, then the task
+                     ends with both arms retracted and holding (ROB8501 L16 slide 38)
 
 Copied from rob8501_safe_teleop/safe_teleop/monitors.py (this group, 2026-11); adapted: per-arm tip errors, shaft radius from the instrument config, the camera body as a shaft obstacle, the wrist-straight monitor (8), feedback age (9) and schedule
 deviation (10) for two-arm plans (Block 4).

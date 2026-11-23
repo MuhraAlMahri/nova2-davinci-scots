@@ -90,6 +90,9 @@ class Runtime:
         self.log = []
         self.injected_tick_duration = None    # fault injection: pretend the last tick took this long
         self.gate_results = []
+        # results set from outside the loop and kept until cleared (e.g. simrun's progress / stuck monitor, ROB8501
+        # L16 slide 38: persistent intervention must lead to a revised task, not an endless wait)
+        self.external_results = []
         # Simulated time: the deadline monitor sees 0 compute time (unless injected) so results do not
         # depend on this PC's load; the real compute time is still logged (compute_s). False on hardware.
         self.simulated_time = True
@@ -122,6 +125,7 @@ class Runtime:
             ul = L.u if L.u is not None else np.zeros(3)
             shared += [mon.tip_separation(pr, pl, cfg, ur, ul), mon.shafts(sr, sl, cfg, ur, ul)]
         shared += self.gate_results               # a command refused by last tick's gate -> HOLD now
+        shared += self.external_results
         self.gate_results = []
         pending = []
         for name, a in self.arms.items():

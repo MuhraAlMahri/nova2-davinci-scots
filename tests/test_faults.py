@@ -162,3 +162,20 @@ def test_keep_apart_removes_only_the_closing_component():
     out2 = {"right": SimpleNamespace(u=np.array([10.0, 0, 0])), "left": SimpleNamespace(u=np.array([0.0, 0, 0]))}
     simrun.keep_apart(far, out2, 64.0)
     assert np.allclose(out2["right"].u, [10.0, 0, 0])                                # far apart: untouched
+
+
+def test_stuck_task_retracts_holds_and_ends(setup):
+    """13 progress (ROB8501 L16 slide 38): an arm that stops following (here: it executes 0 % of its commands for a
+    while) stops the shared plan clock; after monitors.stuck_max_s without progress both arms retract (certified,
+    upward), hold, and the run ENDS instead of waiting forever."""
+    cfg, ctrls, plan = setup
+    faults = [fl.Fault(kind="slow", arm="left", t0=2.0, t1=26.0, value=0.0)]
+    result = simrun.execute(cfg, plan, ctrls, robot="sim", faults=faults, log=lambda *a: None)
+    summary, series, _ = simrun.evaluate(cfg, plan, result)
+    assert result.stuck_at is not None and summary["stuck"]["t"] == pytest.approx(result.stuck_at)
+    assert result.stuck_at >= 2.0 + cfg.monitors.stuck_max_s - 1.0                   # not before the timeout
+    reasons = [e["reason"] for e in summary["supervisor_events"] if e["event"].endswith("BACKUP_RETRACT")]
+    assert any("progress" in r for r in reasons)
+    assert all(m == "BACKUP_HOLD" for m in result.final_modes.values())               # held at the end
+    assert summary["min_tip_tip_mm"] >= summary["tip_tip_threshold_mm"]                # and never unsafe
+    assert series["t"][-1] < plan["t"][-1] + 40.0                                     # the run ended

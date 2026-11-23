@@ -359,6 +359,14 @@ def main():
         else:
             print(f"  T4 simulated operator: Enter at {spec.sim_hold_at:.0%} of the plan, again {spec.sim_hold_s:g} s later")
 
+    mode = cfg.tasks[args.task].get("mode")
+    legs = [cfg.tasks[l["task"]].get("mode") for l in cfg.tasks[args.task].get("legs", [])]
+    if mode in ("cut", "side_cut", "probe") or "side_cut" in legs:
+        from nova2scots.belief import SpongeBelief, describe       # ROB8501 L17: is a touch-scan worth it first?
+        decision = SpongeBelief.load(cfg).decide(cfg, args.task)
+        print("  " + describe(decision))
+        srcs.append(f"L17 scan decision: {decision['choice']} (b aligned {decision['b_aligned']:.2f})")
+
     robot = args.robot
     if args.rehearse_from_lab:
         if not (args.rehearse and args.goto_start):

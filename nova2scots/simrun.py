@@ -27,6 +27,7 @@ from .runtime import Runtime
 END_DWELL = 1.0          # s, a fault run continues this long after it finished and recovered (the end state is judged at rest)
 
 
+STUCK_END_S = 20.0         # s: after a stuck detection the run ends once both arms hold, at the latest after this
 WRIST_CLEAR_Z = 80.0       # mm: both tips at least this high before the wrists bend to / from a held pose (T8)
 
 
@@ -138,6 +139,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
     clock_now = {"t": 0.0}
     fake = base = wrist = instr = None
     late, error, finished_since = 0, None, None
+    progress = {"s": 0.0, "t": 0.0, "stuck": None}       # the progress (stuck) monitor, see below
     truth, plan_s = [], []
     try:                                                    # everything after the fake start: never leak the process
         if robot == "fake":
@@ -198,6 +200,10 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
         max_s = max(t[-1] + ex.settle, t_last_fault) + 0.5 + (40.0 if faults else 0.0)
         steps = int(round(max_s * hz))
         dist, extra = disturbance, 0                        # T4: ticks added for the hold and the shift tail
+        # 13 progress (ROB8501 L16 slide 38, "a filter can keep a robot stuck"): the shared plan clock has not advanced
+        # for monitors.stuck_max_s while the task is unfinished (and no operator hold, T4) -> BACKUP for both arms:
+        # retract up (certified inputs only), hold, and END the task instead of waiting forever
+        stuck_s = float(cfg.monitors.get("stuck_max_s") or 0.0)
         plan_used = plan
         target = {"fake": "to the fake Nova 2 controllers in real time", "sim": "to the simulated arms",
                   "hardware": "to the REAL ARMS in real time", "rehearsal": "REHEARSAL of the real path, fake controllers"}
@@ -251,6 +257,11 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                                                   arrived=settle_mm(cfg, task_name))
                         clock.frozen = False
                         extra = int(round((now - dist.t_hold) * hz)) + int(round((t[-1] - np.asarray(plan["t"])[-1] * scale) * hz))
+                        if robot == "hardware":             # L17 belief: a known slide by hand (prediction step)
+                            from .belief import SpongeBelief
+                            bel = SpongeBelief.load(cfg)
+                            bel.predict((*dist.shift_xy, 0.0), cfg.belief.sigma_move, note="T4: slid by hand")
+                            bel.save()
                         log(f"  t = {now:.1f} s: RESUME on the moved scene (shift {dist.shift_xy} mm): moved-scene "
                             "controllers, the rest of the swap, then both tips follow the sponge")
                     elif ev == "timeout":
@@ -263,6 +274,22 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                     truth.append(base.state())              # the arms' TRUE state (the runtime may see a faulted one)
                 plan_s.append(clock.s)
                 clock.update([rt.arms[a].supervisor.mode.value for a in ARMS], list(dev.values()), (k - k_prev + 1) / hz)
+                if stuck_s and progress["stuck"] is None:
+                    operator_hold = dist is not None and dist.state == "hold"
+                    if clock.s > progress["s"] + 1e-6 or operator_hold or all(op.done for op in ops.values()):
+                        progress["s"], progress["t"] = clock.s, now
+                    elif now - progress["t"] >= stuck_s:
+                        progress["stuck"] = now
+                        rt.external_results = [mon._result(
+                            "progress", True, now - progress["t"], stuck_s, mon.Response.BACKUP,
+                            "no plan progress: retract, hold and end the task")]
+                        log(f"  t = {now:.1f} s: STUCK - no plan progress for {now - progress['t']:.1f} s "
+                            f"(modes {[rt.arms[a].supervisor.mode.value for a in ARMS]}): both arms retract, hold, the task ends")
+                if progress["stuck"] is not None:
+                    held = all(rt.arms[a].supervisor.mode.value == "BACKUP_HOLD" for a in ARMS)
+                    progress["held_since"] = (progress.get("held_since") or now) if held else None
+                    if (held and now - progress["held_since"] >= 1.0) or now - progress["stuck"] > STUCK_END_S:
+                        break                               # both held (and at rest) for 1 s: the task ends here
                 k_prev = k + 1
                 k += 1
                 recovered = all(rt.arms[a].supervisor.mode.value in ("NOMINAL", "DEGRADED") for a in ARMS)
@@ -292,7 +319,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
     return SimpleNamespace(log=rt.log, transitions=rt.transitions(), sent=getattr(base, "sent", []), scale=scale,
                            t_plan=t, robot=robot, late_ticks=late, wall_s=time.monotonic() - t_wall,
                            ref={a: plan_used[a] for a in ARMS}, plan_s=np.array(plan_s), faults=faults, error=error,
-                           disturbance=disturbance,
+                           disturbance=disturbance, stuck_at=progress["stuck"],
                            truth=truth, final_modes={a: rt.arms[a].supervisor.mode.value for a in ARMS},
                            rejected=getattr(base, "rejected", {}), replies=getattr(base, "replies", {}), no_rig=no_rig)
 
@@ -491,6 +518,8 @@ def evaluate(cfg, plan, result, task_name="swap"):
         "late_ticks": result.late_ticks,
         "no_rig": bool(getattr(result, "no_rig", False)),
     }
+    if getattr(result, "stuck_at", None) is not None:
+        summary["stuck"] = {"t": round(float(result.stuck_at), 2), "ended": "both arms retracted and held; task ended"}
     if dist is not None:
         summary["disturbance"] = {"shift_xy_mm": dist.shift_xy, "keyboard": dist.keyboard,
                                   "events": [{"t": round(float(tt), 2), "event": e, "plan_clock_s": round(float(ps), 2)}

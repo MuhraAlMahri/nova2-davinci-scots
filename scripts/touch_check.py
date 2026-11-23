@@ -157,6 +157,13 @@ def main():
                   f"{fit['top_z']} (config {cfg.task.sponge.top_z:g}; corner spread {fit['top_z_spread']} mm), yaw "
                   f"{fit['yaw_deg']} deg, size {fit['size_xy_measured']} (config {fit['size_xy_config']})."]
         (out / "sponge_fit.json").write_text(json.dumps(fit, indent=1))
+        if args.robots == "lab":                 # L17 belief: a touch measurement corrects the sponge-pose belief
+            from nova2scots.belief import SpongeBelief
+            bel = SpongeBelief.load(cfg)
+            bel.correct([*fit["center_xy"], fit["top_z"]], cfg.belief.sigma_touch, note=f"corner touches, {args.arm} arm")
+            bel.save()
+            lines += ["", f"Sponge belief updated: mean {[round(v, 1) for v in bel.mean]} mm, sigma "
+                          f"{[round(v, 2) for v in bel.sigma]} mm (results/sponge_belief.json)."]
     (out / "summary.md").write_text("\n".join(lines) + "\n")
     print("\n" + "\n".join(lines) + f"\n\n(saved: {out})")
 
