@@ -326,19 +326,60 @@ def side_cut_paths(cfg, task, controllers=None, dt=0.1):
     k0 = np.array([float(passes[0]["x"]), sc.y_out, hz])
     press = np.asarray(g.press, float) if g.get("press") is not None else None    # peel: press down while slicing
     g_top = np.r_[(press if press is not None else approach)[:2], hz]
+    if g.when == "hold_after":                                    # the gripper goes straight to its waiting point
+        g_top = np.asarray(g.wait, float)
     # A: transfer both (the gripper opens its jaws on the way)
     tk, tg = transfer("right", k0), transfer("left", g_top)
     n = max(len(tk), len(tg))
     add(_move(pos["right"], k0, step, n), _move(pos["left"], g_top, step, n), np.linspace(0.0, open_pct, n))
     kd = _move(pos["right"], np.r_[k0[:2], z], 1.0)
-    if g.when == "hold":
+    if g.when == "hold_after":
+        # T7 (2026-11-23): with the gripper on the knife's LEFT (after the swap) the shafts lean toward each other and
+        # meet whenever the knife passes level with the gripper. So the gripper waits behind the sponge (grip.wait)
+        # while the knife enters the back edge; once the knife's tip is in front of grip.engage_y it comes down and
+        # presses (grip.point, behind the knife's position from then on); the knife slices through and LEAVES AT
+        # THE FRONT (up), never passing back; then the gripper lets go.
+        ps = passes[0]
+        x, y_in = float(ps["x"]), float(ps["y_in"])
+        wait = np.asarray(g.wait, float)
+        k_down = _move(pos["right"], np.r_[k0[:2], z], 1.0)
+        k_cut = _move(k_down[-1], np.r_[x, y_in, z], 1.0)
+        k_seq = np.vstack([k_down, k_cut])
+        engage = int(np.argmax(k_seq[:, 1] <= float(g.engage_y)))
+        g_to_wait = _move(pos["left"], wait, 1.0)
+        legs, p = [], wait                                   # wait -> follow (grip.path waypoints) -> press (grip.point)
+        for w in list(g.get("path", [])) + [grip_pt]:
+            legs.append(_move(p, w, 1.0))
+            p = np.asarray(w, float)
+        g_down = np.vstack([q for q in legs if len(q)])
+        n_wait = max(0, engage - len(g_to_wait))
+        g_seq = np.vstack([g_to_wait, np.repeat(wait[None, :], n_wait, axis=0), g_down])
+        n = max(len(k_seq), len(g_seq))
+        add(k_seq, g_seq, [0.0] * n)                                     # B+C: enter, slice, the gripper presses
+        k_up = _move(pos["right"], np.r_[pos["right"][:2], float(sc.get("knife_exit_z", hz))], 1.0)   # D: up at the front
+        add(k_up, np.repeat(pos["left"][None, :], len(k_up), axis=0), [0.0] * len(k_up))
+        g_up = _move(pos["left"], np.r_[pos["left"][:2], hz], 1.0)       # the gripper lets go
+        add(np.empty((0, 3)), g_up, [0.0] * len(g_up))
+    elif g.when == "hold":
         gn, gj = gripper_in()
         add(kd, gn, gj)                                                  # B: both down, the gripper grips
         kn = knife_slices(pos["right"])
-        add(kn, np.repeat(pos["left"][None, :], len(kn), axis=0), [0.0] * len(kn))   # C: slice; the gripper holds
+        hold_pt = pos["left"].copy()
+        rel_y = g.get("release_y")
+        if rel_y is None:
+            gn = np.repeat(hold_pt[None, :], len(kn), axis=0)
+        else:
+            # the gripper presses while the knife cuts the back part, then lifts to lift_to_z while the knife finishes
+            # (T7, 2026-11-23: with the gripper on the knife's side the shafts cross above the sponge, and meet when
+            # the knife passes level with a pressing gripper; lifted, its shaft passes above the knife's)
+            k_rel = int(np.argmax(kn[:, 1] <= float(rel_y))) if np.any(kn[:, 1] <= float(rel_y)) else len(kn)
+            up = _move(hold_pt, np.r_[hold_pt[:2], float(g.lift_to_z)], 1.0)
+            gn = np.vstack([np.repeat(hold_pt[None, :], k_rel, axis=0), up])
+            gn = gn[:len(kn)] if len(gn) >= len(kn) else np.vstack([gn, np.repeat(gn[-1][None, :], len(kn) - len(gn), axis=0)])
+        add(kn, gn, [0.0] * len(kn))                                     # C: slice; the gripper holds
         ku = _move(pos["right"], np.r_[pos["right"][:2], hz], 1.0)
         gn, gj = gripper_out(pos["left"].copy())
-        add(ku, gn, gj)                                                  # D: up / let go
+        add(ku, gn, gj)                                                  # D: up / let go (lifted already: from there)
     else:                                                                # after: slice first, then grip and peel
         kn = np.vstack([kd, knife_slices(kd[-1])])
         if press is not None:                     # the gripper presses the sponge down (jaws closed) while the knife slices
