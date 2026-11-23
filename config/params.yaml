@@ -556,9 +556,10 @@ tasks:
         when: hold_after        # within 20 mm when it is < ~30 mm behind the knife (front-back). So it waits low behind
         wait: [305.0, 367.0, 50.0]        # the sponge, FOLLOWS the knife forward ~42 mm behind it, presses the back of the
         engage_y: 324.0                   # sponge as soon as the spacing allows (knife ~252) and holds while the knife
-        path: [[305.0, 293.0, 33.0]]      # finishes through the front, which it leaves upward (never passing back)
-        approach: [305.0, 293.0, 33.0]
-        point: [305.0, 290.0, 24.0]       # pressed at the back-left (top 30), 6 mm in from the back edge
+        path: [[332.0, 288.0, 33.0]]      # finishes through the front, which it leaves upward (never passing back)
+        approach: [332.0, 288.0, 33.0]
+        point: [332.0, 285.0, 24.0]       # pressed in the MIDDLE of the sponge's width (user 2026-11-23), 11 mm in from the
+                                          # back edge (further toward the centre it could press only at the very end of the cut)
         open_pct: 0.0
     goal_tolerance: 10.0
     plan:

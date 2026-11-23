@@ -1,23 +1,23 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 62.6,
+ "task_time_s": 62.82,
  "plan_duration_s": 64.1,
  "time_scale": 1.0,
- "executed_duration_s": 67.1,
+ "executed_duration_s": 67.12,
  "final_error_to_plan_end_mm": {
   "right": 1.3,
-  "left": 1.3
+  "left": 0.7
  },
  "final_error_to_task_goal_mm": {
   "right": 1.3,
-  "left": 1.3
+  "left": 0.7
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
   "right": 5.4,
-  "left": 4.2
+  "left": 10.6
  },
- "min_tip_tip_mm": 72.1,
+ "min_tip_tip_mm": 62.9,
  "tip_tip_threshold_mm": 46.0,
  "min_shaft_shaft_mm": 26.3,
  "min_shaft_pole_mm": 78.6,
@@ -32,7 +32,7 @@
   "left": {
    "camera pole": 79.6,
    "camera": 280.3,
-   "depth limit": 15.6
+   "depth limit": 15.7
   }
  },
  "modes": [
@@ -53,13 +53,13 @@
    "reason": "clear"
   },
   {
-   "t": 29.8,
+   "t": 29.92,
    "arm": "left",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 42.0,
+   "t": 41.98,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
@@ -67,10 +67,10 @@
  ],
  "monitor_failures": {},
  "filter_modified_fraction": 0.04,
- "servoj_commands_streamed": 6712,
+ "servoj_commands_streamed": 6714,
  "controller_replies": {
-  "right": 3356,
-  "left": 3356
+  "right": 3357,
+  "left": 3357
  },
  "controller_rejections": {
   "right": 0,

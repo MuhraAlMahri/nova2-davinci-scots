@@ -417,7 +417,7 @@ def test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists(task):
     if sc.grip.when == "hold":
         assert np.all(gripping[slicing]) and np.all(jaw[slicing] == 0.0)            # held, jaws closed, while slicing
     elif sc.grip.when == "hold_after":                                              # T7: presses once the knife is past
-        late = slicing & (k[:, 1] <= 240.0)                                         # (the shafts allow it once the knife
+        late = slicing & (k[:, 1] <= 235.0)                                         # (the shafts allow it once the knife
         assert late.any() and np.all(gripping[late]) and k[slicing, 1].min() <= 226.0   # is far enough ahead), to the front
     else:
         assert not np.any(gripping[slicing])                                        # peel: grips only after the cut
