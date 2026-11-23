@@ -373,7 +373,14 @@ def side_cut_paths(cfg, task, controllers=None, dt=0.1):
             # (T7, 2026-11-23: with the gripper on the knife's side the shafts cross above the sponge, and meet when
             # the knife passes level with a pressing gripper; lifted, its shaft passes above the knife's)
             k_rel = int(np.argmax(kn[:, 1] <= float(rel_y))) if np.any(kn[:, 1] <= float(rel_y)) else len(kn)
-            up = _move(hold_pt, np.r_[hold_pt[:2], float(g.lift_to_z)], 1.0)
+            if g.get("retreat"):                     # T7: let go and back away along these waypoints (ahead of the knife)
+                legs, q = [], hold_pt
+                for i_w, w in enumerate(g.retreat):    # the first leg (out of the sponge) at the sponge-zone 10 mm/s
+                    legs.append(_move(q, w, 1.0 if i_w == 0 else float(g.get("retreat_step", 1.0))))
+                    q = np.asarray(w, float)
+                up = np.vstack([l for l in legs if len(l)])
+            else:
+                up = _move(hold_pt, np.r_[hold_pt[:2], float(g.lift_to_z)], 1.0)
             gn = np.vstack([np.repeat(hold_pt[None, :], k_rel, axis=0), up])
             gn = gn[:len(kn)] if len(gn) >= len(kn) else np.vstack([gn, np.repeat(gn[-1][None, :], len(kn) - len(gn), axis=0)])
         add(kn, gn, [0.0] * len(kn))                                     # C: slice; the gripper holds

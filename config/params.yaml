@@ -298,13 +298,6 @@ tasks:
       sim_hold_s: 4.0           # and again 4 s later
       hold_max_s: 120.0         # real arms: no second press within this -> the run ends, arms holding
 
-  swap_t7:                      # T7's swap (2026-11-23): the T1 crossing, but it ends with the gripper BEHIND the knife
-                                # (knife right at the sponge's back-right, gripper left and behind it), so the knife can
-                                # then slice the right part fully from the back to the front while the gripper holds
-    <<: *swap_task
-    goal_right: [385.0, 305.0, 140.0]
-    goal_left: [300.0, 360.0, 140.0]
-
   swap_around:                  # T1.2 (2026-11-16): the same swap, but the tips pass AROUND each other at the same height
                                 # (plan.orbit_paths, clockwise seen from above): the knife passes BEHIND the gripper (pole
                                 # side), the gripper in front. The knife can NOT pass in front with the held orientations:
@@ -510,9 +503,9 @@ tasks:
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
     mode: sequence
     legs:
-      - {task: swap_t7, direction: forward}
+      - {task: swap, direction: forward}
       - {task: t7_work, direction: forward}
-      - {task: swap_t7, direction: back}
+      - {task: swap, direction: back}
     pause_s: 0.0               # continuous (user 2026-11-19)
     goal_tolerance: 10.0
     plan:
@@ -533,10 +526,10 @@ tasks:
 
   t7_work:                     # T7's middle leg (from the swap's END: knife right-back, gripper left-front): the gripper grips
                                 # the FRONT face on the KNIFE side (left); the knife slices the right part toward the front
-    start_right: [385.0, 305.0, 140.0]    # = swap_t7 goal_right
-    goal_right: [385.0, 305.0, 140.0]
-    start_left: [300.0, 360.0, 140.0]     # = swap_t7 goal_left
-    goal_left: [300.0, 360.0, 140.0]
+    start_right: [355.0, 325.0, 140.0]    # = swap goal_right
+    goal_right: [355.0, 325.0, 140.0]
+    start_left: [265.0, 270.0, 140.0]     # = swap goal_left
+    goal_left: [265.0, 270.0, 140.0]
     mode: side_cut
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [124.0, 28.0, 87.0]   # knife blade points LEFT (user 2026-11-23), tilted 20 deg (flat is beyond the yaw limit)
@@ -550,16 +543,15 @@ tasks:
                                 # its certified reach), then returns back as the gripper has already moved away
       transfer_speed: 15.0
       passes:                   # T8's cut on the GRIPPER side: from the back edge THROUGH the front (user 2026-11-23)
-        - {x: 366.0, y_in: 223.0}    # ONE cut on the right outer edge, back edge -> front edge: tip x 366 (the blade's left
+        - {x: 366.0, y_in: 226.0}    # ONE cut on the right outer edge, back edge -> front edge: tip x 366 (the blade's left
                                      # end), the blade reaching the right edge (382.5)
-      grip:                     # the gripper holds (presses) the sponge, but it is on the knife's LEFT: the shafts come
-        when: hold_after        # within 20 mm when it is < ~30 mm behind the knife (front-back). So it waits low behind
-        wait: [305.0, 367.0, 50.0]        # the sponge, FOLLOWS the knife forward ~42 mm behind it, presses the back of the
-        engage_y: 324.0                   # sponge as soon as the spacing allows (knife ~252) and holds while the knife
-        path: [[332.0, 288.0, 33.0]]      # finishes through the front, which it leaves upward (never passing back)
-        approach: [332.0, 288.0, 33.0]
-        point: [332.0, 285.0, 24.0]       # pressed in the MIDDLE of the sponge's width (user 2026-11-23), 11 mm in from the
-                                          # back edge (further toward the centre it could press only at the very end of the cut)
+      grip:                     # user 2026-11-23: the gripper holds BEFORE the cut, to support it. It is on the knife's
+        when: hold              # LEFT: the shafts meet when it is less than ~30 mm (front-back) from the knife. So it
+        approach: [318.0, 230.0, 45.0]    # presses the front of the sponge, near the middle of the width, before the knife
+        point: [318.0, 230.0, 24.0]       # enters, holds through the entry and the first ~16 % of the cut, then backs away
+        release_y: 284.0                  # toward the front off the sponge (up out of the sponge at 10 mm/s, then 20 mm/s)
+        retreat: [[318.0, 230.0, 37.0], [330.0, 184.0, 35.0]]   # while the knife finishes through the front edge
+        retreat_step: 2.0
         open_pct: 0.0
     goal_tolerance: 10.0
     plan:
