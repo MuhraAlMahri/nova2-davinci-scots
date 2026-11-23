@@ -1,0 +1,59 @@
+{
+ "robot": "THE REAL NOVA 2 ARMS (real-time ServoJ stream)",
+ "task_time_s": 23.8,
+ "plan_duration_s": 25.2,
+ "time_scale": 1.0,
+ "executed_duration_s": 28.22,
+ "final_error_to_plan_end_mm": {
+  "right": 0.9,
+  "left": 1.4
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 0.9,
+  "left": 1.4
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 4.2,
+  "left": 4.7
+ },
+ "min_tip_tip_mm": 80.7,
+ "tip_tip_threshold_mm": 46.0,
+ "min_shaft_shaft_mm": 41.3,
+ "min_shaft_pole_mm": 98.4,
+ "min_shaft_camera_mm": 109.2,
+ "shaft_threshold_mm": 20.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "camera pole": 108.9,
+   "camera": 282.5,
+   "depth limit": 129.5
+  },
+  "left": {
+   "camera pole": 101.9,
+   "camera": 280.8,
+   "depth limit": 130.8
+  }
+ },
+ "modes": [
+  "NOMINAL"
+ ],
+ "supervisor_events": [],
+ "monitor_failures": {},
+ "filter_modified_fraction": 0.0,
+ "servoj_commands_streamed": 2824,
+ "controller_replies": {
+  "right": 1412,
+  "left": 1412
+ },
+ "controller_rejections": {
+  "right": 0,
+  "left": 0
+ },
+ "late_ticks": 0,
+ "no_rig": false,
+ "task": "t1_2",
+ "controllers": "right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap",
+ "plan": "cache, demo 1 legs from the forward end, re-checked (sequence (swap_around forward, swap_around back; certified by plan.check))",
+ "reach_margin": null
+}
