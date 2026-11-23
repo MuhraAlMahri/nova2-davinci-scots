@@ -1,7 +1,7 @@
-# Simulation: task t7 (2026-11-20 12:21)
+# Simulation: task t7 (2026-11-23 10:57)
 
 - Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
-- Controllers: right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap; plan: cache, demo 1 legs from the forward end, re-checked (sequence (swap forward, t7_work forward, swap back; certified by plan.check)).
+- Controllers: right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap; L17 scan decision: cut (b aligned 0.85); plan: cache, demo 1 legs from the forward end, re-checked (sequence (swap forward, t7_work forward, swap back; certified by plan.check)).
 - **Task time: 60.6 s** (both tips settled within 4.3 mm of the plan's end); plan 61.9 s, run x1.0 slower under the 36 mm/s hardware tip-speed cap.
 - Final error to the plan end: right 0.7 mm, left 1.2 mm (to the task goal: right 0.7 / left 1.2 mm; the plan ends inside the 10 mm goal box).
 - Max deviation from the schedule: right 4.1 mm, left 5.2 mm.
@@ -11,9 +11,9 @@
 | between | min (mm) | threshold (mm) |
 |---|---|---|
 | tip - tip | 72.2 | 46 |
-| shaft - shaft (surface) | 31.2 | 20 |
+| shaft - shaft (surface) | 30.9 | 20 |
 | shaft - camera pole | 98.9 | 20 |
-| shaft - camera | 113.7 | 20 |
+| shaft - camera | 96.6 | 20 |
 
 Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes):
 

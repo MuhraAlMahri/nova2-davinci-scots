@@ -499,7 +499,8 @@ tasks:
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
     wrist:                      # held for the whole of T7 (both swaps too): the t7_work leg grips the front face
-      right: [80.0, 10.0, -58.0]
+      right: [86.0, 12.0, 86.0]    # knife blade points LEFT (toward the knife's side; user 2026-11-23), edge to the
+                                  # front; it cannot lie flat that way (yaw limit 87.5): tilted 35 deg, tip lowest
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
     mode: sequence
     legs:
@@ -532,7 +533,8 @@ tasks:
     goal_left: [265.0, 270.0, 140.0]
     mode: side_cut
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
-      right: [80.0, 10.0, -58.0]
+      right: [86.0, 12.0, 86.0]    # knife blade points LEFT (toward the knife's side; user 2026-11-23), edge to the
+                                  # front; it cannot lie flat that way (yaw limit 87.5): tilted 35 deg, tip lowest
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
     side_cut:
       cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8

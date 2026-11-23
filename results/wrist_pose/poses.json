@@ -18,6 +18,12 @@
  ],
  "observed": {
   "knife": "blade flat, pointing +x (photos 2026-11-19); edge direction to be confirmed",
-  "gripper": "jaws point left toward the sponge, level with the table, open up / down (user)"
- }
+  "gripper": "jaws point left toward the sponge, level with the table, open up / down (user)",
+  "knife_left": "model only (2026-11-23): the left-pointing blade cannot lie flat (yaw limit 87.5); not yet checked on the robot"
+ },
+ "knife_blade_left_tilted_35_edge_front": [
+  86,
+  12,
+  86
+ ]
 }

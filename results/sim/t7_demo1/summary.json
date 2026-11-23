@@ -19,9 +19,9 @@
  },
  "min_tip_tip_mm": 72.2,
  "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 31.2,
+ "min_shaft_shaft_mm": 30.9,
  "min_shaft_pole_mm": 98.9,
- "min_shaft_camera_mm": 113.7,
+ "min_shaft_camera_mm": 96.6,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
@@ -79,7 +79,7 @@
  "late_ticks": 0,
  "no_rig": false,
  "task": "t7",
- "controllers": "right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap",
+ "controllers": "right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap; L17 scan decision: cut (b aligned 0.85)",
  "plan": "cache, demo 1 legs from the forward end, re-checked (sequence (swap forward, t7_work forward, swap back; certified by plan.check))",
  "reach_margin": null
 }
