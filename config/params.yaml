@@ -544,12 +544,16 @@ tasks:
       hover_z: 100.0
       transfer_speed: 15.0
       passes:                   # the knife slices the back-RIGHT part
-        - {x: 352.0, y_in: 276.0}    # tip x (the blade's LEFT end; it reaches ~17 mm to the right): the second pass
-        - {x: 366.0, y_in: 276.0}    # reaches the very right edge (382.5); the back 20 mm (deeper, the shafts close in)
+        - {x: 284.0, y_in: 280.0}    # the WHOLE back edge (user 2026-11-23), left to right: tip x per pass (the blade's
+        - {x: 300.0, y_in: 280.0}    # left end; it reaches ~17 mm to the right), the last reaching the right edge
+        - {x: 316.0, y_in: 280.0}    # (382.5); 16 mm in from the back edge (296): 20 mm brings the tips within 46 mm
+        - {x: 332.0, y_in: 280.0}    # of the gripper at the left passes
+        - {x: 348.0, y_in: 280.0}
+        - {x: 366.0, y_in: 280.0}
       grip:                     # user 2026-11-20: hold the sponge down on the KNIFE side (front-left), not above it
         when: hold
-        approach: [292.0, 234.0, 45.0]
-        point: [292.0, 234.0, 24.0]       # front-left, 10 mm in from the left and 8 from the front edge
+        approach: [292.0, 232.0, 45.0]
+        point: [292.0, 232.0, 24.0]       # front-left, 10 mm in from the left and 6 from the front edge
         open_pct: 0.0
     goal_tolerance: 10.0
     plan:
