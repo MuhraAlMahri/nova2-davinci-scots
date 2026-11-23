@@ -1,38 +1,38 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 61.62,
- "plan_duration_s": 62.9,
+ "task_time_s": 60.6,
+ "plan_duration_s": 61.9,
  "time_scale": 1.0,
- "executed_duration_s": 65.9,
+ "executed_duration_s": 64.9,
  "final_error_to_plan_end_mm": {
-  "right": 1.3,
-  "left": 1.4
+  "right": 0.7,
+  "left": 1.2
  },
  "final_error_to_task_goal_mm": {
-  "right": 1.3,
-  "left": 1.4
+  "right": 0.7,
+  "left": 1.2
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 5.0,
-  "left": 4.3
+  "right": 4.1,
+  "left": 5.2
  },
- "min_tip_tip_mm": 77.7,
+ "min_tip_tip_mm": 72.2,
  "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 25.6,
- "min_shaft_pole_mm": 85.4,
- "min_shaft_camera_mm": 65.1,
+ "min_shaft_shaft_mm": 31.2,
+ "min_shaft_pole_mm": 98.9,
+ "min_shaft_camera_mm": 113.7,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
-   "camera pole": 130.9,
-   "camera": 264.5,
-   "depth limit": 16.7
+   "camera pole": 117.5,
+   "camera": 262.9,
+   "depth limit": 15.6
   },
   "left": {
-   "camera pole": 86.7,
-   "camera": 280.3,
-   "depth limit": 14.8
+   "camera pole": 102.4,
+   "camera": 280.7,
+   "depth limit": 15.3
   }
  },
  "modes": [
@@ -41,36 +41,36 @@
  ],
  "supervisor_events": [
   {
-   "t": 21.8,
+   "t": 17.68,
    "arm": "right",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 37.4,
+   "t": 42.22,
    "arm": "right",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
   },
   {
-   "t": 28.6,
+   "t": 17.72,
    "arm": "left",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 40.88,
+   "t": 43.24,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
   }
  ],
  "monitor_failures": {},
- "filter_modified_fraction": 0.001,
- "servoj_commands_streamed": 6592,
+ "filter_modified_fraction": 0.002,
+ "servoj_commands_streamed": 6492,
  "controller_replies": {
-  "right": 3296,
-  "left": 3296
+  "right": 3246,
+  "left": 3246
  },
  "controller_rejections": {
   "right": 0,
@@ -80,6 +80,6 @@
  "no_rig": false,
  "task": "t7",
  "controllers": "right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap; L17 scan decision: cut (b aligned 0.85)",
- "plan": "cache, demo 1 legs from the forward end, re-checked (sequence (swap_t7 forward, t7_work forward, swap_t7 back; certified by plan.check))",
+ "plan": "cache, demo 1 legs from the forward end, re-checked (sequence (swap forward, t7_work forward, swap back; certified by plan.check))",
  "reach_margin": null
 }
