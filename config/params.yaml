@@ -543,13 +543,13 @@ tasks:
       hover_z: 100.0
       transfer_speed: 15.0
       passes:                   # the knife slices the back-RIGHT part
-        - {x: 352.0, y_in: 276.0}    # ONE pass: tip x 352 (380 lay beyond the edge, then 366; user 2026-11-23: 14 mm more
-                                     # toward the gripper). Tips >= 46.6 mm in the plan: the knife is slowed a moment near
-                                     # the gripper (schedule DEGRADED ~1.7 s). Back 20 mm only: deeper, the shafts meet
+        - {x: 322.0, y_in: 276.0}    # ONE pass: tip x 322 (user 2026-11-23: 30 mm further left, after 380 / 366 / 352);
+                                     # the gripper moved 30 mm left with it, so the tips keep >= 46.6 mm (the knife is
+                                     # slowed a moment near the gripper). Back 20 mm only: deeper, the shafts meet
       grip:                     # user 2026-11-20: hold the sponge down on the KNIFE side (front-left), not above it
         when: hold
-        approach: [332.0, 234.0, 45.0]
-        point: [332.0, 234.0, 24.0]       # MIDDLE of the sponge's width (user 2026-11-23), 8 mm in from the front edge (at
+        approach: [302.0, 234.0, 45.0]
+        point: [302.0, 234.0, 24.0]       # 30 mm left of the width's middle, with the cut (user 2026-11-23); 8 mm in from the front edge (at
                                           # mid-depth y 261 the shafts meet: 3-5 mm)
         open_pct: 0.0
     goal_tolerance: 10.0
