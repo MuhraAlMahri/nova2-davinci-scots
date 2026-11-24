@@ -366,7 +366,45 @@ def side_cut_paths(cfg, task, controllers=None, dt=0.1):
         kn = knife_slices(pos["right"])
         hold_pt = pos["left"].copy()
         rel_y = g.get("release_y")
-        if rel_y is None:
+        if g.get("regrip"):
+            # T7 (user 2026-11-24: "the sponge needs support"): the gripper presses the FRONT of the sponge while the
+            # knife cuts the back part, lets go and lifts away as the knife comes level, then presses AGAIN behind the
+            # knife (regrip.point) and holds through the end of the cut. The shafts lean toward each other: level with
+            # the knife in the cut the gripper is clear only near z 160, so the knife STOPS (blade in the sponge)
+            # while the gripper climbs (grip.retreat) and while it comes down again (regrip.path); it cuts on in
+            # between. The knife cuts forward ONCE and leaves upward at the front (returning through the cut would pass
+            # the pressing gripper).
+            rg = g.regrip
+            ps = passes[0]
+            x_k, y_in = float(ps["x"]), float(ps["y_in"])
+            gstep = float(g.get("retreat_step", 1.0))
+
+            def legs(frm, waypoints, first_step):
+                out, q = [], np.asarray(frm, float)
+                for i_w, w in enumerate(waypoints):  # the first leg (in / out of the sponge) at the sponge-zone 10 mm/s
+                    out.append(_move(q, w, first_step if i_w == 0 else gstep))
+                    q = np.asarray(w, float)
+                return np.vstack([l for l in out if len(l)])
+
+            def both(kseq, gseq):                      # side by side; the shorter one waits at its last node
+                add(kseq, gseq, [0.0] * max(len(kseq), len(gseq)))
+
+            both(_move(pos["right"], np.r_[x_k, float(rel_y), z], 1.0), np.empty((0, 3)))   # C1: cut, 1st press
+            both(np.empty((0, 3)), legs(pos["left"], g.retreat, 1.0))                     # C2: knife stops, up
+            both(_move(pos["right"], np.r_[x_k, float(rg.engage_y), z], 1.0),               # C3: cut on; the gripper
+                 _move(pos["left"], rg.above, gstep))                                       #     moves over, high
+            down = legs(pos["left"], list(rg.get("path", [])), gstep) if rg.get("path") else np.empty((0, 3))
+            down = np.vstack([down, _move(down[-1] if len(down) else pos["left"], rg.point, 1.0)])   # into it: 10 mm/s
+            both(np.empty((0, 3)), down)                                                    # C4: knife stops, down
+            both(_move(pos["right"], np.r_[x_k, y_in, z], 1.0), np.empty((0, 3)))           # C5: cut to the front
+            # D: the gripper lets go and climbs to a waiting point high over the sponge's right side (regrip.leave);
+            # the knife goes home BACK THROUGH ITS OWN CUT at the cut height, then up behind the sponge
+            # (side_cut.knife_return); then the gripper goes home (E below: nothing left). Lifting the knife at the
+            # front, or the gripper waiting anywhere lower, puts the shafts across each other on the way back.
+            both(np.empty((0, 3)), legs(pos["left"], list(rg.leave), 1.0))
+            both(legs(pos["right"], list(sc.knife_return) + [start["right"]], 1.0), np.empty((0, 3)))
+            both(np.empty((0, 3)), _move(pos["left"], start["left"], step))
+        elif rel_y is None:
             gn = np.repeat(hold_pt[None, :], len(kn), axis=0)
         else:
             # the gripper presses while the knife cuts the back part, then lifts to lift_to_z while the knife finishes
@@ -383,10 +421,11 @@ def side_cut_paths(cfg, task, controllers=None, dt=0.1):
                 up = _move(hold_pt, np.r_[hold_pt[:2], float(g.lift_to_z)], 1.0)
             gn = np.vstack([np.repeat(hold_pt[None, :], k_rel, axis=0), up])
             gn = gn[:len(kn)] if len(gn) >= len(kn) else np.vstack([gn, np.repeat(gn[-1][None, :], len(kn) - len(gn), axis=0)])
-        add(kn, gn, [0.0] * len(kn))                                     # C: slice; the gripper holds
-        ku = _move(pos["right"], np.r_[pos["right"][:2], hz], 1.0)
-        gn, gj = gripper_out(pos["left"].copy())
-        add(ku, gn, gj)                                                  # D: up / let go (lifted already: from there)
+        if not g.get("regrip"):
+            add(kn, gn, [0.0] * len(kn))                                 # C: slice; the gripper holds
+            ku = _move(pos["right"], np.r_[pos["right"][:2], hz], 1.0)
+            gn, gj = gripper_out(pos["left"].copy())
+            add(ku, gn, gj)                                              # D: up / let go (lifted already: from there)
     else:                                                                # after: slice first, then grip and peel
         kn = np.vstack([kd, knife_slices(kd[-1])])
         if press is not None:                     # the gripper presses the sponge down (jaws closed) while the knife slices
@@ -417,7 +456,9 @@ def side_cut_paths(cfg, task, controllers=None, dt=0.1):
         add(np.repeat(park[None, :], len(gl), axis=0), gl, gj + [0.0] * len(peel) + gjo)
     # E: both return (the jaws close on the way)
     n = max(len(transfer("right", start["right"])), len(transfer("left", start["left"])))
-    add(_move(pos["right"], start["right"], step, n), _move(pos["left"], start["left"], step, n), np.linspace(open_pct, 0.0, n))
+    if n:                                                                # (T7 regrip: both are home already)
+        add(_move(pos["right"], start["right"], step, n), _move(pos["left"], start["left"], step, n),
+            np.linspace(open_pct, 0.0, n))
     paths = {}
     for a in ARMS:
         pa = np.vstack([q for q in seq[a] if len(q)])

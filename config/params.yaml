@@ -542,6 +542,7 @@ tasks:
       knife_exit_z: 60.0        # the knife leaves the front edge only this high (higher at the front-right it is outside
                                 # its certified reach), then returns back as the gripper has already moved away
       transfer_speed: 15.0
+      knife_return: [[378.0, 325.0, 27.0]]   # T7 regrip: home back through the cut (10 mm/s), behind the sponge, then up
       passes:                   # T8's cut on the GRIPPER side: from the back edge THROUGH the front (user 2026-11-23)
         - {x: 378.0, y_in: 226.0}    # ONE cut on the right outer edge, back edge -> front edge: tip x 378 (the blade's left
                                      # end). 2026-11-24 (user: "the wrist hits the sponge and pushes it"): with this wrist
@@ -549,12 +550,30 @@ tasks:
                                      # it reaches the sponge first; at x 372 it cleared the right edge by only 4.1 mm (< the
                                      # 8 mm tip allowance). x 378: wrist / shaft >= 8.9 mm clear of the edge (radius 4), and
                                      # the blade stays below the top until x 383.3 (past the edge 382.5) (was 372, 366)
-      grip:                     # user 2026-11-23: the gripper holds BEFORE the cut, to support it. It is on the knife's
-        when: hold              # LEFT: the shafts meet when it is less than ~30 mm (front-back) from the knife. So it
-        approach: [318.0, 230.0, 45.0]    # presses the front of the sponge, near the middle of the width, before the knife
-        point: [318.0, 230.0, 24.0]       # enters, holds through the entry and the first ~16 % of the cut, then backs away
-        release_y: 284.0                  # toward the front off the sponge (up out of the sponge at 10 mm/s, then 20 mm/s)
-        retreat: [[318.0, 230.0, 37.0], [330.0, 184.0, 35.0]]   # while the knife finishes through the front edge
+      grip:                     # user 2026-11-24: "make it hold the sponge, and when the knife comes and the gripper
+        when: hold              # releases, let it grab from another position: the sponge needs support". Shafts lean
+                                # toward each other: the gripper may press the FRONT half only while the knife is behind
+                                # y ~280, the BACK half only once the knife is in front of y ~250 (tips >= 46, shafts >= 20)
+        approach: [325.0, 237.0, 45.0]    # 1st press: front middle, 11 mm inside the front edge (226), before the knife
+        point: [325.0, 237.0, 24.0]       # enters; held until the knife tip passes release_y
+        release_y: 288.0
+        retreat:                          # the knife STOPS (tip at release_y); the gripper lifts out (10 mm/s), then
+          - [325.0, 237.0, 45.0]          # takes the route that keeps the shafts >= 24 mm from the stopped knife
+          - [300.0, 210.0, 35.0]          # (grid search 2026-11-24): low off the front-left corner, up in front,
+          - [285.0, 200.0, 30.0]          # over at z 160 on the knife's side of the gripper, down behind the sponge
+          - [300.0, 200.0, 80.0]
+          - [320.0, 210.0, 120.0]
+          - [340.0, 230.0, 160.0]
+          - [340.0, 280.0, 160.0]
+          - [300.0, 300.0, 140.0]
+        regrip:                           # waiting point above: shafts >= 26 mm for EVERY knife y 288..244, so the
+          above: [300.0, 300.0, 140.0]    # knife cuts on to engage_y meanwhile; then it stops again and the gripper
+          path: [[290.0, 300.0, 100.0], [310.0, 290.0, 60.0], [320.0, 282.0, 45.0]]   # comes down (>= 30 mm)
+          point: [320.0, 282.0, 24.0]     # 2nd press: back middle, 14 mm inside the back edge (296), behind the knife
+          engage_y: 244.0
+          leave:                          # after the cut: up out of the sponge (10 mm/s), then to the waiting point
+            - [320.0, 282.0, 45.0]        # high over the right side (shafts >= 24 mm while the knife goes back
+            - [340.0, 260.0, 160.0]       # through the cut; grid search 2026-11-24)
         retreat_step: 2.0
         open_pct: 0.0
     goal_tolerance: 10.0

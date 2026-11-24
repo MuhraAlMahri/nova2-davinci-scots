@@ -419,6 +419,12 @@ def test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists(task):
         forward = slicing & (np.diff(np.r_[k[0, 1], k[:, 1]]) < 0)                  # way in; it returns through the cut)
         assert gripping[first] and np.all(gripping[forward & (k[:, 1] > sc.grip.release_y)])
         assert k[slicing, 1].min() <= 226.0                                          # ... the cut goes to the front edge
+        if sc.grip.get("regrip"):                                                    # T7 (2026-11-24): presses AGAIN
+            again = np.all(np.isclose(g, sc.grip.regrip.point), axis=1)              # behind the knife from engage_y
+            late = forward & (k[:, 1] < sc.grip.regrip.engage_y)                     # to the front edge; the knife
+            assert late.any() and np.all(again[late])                                # stops while the gripper moves
+            moving = ~gripping & ~again & slicing
+            assert np.all(np.diff(k[:, 1])[moving[1:]] >= -1.0)
     elif sc.grip.when == "hold":
         assert np.all(gripping[slicing]) and np.all(jaw[slicing] == 0.0)            # held, jaws closed, while slicing
     elif sc.grip.when == "hold_after":                                              # T7: presses once the knife is past
