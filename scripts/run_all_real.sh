@@ -3,15 +3,16 @@
 # stops the sequence). Setup (docs: the chat of 2026-11-19 / LAB_RUNBOOK):
 #   - can0 up; instruments calibrated in nova2; both gripper nodes in wrist_mode FULL (every run commands them);
 #   - arms enabled in nova2, tips >= 8 cm above the table, then nova2 CLOSED; two people, one at the e-stop.
-# Usage:  bash scripts/run_all_real.sh            # T1 T1.2 T2 T3 T4 T5 T6 T7 T8
-#         bash scripts/run_all_real.sh t5 t6      # only these (task names: swap t1_2 probe cut t4 t5 t6 t7 t8)
+# Usage:  bash scripts/run_all_real.sh            # T1 T1.2 T2 T3 T4 T5 T6 T7 T8 T9
+#         bash scripts/run_all_real.sh t5 t6      # only these (task names: swap t1_2 probe cut t4 t5 t6 t7 t8 t9)
 set -u
 cd "$(dirname "$0")/.."
 declare -A LABEL=([swap]="T1 swap x4" [t1_2]="T1.2 around" [probe]="T2 probe" [cut]="T3 side cut + peel" [t4]="T4 sponge moves"
-                  [t5]="T5 front grip" [t6]="T6 pin and saw" [t7]="T7 swap + knife side" [t8]="T8 side cut, grip and hold")
+                  [t5]="T5 front grip" [t6]="T6 pin and saw" [t7]="T7 swap + knife side" [t8]="T8 side cut, grip and hold"
+                  [t9]="T9 swap + side cut around a pencil")
 declare -A LEGS=([swap]=4)
 tasks=("$@")
-[ ${#tasks[@]} -eq 0 ] && tasks=(swap t1_2 probe cut t4 t5 t6 t7 t8)
+[ ${#tasks[@]} -eq 0 ] && tasks=(swap t1_2 probe cut t4 t5 t6 t7 t8 t9)
 for t in "${tasks[@]}"; do
   echo
   echo "=================== ${LABEL[$t]:-$t} ==================="

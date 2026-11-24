@@ -104,6 +104,7 @@ def build_world(cfg, arm="right"):
     r = t.camera_pole.radius
     keep.append(Box([px - r, py - r, t.camera_pole.z[0]], [px + r, py + r, t.camera_pole.z[1]], "camera pole"))
     keep.append(camera_box(cfg))
+    keep += [o["box"] for o in obstacles(cfg)]             # T9: task obstacles (a pencil standing in the sponge)
     depth_z = sp.top_z - sp.d_max
     if t.frame.get("present", True):
         inner = frame_inner(cfg)
@@ -138,6 +139,22 @@ def build_world(cfg, arm="right"):
     sponge_volume = Box([cx - hx, cy - hy, sp.top_z - sp.thickness], [cx + hx, cy + hy, sp.top_z], "sponge")
     return World(ws, keep, avoid, [Zone(sponge, zones.sponge, sponge_true), Zone(slow, zones.slow, slow_true)],
                  zones.free, sponge_volume, depth_z, dict(d))
+
+
+def obstacles(cfg):
+    """Task obstacles (task.obstacles, set from tasks.<task>.obstacles by config.for_task; T9, 2026-11-24): upright
+    rods (centre_xy, radius, z [bottom, top]), as in the Franka project's environment obstacles (fixed boxes in the
+    pFaces obstacle set, every instrument part checked against them). Each gives {name, seg (bottom, top), radius,
+    box}: the box is a tip keep-out (inflated like the others for the certificate), seg / radius the shaft check."""
+    out = []
+    for i, o in enumerate(cfg.task.get("obstacles") or []):
+        x, y = (float(v) for v in o["center_xy"])
+        r = float(o["radius"])
+        z0, z1 = (float(v) for v in o["z"])
+        name = str(o.get("name") or f"obstacle {i + 1}")
+        out.append({"name": name, "seg": (np.array([x, y, z0]), np.array([x, y, z1])), "radius": r,
+                    "box": Box([x - r, y - r, z0], [x + r, y + r, z1], name)})
+    return out
 
 
 def frame_inner(cfg):

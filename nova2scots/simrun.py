@@ -458,11 +458,14 @@ def evaluate(cfg, plan, result, task_name="swap"):
         series["shaft_shaft"].append(c["shaft_shaft"])
         series["shaft_pole"].append(min(c["shaft_pole"].values()))
         series["shaft_camera"].append(min(c["shaft_camera"].values()))
+        if "shaft_obstacle" in c:                                        # T9: shaft to the pencil
+            series.setdefault("shaft_obstacle", []).append(min(c["shaft_obstacle"].values()))
         for a in ARMS:
             for name, d in c["keepout"][a].items():
                 series["keepout"][a][name].append(d)
-    for key in ("tip_tip", "shaft_shaft", "shaft_pole", "shaft_camera"):
-        series[key] = np.array(series[key])
+    for key in ("tip_tip", "shaft_shaft", "shaft_pole", "shaft_camera", "shaft_obstacle"):
+        if key in series:
+            series[key] = np.array(series[key])
     for a in ARMS:
         series["keepout"][a] = {k: np.array(v) for k, v in series["keepout"][a].items()}
     series["tips"] = tips
@@ -506,6 +509,7 @@ def evaluate(cfg, plan, result, task_name="swap"):
         "min_shaft_shaft_mm": round(float(series["shaft_shaft"].min()), 1),
         "min_shaft_pole_mm": round(float(series["shaft_pole"].min()), 1),
         "min_shaft_camera_mm": round(float(series["shaft_camera"].min()), 1),
+        **({"min_shaft_obstacle_mm": round(float(series["shaft_obstacle"].min()), 1)} if "shaft_obstacle" in series else {}),
         "shaft_threshold_mm": cfg.monitors.shaft_min_distance,
         "min_keepout_margin_mm": {a: {k: round(v, 1) for k, v in keep_min[a].items()} for a in ARMS},
         "modes": sorted({r["mode"] for a in ARMS for r in rows[a]}),

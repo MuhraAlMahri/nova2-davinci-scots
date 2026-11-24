@@ -42,7 +42,7 @@ COLORS = {
     "orange": "1.0 0.50 0.05 1", "yellow": "1.0 0.86 0.15 1",
     "black": "0.07 0.07 0.08 1", "white": "0.93 0.93 0.91 1",
     "frame": "0.06 0.06 0.07 1", "lc_housing": "0.22 0.23 0.25 1", "lc_bar": "0.75 0.77 0.80 1",
-    "pole": "0.35 0.36 0.38 1", "camera": "0.12 0.12 0.14 1",
+    "pole": "0.35 0.36 0.38 1", "obstacle": "0.95 0.75 0.1 1", "camera": "0.12 0.12 0.14 1",
     "table_top": "0.45 0.70 0.88 1", "leg": "0.80 0.80 0.82 1",
     "keepout": "0.90 0.15 0.10 0.07", "workspace": "0.55 0.25 0.75 0.06",
     "slow": "0.15 0.65 0.25 0.07", "sponge_zone": "0.15 0.45 0.85 0.10",
@@ -220,6 +220,10 @@ class Scene:
         g.append(f'<geom name="camera_pole" type="cylinder" fromto="{_fmt(np.array([px, py, p.z[0]]) * MM)} '
                  f'{_fmt(np.array([px, py, p.z[1]]) * MM)}" size="{p.radius * MM:.6f}" rgba="{COLORS["pole"]}" '
                  f'material="matte" group="{G}" contype="0" conaffinity="0"/>')
+        for o in geometry.obstacles(cfg):                              # T9: the pencil (a yellow rod)
+            g.append(f'<geom name="{o["name"].replace(" ", "_")}" type="cylinder" fromto="{_fmt(o["seg"][0] * MM)} '
+                     f'{_fmt(o["seg"][1] * MM)}" size="{o["radius"] * MM:.6f}" rgba="{COLORS["obstacle"]}" '
+                     f'material="matte" group="{G}" contype="0" conaffinity="0"/>')
         cam = t.camera
         cpos, R = geometry.camera_pose(cfg)
         top = cpos + [0.0, 0.0, cam.size[2] / 2]                      # top of the body (approx., it is tilted)

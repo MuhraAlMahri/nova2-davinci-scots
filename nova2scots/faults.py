@@ -137,7 +137,8 @@ def assess(cfg, name, faults, summary, series, result):
     reaction = (min(reactions) - t0) if reactions else None
     lim = safety_limits(cfg, summary)
     keep = min(min(v.values()) for v in summary["min_keepout_margin_mm"].values())
-    shaft = min(summary["min_shaft_shaft_mm"], summary["min_shaft_pole_mm"], summary["min_shaft_camera_mm"])
+    shaft = min(summary["min_shaft_shaft_mm"], summary["min_shaft_pole_mm"], summary["min_shaft_camera_mm"],
+                summary.get("min_shaft_obstacle_mm", float("inf")))
     # the end state: both tips (nearly) at rest over the last 0.5 s, no arm left retracting
     t = series["t"]
     last = t >= t[-1] - 0.5

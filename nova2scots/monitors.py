@@ -32,7 +32,7 @@ import numpy as np
 
 from .clearance import segment_box, segment_closest
 from .config import tip_error
-from .geometry import camera_box
+from .geometry import camera_box, obstacles
 
 
 class Response(IntEnum):          # ordered: a larger value wins
@@ -127,6 +127,9 @@ def shafts(shaft_right, shaft_left, cfg, u_right=None, u_left=None):
         cases.append((name, d - r - t.radius, braking(closing_speed(c1, c2, u, zero), cfg)))
         side = name.split()[0]
         cases.append((f"{side} shaft-camera", segment_box(*shaft, cam) - r, braking(float(np.max(np.abs(u))), cfg)))
+        for o in obstacles(cfg):                                  # T9: upright rods (the pencil)
+            d, c1, c2 = segment_closest(*shaft, *o["seg"])
+            cases.append((f"{side} shaft-{o['name']}", d - r - o["radius"], braking(closing_speed(c1, c2, u, zero), cfg)))
     which, d, extra = min(cases, key=lambda c: c[1] - c[2])
     threshold = m.shaft_min_distance + prediction_margin(cfg) + extra
     return _result("shafts", not d >= threshold, d, threshold, Response.HOLD, which.split()[-1] if " " in which else which)

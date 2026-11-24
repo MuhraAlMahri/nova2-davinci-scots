@@ -393,7 +393,7 @@ def test_t4_sponge_move_holds_then_resumes_on_the_moved_scene():
     assert s["min_tip_tip_mm"] >= s["tip_tip_threshold_mm"]
 
 
-@pytest.mark.parametrize("task", ["cut", "t5", "t6", "t7", "t8"])
+@pytest.mark.parametrize("task", ["cut", "t5", "t6", "t7", "t8", "t9"])
 def test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists(task):
     """T3 (peel), T5, T6 (saw), T7 (swap + knife side), T8 (hold), 2026-11-19: both wrists held bent (model,
     controllers, plan), the knife slices at the black / white boundary from behind the sponge; the gripper's jaws are
@@ -406,7 +406,7 @@ def test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists(task):
     p = P.load_or_make_plan(cfg, ctrls, task, "auto", log=lambda *a: None)
     c = p["report"]["checks"]
     assert c["ok"] and c["uncertified_substeps"] == 0 and c["min_tip_separation"] >= c["tip_separation_threshold"]
-    work = cfg.tasks["t7_work" if task == "t7" else task]
+    work = cfg.tasks[{"t7": "t7_work", "t9": "t9_work"}.get(task, task)]
     sc, sp = work.side_cut, cfg.task.sponge
     k, g, jaw = np.asarray(p["right_nodes"]), np.asarray(p["left_nodes"]), np.asarray(p["left_jaw"])
     back = sp.center_xy[1] + sp.size_xy[1] / 2
@@ -430,3 +430,29 @@ def test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists(task):
     assert jaw.max() == pytest.approx(sc.grip.open_pct) and jaw[0] == 0.0 and jaw[-1] == 0.0
     assert np.allclose(k[0], k[-1]) and np.allclose(g[0], g[-1])
 
+
+
+def test_t9_pencil_is_a_keep_out_for_tips_and_shafts_only_in_t9():
+    """T9 (2026-11-24): the pencil standing in the sponge is in T9's world (tip keep-out, inflated in the controllers)
+    and in the shaft monitor; the other tasks' worlds are unchanged. A shaft through the pencil is a HOLD."""
+    from nova2scots import geometry, monitors as mon, plan as P, synthesis
+    base = config.load()
+    assert not geometry.obstacles(config.for_task(base, "t8"))
+    assert "pencil" not in [b.name for b in geometry.build_world(base).keepouts]
+    cfg = config.for_task(base, "t9")
+    (o,) = geometry.obstacles(cfg)
+    sp = cfg.task.sponge
+    assert o["seg"][0][0] == pytest.approx(sp.center_xy[0] + sp.size_xy[0] / 2 - 30.0)      # 30 mm in from the right edge
+    assert o["seg"][0][1] == pytest.approx(sp.center_xy[1] + sp.size_xy[1] / 2 - 30.0)      # 30 mm in from the back edge
+    assert o["seg"][0][2] == pytest.approx(sp.top_z - 10.0) and o["seg"][1][2] - o["seg"][0][2] == pytest.approx(50.0)
+    w = geometry.build_world(cfg)
+    assert "pencil" in [b.name for b in w.keepouts] and "pencil" in [b.name for b in w.avoid]
+    x, y = o["seg"][0][:2]
+    far = (np.array([250.0, 330.0, 60.0]), np.array([250.0, 330.0, 400.0]))
+    through = (np.array([x, y + 2.0, 50.0]), np.array([x + 50.0, y + 2.0, 300.0]))
+    r = mon.shafts(through, far, cfg)
+    assert not r.ok and r.response == mon.Response.HOLD and r.note == "shaft-pencil"
+    ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+    p = P.load_or_make_plan(cfg, ctrls, "t9", "auto", log=lambda *a: None)
+    for a in ("right", "left"):
+        assert o["box"].distance(np.asarray(p[f"{a}_nodes"])).min() > geometry.derived(cfg, a).inflation

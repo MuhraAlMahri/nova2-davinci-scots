@@ -47,14 +47,18 @@ def load(path=CONFIG_PATH):
 def for_task(cfg, task_name):
     """The config for running `task_name`: a task with a `wrist` section (T8 side cut) holds each instrument wrist at
     those (roll, pitch, yaw) deg for the whole task (arms.<arm>.held_wrist_deg: the arm model, the safety controllers,
-    the plan and the wrist monitor all use it). Other tasks: unchanged (straight wrists)."""
+    the plan and the wrist monitor all use it). A task with `obstacles` (T9) adds them to task.obstacles (keep-outs for the
+    controllers, the plan and the shaft monitor). Other tasks: unchanged."""
     import copy
     w = cfg.tasks[task_name].get("wrist")
-    if not w:
+    obs = cfg.tasks[task_name].get("obstacles")          # T9: obstacles that exist only for this task
+    if not w and not obs:
         return cfg
     c = copy.deepcopy(cfg)
-    for arm, deg in w.items():
+    for arm, deg in (w or {}).items():
         c.arms[arm].held_wrist_deg = [float(v) for v in deg]
+    if obs:
+        c.task.obstacles = copy.deepcopy(obs)
     return c
 
 

@@ -55,4 +55,8 @@ def clearances(cfg, tips, shafts):
            "keepout": {a: {b.name: float(b.distance(tips[a])) for b in keep} for a in tips},
            "shaft_pole": {a: segment_closest(*shafts[a], *pole_seg)[0] - r - pole.radius for a in shafts},
            "shaft_camera": {a: segment_box(*shafts[a], geometry.camera_box(cfg)) - r for a in shafts}}
+    obs = geometry.obstacles(cfg)
+    if obs:                                                              # T9: shaft to each obstacle rod (surface)
+        out["shaft_obstacle"] = {a: min(segment_closest(*shafts[a], *o["seg"])[0] - r - o["radius"] for o in obs)
+                                 for a in shafts}
     return out

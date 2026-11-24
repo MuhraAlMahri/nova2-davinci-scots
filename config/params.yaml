@@ -612,6 +612,85 @@ tasks:
       settle: 3.0
       schedule_pause_dev: 24.0
 
+  t9:                           # T9 (user 2026-11-24): an OBSTACLE, a pencil standing in the sponge (~10 mm deep, 50 mm
+                                # long: z 20..70), 30 mm in from the sponge's right edge (seen from the front, x 382.5) and
+                                # 30 mm in from its back edge (y 296). The T1 swap there and back, then the T8 side cut with
+                                # the gripper pressing beside the pencil. The pencil is a keep-out for the tips (in the SCOTS
+                                # controllers) and a rod for the shaft monitor, as the Franka project's environment obstacles.
+    obstacles:
+      - {name: pencil, center_xy: [352.5, 266.0], radius: 4.0, z: [20.0, 70.0]}   # ~8 mm pencil (estimate) # TBD ruler
+    start_right: [265.0, 315.0, 140.0]
+    goal_right: [265.0, 315.0, 140.0]
+    start_left: [355.0, 340.0, 140.0]
+    goal_left: [355.0, 340.0, 140.0]
+    wrist:                      # held for the whole of T9 (the swaps too): T8's knife pose
+      right: [80.0, 10.0, -58.0]
+      left: [0.0, 0.0, 0.0]
+    mode: sequence
+    legs:
+      - {task: swap, direction: forward}
+      - {task: swap, direction: back}
+      - {task: t9_work, direction: forward}
+    pause_s: 0.0
+    goal_tolerance: 10.0
+    plan:
+      leader: right
+      delta: 0.5
+      eta_x: 5.0
+      u_max: 20.0
+      horizon: 18.0
+      band_z: [125.0, 170.0]
+      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      slices_per_box: 2
+      leader_delay: 8.0
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+
+  t9_work:                     # T9's cut leg: T8 with the pencil in the sponge (the gripper presses beside it)
+                                # sponge's right side and holds it while the knife slices twice. Wrist poses from the lab
+                                # (scripts/wrist_pose.py, results/wrist_pose/poses.json); instrument nodes in wrist_mode full
+    start_right: [265.0, 315.0, 140.0]
+    goal_right: [265.0, 315.0, 140.0]
+    start_left: [355.0, 340.0, 140.0]
+    goal_left: [355.0, 340.0, 140.0]
+    mode: side_cut
+    wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
+      right: [80.0, 10.0, -58.0]
+      left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
+    side_cut:
+      cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
+                                # slice ran just inside the white layer; then 1 mm more)
+      y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
+      hover_z: 100.0
+      transfer_speed: 15.0
+      passes:                   # the knife slices through the sponge toward the front in its LEFT part
+        - {x: 292.0, y_in: 223.0}    # (blade ~20 mm left of the tip: x ~282-312 sliced; front edge y 226)
+        - {x: 304.0, y_in: 223.0}
+      grip:                     # user 2026-11-20: the side grip held only a little; PRESS the sponge down near its middle
+        when: hold              # so it stays fixed while the knife slices (nearest the middle the 46 mm tip limit allows)
+        approach: [358.0, 236.0, 45.0]          # T9: the pencil stands where T8 presses, so the gripper presses beside it
+        point: [358.0, 236.0, 24.0]       # 30 mm in front of the pencil, 10 mm inside the front edge (y 226)
+        open_pct: 0.0                     # jaws stay closed
+    goal_tolerance: 10.0
+    plan:
+      leader: right
+      delta: 0.5
+      eta_x: 5.0
+      u_max: 20.0
+      horizon: 18.0
+      band_z: [125.0, 170.0]
+      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      slices_per_box: 2
+      leader_delay: 8.0
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+
   probe:                        # T2 DRY version (2026-11-16): the knife visits sponge points while the gripper assists;
                                 # at each point it descends to the LOWEST CERTIFIED height (above the sponge: no
                                 # certified depth with the current error budget) and straight back up (nova2scots/probe.py)

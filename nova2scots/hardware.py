@@ -66,8 +66,8 @@ def pose_metrics(cfg, arms, q, theta):
         m[f"{a} tip above the sponge"] = tips[a][2] - sp.top_z if over else np.inf
     m["tip-tip"] = c["tip_tip"]
     m["shaft-shaft"] = c["shaft_shaft"]
-    for key in ("shaft_pole", "shaft_camera"):
-        for a, d in c[key].items():
+    for key in ("shaft_pole", "shaft_camera", "shaft_obstacle"):
+        for a, d in c.get(key, {}).items():
             m[f"{a} shaft to the {key.split('_')[1]}"] = d
     return m
 
