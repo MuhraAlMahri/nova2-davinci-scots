@@ -465,3 +465,21 @@ def test_t9_pencil_is_a_keep_out_for_tips_and_shafts_only_in_t9():
     p = P.load_or_make_plan(cfg, ctrls, "t9", "auto", log=lambda *a: None)
     for a in ("right", "left"):
         assert o["box"].distance(np.asarray(p[f"{a}_nodes"])).min() > geometry.derived(cfg, a).inflation
+
+
+def test_platform_touches_fit_the_plate():
+    """touch_check.py --platform: 2 front + 1 back corner (3 mm inside) and the tallest part give the plate's footprint."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("touch_check", config.ROOT / "scripts" / "touch_check.py")
+    tc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tc)
+    cfg = config.load()
+    assert [p["name"] for p in tc.platform_points(cfg)][-1] == "plate_tallest"
+    rows = [{"name": "plate_corner_front_knife", "model_tip": [255.0, 328.0, 32.0]},
+            {"name": "plate_corner_front_gripper", "model_tip": [474.0, 328.0, 32.4]},
+            {"name": "plate_corner_back_knife", "model_tip": [255.0, 437.0, 31.8]},
+            {"name": "plate_tallest", "model_tip": [360.0, 380.0, 61.0]}]
+    f = tc.fit_platform(rows)
+    assert f["front_y"] == 325.0 and f["x"] == [252.0, 477.0] and f["back_y"] == 440.0 and f["yaw_deg"] == 0.0
+    assert f["tallest"] == [360.0, 380.0, 61.0] and abs(f["plate_top_z"] - 32.07) < 0.1
+    assert tc.fit_platform(rows[:1]) is None

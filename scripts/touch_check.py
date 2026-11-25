@@ -11,6 +11,7 @@ tip, measured wrist) and compares its height with the surface height in the conf
     .venv/bin/python scripts/touch_check.py --arm left      # the gripper: its T6 hold point (+-2 cm), centre, plate
     .venv/bin/python scripts/touch_check.py --corners       # knife on the 4 sponge-top corners: its real position
     .venv/bin/python scripts/touch_check.py --corners --arm left   # the same corners with the gripper: both arms must agree
+    .venv/bin/python scripts/touch_check.py --platform      # the black load-cell plate behind the sponge: corners + tallest part
 
 model z - surface z > 0: the model thinks the tip is HIGHER than it is (a task planned "6 mm above" is lower in reality);
 < 0: the model thinks it is LOWER (the real tip stays higher than planned, as in the 2026-11-16 T2 run).
@@ -89,6 +90,48 @@ def corner_points(cfg):
                      "edges), just touching"} for n, sx, sy, w in names]
 
 
+# The load-cell plate as it stands since 2026-11-25 (user photo): 7 cm behind the sponge, x centred on it by eye.
+PLATFORM_TAPE = {"front_y": 325.0, "center_x": 365.0}
+
+
+def platform_points(cfg):
+    """The plate's top just inside its 4 corners (s = skip a corner the tip cannot reach) and the tallest part on it."""
+    W = float(cfg.task.frame.outer_xy[0])
+    x0, x1, y0 = PLATFORM_TAPE["center_x"] - W / 2, PLATFORM_TAPE["center_x"] + W / 2, PLATFORM_TAPE["front_y"]
+    D = float(cfg.task.frame.outer_xy[1])
+    top = float(cfg.task.frame.plate_z[1])
+    names = (("front_knife", x0, y0, "FRONT corner on the KNIFE side"), ("front_gripper", x1, y0, "FRONT corner on the GRIPPER side"),
+             ("back_gripper", x1, y0 + D, "BACK corner on the GRIPPER side (s = skip if the tip cannot reach)"),
+             ("back_knife", x0, y0 + D, "BACK corner on the KNIFE side (s = skip if the tip cannot reach)"))
+    pts = [{"name": f"plate_corner_{n}", "world": [x, y, top],
+            "what": f"BLACK PLATE TOP, {w}: put the tip ON the plate just inside that corner (about 3 mm in from both "
+                    "edges), just touching"} for n, x, y, w in names]
+    pts.append({"name": "plate_tallest", "world": [PLATFORM_TAPE["center_x"], y0 + D / 2, top],
+                "what": "the TALLEST part standing on the plate (the slider / white block): its highest point, just touching"})
+    return pts
+
+
+def fit_platform(rows):
+    """Plate footprint (front edge, x extent, depth if the back was reached), top and tallest point from the touches
+    (tips ~3 mm inside the corners)."""
+    pts = {r["name"].replace("plate_corner_", ""): np.asarray(r["model_tip"], float) for r in rows
+           if r["name"].startswith("plate_corner_")}
+    if not {"front_knife", "front_gripper"} <= set(pts):
+        return None
+    fk, fg = pts["front_knife"], pts["front_gripper"]
+    along = fg - fk
+    fit = {"front_y": round(float((fk[1] + fg[1]) / 2 - 3.0), 1), "x": [round(float(fk[0] - 3.0), 1), round(float(fg[0] + 3.0), 1)],
+           "yaw_deg": round(float(np.degrees(np.arctan2(along[1], along[0]))), 1),
+           "plate_top_z": round(float(np.mean([p[2] for p in pts.values()])), 1)}
+    backs = [pts[k] for k in ("back_knife", "back_gripper") if k in pts]
+    if backs:
+        fit["back_y"] = round(float(np.mean([b[1] for b in backs]) + 3.0), 1)
+    tall = [r for r in rows if r["name"] == "plate_tallest"]
+    if tall:
+        fit["tallest"] = [round(float(v), 1) for v in tall[0]["model_tip"]]
+    return fit
+
+
 def fit_sponge(cfg, rows):
     """Sponge centre, yaw and top from the 4 corner touches (tips ~3 mm inside the corners)."""
     pts = {r["name"].replace("sponge_corner_", ""): np.asarray(r["model_tip"], float) for r in rows if r["name"].startswith("sponge_corner_")}
@@ -108,10 +151,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--arm", choices=("right", "left"), default="right")
     ap.add_argument("--corners", action="store_true", help="touch the 4 sponge-top corners: fits the sponge's real position")
+    ap.add_argument("--platform", action="store_true", help="touch the black load-cell plate's corners and its tallest part")
     ap.add_argument("--robots", choices=("lab", "fake"), default="lab")
     args = ap.parse_args()
     cfg = config.load()
-    pts = corner_points(cfg) if args.corners else (gripper_points(cfg) if args.arm == "left" else points(cfg))
+    pts = (corner_points(cfg) if args.corners else platform_points(cfg) if args.platform
+           else gripper_points(cfg) if args.arm == "left" else points(cfg))
     from nova2scots import live
     from nova2scots.fake import IPS
     ips = {a: (IPS[a] if args.robots == "fake" else cfg.arms[a].ip) for a in ("right", "left")}
@@ -145,7 +190,7 @@ def main():
     lines += [f"| {r['name']} | {r['surface_z']:g} | {r['model_tip']} | **{r['dz_model_minus_surface']:+.1f} mm** | "
               f"{r['dxy_from_point']:.1f} mm | {r['tilt_vs_held_deg']:.1f} deg |" for r in rows]
     sp = [r["dz_model_minus_surface"] for r in rows if r["name"].startswith("sponge")]
-    pl = [r["dz_model_minus_surface"] for r in rows if r["name"].startswith(("plate", "table"))]
+    pl = [r["dz_model_minus_surface"] for r in rows if r["name"].startswith(("plate", "table")) and r["name"] != "plate_tallest"]
     if sp:
         lines += ["", f"Sponge top: model z - real z = {np.mean(sp):+.1f} mm on average (range {min(sp):+.1f} .. {max(sp):+.1f})."]
     if pl:
@@ -164,6 +209,11 @@ def main():
             bel.save()
             lines += ["", f"Sponge belief updated: mean {[round(v, 1) for v in bel.mean]} mm, sigma "
                           f"{[round(v, 2) for v in bel.sigma]} mm (results/sponge_belief.json)."]
+    pf = fit_platform(rows) if args.platform else None
+    if pf:
+        lines += ["", f"Plate from the touches: front edge y {pf['front_y']}, x {pf['x']}, back edge y {pf.get('back_y', 'not reached')}, "
+                      f"yaw {pf['yaw_deg']} deg, plate top z {pf['plate_top_z']}, tallest part {pf.get('tallest', 'not touched')}."]
+        (out / "platform_fit.json").write_text(json.dumps(pf, indent=1))
     (out / "summary.md").write_text("\n".join(lines) + "\n")
     print("\n" + "\n".join(lines) + f"\n\n(saved: {out})")
 
