@@ -473,6 +473,13 @@ def evaluate(cfg, plan, result, task_name="swap"):
     s_plan = np.asarray(getattr(result, "plan_s", t))[:n]                    # plan-clock time of each sample
     ref = {a: np.column_stack([np.interp(s_plan, result.t_plan, result.ref[a][:, i]) for i in range(3)]) for a in ARMS}
     dev = {a: float(np.max(np.linalg.norm(tips[a] - ref[a], axis=1))) for a in ARMS}
+    # per-tick record (ticks.npz, tracking.png): measured tip, plan reference, requested u_N and sent u, mode
+    series["ref"] = ref
+    series["track"] = {a: {"err": np.linalg.norm(tips[a] - ref[a], axis=1),
+                           "uN": np.array([r["uN"] for r in rows[a]], float),
+                           "u": np.array([r["u"] for r in rows[a]], float),
+                           "modified": np.array([bool(r["modified"]) for r in rows[a]]),
+                           "mode": np.array([r["mode"] for r in rows[a]])} for a in ARMS}
     goal = {a: np.asarray((dist.cfg.tasks[task_name] if t_moved is not None else task)[f"goal_{a}"], float) for a in ARMS}
     err = {a: np.linalg.norm(tips[a] - goal[a], axis=1) for a in ARMS}
     end = {a: np.linalg.norm(tips[a] - result.ref[a][-1], axis=1) for a in ARMS}

@@ -77,3 +77,19 @@ def test_side_cut_keeps_the_task_order(name):
     first_cut = in_sponge[0]
     held = np.where(np.all(np.isclose(paths["left"]["p"], grip), axis=1))[0]
     assert len(held) and held[0] <= first_cut                            # holding before the blade enters
+
+
+def test_every_run_saves_its_ticks(swap, tmp_path):
+    """ticks.npz + tracking.png (written for every run, also on the real arms): tip, reference, u_N, u, mode per tick."""
+    from nova2scots import playback
+    cfg, ctrls, p = swap
+    r = simrun.execute(cfg, p, ctrls, robot="sim", task_name="swap", log=lambda *_: None)
+    s, series, _ = simrun.evaluate(cfg, p, r)
+    playback.save_ticks(series, tmp_path / "ticks.npz")
+    playback.plot_tracking(cfg, series, tmp_path / "tracking.png")
+    d = np.load(tmp_path / "ticks.npz")
+    n = len(d["t"])
+    for a in ARMS:
+        assert d[f"{a}_p"].shape == (n, 3) and d[f"{a}_ref"].shape == (n, 3) and d[f"{a}_uN"].shape == (n, 3)
+        assert np.isclose(d[f"{a}_err"].max(), s["max_deviation_from_plan_mm"][a], atol=0.06)
+    assert (tmp_path / "tracking.png").stat().st_size > 0

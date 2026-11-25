@@ -172,6 +172,53 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
     return len(frames), time.monotonic() - start, size
 
 
+def save_ticks(series, path):
+    """Every 20 ms tick of a run (simulated, fake, rehearsal or the REAL arms), per arm: t, measured tip and plan
+    reference (world, mm), tracking error |p - p_ref| (mm), requested u_N and sent u (mm/s), filter changed it,
+    supervisor mode."""
+    data = {"t": np.asarray(series["t"], float)}
+    for a in ARMS:
+        tr = series["track"][a]
+        data.update({f"{a}_p": series["tips"][a], f"{a}_ref": series["ref"][a], f"{a}_err": tr["err"],
+                     f"{a}_uN": tr["uN"], f"{a}_u": tr["u"], f"{a}_modified": tr["modified"],
+                     f"{a}_mode": tr["mode"].astype(str)})
+    np.savez_compressed(path, **data)
+
+
+def plot_tracking(cfg, series, path):
+    """Tracking error of both tips over the run, with the schedule slow-down threshold, and requested vs sent tip
+    speed (|u_N|, |u|) per arm."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    colors = {"right": "#B4461F", "left": "#2F6DB5"}
+    names = {"right": "knife (right)", "left": "gripper (left)"}
+    t = np.asarray(series["t"], float)
+    fig, axes = plt.subplots(3, 1, figsize=(12, 7.5), sharex=True, gridspec_kw={"height_ratios": [1.4, 1, 1]})
+    ax = axes[0]
+    for a in ARMS:
+        e = series["track"][a]["err"]
+        ax.plot(t, e, color=colors[a], lw=1.5, label=f"{names[a]} (max {np.nanmax(e):.1f} mm)")
+    lim = float(cfg.monitors.schedule_max_dev)
+    ax.axhline(lim, color="k", ls="--", lw=1, label=f"{lim:g} mm: slowed, plan clock waits")
+    ax.set_ylabel("tracking error |p - p_ref| (mm)")
+    ax.set_ylim(0, max(lim * 1.15, max(np.nanmax(series["track"][a]["err"]) for a in ARMS) * 1.1))
+    ax.legend(loc="lower center", bbox_to_anchor=(0.5, 1.0), ncol=3, fontsize=9, frameon=False)
+    for bx, a in zip(axes[1:], ARMS):
+        tr = series["track"][a]
+        bx.plot(t, np.linalg.norm(tr["uN"], axis=1), color=colors[a], lw=0.8, alpha=0.6, label="requested |u_N|")
+        bx.step(t, np.linalg.norm(tr["u"], axis=1), where="post", color="k", lw=1.1, label="sent |u|")
+        mod = tr["modified"]
+        if mod.any():
+            bx.plot(t[mod], np.linalg.norm(tr["u"], axis=1)[mod], "o", ms=3, color="#D97706", label="changed by the filter")
+        bx.set_ylabel(f"{names[a]}\nspeed (mm/s)")
+        bx.legend(loc="upper right", fontsize=9, frameon=False, ncol=3)
+    axes[-1].set_xlabel("time (s)")
+    fig.tight_layout()
+    fig.savefig(path, dpi=110)
+    plt.close(fig)
+
+
 def plot_clearances(cfg, series, summary, path, faults=(), modes=None):
     import matplotlib
     matplotlib.use("Agg")

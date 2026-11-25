@@ -89,7 +89,7 @@ def summary_md(cfg, s, info, out, write=True):
               f"- ServoJ commands streamed: {s['servoj_commands_streamed']}; late control ticks: {s['late_ticks']}.",
               f"- Controller replies read: {s.get('controller_replies') or '-'}; rejected commands: "
               f"{s.get('controller_rejections') or '-'}.", "",
-              "Files: `video.mp4`, `clearances.png`, `summary.json`, `servoj_commands.txt`."]
+              "Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`."]
     if write:
         (out / "summary.md").write_text("\n".join(lines) + "\n")
     return "\n".join(lines)
@@ -119,6 +119,8 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation=""):
     print("4/5 video, plot, summary")
     scene = Scene(cfg)
     playback.plot_clearances(cfg, series, summary, out / "clearances.png", faults, traj["mode"])
+    playback.save_ticks(series, out / "ticks.npz")                       # every 20 ms tick (also on the real arms)
+    playback.plot_tracking(cfg, series, out / "tracking.png")
     if not args.no_video:
         after = None
         if dist is not None and dist.t_resume is not None:
@@ -343,7 +345,11 @@ def main():
             raise SystemExit("--demo needs at least 1 leg")
         from nova2scots import demo
         start = "forward"
-        reversible = cfg.tasks[args.task].get("mode") in ("cross", "orbit") or args.task == "t1_2"
+        tk = cfg.tasks[args.task]
+        # start -> goal tasks (the swaps) may start from their END: run backwards they are the same task (a collaborative
+        # one is planned again from its goals, demo.back_nodes); a cut, probe or side cut always runs forward
+        reversible = (tk.get("mode") in ("cross", "orbit") or args.task == "t1_2"
+                      or (tk.get("mode") == "coop" and (tk.get("coop") or {}).get("route", "goal") == "goal"))
         if (args.hardware or args.rehearse_from_lab) and reversible and not cfg.tasks[args.task].get("disturbance"):
             # only the swaps may start from their END (run backwards they are the same task); a cut, probe or
             # side cut always runs forward (2026-11-19: T8 started "back", i.e. reversed - fixed)
