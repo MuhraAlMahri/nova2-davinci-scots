@@ -61,7 +61,7 @@ def test_real_arms_refused_without_verification_registration_or_phrase():
     with pytest.raises(PermissionError):
         HardwareRobot(cfg, ["right", "left"], hardware=True, confirmation=CONFIRM_PHRASE)
     with pytest.raises(PermissionError):
-        HardwareRobot(cfg, ["right", "left"], rehearsal=True, confirmation="yes")
+        HardwareRobot(cfg, ["right", "left"], hardware=True, confirmation="yes")    # wrong phrase on the real arms
     with pytest.raises(PermissionError):
         HardwareRobot(cfg, ["right", "left"])                                        # neither mode: dry run only
 

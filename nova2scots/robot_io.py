@@ -150,7 +150,7 @@ class HardwareRobot:
         self.real_path = hardware or rehearsal
         self.gate_warnings = []
         if self.real_path:
-            if confirmation.strip() != CONFIRM_PHRASE:
+            if hardware and confirmation.strip() != CONFIRM_PHRASE:   # rehearsal = fake controllers only: no phrase
                 raise PermissionError(f"Motion refused: type exactly '{CONFIRM_PHRASE}'.")
             gates = hardware_gates(cfg, arms)
             if hardware and gates:

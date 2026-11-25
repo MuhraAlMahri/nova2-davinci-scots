@@ -227,7 +227,8 @@ def real_arm_run(cfg, args, p, ctrls, info, t_all):
               "are off for this run only")
         if robot == "hardware" and input('  type "RIG REMOVED" to confirm: ').strip() != "RIG REMOVED":
             raise SystemExit("not confirmed: nothing was sent")
-    phrase = args.phrase if (robot == "rehearsal" and args.phrase) else input(f'  type "{CONFIRM_PHRASE}" to start: ')
+    # the typed phrase guards the REAL arms only; a rehearsal drives the fake controllers, so it starts without one
+    phrase = input(f'  type "{CONFIRM_PHRASE}" to start: ') if robot == "hardware" else ""
     stamp = time.strftime("%Y%m%d-%H%M%S")
     name = args.task + ("_first_run" if args.first_run else "") + (f"_demo{args.demo}" if args.demo else "") \
         + ("_no_rig" if args.no_rig else "")
@@ -265,7 +266,7 @@ def main():
     ap.add_argument("--rehearse-from-lab", action="store_true",
                     help="with --rehearse --goto-start: the fake arms start where the LAB arms are now (read only, "
                          "feedback port 30004), so the goto is rehearsed from the real pose")
-    ap.add_argument("--phrase", help=argparse.SUPPRESS)          # rehearsal tests only: the typed confirmation
+    ap.add_argument("--phrase", help=argparse.SUPPRESS)          # unused (kept so --hardware --phrase is still refused)
     ap.add_argument("--no-rig", action="store_true",
                     help="the very first motion, with the sponge rig REMOVED: the rig's sensor checks (load-cell force, "
                          "camera / sponge drift) are off for this run only; every keep-out and every other check stays on")
