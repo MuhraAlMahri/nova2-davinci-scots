@@ -55,7 +55,7 @@ robots:                         # base positions in the world frame (Nova 2 base
   left_base_z: 4.3  # registered 2026-11-13 (scripts/teach_points.py)
   registration:                 # scripts/teach_points.py --write; the real-arm path (--hardware) needs status: registered
     status: registered            # estimate | registered
-    date: 2026-11-13
+    date: "2026-11-13"
     rms_mm: 2.5                # fit residual over the touched points (tip + touch error)
 
 tip_error:                      # allowance for the real tip vs the computed tip (enters every inflation)
