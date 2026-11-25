@@ -41,7 +41,7 @@ STREAM_HZ = 50.0
 ARMS = ("right", "left")
 
 
-PLAN_VERSION = 13          # 2: final approach from the goal-box edge to the goal centre; 3: cut tasks go down / up together; 5: T2 gripper glides (dips); 6: side cuts (hold / peel / saw)
+PLAN_VERSION = 16          # 2: final approach from the goal-box edge to the goal centre; 3: cut tasks go down / up together; 5: T2 gripper glides (dips); 6: side cuts (hold / peel / saw); 15: every task collaborative (coop.py)
 
 
 def plan_hash(cfg, task="swap"):
@@ -51,6 +51,10 @@ def plan_hash(cfg, task="swap"):
         task_cfg["_legs"] = {l["task"]: {k: v for k, v in dict(cfg.tasks[l["task"]]).items() if k != "execute"}
                              for l in cfg.tasks[task].legs}
     used = {k: cfg.monitors[k] for k in ("tip_separation_R", "shaft_min_distance")}   # the plan checks use these
+    used["coop_defaults"] = dict(cfg.get("coop_defaults") or {})                       # the collaborative planner
+    from pathlib import Path                                                           # ... and its code
+    used["coop_code"] = hashlib.sha1(b"".join((Path(__file__).parent / f).read_bytes()
+                                              for f in ("coop.py", "routes.py"))).hexdigest()[:12]
     blob = json.dumps([task_cfg, used], sort_keys=True, default=str)
     return hashlib.sha1((config_hash(cfg) + blob + f"v{PLAN_VERSION}").encode()).hexdigest()[:16]
 
@@ -370,13 +374,24 @@ def sequence_paths(cfg, task, log=print, dt=0.1):
     nodes = {a: [] for a in ARMS}
     jaws = {a: [] for a in ARMS}
     any_jaw = {a: False for a in ARMS}
+    legs_coop = []
     for leg in task.legs:
-        sub, _ = plan_task(cfg, leg["task"], "auto", log=lambda *x: None)
+        back = leg.get("direction", "forward") == "back"
+        if back and cfg.tasks[leg["task"]].get("mode") == "coop":   # collaborative: planned from the goals (not replayed)
+            from .coop import coop_paths
+            sub, rep = coop_paths(cfg, cfg.tasks[leg["task"]], log=lambda *x: None, reverse=True)
+            back = False
+        else:
+            sub, rep = plan_task(cfg, leg["task"], "auto", log=lambda *x: None)
+            rep = rep.get("coop")
+        if rep:
+            legs_coop.append({"leg": f"{leg['task']} ({leg.get('direction', 'forward')})",
+                              **{k: rep[k] for k in ("duration_s", "both_moving_s", "leader_s", "leaders_elected", "events")}})
         for a in ARMS:
             p = np.asarray(sub[a]["p"], float)
             j = np.asarray(sub[a]["jaw"], float) if "jaw" in sub[a] else np.zeros(len(p))
             any_jaw[a] |= "jaw" in sub[a]
-            if leg.get("direction", "forward") == "back":
+            if back:
                 p, j = p[::-1], j[::-1]
             if nodes[a]:
                 last = nodes[a][-1][-1]
@@ -395,7 +410,7 @@ def sequence_paths(cfg, task, log=print, dt=0.1):
         if any_jaw[a]:
             out[a]["jaw"] = np.concatenate(jaws[a])
     log("  sequence: " + " -> ".join(f"{l['task']} ({l.get('direction', 'forward')})" for l in task.legs))
-    return out
+    return out, legs_coop
 
 
 def plan_task(cfg, task_name="swap", backend="auto", log=print):
@@ -407,9 +422,18 @@ def plan_task(cfg, task_name="swap", backend="auto", log=print):
         log("  orbit: both tips rotate about their midpoint together (every step checked below)")
         return orbit_paths(task), {"backend": "orbit (geometric; certified by plan.check)"}
     if mode == "sequence":
-        paths = sequence_paths(cfg, task, log)
-        return paths, {"backend": "sequence (" + ", ".join(f"{l['task']} {l.get('direction', 'forward')}" for l in task.legs)
-                       + "; certified by plan.check)"}
+        paths, legs_coop = sequence_paths(cfg, task, log)
+        out = {"backend": "sequence (" + ", ".join(f"{l['task']} {l.get('direction', 'forward')}" for l in task.legs)
+               + "; certified by plan.check)"}
+        if legs_coop:                                     # collaboration per leg, and summed (pauses not counted)
+            out["coop_legs"] = legs_coop
+            out["coop"] = {"duration_s": round(sum(l["duration_s"] for l in legs_coop), 1),
+                           "both_moving_s": round(sum(l["both_moving_s"] for l in legs_coop), 1),
+                           "leader_s": {a: round(sum(l["leader_s"][a] for l in legs_coop), 1) for a in ARMS},
+                           "leaders_elected": [x for l in legs_coop for x in l["leaders_elected"]],
+                           "events": [dict(e, leg=l["leg"]) for l in legs_coop for e in l["events"]],
+                           "route": "sequence"}
+        return paths, out
     if mode == "cut":
         from .probe import cut_paths
         paths, rep = cut_paths(cfg, task)
@@ -432,9 +456,13 @@ def plan_task(cfg, task_name="swap", backend="auto", log=print):
     if mode == "coop":
         from .coop import coop_paths
         paths, rep = coop_paths(cfg, task, log)
-        log(f"  coop: both arms choose their steps jointly; leaders elected {rep['leaders_elected'] or 'none (no conflict)'}, "
-            f"{rep['both_moving_s']} of {rep['duration_s']} s with both arms moving")
-        return paths, {"backend": "coop (joint action pairs, elected right of way; certified by plan.check)", "coop": rep}
+        log(f"  coop ({rep['route']}): both arms choose their steps jointly; right of way elected "
+            f"{rep['leaders_elected'] or 'never (no conflict)'}; {rep['both_moving_s']} of {rep['duration_s']} s with both "
+            f"arms moving")
+        out = {"backend": "coop (joint action pairs, elected right of way; certified by plan.check)", "coop": rep}
+        if "probe_points" in rep:
+            out["probe_points"] = rep["probe_points"]
+        return paths, out
     if mode == "cross":
         log("  cross: both tips move together on crossing lines, one over the other (every step checked below)")
         return cross_paths(task), {"backend": "cross (geometric; certified by plan.check)"}
@@ -603,7 +631,7 @@ def load_or_make_plan(cfg, controllers, task_name="swap", backend="auto", log=pr
     start = time.monotonic()
     paths, report = plan_task(cfg, task_name, backend, log)
     checks, t, ref, joints = check(cfg, paths, controllers)
-    report = dict(report, checks=checks, seconds=round(time.monotonic() - start, 1))
+    report = dict(report, checks=checks, seconds=round(time.monotonic() - start, 1), task=task_name)
     if not checks["ok"]:
         raise RuntimeError(f"the plan failed its checks: {checks}")
     data = {"t": t, "right": ref["right"], "left": ref["left"], "q_right": joints["right"], "q_left": joints["left"],

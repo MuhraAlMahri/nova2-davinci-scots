@@ -219,7 +219,9 @@ def test_first_run_is_raised_rechecked_and_slower():
     assert (0.0 if cfg.safety.first_run.allow_zero_lift else 10.0) <= lift <= cfg.safety.first_run.lift_mm
     assert cfg_fr.safety.hardware_speed_cap == cfg.safety.first_run.speed_cap < cfg.safety.hardware_speed_cap
     assert pf["report"]["checks"]["ok"] and pf["report"]["checks"]["uncertified_substeps"] == 0
-    assert np.allclose(np.asarray(pf["right_nodes"]) - np.asarray(p["right_nodes"])[:, :3], [0, 0, lift])
+    for a in ("right", "left"):                       # the same task, raised (collaborative: planned again there)
+        for end, i in (("start", 0), ("goal", -1)):
+            assert np.allclose(np.asarray(pf[f"{a}_nodes"])[i], np.add(cfg.tasks.swap[f"{end}_{a}"], [0, 0, lift]))
 
 
 def test_other_programs_on_the_arms_are_detected(monkeypatch):
@@ -415,16 +417,17 @@ def test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists(task):
     gripping = np.all(np.isclose(g, sc.grip.point), axis=1)
     assert gripping.any() and np.all(jaw[gripping & (jaw < 1e-9)] == 0.0)
     if sc.grip.when == "hold" and sc.grip.get("release_y") is not None:            # T7: holds before the cut and until
-        first = int(np.argmax(slicing))                                             # the knife passes release_y (on its
-        forward = slicing & (np.diff(np.r_[k[0, 1], k[:, 1]]) < 0)                  # way in; it returns through the cut)
-        assert gripping[first] and np.all(gripping[forward & (k[:, 1] > sc.grip.release_y)])
+        first = int(np.argmax(slicing))                                             # the knife passes release_y
+        # NEW material only: the blade at a y it has not reached before (collaborative plans may slide the knife back
+        # along its own cut to make way and come forward again through material that is already cut)
+        y_min = np.minimum.accumulate(np.where(slicing, k[:, 1], np.inf))
+        new_cut = slicing & (k[:, 1] < np.r_[np.inf, y_min[:-1]])
+        assert gripping[first] and np.all(gripping[new_cut & (k[:, 1] > sc.grip.release_y)])
         assert k[slicing, 1].min() <= 226.0                                          # ... the cut goes to the front edge
         if sc.grip.get("regrip"):                                                    # T7 (2026-11-24): presses AGAIN
             again = np.all(np.isclose(g, sc.grip.regrip.point), axis=1)              # behind the knife from engage_y
-            late = forward & (k[:, 1] < sc.grip.regrip.engage_y)                     # to the front edge; the knife
-            assert late.any() and np.all(again[late])                                # stops while the gripper moves
-            moving = ~gripping & ~again & slicing
-            assert np.all(np.diff(k[:, 1])[moving[1:]] >= -1.0)
+            late = new_cut & (k[:, 1] < sc.grip.regrip.engage_y)                     # to the front edge (no timing
+            assert late.any() and np.all(again[late])                                # beyond that: collaborative)
     elif sc.grip.when == "hold":
         assert np.all(gripping[slicing]) and np.all(jaw[slicing] == 0.0)            # held, jaws closed, while slicing
     elif sc.grip.when == "hold_after":                                              # T7: presses once the knife is past

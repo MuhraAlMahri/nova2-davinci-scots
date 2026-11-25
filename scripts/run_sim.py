@@ -151,16 +151,21 @@ def coop_lines(info):
     if not r:
         return []
     names = {"right": "knife (right)", "left": "gripper (left)"}
-    out = ["## Collaboration (mode coop: joint action pairs, right of way elected)", "",
+    out = ["## Collaboration (mode coop: joint action pairs, right of way elected; no fixed leader)", "",
            f"- Plan {r['duration_s']} s, both arms moving {r['both_moving_s']} s; right of way held: "
            + ", ".join(f"{names[a]} {v} s" for a, v in r["leader_s"].items()) + ".", ""]
     for e in r["events"]:
+        if "leg" in e:
+            e = dict(e, t=f"{e['t']} ({e['leg']})")
         if e["event"] in ("elect", "flip"):
-            d = e.get("dist_to_goal")
+            d = e.get("to_target_mm")
             out.append(f"- plan t {e['t']} s: right of way to the **{names[e['leader']]}** ({e.get('rule', e['event'])}"
-                       + (f"; to goal: knife {d['right']} mm, gripper {d['left']} mm" if d else "") + ")")
+                       + (f"; to target: knife {d['right']} mm, gripper {d['left']} mm" if d else "") + ")")
         elif e["event"] == "make_way":
-            out.append(f"- plan t {e['t']} s: {names[e['arm']]} makes way toward {[round(v) for v in e['target']]}")
+            out.append(f"- plan t {e['t']} s: {names[e['arm']]} makes way toward {[round(v) for v in e['target']]}"
+                       + (f" ({e['how']})" if e.get("how") else ""))
+        elif e["event"] == "rejoin":
+            out.append(f"- plan t {e['t']} s: {names[e['arm']]} rejoins its route at {[round(v) for v in e['at']]}")
         elif e["event"] == "release":
             out.append(f"- plan t {e['t']} s: {names[e['leader']]} at its goal, roles released")
         else:

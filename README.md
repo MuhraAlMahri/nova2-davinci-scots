@@ -51,9 +51,11 @@ Instead of hand-tuned safety margins this project uses **correct-by-construction
    keep-out forever, under a bounded tracking error. The command delay is handled by filtering the delay-predicted
    tip, and braking sets the size of the slow zone above the sponge. A run-time **safety filter** passes on the
    commanded velocity when it is certified and otherwise replaces it with the nearest certified one.
-2. **The two arms are coordinated by prioritized space-time planning**, also solved as SCOTS reach-avoid problems. The
-   leader (knife) is planned first in 3D. The follower (gripper) is planned in 4D (x, y, z, *time*) around the
-   leader's planned occupancy, with a separation that already includes both tips' errors.
+2. **The two arms plan collaboratively** (since 2026-11-25, every task; as in the Franka project's cooperative game).
+   Every 0.1 s both arms propose inputs certified by their own SCOTS controller, and ONE joint pair is chosen that keeps
+   tips and shafts apart. There is no fixed leader: on a conflict, right of way is elected (the arm closest to its
+   target) and the other arm makes way. The task's own order (e.g. the gripper holds before the knife slices) is kept
+   by rendezvous points only.
 3. **Every assumption behind those proofs is checked at run time** by monitors: delay and tracking error, tip
    separation with braking distance, shaft-to-shaft distance (not covered by the 3D proofs), feedback and command
    freshness, the loop deadline, the wrist angles, the camera / sponge position. A **supervisor** per arm reacts:
@@ -138,7 +140,7 @@ force monitor.
 ```mermaid
 flowchart LR
     CFG[config/params.yaml<br/>geometry, timing, errors] --> SYN[SCOTS safety synthesis<br/>per arm: pFaces or numpy]
-    CFG --> PLAN[prioritized space-time planning<br/>leader 3D, follower 4D]
+    CFG --> PLAN[collaborative planning<br/>joint action pairs, elected right of way]
     SYN --> PLAN
     PLAN --> CHK[plan checks<br/>tips, shafts, keep-outs, joints,<br/>every input certified]
     CHK --> RT
@@ -198,24 +200,35 @@ Inflation with the current 8 mm tip allowance (`config.derived`):
 error. **The 8 mm allowance and the planner settings that depend on it (below) are kept until the lab-day tip check;
 they tighten afterwards** (set `arms.<arm>.tcp_status: verified`, rerun).
 
-### 3. Two-arm planning (`nova2scots/plan.py`)
+### 3. Two-arm planning (`nova2scots/coop.py`, `nova2scots/routes.py`, checks in `nova2scots/plan.py`)
 
-Prioritized space-time reach-avoid, also on SCOTS grids:
+**Collaborative, for every task** (user 2026-11-25: "everything collaborative, a fixed leader / follower was a
+mistake"), after the Franka project's cooperative game:
 
-- **Leader (knife), 3D:** start -> goal box inside a planning band (x 240-390, y 215-350, z 125-170 mm: above the slow
-  zone, and 40 mm further toward the front than in rob8501 to make room for the 63.5 mm separation), avoiding the
-  inflated keep-outs, with inputs {-20, 0, 20}^3 mm/s and a 0.5 s step. It holds at its start for `leader_delay`
-  seconds so the follower can step aside first.
-- **Follower (gripper), 4D (x, y, z, t):** the leader's planned occupancy over time becomes moving obstacles, kept at a
-  centre distance of 63.5 mm (tip-tip threshold 46 + prediction margin + one step + half a cell).
-- **Checks** before anything is streamed: tip-tip >= 46 mm, shaft-shaft >= 20 mm, shafts vs pole and camera,
-  keep-out margins, IK and joint limits (> 5 deg margin) along the path (near-singular regions are already reach
-  keep-outs), and **every planned input certified by that arm's
+- **Routes:** each arm has its own waypoints, built from the task section (swap: start -> goal; side cuts: the passes,
+  grip points, retreat and regrip paths; probe: the points and assist positions). Rendezvous tags keep only the task's
+  own order: the gripper holds before the knife slices, the knife is out (or through) before the gripper lets go, the
+  gripper assists while the knife probes. Contact segments (pressing, blade in the sponge) are marked.
+- **Every 0.1 s:** each arm's candidates are the inputs ITS safety controller certifies at its tip (<= 20 mm/s per axis,
+  <= 30 mm/s 3D, acceleration <= 100 mm/s^2), ranked toward its target (straight line; if that game stalls, the plan is
+  made again with a cost-to-go field per arm around the other arm's current tip and shaft). ONE joint pair is chosen
+  by a shared cost: the cheapest pair keeping tip-tip >= 46 + `tip_buffer` mm and the shafts >= 20 + `shaft_buffer` mm
+  (`coop_defaults`; 24 / 10 mm for the swaps = the runtime's schedule slack, 2 / 2 mm for the cuts).
+- **Right of way is elected, never fixed:** when the arms are about to conflict (next step, or within 1.5 s if both
+  went straight to their targets), the moving arm closest to its target leads (an arm in contact leads over one that
+  is not; an arm that is waiting cannot lead) until it reaches its waypoint. The other makes way: a temporary target
+  off the leader's way, clear by tips AND shafts, where it may stand still; an arm with its blade in the sponge can
+  only slide back along its own cut. No safe pair: both hold; a stall of 3 s: another way out, then the roles flip.
+- **Checks** before anything is streamed (unchanged): tip-tip >= 46 mm, shaft-shaft >= 20 mm, shafts vs pole and
+  camera, keep-out margins, IK and joint limits (> 5 deg margin), and **every planned input certified by that arm's
   safety controller** at every 0.1 s sub-step. A failed check means nothing is streamed.
 
-The current plan (2026-11-12, knife-left rig, estimated bases): 13.5 s including the final approaches; tips >= 70 mm
-apart, shafts >= 40.5 mm, keep-outs >= 55 mm away, 0 of 265 sub-steps uncertified; both tips end exactly at their
-goals.
+Results (2026-11-25, all checks passed): swap 21.3 s plan with both arms moving 16.1 s, right of way knife -> gripper ->
+gripper -> knife; every task in [the collaborative results table](#collaborative-planning-results-2026-11-25).
+
+The earlier planner (until 2026-11-25) was prioritized space-time reach-avoid: the knife planned first in 3D and held
+`leader_delay` = 8 s at its start, the gripper planned in 4D around the knife's occupancy (`plan.ReachProblem`, still
+in the code, unused); the cutting tasks had scripted timing (`probe.side_cut_paths`).
 
 **Reach margin** (in every run summary): the highest lift at which the same plan still passes every check (what
 `--first-run` can use), the distance of the planned tips to the reach keep-outs, and the joint margins. For the
@@ -237,21 +250,9 @@ those candidates ([`results/proposals/targets_base_y_465_tilt.md`](results/propo
 The best one tilts the tools 10° and moves the swap 60 mm toward the gripper side; it lifts +60 mm, with tips at
 least 70 mm and shafts at least 38.7 mm apart.
 
-**Why the arms mostly take turns.** Both tips start in the same lane (y = 325 mm), and the goal lanes are only 50 mm
-apart (y 340 and 290). The planner keeps 63.5 mm between the tips, so the gripper first has to step forward and pass
-in front of the knife before the knife can move. With the 8 mm allowance the knife waits 8 s (`leader_delay`), and
-only about 2 s of the plan have both arms moving. A sweep (2026-11-10, before the layout correction; to be redone
-after the registration) gave:
-
-| assumption | smallest working leader delay | plan | both arms moving |
-|---|---|---|---|
-| 8 mm CAD tips, `leader_delay` 8 s (**current**) | (8 s chosen) | 12.5 s | 2.1 s |
-| 8 mm CAD tips, `leader_delay` 5 s | 5 s (5, 6, 7, 8 s pass; 4, 4.5, 5.5 s: no plan) | 9.5 s | 3.1 s |
-| 3 mm verified tips | 3 s | 7.5 s | 4.0 s |
-
-8 s is kept as decided for now: it is the setting the simulation and fault runs were validated with, and it
-tightens after the lab-day tip check. Fully simultaneous motion would need separate start lanes, or the two arms
-planned jointly (a 6D+ problem, far larger on a grid).
+**Why the earlier swap mostly took turns** (prioritized planner, until 2026-11-25): with a fixed leader the knife
+waited 8 s (`leader_delay`) and only about 2 s of the 12.5 s plan had both arms moving. The collaborative planner has
+both arms moving for most of the swap (16.1 of 21.3 s).
 
 ### 4. Runtime safety layer (`nova2scots/runtime.py`, `safety_filter.py`, `monitors.py`, `supervisor.py`)
 
@@ -406,23 +407,9 @@ Rendering: MuJoCo uses GLFW when a display is available (`$DISPLAY`), otherwise 
 
 ## Results
 
-### Collaborative swap (`--task swap_coop`, 2026-11-25)
+### Collaborative planning results (2026-11-25)
 
-The same swap with **no fixed leader**, in the style of the Franka project's cooperative game (`nova2scots/coop.py`).
-Every 0.1 s both arms propose their own certified safety-controller inputs, and one **joint pair** is chosen. The pair
-must keep the tips at least 70 mm apart and the shafts at least 30 mm apart. On a conflict, right of way goes to the
-arm **closest to its goal** and stays with it until that arm arrives. The other arm makes way toward a temporary target
-off the leader's corridor. If no safe pair exists, both arms hold; after 3 s of stall the roles flip.
-
-```bash
-.venv/bin/python scripts/run_sim.py --task swap_coop
-```
-
-Result ([`results/sim/swap_coop/`](results/sim/swap_coop/summary.md), fake controllers): plan 11.7 s, both arms
-moving for 9.6 s of it. The knife gets right of way first (84 vs 106 mm to go) while the gripper dips out of its way.
-Then the gripper gets it while the knife steps back. The plan check certifies every input (tips >= 70 mm, shafts >= 38 mm),
-and the runtime shows 0 monitor failures. `tests/test_coop.py` also checks that the gripper is elected first when it
-starts closer to its goal.
+Simulation runs on the fake Nova 2 controllers follow in the next update.
 
 ### Nominal swap (fake Nova 2 controllers, real time; knife-left rig, estimated bases, 2026-11-11)
 
@@ -596,7 +583,8 @@ nova2scots/
   config.py                 config loader, derived inflations / zones, the TBD list
   geometry.py               rig keep-outs (raw / inflated per arm), workspace, speed zones, base frames
   synthesis.py, controller.py   SCOTS safety controllers (pFaces gb_fp or numpy), certified inputs, cache
-  plan.py                   prioritized space-time planning, plan checks, plan follower
+  coop.py, routes.py        collaborative planning (joint game) and the per-task routes
+  plan.py                   plan checks, plan follower (and the earlier prioritized planner)
   safety_filter.py, monitors.py, supervisor.py, runtime.py   the runtime safety layer
   robot_io.py               simulated arms, fake / real Nova 2 controllers (ServoJ over TCP; real refused)
   sim.py                    tip plant used by the simulated arms (delay, deceleration, tracking error)

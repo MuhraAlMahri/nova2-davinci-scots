@@ -1,34 +1,44 @@
 """
-Collaborative two-arm planning (mode: coop): both arms move AT THE SAME TIME and choose their steps JOINTLY, as in the
-Franka project's cooperative game (dual_franka_bridge_latest, mujoco_multi_franka_emergent_game_joint_obstacles_
-compliant_rt/dual_franka_mujoco_di3d_rt.py + cooperative_multi_franka_game.py). No arm is a fixed leader; neither arm is
-an obstacle the other is planned around once and for all.
+Collaborative two-arm planning (mode: coop) for EVERY task: both arms move at the same time and choose their steps
+JOINTLY, as in the Franka project's cooperative game (dual_franka_bridge_latest, mujoco_multi_franka_emergent_game_joint_
+obstacles_compliant_rt/dual_franka_mujoco_di3d_rt.py + cooperative_multi_franka_game.py). No arm is a fixed leader,
+neither arm is planned around the other as an obstacle, and no arm waits on a script.
+
+Each arm has its own ROUTE (nova2scots/routes.py builds it from the task section): waypoints with a speed, optional
+straight-line tracking (cuts), a jaw opening, a dwell (jaws closing / opening), a CONTACT flag (pressing the sponge,
+blade in the sponge: this arm makes way only by sliding back along its own straight cut) and an optional SYNC tag
+(coop.planar: the whole task at one height). Sync tags are the
+task's own order (Franka waypoint pacing / rendezvous): an arm at a tagged waypoint waits there until the other arm has
+reached its waypoint with the same tag (e.g. "the gripper holds the sponge before the knife slices"). Nothing else is
+ordered: who goes first, who waits and who steps aside is decided step by step below.
 
 Every planning step (cfg.timing.delta = 0.1 s, the safety controllers' own step):
-  1. candidates per arm: the inputs its OWN SCOTS safety controller certifies at its tip (|u_i| <= coop.u_max),
-     ranked by the distance of the next tip to that arm's current target; the best coop.candidates + "hold" (u = 0)
-     when certified; each candidate's next joints (IK, seeded) and shaft
-  2. the JOINT action pair (u_right, u_left) is chosen from the product of both candidate lists by one shared cost
-     sum_i w_i |p_i + delta u_i - target_i| + effort |u_i|, the first (cheapest) pair whose next state keeps
-     tip-tip >= the plan check's threshold + coop.tip_buffer and shaft-shaft >= shaft_min_distance + coop.shaft_buffer
-     (and, while inside those buffers, does not make the closer of the two margins smaller)
-  3. conflict -> right of way ELECTED, not fixed (Franka: peer_conflict_policy "closest-to-goal"): when the margin drops
-     below coop.trigger, or the greedy pair (each arm's best) is not safe, the arm CLOSEST TO ITS GOAL (not yet there)
-     leads; leader weight coop.leader_weight. Roles stay until the leader reaches its goal (Franka:
-     peer_conflict_persist_until_leader_goal), then are released and re-elected on the next conflict
-  4. the other arm makes way (Franka: synthesis-only peer clearance target): a temporary target coop.clear_step from
-     its tip, in the direction (away from the leader, the arm's own side, up, down, front, back, and mixes) that keeps
-     it farthest from the leader's straight corridor to its goal, inside its certified domain, reachable by IK; renewed
-     when reached while the conflict lasts; released with the roles
-  5. no safe pair -> both arms hold this step; coop.flip_after_s of holds -> the roles flip (Franka: re-elect after
-     a proven-empty game); a goal reached is left again only to make way.
+  1. candidates per arm: the inputs its OWN SCOTS safety controller certifies at its tip, within the segment's speed,
+     within coop.du_max of the previous input (acceleration limit), ranked by the distance of the next tip to that arm's current target (+ the distance off the line on a straight
+     segment, at most 1 mm); the best coop.candidates + hold; each with its next joints (IK) and shaft
+  2. the JOINT pair (u_right, u_left) is chosen from the product of the two lists by one shared cost
+     sum_i w_i |p_i + delta u_i - target_i| + effort |u_i|: the cheapest pair whose next state keeps tip-tip and the
+     shafts (each other, pole, camera, task obstacles) outside the plan check's thresholds + coop buffers (while inside
+     the buffers: a pair that does not make the margin smaller)
+  3. a conflict (each arm's own best step together would be unsafe, or close in below coop.trigger) ELECTS right of
+     way (Franka peer_conflict_policy "closest-to-goal"; an arm that is waiting, at its target or done cannot lead):
+     the moving arm closest to its target leads; an arm in contact leads over one that is not. Leader weight
+     coop.leader_weight; the roles last until the leader reaches its waypoint
+  4. the other arm makes way (Franka synthesis-only peer clearance target): a temporary target off the leader's
+     corridor, inside its certified domain, reachable by IK; then back to its route. An arm in contact can make way
+     only by sliding back along its own straight cut line (blade in the sponge); a pressing gripper cannot
+  5. no safe pair -> both hold this step; coop.flip_after_s with nobody moving -> another way out, then the roles flip
+     (Franka: re-elect after a proven-empty game)
 
 Every step is an input of the arm's own safety controller, so plan.check certifies the result like any plan (and
-checks tips, shafts, keep-outs, joints again); the runtime then executes it on one shared plan clock.
+checks tips, shafts, keep-outs, joints again); the runtime then executes both arms on one shared plan clock.
 """
+
+import copy
 
 import numpy as np
 
+from . import monitors as mon
 from .arm import Arm
 from .config import tip_error
 from .geometry import arm_offset
@@ -36,6 +46,7 @@ from .geometry import arm_offset
 ARMS = ("right", "left")
 OTHER = {"right": "left", "left": "right"}
 OWN_SIDE = {"right": np.array([-1.0, 0.0, 0.0]), "left": np.array([1.0, 0.0, 0.0])}   # toward its own base (world x)
+NAMES = {"right": "knife", "left": "gripper"}
 
 
 def _unit(v):
@@ -50,47 +61,216 @@ def _seg_point(a, b, p):
     return float(np.linalg.norm(a + t * ab - p))
 
 
+def _seg_seg_many(P0, P1, Q0, Q1):
+    """Distance between each segment P0[i]-P1[i] and the one segment Q0-Q1 (vectorized; sampled along both)."""
+    t = np.linspace(0.0, 1.0, 9)
+    P = P0[:, None, :] + (P1 - P0)[:, None, :] * t[None, :, None]              # (n, 9, 3)
+    Q = Q0[None, :] + (Q1 - Q0)[None, :] * t[:, None]                         # (9, 3)
+    a, b = np.asarray(Q0, float), np.asarray(Q1, float)
+    ab = b - a
+    # each P sample to the Q segment exactly, each Q sample to the P segments exactly
+    tq = np.clip(((P - a) @ ab) / (ab @ ab), 0.0, 1.0)
+    d1 = np.linalg.norm(P - (a + tq[..., None] * ab), axis=2).min(1)
+    u = P1 - P0
+    tp = np.clip(np.einsum("nkj,nj->nk", Q[None, :, :] - P0[:, None, :], u) / np.einsum("nj,nj->n", u, u)[:, None], 0.0, 1.0)
+    d2 = np.linalg.norm(Q[None, :, :] - (P0[:, None, :] + tp[..., None] * u[:, None, :]), axis=2).min(1)
+    return np.minimum(d1, d2)
+
+
+class Params:
+    def __init__(self, cfg, task):
+        d = dict(cfg.get("coop_defaults") or {})
+        d.update(dict(task.get("coop") or {}))
+        self.__dict__.update(d)
+
+
+class Waypoint:
+    def __init__(self, p, step=2.0, straight=False, jaw=None, dwell=0, sync=None, contact=False):
+        self.p = np.round(np.asarray(p, float))
+        self.step, self.straight, self.jaw, self.dwell = float(step), bool(straight), jaw, int(dwell)
+        self.sync, self.contact = sync, bool(contact)
+
+
+class Field:
+    """Cost-to-go to a target over one arm's CERTIFIED cells (its safety controller's domain, sampled every
+    coop.field_stride cells), avoiding the OTHER arm's current tip and shaft (Franka: each arm's reach controller is
+    re-synthesized with the peer's current body as obstacles). The tool orientation is held, so a shaft is its tip plus
+    a constant vector: the tip-tip and shaft-shaft distances of every cell are vectorized. Dijkstra over the
+    26-neighbour graph (scipy)."""
+
+    def __init__(self, ctrl, offset, stride):
+        from scipy import sparse
+        k = np.stack(np.unravel_index(np.arange(len(ctrl.domain)), ctrl.steps, order="F"), axis=1)
+        keep = ctrl.domain & np.all(k % stride == 0, axis=1)
+        self.k = k[keep] // stride
+        self.x = ctrl.lb + k[keep] * ctrl.eta - offset             # cell centres, world frame
+        self.h = float(ctrl.eta[0] * stride)
+        shape = self.k.max(0) + 1
+        index = -np.ones(int(np.prod(shape)), np.int64)
+        flat = np.ravel_multi_index(self.k.T, shape)
+        index[flat] = np.arange(len(flat))
+        rows, cols, w = [], [], []
+        for d in np.array([[a, b, c] for a in (-1, 0, 1) for b in (-1, 0, 1) for c in (-1, 0, 1) if (a, b, c) != (0, 0, 0)]):
+            nb = self.k + d
+            ok = np.all((nb >= 0) & (nb < shape), axis=1)
+            j = -np.ones(len(nb), np.int64)
+            j[ok] = index[np.ravel_multi_index(nb[ok].T, shape)]
+            good = j >= 0
+            rows.append(np.where(good)[0]), cols.append(j[good]), w.append(np.full(good.sum(), self.h * np.linalg.norm(d)))
+        self.G = sparse.csr_matrix((np.concatenate(w), (np.concatenate(rows), np.concatenate(cols))),
+                                   shape=(len(self.x), len(self.x)))
+        self.shape, self.index = shape, index
+        self.cost = None
+
+    def nearest(self, pts):
+        """Index of the nearest sampled cell (None if outside the sampled grid)."""
+        from scipy.spatial import cKDTree
+        if not hasattr(self, "_tree"):
+            self._tree = cKDTree(self.x)
+        d, i = self._tree.query(np.atleast_2d(pts))
+        return i, d
+
+    def solve(self, target, free):
+        from scipy.sparse.csgraph import dijkstra
+        idx = np.where(free)[0]
+        sub = self.G[idx][:, idx]
+        ti, _ = self.nearest(target)
+        dist_all = np.full(len(self.x), np.inf)
+        if not free[ti[0]]:                                         # target cell blocked: from the nearest free cell
+            if not len(idx):
+                self.cost = dist_all
+                return
+            d = np.linalg.norm(self.x[idx] - target, axis=1)
+            src = int(np.argmin(d))
+        else:
+            src = int(np.searchsorted(idx, ti[0]))
+        dist_all[idx] = dijkstra(sub, indices=src, directed=False)
+        self.cost = dist_all
+        self.target = np.asarray(target, float)
+
+    def value(self, pts):
+        i, d = self.nearest(pts)
+        return self.cost[i] + d + 1e-3 * np.linalg.norm(np.atleast_2d(pts) - self.target, axis=1)
+
+
+class Route:
+    """One arm's progress along its waypoints."""
+
+    def __init__(self, start, wps, jaw0=0.0):
+        self.wps = list(wps)
+        self.i, self.dwelt, self.reached = 0, 0, set()
+        self.seg_from = np.round(np.asarray(start, float))
+        self.jaw_prev = self.jaw = float(jaw0)
+
+    @property
+    def done(self):
+        return self.i >= len(self.wps)
+
+    @property
+    def wp(self):
+        return None if self.done else self.wps[self.i]
+
+    def target(self, p):
+        return p.copy() if self.done else self.wp.p
+
+
 class CoopPlanner:
-    def __init__(self, cfg, task, controllers, log=print):
+    def __init__(self, cfg, task, controllers, routes, log=print):
+        """routes: {arm: (start, [Waypoint, ...], jaw at the start)}"""
         self.cfg, self.task, self.log = cfg, task, log
-        c = task.coop
-        self.c = c
+        self.c = Params(cfg, task)
         self.dt = float(cfg.timing.delta)
         self.ctrl = controllers
         self.arm = {a: Arm(cfg, a) for a in ARMS}
         self.off = {a: arm_offset(cfg, a) for a in ARMS}
-        self.start = {a: np.round(np.asarray(task[f"start_{a}"], float)) for a in ARMS}
-        self.goal = {a: np.round(np.asarray(task[f"goal_{a}"], float)) for a in ARMS}
+        self.R = {a: Route(*routes[a]) for a in ARMS}
         self.tip_th = cfg.monitors.tip_separation_R + tip_error(cfg, "right") + tip_error(cfg, "left")
         self.shaft_th = float(cfg.monitors.shaft_min_distance)
-        self.r = float(cfg.instrument.shaft_radius)
+        self.r_shaft = float(cfg.instrument.shaft_radius)
+        stride = int(getattr(self.c, "field_stride", 0) or 0)
+        self.fields = {a: Field(controllers[a], self.off[a], stride) for a in ARMS} if stride else None
+        self.field_key = {a: None for a in ARMS}
 
     # ------------------------------------------------------------------ geometry
+    def free_cells(self, a, p, s):
+        """Cells of arm a's field clear of the other arm as it stands now (tip-tip and shaft-shaft, with the coop
+        buffers and half a sampled cell's diagonal)."""
+        F, o = self.fields[a], OTHER[a]
+        pad = F.h * np.sqrt(3) / 2
+        tip_ok = np.linalg.norm(F.x - p[o], axis=1) >= self.tip_th + self.c.tip_buffer + pad
+        v = self.shaft_v[a]
+        sh = _seg_seg_many(F.x, F.x + v, *s[o]) - 2 * self.r_shaft
+        free = tip_ok & (sh >= self.shaft_th + self.c.shaft_buffer + pad)
+        if getattr(self.c, "planar", False):                    # one height: the layer of cells at the tip's z
+            free &= np.abs(F.x[:, 2] - p[a][2]) <= F.h / 2 + 1e-6
+        return free
+
+    def field_value(self, a, p, s, target, pts):
+        """Cost-to-go of points pts for arm a toward target around the other arm (re-solved when the target
+        changed or the other arm moved more than coop.field_refresh mm)."""
+        key = self.field_key[a]
+        o = OTHER[a]
+        if key is None or not np.allclose(key[0], target) or np.linalg.norm(key[1] - p[o]) > self.c.field_refresh:
+            self.fields[a].solve(target, self.free_cells(a, p, s))
+            self.field_key[a] = (np.asarray(target, float).copy(), p[o].copy())
+        return self.fields[a].value(pts)
+
+    # ------------------------------------------------------------------ geometry (pairs)
     def shaft(self, a, q):
         tip, end = self.arm[a].shaft(q)
         return tip - self.off[a], end - self.off[a]
 
     def margins(self, p, s):
-        from .monitors import segment_distance
+        """(tip-tip, shafts) margins over the plan check's thresholds + the coop buffers (mm); the shaft margin
+        covers shaft-shaft, shaft-pole, shaft-camera and shaft-obstacle (monitors.shafts, at rest)."""
         tip = float(np.linalg.norm(p["right"] - p["left"])) - self.tip_th - self.c.tip_buffer
-        sh = segment_distance(*s["right"], *s["left"]) - 2 * self.r - self.shaft_th - self.c.shaft_buffer
+        sh = mon.shafts(s["right"], s["left"], self.cfg).value - self.shaft_th - self.c.shaft_buffer
         return tip, sh
 
-    def candidates(self, a, p, q, target, at_goal_only):
-        """[(u, p_next, q_next, shaft_next)] of arm a, best first; hold (u = 0) appended when certified."""
+    def candidates(self, a, p, q, target, wp, hold_only=False, cap=None):
+        """[(u, p_next, q_next, shaft_next)] of arm a, best first (hold appended when certified)."""
         safe = self.ctrl[a].safe_inputs(p + self.off[a])
         if not len(safe):
-            raise RuntimeError(f"coop: {a} tip {p.tolist()} is outside its certified domain")
-        safe = safe[np.all(np.abs(safe) <= self.c.u_max + 1e-9, axis=1)]
-        if at_goal_only:                                          # parked at its goal and not asked to make way
-            safe = safe[np.all(np.abs(safe) < 1e-9, axis=1)]
+            raise RuntimeError(f"coop: {NAMES[a]} tip {p.tolist()} is outside its certified domain")
+        u_cap = float(cap if cap is not None else (wp.step / self.dt if wp is not None else self.c.u_max))
+        safe = safe[np.all(np.abs(safe) <= u_cap + 1e-9, axis=1)
+                    & (np.linalg.norm(safe, axis=1) <= float(self.c.speed_3d_max) + 1e-9)]
+        du = float(getattr(self.c, "du_max", 0) or 0)            # acceleration limit (per axis per step)
+        keep = int(getattr(self.c, "u_dwell", 1) or 1)          # no speeding up / reversing for this many steps
+        if self.u_age[a] < keep:
+            up = self.u_prev[a]                                 # (slowing down, per axis toward 0, always allowed)
+            same = np.all((safe * up >= -1e-9) & (np.abs(safe) <= np.abs(up) + 1e-9), axis=1)
+            if same.any() and not hold_only:
+                safe = safe[same]
+        if du > 0:
+            smooth = np.all(np.abs(safe - self.u_prev[a]) <= du + 1e-9, axis=1)
+            if smooth.any():
+                safe = safe[smooth]
+        zero = np.all(np.abs(safe) < 1e-9, axis=1)
+        if hold_only and zero.any():
+            safe = safe[zero]
+        elif getattr(self.c, "planar", False):                    # the whole task at one height (both arms)
+            safe = safe[np.abs(safe[:, 2]) < 1e-9]
+        if not len(safe):
+            return []
         nxt = p + self.dt * safe
         cost = np.linalg.norm(nxt - target, axis=1) + 1e-3 * np.linalg.norm(safe, axis=1)
-        order = np.argsort(cost, kind="stable")
-        picked = list(order[: int(self.c.candidates)])
-        zero = np.where(np.all(np.abs(safe) < 1e-9, axis=1))[0]
-        if len(zero) and zero[0] not in picked:
-            picked.append(int(zero[0]))
+        if self.fields is not None and not hold_only and not (wp is not None and wp.straight) \
+                and np.linalg.norm(target - p) > 3.0:              # around the other arm (cost-to-go field)
+            v = self.field_value(a, self.p_now, self.s_now, target, nxt)
+            if np.isfinite(v).any():
+                cost = np.where(np.isfinite(v), v, np.inf) + 1e-3 * np.linalg.norm(safe, axis=1)
+        line_ok = np.ones(len(safe), bool)
+        if wp is not None and wp.straight and not hold_only and np.allclose(target, wp.p):
+            line_end = self.R[a].wp.p if not self.R[a].done else wp.p          # the route's own line (also when sliding)
+            if _seg_point(self.R[a].seg_from, line_end, p) <= 1.01:            # on its line: stay on it
+                off = np.array([_seg_point(self.R[a].seg_from, line_end, x) for x in nxt])
+                cost, line_ok = cost + 3.0 * off, off <= 1.01
+        order = [int(j) for j in np.argsort(cost, kind="stable") if line_ok[j] and np.isfinite(cost[j])]
+        picked = order[: int(self.c.candidates)]
+        z = np.where(np.all(np.abs(safe) < 1e-9, axis=1))[0]
+        if len(z) and int(z[0]) not in picked:
+            picked.append(int(z[0]))
         out = []
         for j in picked:
             u = safe[j]
@@ -104,19 +284,51 @@ class CoopPlanner:
             out.append((u, pn, qn, self.shaft(a, qn)))
         return out
 
-    def clearance_target(self, f, p, leader, avoid_dirs=()):
+    def corridor(self, a, frm, to, q0, n=6):
+        """(points, shafts) of arm a along the straight line frm -> to (IK chained from q0; points without IK are
+        left out)."""
+        pts, shafts, q = [], [], q0
+        for s_ in np.linspace(0.0, 1.0, n):
+            x = np.round(frm + s_ * (to - frm))
+            qn = self.arm[a].ik(x + self.off[a], q) if q is not None else None
+            if qn is None:
+                continue
+            q = qn
+            pts.append(x)
+            shafts.append(self.shaft(a, qn))
+        return pts, shafts
+
+    def clear_margin(self, f, x, qf, lead, lead_pts, lead_shafts):
+        """Smallest margin (tips and shafts) between follower f standing at x (joints qf) and the leader anywhere on
+        its corridor samples."""
+        sf = self.shaft(f, qf)
+        out = np.inf
+        for xl, sl in zip(lead_pts, lead_shafts):
+            P, S = {f: x, lead: xl}, {f: sf, lead: sl}
+            out = min(out, min(self.margins(P, S)))
+        return out
+
+    def holds(self, a, x):
+        """Arm a may stand still at x (its safety controller certifies the zero input there)."""
+        safe = self.ctrl[a].safe_inputs(np.asarray(x, float) + self.off[a])
+        return bool(len(safe)) and bool(np.any(np.all(np.abs(safe) < 1e-9, axis=1)))
+
+    def clearance_target(self, f, p, leader, lead_target, avoid_dirs=()):
         """Make-way target of follower f: among directions (away from the leader, its own side, up, down, front,
-        back and mixes) and distances (coop.clear_step x 1, 1.5, 2), the nearest target off the leader's straight
-        corridor by the separation it needs; else the one farthest from it. Inside f's certified domain (1 cell of
-        room), reachable by IK. avoid_dirs: directions that already stalled."""
+        back, mixes) and distances (coop.clear_step x 1, 1.5, 2), the nearest target off the leader's straight
+        corridor by coop.trigger (tips AND shafts, the leader sampled along its straight way to its target); else the
+        clearest one. f may stand still there and 2 cells around (certified zero input), reachable by IK. avoid_dirs: directions that already
+        stalled."""
         away = _unit(p[f] - p[leader])
         up, front = np.array([0.0, 0.0, 1.0]), np.array([0.0, -1.0, 0.0])
         dirs = [away, OWN_SIDE[f], up, -up, front, -front,
                 _unit(away + up), _unit(away - up), _unit(away + front), _unit(away - front),
                 _unit(OWN_SIDE[f] + up), _unit(OWN_SIDE[f] - up), _unit(OWN_SIDE[f] + front), _unit(OWN_SIDE[f] - front),
                 _unit(front - up), _unit(-front - up)]
-        a_, b_ = p[leader], self.goal[leader]
-        need = self.tip_th + self.c.tip_buffer + self.c.trigger
+        lead_pts, lead_shafts = self.corridor(leader, p[leader], lead_target, self.q[leader])
+        if getattr(self.c, "planar", False):                    # one height: make way within the plane
+            dirs = [_unit(d * np.array([1.0, 1.0, 0.0])) for d in dirs]
+            dirs += [_unit(np.array([np.cos(a), np.sin(a), 0.0])) for a in np.radians(np.arange(0, 360, 30))]
         best, best_key = None, None
         for d in dirs:
             if np.linalg.norm(d) < 1e-9 or any(float(d @ v) > 0.9 for v in avoid_dirs):
@@ -124,87 +336,209 @@ class CoopPlanner:
             for k in (1.0, 1.5, 2.0):
                 dist = k * self.c.clear_step
                 tgt = np.round(p[f] + dist * d)
-                room = np.all([self.ctrl[f].in_domain(tgt + self.off[f] + e) for e in
-                               (np.zeros(3), *(s * self.ctrl[f].eta[i] * np.eye(3)[i] for i in range(3) for s in (-1, 1)))])
-                if not room or self.arm[f].ik(tgt + self.off[f], self.arm[f].q_start) is None:
+                room = all(self.holds(f, tgt + e) for e in                # it may stand still there, with room
+                           [np.zeros(3)] + [s * 2 * self.ctrl[f].eta[i] * np.eye(3)[i] for i in range(3) for s in (-1, 1)])
+                qt = self.arm[f].ik(tgt + self.off[f], self.q[f]) if room else None
+                if qt is None:
                     continue
-                clear = _seg_point(a_, b_, tgt)
-                key = (0, dist) if clear >= need else (1, -clear)          # clear enough: shortest; else: clearest
+                clear = self.clear_margin(f, tgt, qt, leader, lead_pts, lead_shafts)   # tips AND shafts
+                key = (0, dist) if clear >= self.c.trigger else (1, -clear)  # clear enough: shortest; else: clearest
                 if best_key is None or key < best_key:
                     best, best_key = (tgt, d), key
         return best if best is not None else (p[f].copy(), np.zeros(3))
 
+    def target_margin(self, t):
+        """Margin of the two arms standing at targets t (cached); None if a target has no IK."""
+        key = tuple(np.round(np.r_[t["right"], t["left"]], 3))
+        if key not in self._tm:
+            q = {a: self.arm[a].ik(t[a] + self.off[a], self.arm[a].q_start) for a in ARMS}
+            self._tm[key] = None if any(v is None for v in q.values()) else \
+                min(self.margins(t, {a: self.shaft(a, q[a]) for a in ARMS}))
+        return self._tm[key]
+
+    def slide_back(self, a, p):
+        """An arm in contact on a straight segment (blade in the sponge) can give room only along its own line:
+        the point coop.clear_step back toward the segment start (None: no such segment)."""
+        r = self.R[a]
+        if r.done or not r.wp.contact or not r.wp.straight:
+            return None
+        back = r.seg_from - p[a]
+        n = float(np.linalg.norm(back))
+        if n < 1.0:
+            return None
+        return np.round(p[a] + back * min(1.0, self.c.clear_step / n))
+
+    def rejoin(self, a, p):
+        """After making way: continue from the nearest of the upcoming free waypoints (up to and including the next
+        one with a contact or a sync: those are never skipped). Returns the number of waypoints skipped."""
+        r = self.R[a]
+        if r.done:
+            return 0
+        j = r.i
+        while j < len(r.wps) - 1 and not (r.wps[j].contact or r.wps[j].sync):
+            j += 1
+        best = min(range(r.i, j + 1), key=lambda k: float(np.linalg.norm(r.wps[k].p - p[a])))
+        if best > r.i:
+            r.seg_from = r.wps[best - 1].p.copy()
+            if r.wps[best - 1].jaw is not None:
+                r.jaw_prev = r.jaw = float(r.wps[best - 1].jaw)
+            skipped, r.i, r.dwelt = best - r.i, best, 0
+            return skipped
+        return 0
+
+    def can_yield(self, a, p):
+        return (self.R[a].done or not self.R[a].wp.contact) or self.slide_back(a, p) is not None
+
+    def past(self, p, lead, lead_target, fol, fol_target):
+        """The follower's straight way to its target keeps clear of the leader's straight way to its target (tips and
+        shafts, both sampled)."""
+        lead_pts, lead_shafts = self.corridor(lead, p[lead], lead_target, self.q[lead], n=5)
+        fol_pts, fol_shafts = self.corridor(fol, p[fol], fol_target, self.q[fol], n=5)
+        for xf, sf in zip(fol_pts, fol_shafts):
+            for xl, sl in zip(lead_pts, lead_shafts):
+                if min(self.margins({fol: xf, lead: xl}, {fol: sf, lead: sl})) < 0.0:
+                    return False
+        return bool(fol_pts)
+
+    def predicted_margin(self, p, targets, steps):
+        """Smallest margin (tip-tip, shaft-shaft) if both arms went straight to their targets at coop.u_max per axis
+        for `steps` steps (Franka: predicted peer handoff). Shafts = tip + the constant held-orientation vector."""
+        out = np.inf
+        x = {a: p[a].astype(float).copy() for a in ARMS}
+        step = float(self.c.u_max) * self.dt
+        for _ in range(int(steps)):
+            for a in ARMS:
+                d = targets[a] - x[a]
+                x[a] = x[a] + np.clip(d, -step, step)
+            tip = float(np.linalg.norm(x["right"] - x["left"])) - self.tip_th - self.c.tip_buffer
+            sh = _seg_seg_many(x["right"][None], (x["right"] + self.shaft_v["right"])[None],
+                               x["left"], x["left"] + self.shaft_v["left"])[0] - 2 * self.r_shaft \
+                - self.shaft_th - self.c.shaft_buffer
+            out = min(out, tip, sh)
+        return out
+
+    def advance(self, p):
+        """Arrive, dwell, rendezvous, advance (twice: a tag reached by one arm releases the other at once)."""
+        R = self.R
+        for a in ARMS:                                  # finished, then made way: back to its last point
+            r = R[a]
+            if r.done and r.wps and not np.allclose(p[a], r.wps[-1].p):
+                r.i, r.dwelt = len(r.wps) - 1, r.wps[-1].dwell
+                r.seg_from = p[a].copy()
+        for _ in range(2):
+            for a in ARMS:
+                r, o = R[a], R[OTHER[a]]
+                while not r.done and np.allclose(p[a], r.wp.p):
+                    w = r.wp
+                    if w.sync:
+                        r.reached.add(w.sync)
+                    if r.dwelt < w.dwell or (w.sync and w.sync not in o.reached and not o.done):
+                        break
+                    if w.jaw is not None:
+                        r.jaw = float(w.jaw)
+                    r.seg_from, r.i, r.dwelt, r.jaw_prev = w.p.copy(), r.i + 1, 0, r.jaw
+
     # ------------------------------------------------------------------ the game
-    def plan(self, max_s=None):
-        c, dt = self.c, self.dt
-        max_steps = int(round(float(max_s or c.max_s) / dt))
-        p = {a: self.start[a].copy() for a in ARMS}
+    def plan(self):
+        c, dt, R = self.c, self.dt, self.R
+        max_steps = int(round(float(c.max_s) / dt))
+        p = {a: R[a].seg_from.copy() for a in ARMS}
         q = {a: self.arm[a].ik(p[a] + self.off[a], self.arm[a].q_start) for a in ARMS}
         for a in ARMS:
             if q[a] is None:
-                raise RuntimeError(f"coop: no IK at the {a} start {p[a].tolist()}")
+                raise RuntimeError(f"coop: no IK at the {NAMES[a]} start {p[a].tolist()}")
         s = {a: self.shaft(a, q[a]) for a in ARMS}
-        qg = {a: self.arm[a].ik(self.goal[a] + self.off[a], self.arm[a].q_start) for a in ARMS}
-        if any(v is None for v in qg.values()):
-            raise RuntimeError("coop: no IK at a goal")
-        m_goal = min(self.margins(self.goal, {a: self.shaft(a, qg[a]) for a in ARMS}))
-        if m_goal < 0.0:
-            raise RuntimeError(f"coop: the goals themselves are {-m_goal:.1f} mm inside the separation buffers")
-        trigger = min(float(c.trigger), 0.5 * m_goal)          # the goal pose itself is no conflict
+        self.q = q                                              # (the same dict, updated every step)
+        self.p_now, self.s_now = p, s
+        self.shaft_v = {a: s[a][1] - s[a][0] for a in ARMS}    # held orientation: shaft = tip + constant vector
         nodes = {a: [p[a].copy()] for a in ARMS}
+        self.u_prev = {a: np.zeros(3) for a in ARMS}
+        self.u_age = {a: 99 for a in ARMS}
+        jaws = {a: [R[a].jaw] for a in ARMS}
         us = {a: [] for a in ARMS}
-        roles, clear_t, held, events = None, None, 0, []
-        clear_d, stalled_dirs, still = None, [], 0
-        self.trace, self.events = [], events
+        roles, clear_t, clear_d, stalled_dirs, still = None, None, None, [], 0
+        events, self.trace = [], []
+        self.events = events
         leader_steps = {a: 0 for a in ARMS}
-        both_moving = 0
+        both_moving = held_steps = 0
+        self._tm = {}
         for k in range(max_steps):
-            now = k * dt
-            at_goal = {a: bool(np.allclose(p[a], self.goal[a])) for a in ARMS}
-            if all(at_goal.values()):
+            now = round(k * dt, 2)
+            self.advance(p)
+            if all(R[a].done for a in ARMS):
                 break
+            at = {a: (not R[a].done) and bool(np.allclose(p[a], R[a].wp.p)) for a in ARMS}
+            waiting = {a: R[a].done or at[a] for a in ARMS}         # dwelling, at a rendezvous, or finished
+            contact = {a: (not R[a].done) and R[a].wp.contact for a in ARMS}
             m_tip, m_sh = self.margins(p, s)
             margin = min(m_tip, m_sh)
-            # release the roles when the leader has arrived (Franka: persist until the leader's goal)
-            if roles is not None and at_goal[roles[0]]:
-                events.append({"t": round(now, 2), "event": "release", "leader": roles[0]})
+            if roles is not None and (R[roles[0]].done or at[roles[0]] or R[roles[0]].i != roles[2]):
+                events.append({"t": now, "event": "release", "leader": roles[0]})
+                if self.slide_back(roles[1], p) is None and self.rejoin(roles[1], p):
+                    events.append({"t": now, "event": "rejoin", "arm": roles[1], "at": R[roles[1]].wp.p.tolist()})
+                    at = {a: (not R[a].done) and bool(np.allclose(p[a], R[a].wp.p)) for a in ARMS}
+                    waiting = {a: R[a].done or at[a] for a in ARMS}
+                    contact = {a: (not R[a].done) and R[a].wp.contact for a in ARMS}
                 roles, clear_t, stalled_dirs = None, None, []
-            targets = {a: self.goal[a] for a in ARMS}
+            route_t = {a: R[a].target(p[a]) for a in ARMS}
+            tm = self.target_margin(route_t)                    # the targets themselves are no conflict
+            trigger = float(c.trigger) if tm is None else min(float(c.trigger), max(0.0, 0.5 * tm))
+            targets = dict(route_t)
             weights = {a: 1.0 for a in ARMS}
 
             def conflict():
-                """Each arm's own best step together: unsafe, or closing in below the trigger band."""
                 best = {}
                 for a in ARMS:
-                    cand = self.candidates(a, p[a], q[a], self.goal[a], at_goal[a])
+                    cand = self.candidates(a, p[a], q[a], route_t[a], R[a].wp, hold_only=waiting[a])
                     if not cand:
                         return True
                     best[a] = cand[0]
-                mt, ms = self.margins({a: best[a][1] for a in ARMS}, {a: best[a][3] for a in ARMS})
-                g = min(mt, ms)
-                return g < 0.0 or (g < trigger and g < margin - 1e-6)
+                g = min(self.margins({a: best[a][1] for a in ARMS}, {a: best[a][3] for a in ARMS}))
+                if g < 0.0 or (g < trigger and g < margin - 1e-6):
+                    return True
+                h = int(round(float(getattr(c, "predict_s", 0) or 0) / dt))   # look ahead: elect before moving
+                if h and not any(waiting.values()):
+                    gp = self.predicted_margin(p, route_t, h)
+                    return gp < 0.0 and gp < margin - 1e-6
+                return False
 
-            if roles is None and not all(at_goal.values()) and conflict():
-                eligible = [a for a in ARMS if not at_goal[a]]
-                lead = min(eligible, key=lambda a: float(np.linalg.norm(p[a] - self.goal[a])))
-                roles, clear_t = (lead, OTHER[lead]), None
-                events.append({"t": round(now, 2), "event": "elect", "leader": lead,
-                               "rule": "closest to its goal",
-                               "dist_to_goal": {a: round(float(np.linalg.norm(p[a] - self.goal[a])), 1) for a in ARMS},
-                               "margin_mm": round(margin, 1)})
+            if roles is None and conflict():
+                movers = [a for a in ARMS if not waiting[a]]
+                if any(contact[a] for a in movers):
+                    movers = [a for a in movers if contact[a]]
+                if movers:
+                    lead = min(movers, key=lambda a: float(np.linalg.norm(p[a] - route_t[a])))
+                    if self.can_yield(OTHER[lead], p):              # (else: the pair search alone)
+                        roles, clear_t = (lead, OTHER[lead], R[lead].i), None
+                        events.append({"t": now, "event": "elect", "leader": lead, "rule": "closest to its target",
+                                       "to_target_mm": {a: round(float(np.linalg.norm(p[a] - route_t[a])), 1) for a in ARMS},
+                                       "margin_mm": round(margin, 1)})
+            yield_ = None
             if roles is not None:
-                lead, fol = roles
+                lead, fol = roles[0], roles[1]
                 weights[lead] = float(c.leader_weight)
-                if clear_t is None or (np.linalg.norm(p[fol] - clear_t) < 1.5 and margin < c.release):
-                    clear_t, clear_d = self.clearance_target(fol, p, lead, stalled_dirs)
-                    events.append({"t": round(now, 2), "event": "make_way", "arm": fol, "target": clear_t.tolist()})
-                if margin >= c.release and self.past(p, lead, fol):
-                    targets[fol] = self.goal[fol]                 # clear of the leader's corridor: head home again
-                else:
+                slide = self.slide_back(fol, p)
+                if slide is not None:                               # blade in the sponge: back along its own cut
+                    if clear_t is None or not np.allclose(clear_t, slide):
+                        events.append({"t": now, "event": "make_way", "arm": fol, "target": slide.tolist(),
+                                       "how": "slides back along its cut"})
+                    clear_t, clear_d = slide, None
+                elif clear_t is None or (np.linalg.norm(p[fol] - clear_t) < 1.5 and margin < c.release):
+                    clear_t, clear_d = self.clearance_target(fol, p, lead, route_t[lead], stalled_dirs)
+                    events.append({"t": now, "event": "make_way", "arm": fol, "target": clear_t.tolist()})
+                if not (margin >= c.release and self.past(p, lead, route_t[lead], fol, route_t[fol])):
                     targets[fol] = clear_t
-            cand = {a: self.candidates(a, p[a], q[a], targets[a],
-                                       at_goal[a] and not (roles is not None and roles[1] == a and targets[a] is not self.goal[a]))
-                    for a in ARMS}
+                    yield_ = fol
+            cand = {}
+            for a in ARMS:
+                if a == yield_ and self.slide_back(a, p) is not None:     # along its own cut line, sponge speed
+                    cand[a] = self.candidates(a, p[a], q[a], targets[a], Waypoint(targets[a], 1.0, straight=True))
+                elif a == yield_:
+                    cand[a] = self.candidates(a, p[a], q[a], targets[a], None, cap=c.u_max)
+                else:
+                    cand[a] = self.candidates(a, p[a], q[a], targets[a], R[a].wp, hold_only=waiting[a])
+                if not cand[a]:                                     # no hold certified here: stay close
+                    cand[a] = self.candidates(a, p[a], q[a], targets[a], None, cap=10.0)
             pairs = []
             for cr in cand["right"]:
                 for cl in cand["left"]:
@@ -214,54 +548,96 @@ class CoopPlanner:
             pairs.sort(key=lambda x: x[0])
             chosen = None
             for _, cr, cl in pairs[: int(c.pair_tests)]:
-                mt, ms = self.margins({"right": cr[1], "left": cl[1]}, {"right": cr[3], "left": cl[3]})
-                mn = min(mt, ms)
-                if mn >= 0.0 or (mn >= margin - 1e-6 and margin < 0.0):
+                mn = min(self.margins({"right": cr[1], "left": cl[1]}, {"right": cr[3], "left": cl[3]}))
+                if mn >= 0.0 or (margin < 0.0 and mn >= margin - 1e-6):
                     chosen = {"right": cr, "left": cl}
                     break
-            if chosen is None:                                    # nobody may move safely: both hold
-                held += 1
+            if chosen is None:                                      # nobody may move safely: both hold
+                held_steps += 1
                 chosen = {a: (np.zeros(3), p[a].copy(), q[a], s[a]) for a in ARMS}
-                if roles is not None and held * dt >= c.flip_after_s:
-                    events.append({"t": round(now, 2), "event": "flip", "leader": roles[1]})
-                    roles, clear_t, held, stalled_dirs = (roles[1], roles[0]), None, 0, []
-            else:
-                held = 0
-            self.trace.append((round(now, 1), {a: chosen[a][1].tolist() for a in ARMS}, roles,
-                               {a: np.asarray(targets[a]).tolist() for a in ARMS}, round(m_tip, 1), round(m_sh, 1)))
             moving = [a for a in ARMS if np.any(np.abs(chosen[a][0]) > 1e-9)]
+            dwelling = any(at[a] and R[a].dwelt < R[a].wp.dwell for a in ARMS)
+            still = 0 if (moving or dwelling) else still + 1        # nobody moves (held, or a local minimum)
+            if still * dt >= c.flip_after_s:
+                still = 0
+                if roles is None:
+                    movers = [a for a in ARMS if not waiting[a] and self.can_yield(OTHER[a], p)]
+                    if not movers:
+                        raise RuntimeError(f"coop: stuck at t {now} s with no arm able to make way (both waiting or "
+                                           f"in contact; knife at {p['right'].tolist()}, gripper at {p['left'].tolist()})")
+                    lead = min(movers, key=lambda a: float(np.linalg.norm(p[a] - route_t[a])))
+                    roles = (lead, OTHER[lead], R[lead].i)
+                    events.append({"t": now, "event": "elect", "leader": lead, "rule": "stall"})
+                elif clear_d is not None and len(stalled_dirs) < 2:
+                    stalled_dirs.append(clear_d)
+                    events.append({"t": now, "event": "stall: new way out", "arm": roles[1]})
+                elif not waiting[roles[1]] and self.can_yield(roles[0], p):   # re-elect after a proven-empty game
+                    events.append({"t": now, "event": "flip", "leader": roles[1]})
+                    roles, stalled_dirs = (roles[1], roles[0], R[roles[1]].i), []
+                else:
+                    raise RuntimeError(f"coop: stuck at t {now} s: the {NAMES[roles[0]]} cannot pass and the "
+                                       f"{NAMES[roles[1]]} found no way out (knife {p['right'].tolist()}, "
+                                       f"gripper {p['left'].tolist()})")
+                clear_t = None
             both_moving += len(moving) == 2
             if roles is not None:
                 leader_steps[roles[0]] += 1
+            self.trace.append((now, {a: chosen[a][1].tolist() for a in ARMS}, roles and roles[:2],
+                               {a: np.asarray(targets[a]).tolist() for a in ARMS}, round(m_tip, 1), round(m_sh, 1)))
             for a in ARMS:
                 u, pn, qn, sn = chosen[a]
+                r = R[a]
+                if at[a] and r.dwelt < r.wp.dwell and np.allclose(pn, p[a]):
+                    r.dwelt += 1
+                    if r.wp.jaw is not None:                        # the jaws move during the dwell
+                        r.jaw = r.jaw_prev + (float(r.wp.jaw) - r.jaw_prev) * r.dwelt / r.wp.dwell
+                elif not r.done and r.wp.jaw is not None and r.wp.dwell == 0:
+                    tot = float(np.max(np.abs(r.wp.p - r.seg_from))) or 1.0
+                    rest = float(np.max(np.abs(r.wp.p - pn)))
+                    r.jaw = r.jaw_prev + (float(r.wp.jaw) - r.jaw_prev) * float(np.clip(1.0 - rest / tot, 0.0, 1.0))
                 us[a].append(u.copy())
+                self.u_age[a] = self.u_age[a] + 1 if np.allclose(u, self.u_prev[a]) else 1
+                self.u_prev[a] = u.copy()
                 p[a], q[a], s[a] = pn, qn, sn
                 nodes[a].append(pn.copy())
+                jaws[a].append(r.jaw)
         else:
-            raise RuntimeError(f"coop: the arms did not both reach their goals within {max_steps * dt:.0f} s "
-                               f"(right at {p['right'].tolist()}, left at {p['left'].tolist()})")
+            raise RuntimeError(f"coop: not finished within {max_steps * dt:.0f} s (knife at waypoint "
+                               f"{R['right'].i}/{len(R['right'].wps)} {p['right'].tolist()}, gripper at "
+                               f"{R['left'].i}/{len(R['left'].wps)} {p['left'].tolist()})")
         n = len(us["right"])
         t = np.arange(n + 1) * dt
         paths = {a: {"p": np.array(nodes[a]), "u": np.array(us[a]).reshape(-1, 3), "t": t} for a in ARMS}
+        for a in ARMS:
+            if any(w.jaw is not None for w in R[a].wps):
+                paths[a]["jaw"] = np.asarray(jaws[a], float)
         report = {"events": events, "steps": n, "duration_s": round(n * dt, 1),
-                  "both_moving_s": round(both_moving * dt, 1),
+                  "both_moving_s": round(both_moving * dt, 1), "both_held_s": round(held_steps * dt, 1),
                   "leader_s": {a: round(v * dt, 1) for a, v in leader_steps.items()},
                   "leaders_elected": [e["leader"] for e in events if e["event"] in ("elect", "flip")]}
         return paths, report
 
-    def past(self, p, lead, fol):
-        """The follower's straight way home no longer comes near the leader's straight corridor."""
-        need = self.tip_th + self.c.tip_buffer
-        a_, b_ = p[lead], self.goal[lead]
-        for s in np.linspace(0.0, 1.0, 9):
-            x = p[fol] + s * (self.goal[fol] - p[fol])
-            if _seg_point(a_, b_, x) < need:
-                return False
-        return True
 
-
-def coop_paths(cfg, task, log=print):
+def coop_paths(cfg, task, log=print, controllers=None, reverse=False):
+    """Plan task (mode coop) collaboratively. reverse: a "back" leg (the same task from its goals to its starts)."""
+    from .routes import build_routes
     from .synthesis import load_or_synthesize
-    ctrls = {a: load_or_synthesize(cfg, a, log=log)[0] for a in ARMS}
-    return CoopPlanner(cfg, task, ctrls, log).plan()
+    ctrls = controllers or {a: load_or_synthesize(cfg, a, log=log)[0] for a in ARMS}
+    if reverse:
+        task = copy.deepcopy(task)
+        for a in ARMS:
+            task[f"start_{a}"], task[f"goal_{a}"] = task[f"goal_{a}"], task[f"start_{a}"]
+    errors = []
+    for stride in list(Params(cfg, task).field_strides):    # straight-line ranking, then the cost-to-go fields
+        t = copy.deepcopy(task)
+        t["coop"] = dict(task.get("coop") or {}, field_stride=stride)
+        routes, info = build_routes(cfg, t, ctrls)            # (fresh routes: they keep their progress)
+        try:
+            paths, rep = CoopPlanner(cfg, t, ctrls, routes, log).plan()
+        except RuntimeError as e:
+            errors.append(f"{'fields' if stride else 'straight-line'} ranking: {e}")
+            continue
+        rep.update(info, ranking="cost-to-go fields (around the other arm)" if stride else "straight line to the target",
+                   **({"first_try": errors[0]} if errors else {}))
+        return paths, rep
+    raise RuntimeError("coop: no plan; " + " | ".join(errors))

@@ -240,6 +240,31 @@ viewer:
   height: 720
   fps: 25                       # video frame rate (playback in real time)
 
+# ------------------------------------------------------------------ collaborative planning (nova2scots/coop.py)
+coop_defaults:                  # every task (user 2026-11-25: "everything collaborative, a fixed leader / follower was a
+                                # mistake"): both arms choose their steps JOINTLY every 0.1 s; right of way is ELECTED
+                                # (closest to its target) on a conflict, the other arm makes way; tasks.<task>.coop overrides
+  u_max: 20.0                 # mm/s per axis (inputs of each arm's own safety controller)
+  du_max: 10.0                # mm/s per axis per 0.1 s step: acceleration <= 100 mm/s^2 (= b_decel), trackable plans
+  u_dwell: 1                  # steps an input is kept before it may change (with du_max: <= 50 mm/s^2 on average)
+  speed_3d_max: 30.0          # mm/s tip speed: the plan runs at its own speed under the 36 mm/s demo cap (x 1.2 headroom)
+  candidates: 8               # best inputs per arm toward its target (+ hold), Franka BRIDGE_CANDIDATES_PER_ARM 7
+  pair_tests: 81              # joint pairs tested per step, cheapest first
+  tip_buffer: 24.0            # mm over the plan check's tip-tip threshold (= the runtime's 24 mm schedule slack)
+  shaft_buffer: 10.0          # mm over shaft_min_distance
+  trigger: 15.0               # mm: margin below this -> elect a leader (Franka peer_conflict_trigger_margin 30)
+  release: 30.0               # mm: the follower heads home again once this clear and off the leader's corridor
+  leader_weight: 8.0          # Franka leader_weight
+  effort: 0.03                # Franka effort weight
+  clear_step: 40.0            # mm, make-way target distance from the follower's tip
+  flip_after_s: 3.0           # s of both holding -> the roles flip
+  predict_s: 1.5             # s: conflict also when both arms going straight to their targets would get too close
+                              # within this (Franka: predicted handoff): right of way is elected before anyone moves
+  field_strides: [0, 2]       # rankings tried in order: 0 = straight line to the target; 2 = cost-to-go field per arm
+                              # (every 2nd certified cell, 5 mm) around the other arm's current tip and shaft
+  field_refresh: 5.0          # mm the other arm moves before the field is solved again
+  max_s: 240.0                # s, give up (no plan) after this (T7 work leg ~100 s)
+
 # ------------------------------------------------------------------ tasks (world frame, mm)
 tasks:
   swap: &swap_task             # task (a): the tips swap sides above the sponge (rob8501 coop_plan/coop.yaml)
@@ -248,7 +273,8 @@ tasks:
     start_left: [355.0, 340.0, 140.0]     # gripper tip   (gripper, else the shafts end crossed: -8 mm). Targets for
     goal_left: [265.0, 270.0, 140.0]      # mode orbit / reach_avoid (2026-11-12, propose_targets.py): right
                                           # [265,325,140] -> [355,340,140], left [355,325,140] -> [265,290,140]
-    mode: cross                           # cross: straight crossing lines, knife over, gripper under (plan.cross_paths)
+    mode: coop                            # coop: collaborative (nova2scots/coop.py, coop_defaults; user 2026-11-25)
+                                          # cross: straight crossing lines, knife over, gripper under (plan.cross_paths)
                                           # orbit: the tips rotate about their midpoint (plan.orbit_paths)
                                           # reach_avoid: the prioritized plan below (knife waits leader_delay)
     cross:
@@ -286,26 +312,6 @@ tasks:
                                           # add up to this (= the plan's tip-tip slack, 70 vs 46 mm); it slows linearly
                                           # from monitors.schedule_max_dev (12 mm combined)
 
-  swap_coop:                    # COLLABORATIVE swap (user 2026-11-25: "act collaboratively exactly like the franka code"):
-                                # the T1 swap's starts and goals, both arms moving at once, steps chosen JOINTLY each
-                                # 0.1 s; no fixed leader: on a conflict the arm closest to its goal gets right of way,
-                                # the other makes way (nova2scots/coop.py, after the Franka cooperative game)
-    <<: *swap_task
-    mode: coop
-    coop:
-      u_max: 20.0                 # mm/s per axis (inputs of each arm's own safety controller)
-      candidates: 8               # best inputs per arm toward its target (+ hold), Franka BRIDGE_CANDIDATES_PER_ARM 7
-      pair_tests: 81              # joint pairs tested per step, cheapest first
-      tip_buffer: 24.0            # mm over the plan check's tip-tip threshold (= the runtime's 24 mm schedule slack)
-      shaft_buffer: 10.0          # mm over shaft_min_distance
-      trigger: 15.0               # mm: margin below this -> elect a leader (Franka peer_conflict_trigger_margin 30)
-      release: 30.0               # mm: the follower heads home again once this clear and off the leader's corridor
-      leader_weight: 8.0          # Franka leader_weight
-      effort: 0.03                # Franka effort weight
-      clear_step: 40.0            # mm, make-way target distance from the follower's tip
-      flip_after_s: 3.0           # s of both holding -> the roles flip
-      max_s: 120.0                # s, give up (no plan) after this
-
   t4:                           # T4, KEYPRESS version (user 2026-11-16; nova2scots/disturbance.py): the T1 swap; during it
                                 # the sponge platform moves. No camera in this code, so a person signals it: Enter = both
                                 # arms hold; slide the platform (sponge + plate + load cells) by shift_xy; Enter again =
@@ -327,7 +333,8 @@ tasks:
     goal_right: [355.0, 325.0, 140.0]
     start_left: [355.0, 340.0, 140.0]
     goal_left: [265.0, 270.0, 140.0]
-    mode: orbit
+    mode: coop                  # was orbit (plan.orbit_paths); collaborative, both tips at the same height
+    coop: {planar: true}
     orbit:
       clockwise: true           # the knife goes behind (counter-clockwise = in front: shafts cross, see above)
       y_scale: 0.8              # the turn squashed in y mid-way (the certified region ends at y ~342)
@@ -387,7 +394,8 @@ tasks:
     goal_right: [265.0, 315.0, 140.0]
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
-    mode: side_cut
+    mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
+    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 2.0, trigger: 5.0}   # buffers as close as the scripted cuts came (T8: 48.1 mm tip-tip)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [80.0, 10.0, -58.0]
       left: [0.0, 0.0, 0.0]        # straight: presses the sponge down while slicing; its jaws open FRONT-BACK, so
@@ -434,7 +442,8 @@ tasks:
     goal_right: [265.0, 315.0, 140.0]
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
-    mode: side_cut
+    mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
+    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 2.0, trigger: 5.0}   # buffers as close as the scripted cuts came (T8: 48.1 mm tip-tip)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [80.0, 10.0, -58.0]
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
@@ -475,7 +484,8 @@ tasks:
     goal_right: [265.0, 315.0, 140.0]
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
-    mode: side_cut
+    mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
+    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 2.0, trigger: 5.0}   # buffers as close as the scripted cuts came (T8: 48.1 mm tip-tip)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [80.0, 10.0, -58.0]
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
@@ -550,7 +560,8 @@ tasks:
     goal_right: [355.0, 325.0, 140.0]
     start_left: [265.0, 270.0, 140.0]     # = swap goal_left
     goal_left: [265.0, 270.0, 140.0]
-    mode: side_cut
+    mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
+    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 2.0, trigger: 5.0}   # buffers as close as the scripted cuts came (T8: 48.1 mm tip-tip)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [124.0, 28.0, 87.0]   # knife blade points LEFT (user 2026-11-23), tilted 20 deg (flat is beyond the yaw limit)
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
@@ -620,7 +631,8 @@ tasks:
     goal_right: [265.0, 315.0, 140.0]
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
-    mode: side_cut
+    mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
+    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 2.0, trigger: 5.0}   # buffers as close as the scripted cuts came (T8: 48.1 mm tip-tip)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [80.0, 10.0, -58.0]
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
@@ -699,7 +711,8 @@ tasks:
     goal_right: [265.0, 315.0, 140.0]
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
-    mode: side_cut
+    mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
+    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 2.0, trigger: 5.0}   # buffers as close as the scripted cuts came (T8: 48.1 mm tip-tip)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [80.0, 10.0, -58.0]
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
@@ -741,7 +754,8 @@ tasks:
     goal_right: [265.0, 315.0, 140.0]
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
-    mode: probe
+    mode: coop                  # was probe (scripted timing); collaborative routes (nova2scots/routes.py)
+    coop: {route: probe}
     probe:
       points: [[300.0, 246.0], [300.0, 276.0], [325.0, 281.0], [325.0, 251.0]]   # 2026-11-19: the knife-side half of the sponge on the table (x 282-382, y 226-296, measured 2026-11-20), >= 15 mm from its edges
                                 # y 243-313; >= 12 mm from its edges, its position is known to ~+-10 mm) where the knife
@@ -791,7 +805,8 @@ faults:                           # fault injection: scripts/run_sim.py --task s
                                   # dips to z 80 at ~6 s while the knife rises to z 160.
   unsafe_command:                 # operator-style commands the SCOTS filter / monitors must stop
     - {kind: into_sponge, arm: right, t: [0.5, 5.5]}       # knife driven at full speed at the bottom of the sponge
-    - {kind: toward_other, arm: right, t: [6.5, 9.0]}      # knife driven at full speed at the gripper tip
+    - {kind: toward_other, arm: right, t: [6.5, 11.0]}     # knife driven at full speed at the gripper tip (to 11 s since
+                                                           # the collaborative swap, 2026-11-25: the tips are further apart)
   stale_feedback:
     - {kind: freeze_feedback, arm: left, t: [2.5, 3.3]}    # gripper feedback frozen while it closes in on the knife
   slow_tracking:

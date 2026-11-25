@@ -35,19 +35,27 @@ def first_run_config(cfg, lift=None):
 
 
 def first_run_plan(cfg, cfg_fr, plan, controllers_fr):
-    """The normal plan's nodes + lift, checked again under the first-run config and controllers. Raises when it
-    fails any check."""
+    """The normal plan's nodes + lift (a collaborative plan: planned again from the raised starts to the raised goals),
+    checked again under the first-run config and controllers. Raises when it fails any check."""
     lift = np.array([0.0, 0.0, float(cfg_fr.first_run_active["lift_mm"])])
     paths = {}
-    for a in ARMS:
-        p = np.asarray(plan[f"{a}_nodes"], float)[:, :3] + lift
-        t = np.asarray(plan[f"{a}_node_t"], float)
-        u = np.diff(p, axis=0) / np.diff(t)[:, None]
-        paths[a] = {"p": p, "t": t, "u": np.round(u, 6)}
+    rep = plan["report"]
+    if rep.get("coop") and rep.get("task"):
+        # collaborative plan: the same joint game PLANNED AGAIN from the raised starts to the raised goals with the
+        # first-run controllers (a shifted copy is not certified by them everywhere)
+        from .coop import coop_paths
+        paths, coop_rep = coop_paths(cfg_fr, cfg_fr.tasks[rep["task"]], log=lambda *x: None, controllers=controllers_fr)
+        rep = dict(rep, coop=coop_rep)
+    else:
+        for a in ARMS:
+            p = np.asarray(plan[f"{a}_nodes"], float)[:, :3] + lift
+            t = np.asarray(plan[f"{a}_node_t"], float)
+            u = np.diff(p, axis=0) / np.diff(t)[:, None]
+            paths[a] = {"p": p, "t": t, "u": np.round(u, 6)}
     checks, t, ref, joints = check(cfg_fr, paths, controllers_fr)
     if not checks["ok"]:
         raise RuntimeError(f"the +{lift[2]:g} mm first-run plan fails its checks: {checks}")
-    report = dict(plan["report"], checks=checks, first_run=cfg_fr.first_run_active)
+    report = dict(rep, checks=checks, first_run=cfg_fr.first_run_active)
     return {"t": t, "right": ref["right"], "left": ref["left"], "q_right": joints["right"], "q_left": joints["left"],
             "right_nodes": paths["right"]["p"], "left_nodes": paths["left"]["p"],
             "right_node_t": paths["right"]["t"], "left_node_t": paths["left"]["t"],
