@@ -1,38 +1,38 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 133.78,
- "plan_duration_s": 116.3,
- "time_scale": 1.15,
- "executed_duration_s": 137.3,
+ "task_time_s": 108.38,
+ "plan_duration_s": 108.7,
+ "time_scale": 1.0,
+ "executed_duration_s": 111.72,
  "final_error_to_plan_end_mm": {
-  "right": 3.6,
-  "left": 2.8
+  "right": 0.4,
+  "left": 3.0
  },
  "final_error_to_task_goal_mm": {
-  "right": 3.6,
-  "left": 2.8
+  "right": 0.4,
+  "left": 3.0
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 5.0,
-  "left": 6.9
+  "right": 4.7,
+  "left": 5.5
  },
- "min_tip_tip_mm": 50.9,
+ "min_tip_tip_mm": 53.0,
  "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 42.9,
- "min_shaft_pole_mm": 98.2,
- "min_shaft_camera_mm": 114.1,
+ "min_shaft_shaft_mm": 45.0,
+ "min_shaft_pole_mm": 98.1,
+ "min_shaft_camera_mm": 113.6,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
-   "camera pole": 128.3,
-   "camera": 281.6,
-   "depth limit": 14.5
+   "camera pole": 130.1,
+   "camera": 284.1,
+   "depth limit": 17.2
   },
   "left": {
-   "camera pole": 101.5,
-   "camera": 280.1,
-   "depth limit": 14.9
+   "camera pole": 101.4,
+   "camera": 279.5,
+   "depth limit": 15.2
   }
  },
  "modes": [
@@ -41,72 +41,60 @@
  ],
  "supervisor_events": [
   {
-   "t": 10.92,
+   "t": 5.84,
    "arm": "right",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 87.96,
+   "t": 72.36,
    "arm": "right",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
   },
   {
-   "t": 10.92,
+   "t": 8.3,
    "arm": "left",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 84.52,
+   "t": 72.44,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
   },
   {
-   "t": 104.98,
+   "t": 83.86,
    "arm": "left",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 105.0,
+   "t": 91.84,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
   },
   {
-   "t": 105.02,
+   "t": 91.94,
    "arm": "left",
    "event": "NOMINAL -> DEGRADED",
    "reason": "slow zone"
   },
   {
-   "t": 114.14,
-   "arm": "left",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 114.16,
-   "arm": "left",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 114.4,
+   "t": 91.96,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
   }
  ],
  "monitor_failures": {},
- "filter_modified_fraction": 0.001,
- "servoj_commands_streamed": 13732,
+ "filter_modified_fraction": 0.0,
+ "servoj_commands_streamed": 11174,
  "controller_replies": {
-  "right": 6866,
-  "left": 6866
+  "right": 5587,
+  "left": 5587
  },
  "controller_rejections": {
   "right": 0,
@@ -116,6 +104,20 @@
  "no_rig": false,
  "task": "cut",
  "controllers": "right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap",
- "plan": "cache, demo 1 legs from the forward end, re-checked (side cut (geometric; certified by plan.check))",
- "reach_margin": null
+ "plan": "planned, demo 1 legs from the forward end, re-checked (coop (joint action pairs, elected right of way; certified by plan.check))",
+ "reach_margin": null,
+ "coop": {
+  "events": [],
+  "steps": 1087,
+  "duration_s": 108.7,
+  "both_moving_s": 19.9,
+  "both_held_s": 0.0,
+  "leader_s": {
+   "right": 0.0,
+   "left": 0.0
+  },
+  "leaders_elected": [],
+  "route": "side_cut (after)",
+  "ranking": "straight line to the target"
+ }
 }

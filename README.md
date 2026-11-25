@@ -224,7 +224,7 @@ mistake"), after the Franka project's cooperative game:
   safety controller** at every 0.1 s sub-step. A failed check means nothing is streamed.
 
 Results (2026-11-25, all checks passed): swap 21.3 s plan with both arms moving 16.1 s, right of way knife -> gripper ->
-gripper -> knife; every task in [the collaborative results table](#collaborative-planning-results-2026-11-25).
+gripper -> knife (T9's grip point moved 3 mm to the front so the gripper shaft clears the pencil by 25.5 mm); every task in [the collaborative results table](#collaborative-planning-results-2026-11-25).
 
 The earlier planner (until 2026-11-25) was prioritized space-time reach-avoid: the knife planned first in 3D and held
 `leader_delay` = 8 s at its start, the gripper planned in 4D around the knife's occupancy (`plan.ReachProblem`, still
@@ -409,7 +409,23 @@ Rendering: MuJoCo uses GLFW when a display is available (`$DISPLAY`), otherwise 
 
 ### Collaborative planning results (2026-11-25)
 
-Simulation runs on the fake Nova 2 controllers follow in the next update.
+`scripts/run_sim.py --task <task> --demo N` on the fake Nova 2 controllers (real-time ServoJ stream, the demo speed cap), every task planned collaboratively. Earlier = the same task with the earlier planner (fixed leader for the swaps, scripted timing for the cuts; commit 421e236). Time = task time; tips / shafts = closest executed distances (mm; limits 46 / 20).
+
+| task | earlier: time · tips · shafts | collaborative: time · tips · shafts | both arms moving (plan) | right of way elected | monitor holds |
+|---|---|---|---|---|---|
+| [T1 swap ×4](results/sim/swap_demo4/summary.md) | 44.7 s · 72.8 · 31.3 | 66.6 s · 69.0 · 42.6 | 16.1 of 21.3 s per leg | 4 (knife 2, gripper 2) | 0 |
+| [T1.2 around](results/sim/t1_2_demo1/summary.md) | 23.8 s · 81.8 · 40.9 | 27.8 s · 78.0 · 41.6 | 19.0 of 28.2 s | 4 (knife 3, gripper 1) | 0 |
+| [T2 probe](results/sim/probe_demo1/summary.md) | 77.6 s · 64.8 · 56.8 | 74.3 s · 87.3 · 79.3 | 9.9 of 74.5 s | none needed | 0 |
+| [T3 cut + remove](results/sim/cut_demo1/summary.md) | 133.8 s · 50.9 · 42.9 | 108.4 s · 53.0 · 45.0 | 19.9 of 108.7 s | none needed | 0 |
+| [T4 sponge moves](results/sim/t4_demo1/summary.md) | 15.9 s · 72.8 · 33.3 | 25.5 s · 69.3 · 42.5 | 16.1 of 21.3 s | 4 (knife 2, gripper 2) | 0 |
+| [T5 press beside](results/sim/t5_demo1/summary.md) | 67.5 s · 53.1 · 45.1 | 70.9 s · 50.1 · 42.1 | 10.9 of 71.3 s | none needed | 0 |
+| [T6 press + saw](results/sim/t6_demo1/summary.md) | 99.4 s · 57.5 · 49.5 | 103.8 s · 58.4 · 50.4 | 11.5 of 104.2 s | none needed | 0 |
+| [T7 knife side](results/sim/t7_demo1/summary.md) | 94.9 s · 69.4 · 23.5 | 118.8 s · 57.4 · 24.9 | 73.5 of 118.6 s | 17 (knife 9, gripper 8) | 1 hold, 0.5 s |
+| [T8 press + slice](results/sim/t8_demo1/summary.md) | 64.6 s · 50.5 · 42.5 | 68.5 s · 51.0 · 43.0 | 10.6 of 68.9 s | none needed | 0 |
+| [T9 pencil obstacle](results/sim/t9_demo1/summary.md) | 90.9 s · 56.4 · 31.3 | 105.9 s · 52.7 · 43.2 | 39.6 of 105.7 s | 7 (knife 3, gripper 4) | 1 hold, 0.5 s |
+
+The cutting tasks rarely need an election: the task order (rendezvous) already keeps the arms apart, and one arm holds the sponge while the other cuts. Both arms still move together on the transfers. The two short holds (T7 shaft-shaft, T9 shaft-pencil, 0.5 s each) are the predictive shaft gate firing near the 4.5 mm buffer; both runs recovered and finished.
+
 
 ### Nominal swap (fake Nova 2 controllers, real time; knife-left rig, estimated bases, 2026-11-11)
 

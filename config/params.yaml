@@ -395,7 +395,7 @@ tasks:
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
-    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 2.0, trigger: 5.0}   # buffers as close as the scripted cuts came (T8: 48.1 mm tip-tip)
+    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 4.5, trigger: 5.0}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [80.0, 10.0, -58.0]
       left: [0.0, 0.0, 0.0]        # straight: presses the sponge down while slicing; its jaws open FRONT-BACK, so
@@ -443,7 +443,7 @@ tasks:
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
-    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 2.0, trigger: 5.0}   # buffers as close as the scripted cuts came (T8: 48.1 mm tip-tip)
+    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 4.5, trigger: 5.0}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [80.0, 10.0, -58.0]
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
@@ -485,7 +485,7 @@ tasks:
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
-    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 2.0, trigger: 5.0}   # buffers as close as the scripted cuts came (T8: 48.1 mm tip-tip)
+    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 4.5, trigger: 5.0}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [80.0, 10.0, -58.0]
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
@@ -561,7 +561,7 @@ tasks:
     start_left: [265.0, 270.0, 140.0]     # = swap goal_left
     goal_left: [265.0, 270.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
-    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 2.0, trigger: 5.0}   # buffers as close as the scripted cuts came (T8: 48.1 mm tip-tip)
+    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 4.5, trigger: 5.0}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [124.0, 28.0, 87.0]   # knife blade points LEFT (user 2026-11-23), tilted 20 deg (flat is beyond the yaw limit)
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
@@ -632,7 +632,7 @@ tasks:
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
-    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 2.0, trigger: 5.0}   # buffers as close as the scripted cuts came (T8: 48.1 mm tip-tip)
+    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 4.5, trigger: 5.0}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [80.0, 10.0, -58.0]
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
@@ -712,7 +712,7 @@ tasks:
     start_left: [355.0, 340.0, 140.0]
     goal_left: [355.0, 340.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
-    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 2.0, trigger: 5.0}   # buffers as close as the scripted cuts came (T8: 48.1 mm tip-tip)
+    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 4.5, trigger: 5.0}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [80.0, 10.0, -58.0]
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
@@ -727,8 +727,8 @@ tasks:
         - {x: 304.0, y_in: 223.0}
       grip:                     # user 2026-11-20: the side grip held only a little; PRESS the sponge down near its middle
         when: hold              # so it stays fixed while the knife slices (nearest the middle the 46 mm tip limit allows)
-        approach: [358.0, 236.0, 45.0]          # T9: the pencil stands where T8 presses, so the gripper presses beside it
-        point: [358.0, 236.0, 24.0]       # 30 mm in front of the pencil, 10 mm inside the front edge (y 226)
+        approach: [358.0, 233.0, 45.0]          # T9: the pencil stands where T8 presses, so the gripper presses beside it
+        point: [358.0, 233.0, 24.0]       # 33 mm in front of the pencil, 7 mm inside the front edge (y 226); y 236 -> 233 on 2026-11-25: at 236 the gripper SHAFT was 22.5 mm from the pencil, under the 23.2 mm runtime gate (233: 25.5 mm)
         open_pct: 0.0                     # jaws stay closed
     goal_tolerance: 10.0
     plan:
