@@ -406,6 +406,24 @@ Rendering: MuJoCo uses GLFW when a display is available (`$DISPLAY`), otherwise 
 
 ## Results
 
+### Collaborative swap (`--task swap_coop`, 2026-11-25)
+
+The same swap with **no fixed leader**, in the style of the Franka project's cooperative game (`nova2scots/coop.py`).
+Every 0.1 s both arms propose their own certified safety-controller inputs, and one **joint pair** is chosen. The pair
+must keep the tips at least 70 mm apart and the shafts at least 30 mm apart. On a conflict, right of way goes to the
+arm **closest to its goal** and stays with it until that arm arrives. The other arm makes way toward a temporary target
+off the leader's corridor. If no safe pair exists, both arms hold; after 3 s of stall the roles flip.
+
+```bash
+.venv/bin/python scripts/run_sim.py --task swap_coop
+```
+
+Result ([`results/sim/swap_coop/`](results/sim/swap_coop/summary.md), fake controllers): plan 11.7 s, both arms
+moving for 9.6 s of it. The knife gets right of way first (84 vs 106 mm to go) while the gripper dips out of its way.
+Then the gripper gets it while the knife steps back. The plan check certifies every input (tips >= 70 mm, shafts >= 38 mm),
+and the runtime shows 0 monitor failures. `tests/test_coop.py` also checks that the gripper is elected first when it
+starts closer to its goal.
+
 ### Nominal swap (fake Nova 2 controllers, real time; knife-left rig, estimated bases, 2026-11-11)
 
 Files: [`results/sim/swap/`](results/sim/swap/): [summary](results/sim/swap/summary.md),

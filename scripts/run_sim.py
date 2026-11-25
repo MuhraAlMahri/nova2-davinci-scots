@@ -67,7 +67,7 @@ def summary_md(cfg, s, info, out, write=True):
              f"ends inside the {s['goal_tolerance_mm']:g} mm goal box).",
              f"- Max deviation from the schedule: right {s['max_deviation_from_plan_mm']['right']} mm, left "
              f"{s['max_deviation_from_plan_mm']['left']} mm.", "",
-             ] + reach_lines(info) + [
+             ] + reach_lines(info) + coop_lines(info) + [
              "## Clearances (minimum over the run)", "",
              "| between | min (mm) | threshold (mm) |", "|---|---|---|",
              f"| tip - tip | {s['min_tip_tip_mm']} | {s['tip_tip_threshold_mm']:g} |",
@@ -143,7 +143,29 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation=""):
 
 def info_of(args, srcs, p):
     return {"task": args.task, "controllers": "; ".join(srcs), "plan": f"{p['source']} ({p['report']['backend']})",
-            "reach_margin": p["report"].get("reach_margin")}
+            "reach_margin": p["report"].get("reach_margin"), "coop": p["report"].get("coop")}
+
+
+def coop_lines(info):
+    r = info.get("coop")
+    if not r:
+        return []
+    names = {"right": "knife (right)", "left": "gripper (left)"}
+    out = ["## Collaboration (mode coop: joint action pairs, right of way elected)", "",
+           f"- Plan {r['duration_s']} s, both arms moving {r['both_moving_s']} s; right of way held: "
+           + ", ".join(f"{names[a]} {v} s" for a, v in r["leader_s"].items()) + ".", ""]
+    for e in r["events"]:
+        if e["event"] in ("elect", "flip"):
+            d = e.get("dist_to_goal")
+            out.append(f"- plan t {e['t']} s: right of way to the **{names[e['leader']]}** ({e.get('rule', e['event'])}"
+                       + (f"; to goal: knife {d['right']} mm, gripper {d['left']} mm" if d else "") + ")")
+        elif e["event"] == "make_way":
+            out.append(f"- plan t {e['t']} s: {names[e['arm']]} makes way toward {[round(v) for v in e['target']]}")
+        elif e["event"] == "release":
+            out.append(f"- plan t {e['t']} s: {names[e['leader']]} at its goal, roles released")
+        else:
+            out.append(f"- plan t {e['t']} s: {e['event']}")
+    return out + [""]
 
 
 def read_lab_joints(cfg, timeout=3.0):
@@ -262,7 +284,7 @@ def main():
         extra = f", pFaces = numpy: {i['pfaces_equals_numpy']}" if "pfaces_equals_numpy" in i else ""
         print(f"  {a}: {i['source']}, {int(ctrls[a].domain.sum())} certified cells of {len(ctrls[a].domain)}{extra}")
 
-    print("2/5 two-arm plan (prioritized space-time reach-avoid) + checks")
+    print("2/5 two-arm plan + checks")
     try:
         p = planning.load_or_make_plan(cfg, ctrls, args.task, args.backend)
     except RuntimeError as error:
@@ -384,7 +406,7 @@ def main():
         print("  fake Nova 2 controllers not installed (bash scripts/setup_assets.sh): using the simulated arms")
         robot = "sim"
     info = {"task": args.task, "controllers": "; ".join(srcs), "plan": f"{p['source']} ({p['report']['backend']})",
-            "reach_margin": p["report"].get("reach_margin")}
+            "reach_margin": p["report"].get("reach_margin"), "coop": p["report"].get("coop")}
     if args.inject:
         names = fl.SCENARIOS if args.inject == "all" else (args.inject,)
         rows = []

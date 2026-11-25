@@ -286,6 +286,26 @@ tasks:
                                           # add up to this (= the plan's tip-tip slack, 70 vs 46 mm); it slows linearly
                                           # from monitors.schedule_max_dev (12 mm combined)
 
+  swap_coop:                    # COLLABORATIVE swap (user 2026-11-25: "act collaboratively exactly like the franka code"):
+                                # the T1 swap's starts and goals, both arms moving at once, steps chosen JOINTLY each
+                                # 0.1 s; no fixed leader: on a conflict the arm closest to its goal gets right of way,
+                                # the other makes way (nova2scots/coop.py, after the Franka cooperative game)
+    <<: *swap_task
+    mode: coop
+    coop:
+      u_max: 20.0                 # mm/s per axis (inputs of each arm's own safety controller)
+      candidates: 8               # best inputs per arm toward its target (+ hold), Franka BRIDGE_CANDIDATES_PER_ARM 7
+      pair_tests: 81              # joint pairs tested per step, cheapest first
+      tip_buffer: 24.0            # mm over the plan check's tip-tip threshold (= the runtime's 24 mm schedule slack)
+      shaft_buffer: 10.0          # mm over shaft_min_distance
+      trigger: 15.0               # mm: margin below this -> elect a leader (Franka peer_conflict_trigger_margin 30)
+      release: 30.0               # mm: the follower heads home again once this clear and off the leader's corridor
+      leader_weight: 8.0          # Franka leader_weight
+      effort: 0.03                # Franka effort weight
+      clear_step: 40.0            # mm, make-way target distance from the follower's tip
+      flip_after_s: 3.0           # s of both holding -> the roles flip
+      max_s: 120.0                # s, give up (no plan) after this
+
   t4:                           # T4, KEYPRESS version (user 2026-11-16; nova2scots/disturbance.py): the T1 swap; during it
                                 # the sponge platform moves. No camera in this code, so a person signals it: Enter = both
                                 # arms hold; slide the platform (sponge + plate + load cells) by shift_xy; Enter again =
