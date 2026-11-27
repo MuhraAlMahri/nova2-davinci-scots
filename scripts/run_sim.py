@@ -198,7 +198,7 @@ def real_arm_run(cfg, args, p, ctrls, info, t_all):
     """--hardware (the real arms) or --rehearse (the same code path on the fake controllers and a fake wrist)."""
     import os
     import subprocess
-    from nova2scots.robot_io import CONFIRM_PHRASE, hardware_gates
+    from nova2scots.robot_io import CONFIRM_PHRASE, hardware_gates, normalize_phrase, phrase_ok
     if args.hardware and (args.rehearse or args.phrase):
         raise SystemExit("--hardware cannot be combined with --rehearse or --phrase")   # (argparse already refuses)
     robot = "hardware" if args.hardware else "rehearsal"
@@ -229,7 +229,23 @@ def real_arm_run(cfg, args, p, ctrls, info, t_all):
         if robot == "hardware" and input('  type "RIG REMOVED" to confirm: ').strip() != "RIG REMOVED":
             raise SystemExit("not confirmed: nothing was sent")
     # the typed phrase guards the REAL arms only; a rehearsal drives the fake controllers, so it starts without one
-    phrase = input(f'  type "{CONFIRM_PHRASE}" to start: ') if robot == "hardware" else ""
+    # checked HERE, before anything (instruments included) is commanded; a mismatch asks again, nothing was sent
+    phrase = ""
+    if robot == "hardware":
+        try:
+            import readline  # noqa: F401  (line editing: Backspace / arrow keys edit the line instead of adding codes)
+        except ImportError:
+            pass
+        for attempt in range(3):
+            phrase = input(f'  type "{CONFIRM_PHRASE}" to start: ')
+            if phrase_ok(phrase):
+                break
+            got = normalize_phrase(phrase)
+            at = next((i for i, (x, y) in enumerate(zip(got, CONFIRM_PHRASE)) if x != y), min(len(got), len(CONFIRM_PHRASE)))
+            print(f"  not the phrase (nothing was sent): received {phrase!r}; differs from character {at + 1} "
+                  f"({got[at:at + 12]!r} vs {CONFIRM_PHRASE[at:at + 12]!r})")
+        else:
+            raise SystemExit("\nSTOPPED (nothing was sent): the confirmation phrase was not typed")
     stamp = time.strftime("%Y%m%d-%H%M%S")
     name = args.task + ("_first_run" if args.first_run else "") + (f"_demo{args.demo}" if args.demo else "") \
         + ("_no_rig" if args.no_rig else "")

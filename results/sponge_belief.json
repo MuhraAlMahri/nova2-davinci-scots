@@ -1,0 +1,49 @@
+{
+ "mean": [
+  344.36,
+  172.75,
+  28.32
+ ],
+ "sigma": [
+  1.261,
+  0.995,
+  0.995
+ ],
+ "history": [
+  {
+   "t": "2026-11-25 20:31",
+   "event": "initial",
+   "note": "config estimate"
+  },
+  {
+   "t": "2026-11-25 20:31",
+   "event": "correct",
+   "note": "corner touches, right arm",
+   "mean": [
+    340.63,
+    201.48,
+    29.9
+   ],
+   "sigma": [
+    1.46,
+    1.15,
+    1.15
+   ]
+  },
+  {
+   "t": "2026-11-25 20:34",
+   "event": "correct",
+   "note": "corner touches, left arm",
+   "mean": [
+    344.36,
+    172.75,
+    28.32
+   ],
+   "sigma": [
+    1.26,
+    0.99,
+    0.99
+   ]
+  }
+ ]
+}

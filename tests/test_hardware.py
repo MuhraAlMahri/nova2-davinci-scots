@@ -486,3 +486,13 @@ def test_platform_touches_fit_the_plate():
     f = tc.fit_platform(rows + [{"name": "slider_front", "model_tip": [346.0, 219.0, 60.0]},
                                 {"name": "slider_knife", "model_tip": [294.0, 270.0, 60.0]}])
     assert f["slider_faces"] == {"front": 219.0, "knife": 294.0}
+
+
+def test_the_phrase_survives_terminal_artifacts_but_not_other_words():
+    from nova2scots.robot_io import phrase_ok
+    assert phrase_ok(CONFIRM_PHRASE)
+    assert phrase_ok("\x1b[200~" + CONFIRM_PHRASE + "\x1b[201~\r")            # bracketed paste
+    assert phrase_ok("  " + CONFIRM_PHRASE.replace(" ", "   ") + "\n")    # nbsp, double spaces
+    assert not phrase_ok(CONFIRM_PHRASE.lower())
+    assert not phrase_ok(CONFIRM_PHRASE.replace("CLEAR", "CLEAN"))
+    assert not phrase_ok("")

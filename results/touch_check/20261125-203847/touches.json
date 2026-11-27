@@ -1,0 +1,219 @@
+{
+ "arm": "right",
+ "points": [
+  {
+   "name": "plate_corner_front_knife",
+   "world": [
+    252.5,
+    325.0,
+    32.0
+   ],
+   "what": "BLACK PLATE TOP, FRONT corner on the KNIFE side: put the tip ON the plate just inside that corner (about 3 mm in from both edges), just touching"
+  },
+  {
+   "name": "plate_corner_front_gripper",
+   "world": [
+    477.5,
+    325.0,
+    32.0
+   ],
+   "what": "BLACK PLATE TOP, FRONT corner on the GRIPPER side: put the tip ON the plate just inside that corner (about 3 mm in from both edges), just touching"
+  },
+  {
+   "name": "plate_corner_back_gripper",
+   "world": [
+    477.5,
+    515.0,
+    32.0
+   ],
+   "what": "BLACK PLATE TOP, BACK corner on the GRIPPER side (s = skip if the tip cannot reach): put the tip ON the plate just inside that corner (about 3 mm in from both edges), just touching"
+  },
+  {
+   "name": "plate_corner_back_knife",
+   "world": [
+    252.5,
+    515.0,
+    32.0
+   ],
+   "what": "BLACK PLATE TOP, BACK corner on the KNIFE side (s = skip if the tip cannot reach): put the tip ON the plate just inside that corner (about 3 mm in from both edges), just touching"
+  },
+  {
+   "name": "plate_tallest",
+   "world": [
+    365.0,
+    420.0,
+    32.0
+   ],
+   "what": "the TALLEST part standing on the plate (the slider / white block): its highest point, just touching"
+  }
+ ],
+ "samples": {
+  "plate_corner_front_knife": {
+   "tip_base": [
+    373.3176025623781,
+    -465.5982260812642,
+    42.591572466118635
+   ],
+   "spread_mm": 0.0006500826960973427,
+   "q": [
+    -17.90133728027343,
+    16.313729095458985,
+    -112.37847033691406,
+    53.73912826538087,
+    -9.264547760009766,
+    -16.963573150634762
+   ],
+   "theta": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "plate_corner_front_gripper": {
+   "tip_base": [
+    577.4213227861924,
+    -486.4016905302615,
+    40.667011566312915
+   ],
+   "spread_mm": 0.000825803918019119,
+   "q": [
+    -22.23073663330078,
+    -1.2388807067871095,
+    -109.8537684631348,
+    57.646148620605466,
+    0.5272091674804689,
+    7.27525277709961
+   ],
+   "theta": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "plate_corner_back_gripper": {
+   "tip_base": [
+    587.5588486627149,
+    -315.8617830294422,
+    44.321850543906585
+   ],
+   "spread_mm": 0.0010178776653901878,
+   "q": [
+    -15.30853610229492,
+    6.074936004638672,
+    -109.85251052856444,
+    59.481390289306646,
+    8.280037078857422,
+    -6.284151947021485
+   ],
+   "theta": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "plate_corner_back_knife": {
+   "tip_base": [
+    401.2818983286221,
+    -303.5855581335043,
+    47.46784139316351
+   ],
+   "spread_mm": 0.0006926480173206073,
+   "q": [
+    -23.409332611083983,
+    24.42287850952149,
+    -109.83157388305665,
+    44.97373168945313,
+    11.747833923339845,
+    -18.774924499511716
+   ],
+   "theta": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  },
+  "plate_tallest": {
+   "tip_base": [
+    477.3670335533347,
+    -385.8551288226325,
+    79.30222383708079
+   ],
+   "spread_mm": 0.0006944732340912196,
+   "q": [
+    -22.52211355590821,
+    17.662757354736325,
+    -109.83175433349612,
+    51.25688909912111,
+    6.104710601806641,
+    -10.418064697265624
+   ],
+   "theta": [
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "rows": [
+  {
+   "name": "plate_corner_front_knife",
+   "surface_z": 32.0,
+   "model_tip": [
+    248.8,
+    183.0,
+    41.8
+   ],
+   "dz_model_minus_surface": 9.8,
+   "dxy_from_point": 142.1,
+   "tilt_vs_held_deg": 26.2
+  },
+  {
+   "name": "plate_corner_front_gripper",
+   "surface_z": 32.0,
+   "model_tip": [
+    454.0,
+    178.1,
+    39.9
+   ],
+   "dz_model_minus_surface": 7.9,
+   "dxy_from_point": 148.7,
+   "tilt_vs_held_deg": 23.8
+  },
+  {
+   "name": "plate_corner_back_gripper",
+   "surface_z": 32.0,
+   "model_tip": [
+    450.8,
+    349.0,
+    43.5
+   ],
+   "dz_model_minus_surface": 11.5,
+   "dxy_from_point": 168.2,
+   "tilt_vs_held_deg": 11.7
+  },
+  {
+   "name": "plate_corner_back_knife",
+   "surface_z": 32.0,
+   "model_tip": [
+    264.1,
+    346.7,
+    46.7
+   ],
+   "dz_model_minus_surface": 14.7,
+   "dxy_from_point": 168.7,
+   "tilt_vs_held_deg": 9.1
+  },
+  {
+   "name": "plate_tallest",
+   "surface_z": 32.0,
+   "model_tip": [
+    346.4,
+    270.6,
+    78.5
+   ],
+   "dz_model_minus_surface": 46.5,
+   "dxy_from_point": 150.6,
+   "tilt_vs_held_deg": 16.5
+  }
+ ]
+}

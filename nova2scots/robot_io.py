@@ -15,6 +15,7 @@ HardwareRobot  Nova 2 controllers over TCP: the fake controllers (test harness),
 Copied from rob8501_safe_teleop/safe_teleop/robot_io.py (this group, 2026-11); adapted: state() also returns the measured wrist angles (straight in simulation; the instrument_state.py read-back comes with the live I/O block), the fake controllers are enabled before streaming, and hardware is refused unless both TCPs are verified (arms.<arm>.tcp_status).
 """
 
+import re
 import socket
 import struct
 import threading
@@ -26,6 +27,21 @@ from .arm import Arm
 from .sim import TipPlant
 
 CONFIRM_PHRASE = "I AM AT THE E-STOP AND THE WORKSPACE IS CLEAR"
+
+_ESCAPES = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]|\x1b[@-_]")      # terminal sequences (bracketed paste, arrow keys)
+
+
+def normalize_phrase(text):
+    """The typed confirmation without what a terminal adds invisibly: escape sequences (a pasted line arrives wrapped
+    in bracketed-paste markers, a cursor key leaves ESC [ D), other control characters and non-breaking / repeated
+    spaces. The words and their case must still match CONFIRM_PHRASE exactly."""
+    text = _ESCAPES.sub("", text or "")
+    text = "".join(ch if ch.isprintable() else " " for ch in text).replace("\u00a0", " ")
+    return " ".join(text.split())
+
+
+def phrase_ok(text):
+    return normalize_phrase(text) == CONFIRM_PHRASE
 
 
 def lead_limit(cfg):
@@ -150,7 +166,7 @@ class HardwareRobot:
         self.real_path = hardware or rehearsal
         self.gate_warnings = []
         if self.real_path:
-            if hardware and confirmation.strip() != CONFIRM_PHRASE:   # rehearsal = fake controllers only: no phrase
+            if hardware and not phrase_ok(confirmation):   # rehearsal = fake controllers only: no phrase
                 raise PermissionError(f"Motion refused: type exactly '{CONFIRM_PHRASE}'.")
             gates = hardware_gates(cfg, arms)
             if hardware and gates:

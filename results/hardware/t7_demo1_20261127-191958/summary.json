@@ -1,0 +1,649 @@
+{
+ "robot": "THE REAL NOVA 2 ARMS (real-time ServoJ stream)",
+ "task_time_s": 94.52,
+ "plan_duration_s": 94.5,
+ "time_scale": 1.0,
+ "executed_duration_s": 97.84,
+ "final_error_to_plan_end_mm": {
+  "right": 1.4,
+  "left": 1.8
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 1.3,
+  "left": 2.0
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 10.5,
+  "left": 11.1
+ },
+ "min_tip_tip_mm": 57.1,
+ "tip_tip_threshold_mm": 46.0,
+ "min_shaft_shaft_mm": 26.2,
+ "min_shaft_pole_mm": 154.6,
+ "min_shaft_camera_mm": 47.4,
+ "min_shaft_obstacle_mm": 32.8,
+ "shaft_threshold_mm": 20.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "camera pole": 267.7,
+   "camera": 328.7,
+   "plate": 43.5,
+   "depth limit": 14.8
+  },
+  "left": {
+   "camera pole": 284.0,
+   "camera": 333.1,
+   "plate": 50.4,
+   "depth limit": 14.3
+  }
+ },
+ "modes": [
+  "DEGRADED",
+  "NOMINAL"
+ ],
+ "supervisor_events": [
+  {
+   "t": 27.68,
+   "arm": "right",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "slow zone"
+  },
+  {
+   "t": 77.2,
+   "arm": "right",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 29.08,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "slow zone"
+  },
+  {
+   "t": 37.76,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 38.64,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "slow zone"
+  },
+  {
+   "t": 39.72,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 40.04,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "slow zone"
+  },
+  {
+   "t": 40.52,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 60.34,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "slow zone"
+  },
+  {
+   "t": 66.98,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  }
+ ],
+ "monitor_failures": {},
+ "filter_modified_fraction": 0.051,
+ "servoj_commands_streamed": 11068,
+ "controller_replies": {
+  "right": 5619,
+  "left": 5449
+ },
+ "controller_rejections": {
+  "right": 0,
+  "left": 0
+ },
+ "late_ticks": 0,
+ "no_rig": false,
+ "task": "t7",
+ "controllers": "right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap",
+ "plan": "cache, demo 1 legs from the forward end, re-checked (sequence (swap_around forward, t7_work forward, swap_around back; certified by plan.check))",
+ "reach_margin": null,
+ "coop": {
+  "duration_s": 94.5,
+  "both_moving_s": 53.6,
+  "leader_s": {
+   "right": 27.0,
+   "left": 12.1
+  },
+  "leaders_elected": [
+   "right",
+   "left",
+   "right",
+   "left",
+   "right",
+   "left",
+   "right",
+   "left",
+   "right",
+   "right",
+   "right"
+  ],
+  "events": [
+   {
+    "t": 0.0,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 90.6,
+     "left": 114.0
+    },
+    "margin_mm": 23.4,
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 0.0,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     443.0,
+     111.0,
+     140.0
+    ],
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 3.2,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     442.0,
+     71.0,
+     140.0
+    ],
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 4.6,
+    "event": "release",
+    "leader": "right",
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 5.1,
+    "event": "elect",
+    "leader": "left",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 0.0,
+     "left": 145.1
+    },
+    "margin_mm": 12.1,
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 5.1,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     352.0,
+     174.0,
+     140.0
+    ],
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 6.6,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     272.0,
+     173.0,
+     140.0
+    ],
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 10.6,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     352.0,
+     173.0,
+     140.0
+    ],
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 12.4,
+    "event": "release",
+    "leader": "left",
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 12.7,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 74.9,
+     "left": 0.0
+    },
+    "margin_mm": 11.3,
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 12.7,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     358.0,
+     49.0,
+     140.0
+    ],
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 16.3,
+    "event": "release",
+    "leader": "right",
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 17.7,
+    "event": "elect",
+    "leader": "left",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 0.0,
+     "left": 55.7
+    },
+    "margin_mm": 11.0,
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 17.7,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     418.0,
+     135.0,
+     140.0
+    ],
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 19.7,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     378.0,
+     135.0,
+     140.0
+    ],
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 20.4,
+    "event": "release",
+    "leader": "left",
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 13.6,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 44.0,
+     "left": 21.0
+    },
+    "margin_mm": 2.3,
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 13.6,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     315.0,
+     59.0,
+     65.0
+    ],
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 16.3,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     283.0,
+     51.0,
+     43.0
+    ],
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 17.9,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     312.0,
+     51.0,
+     71.0
+    ],
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 18.0,
+    "event": "release",
+    "leader": "right",
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 18.0,
+    "event": "rejoin",
+    "arm": "left",
+    "at": [
+     345.0,
+     40.0,
+     80.0
+    ],
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 33.0,
+    "event": "elect",
+    "leader": "left",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 0.0,
+     "left": 1.0
+    },
+    "margin_mm": 0.2,
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 33.0,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     402.0,
+     103.0,
+     27.0
+    ],
+    "how": "slides back along its cut",
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 33.1,
+    "event": "release",
+    "leader": "left",
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 33.1,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 1.0,
+     "left": 40.0
+    },
+    "margin_mm": 0.2,
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 33.1,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     422.0,
+     142.0,
+     140.0
+    ],
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 33.3,
+    "event": "release",
+    "leader": "right",
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 33.4,
+    "event": "elect",
+    "leader": "left",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 0.0,
+     "left": 39.0
+    },
+    "margin_mm": 0.2,
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 33.4,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     402.0,
+     103.0,
+     27.0
+    ],
+    "how": "slides back along its cut",
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 33.5,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     402.0,
+     104.0,
+     27.0
+    ],
+    "how": "slides back along its cut",
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 33.6,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     402.0,
+     105.0,
+     27.0
+    ],
+    "how": "slides back along its cut",
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 33.7,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     402.0,
+     106.0,
+     27.0
+    ],
+    "how": "slides back along its cut",
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 33.8,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     402.0,
+     107.0,
+     27.0
+    ],
+    "how": "slides back along its cut",
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 35.4,
+    "event": "release",
+    "leader": "left",
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 35.5,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 6.1,
+     "left": 38.3
+    },
+    "margin_mm": 1.2,
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 35.5,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     375.0,
+     169.0,
+     126.0
+    ],
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 36.1,
+    "event": "release",
+    "leader": "right",
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 42.8,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 89.0,
+     "left": 21.0
+    },
+    "margin_mm": 20.6,
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 42.8,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     439.0,
+     112.0,
+     81.0
+    ],
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 46.3,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     439.0,
+     112.0,
+     121.0
+    ],
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 49.3,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     439.0,
+     112.0,
+     161.0
+    ],
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 51.3,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     439.0,
+     112.0,
+     120.0
+    ],
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 51.8,
+    "event": "release",
+    "leader": "right",
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 51.8,
+    "event": "rejoin",
+    "arm": "left",
+    "at": [
+     340.0,
+     90.0,
+     120.0
+    ],
+    "leg": "t7_work (forward)"
+   },
+   {
+    "t": 0.0,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 90.6,
+     "left": 114.0
+    },
+    "margin_mm": 21.3,
+    "leg": "swap_around (back)"
+   },
+   {
+    "t": 0.0,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     358.0,
+     49.0,
+     140.0
+    ],
+    "leg": "swap_around (back)"
+   },
+   {
+    "t": 3.6,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     398.0,
+     50.0,
+     140.0
+    ],
+    "leg": "swap_around (back)"
+   },
+   {
+    "t": 4.6,
+    "event": "release",
+    "leader": "right",
+    "leg": "swap_around (back)"
+   }
+  ],
+  "route": "sequence"
+ }
+}
