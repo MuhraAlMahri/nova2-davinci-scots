@@ -201,13 +201,13 @@ class CoopPlanner:
         self.blade_tol = float(getattr(self.c, "blade_tol", 1.0) or 1.0)
         if getattr(self.c, "blade", False):
             for a in ARMS:
+                for w in self.R[a].wps:                           # no hard-coded lines for EITHER arm: every former
+                    w.blade, w.straight = w.straight, False       # line segment is just a target (at its speed cap)
                 if cfg.arms[a].get("instrument") != "knife":
                     continue
                 A = self.arm[a]
                 R = A.R_yaw @ A.R_flange @ A.T_tcp()[:3, :3]
                 self.blade_n[a] = R[:, 0] / np.linalg.norm(R[:, 0])
-                for w in self.R[a].wps:                           # no hard-coded lines for the knife
-                    w.blade, w.straight = w.straight, False
         sp = cfg.task.sponge
         c, h = np.asarray(sp.center_xy, float), np.asarray(sp.size_xy, float) / 2
         self.sponge_lo = np.array([c[0] - h[0], c[1] - h[1], float(sp.top_z) - float(sp.thickness)])
