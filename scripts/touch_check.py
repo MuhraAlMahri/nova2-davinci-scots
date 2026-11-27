@@ -108,6 +108,12 @@ def platform_points(cfg):
                     "edges), just touching"} for n, x, y, w in names]
     pts.append({"name": "plate_tallest", "world": [PLATFORM_TAPE["center_x"], y0 + D / 2, top],
                 "what": "the TALLEST part standing on the plate (the slider / white block): its highest point, just touching"})
+    # 2026-11-27: the slider block's four sides (its footprint was an estimate): the tip against each vertical face
+    for name, w in (("front", "FRONT face (toward the sponge)"), ("back", "BACK face (toward the camera pole)"),
+                    ("knife", "KNIFE-side face (left, seen from the front)"), ("gripper", "GRIPPER-side face (right)")):
+        pts.append({"name": f"slider_{name}", "world": [PLATFORM_TAPE["center_x"], y0 + D / 2, top + 15.0],
+                    "what": f"the slider block's {w}: the tip just touching that face about half-way up, at its "
+                            "outermost point (s = skip if the tip cannot reach it)"})
     return pts
 
 
@@ -129,6 +135,9 @@ def fit_platform(rows):
     tall = [r for r in rows if r["name"] == "plate_tallest"]
     if tall:
         fit["tallest"] = [round(float(v), 1) for v in tall[0]["model_tip"]]
+    side = {r["name"][len("slider_"):]: np.asarray(r["model_tip"], float) for r in rows if r["name"].startswith("slider_")}
+    if side:                                   # the faces as touched (the tip's centre: about 1 mm outside the face)
+        fit["slider_faces"] = {k: round(float(v[1] if k in ("front", "back") else v[0]), 1) for k, v in side.items()}
     return fit
 
 
@@ -191,6 +200,7 @@ def main():
               f"{r['dxy_from_point']:.1f} mm | {r['tilt_vs_held_deg']:.1f} deg |" for r in rows]
     sp = [r["dz_model_minus_surface"] for r in rows if r["name"].startswith("sponge")]
     pl = [r["dz_model_minus_surface"] for r in rows if r["name"].startswith(("plate", "table")) and r["name"] != "plate_tallest"]
+    # (the slider_* face touches are positions, not heights: not averaged here)
     if sp:
         lines += ["", f"Sponge top: model z - real z = {np.mean(sp):+.1f} mm on average (range {min(sp):+.1f} .. {max(sp):+.1f})."]
     if pl:
@@ -212,7 +222,8 @@ def main():
     pf = fit_platform(rows) if args.platform else None
     if pf:
         lines += ["", f"Plate from the touches: front edge y {pf['front_y']}, x {pf['x']}, back edge y {pf.get('back_y', 'not reached')}, "
-                      f"yaw {pf['yaw_deg']} deg, plate top z {pf['plate_top_z']}, tallest part {pf.get('tallest', 'not touched')}."]
+                      f"yaw {pf['yaw_deg']} deg, plate top z {pf['plate_top_z']}, tallest part {pf.get('tallest', 'not touched')}, "
+                      f"slider faces (front / back y, knife / gripper x) {pf.get('slider_faces', 'not touched')}."]
         (out / "platform_fit.json").write_text(json.dumps(pf, indent=1))
     (out / "summary.md").write_text("\n".join(lines) + "\n")
     print("\n" + "\n".join(lines) + f"\n\n(saved: {out})")

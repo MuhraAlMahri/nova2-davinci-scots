@@ -474,7 +474,7 @@ def test_platform_touches_fit_the_plate():
     tc = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tc)
     cfg = config.load()
-    assert [p["name"] for p in tc.platform_points(cfg)][-1] == "plate_tallest"
+    assert [p["name"] for p in tc.platform_points(cfg)][-5:] == ["plate_tallest", "slider_front", "slider_back", "slider_knife", "slider_gripper"]
     rows = [{"name": "plate_corner_front_knife", "model_tip": [255.0, 328.0, 32.0]},
             {"name": "plate_corner_front_gripper", "model_tip": [474.0, 328.0, 32.4]},
             {"name": "plate_corner_back_knife", "model_tip": [255.0, 437.0, 31.8]},
@@ -483,3 +483,6 @@ def test_platform_touches_fit_the_plate():
     assert f["front_y"] == 325.0 and f["x"] == [252.0, 477.0] and f["back_y"] == 440.0 and f["yaw_deg"] == 0.0
     assert f["tallest"] == [360.0, 380.0, 61.0] and abs(f["plate_top_z"] - 32.07) < 0.1
     assert tc.fit_platform(rows[:1]) is None
+    f = tc.fit_platform(rows + [{"name": "slider_front", "model_tip": [346.0, 219.0, 60.0]},
+                                {"name": "slider_knife", "model_tip": [294.0, 270.0, 60.0]}])
+    assert f["slider_faces"] == {"front": 219.0, "knife": 294.0}

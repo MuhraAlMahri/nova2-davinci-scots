@@ -206,6 +206,8 @@ class Scene:
             g.append(_box_geom(f"sponge_{name}", b, G, COLORS.get(name, "0.9 0.9 0.5 1")))
         for b in geometry.frame_boxes(cfg):
             g.append(_box_geom(b.name.replace(" ", "_"), b, G, COLORS["frame"]))
+        for b in geometry.platform_boxes(cfg):                         # 2026-11-25: the load-cell plate behind the sponge
+            g.append(_box_geom("platform_" + b.name.replace(" ", "_"), b, G, COLORS["frame"]))
         lc = t.load_cells
         for b in geometry.load_cell_boxes(cfg, exposed=False):        # housing (lower part) + bar (top 10 mm)
             n = b.name.replace(" ", "_")

@@ -115,10 +115,10 @@ task:
     present: true               # on it (knife touches, results/touch_check/20261125-203847: x 245.8-457.0, y 177.6-350.9,
                                 # plate corners z 40-47, tallest point 78.5 at (346, 271)). Each box is a tip keep-out AND
                                 # a shaft obstacle (monitors.shafts)
-    boxes:
-      - {name: plate, lo: [245.8, 177.6, 0.0], hi: [457.0, 350.9, 47.0]}     # the highest corner touch
-      - {name: slider, lo: [296.0, 221.0, 0.0], hi: [396.0, 321.0, 80.0]}   # 100 x 100 around the tallest point
-                                # (78.5): footprint ESTIMATED from the photo # TBD touch its 4 sides
+    boxes:                      # user 2026-11-27: the whole plate with the load cells as ONE box, footprint from the
+                                # corner touches, height = the sponge top (30). NOTE: the touches read the plate corners
+                                # at z 40-47 and the tallest part at 78.5 (not modelled)
+      - {name: plate, lo: [245.8, 177.6, 0.0], hi: [457.0, 350.9, 30.0]}
   camera_pole:                  # clamped to the table's back edge
     center_xy: [344.0, 458.0]   # registered 2026-11-13: both arms touched its front face (x 350 / 338, y 436 / 450 + r).
                                 # Before: x centred behind the frame, between the arms (front photo 2026-11-13; it stood on the
