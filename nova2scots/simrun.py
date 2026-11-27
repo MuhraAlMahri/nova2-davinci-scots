@@ -412,7 +412,7 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
             if not goto:
                 raise RuntimeError(f"the arms are not at the plan start (tip / shaft up to {off:.1f} mm away > "
                                    f"{hardware.START_TOL_MM:g}): rerun with --goto-start (a slow, model-checked move)")
-            hardware.goto_start(cfg, base, q0, log=log)
+            hardware.goto_start(cfg, base, q0, log=log, lift_mm=float(cfg.get("goto_lift_mm") or 0.0))
     except BaseException:                                  # incl. Ctrl+C: stop the arms, release everything
         if base is not None:
             base.stop()

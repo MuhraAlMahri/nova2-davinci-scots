@@ -138,15 +138,44 @@ def densify(arm, q_from, path, theta, step_mm=CHECK_STEP_MM):
     return out
 
 
-def plan_goto(cfg, q_now, q_goal, theta=None):
-    """A checked dense way from q_now to q_goal. Returns (steps [(arm, q)], description) or (None, reasons)."""
+def plan_lift_out(cfg, arms, q_now, theta, lift_mm):
+    """Arms whose tip starts in or near the sponge (< GOTO_SPONGE_CLEAR_MM above it; any other contact is still refused) go straight
+    up lift_mm (held tool orientation), each pose checked like the goto: nothing may get closer than at the start, so
+    the tip can only move away from the sponge. Returns (q after the lift, steps, description) or (None, None, reason)."""
+    q = {a: np.asarray(v, float) for a, v in q_now.items()}
+    start = pose_metrics(cfg, arms, q, theta)
+    low = [a for a in arms if start[f"{a} tip above the sponge"] < GOTO_SPONGE_CLEAR_MM]
+    other = {k: v for k, v in start.items() if not k.endswith("tip above the sponge")}
+    if not low or start_problem(other) or not lift_mm:
+        return q, [], ""
+    steps = []
+    for a in low:
+        t0 = arms[a].tip(q[a], theta[a])
+        goal = arms[a].ik(t0 + np.array([0.0, 0.0, float(lift_mm)]), q[a], theta[a])
+        path = None if goal is None else cartesian_path(arms[a], q[a], goal, theta[a])
+        if path is None:
+            return None, None, f"no smooth, singularity-safe IK straight up {lift_mm:g} mm for the {a} arm"
+        for qa in densify(arms[a], q[a], path, theta[a]):
+            q[a] = qa
+            w = check_pose(cfg, arms, q, theta, start)
+            if w:
+                return None, None, f"lifting the {a} arm out of the sponge: {w}"
+            steps.append((a, qa))
+    return q, steps, f"{' and '.join(low)} first straight up {lift_mm:g} mm clear of the sponge, then "
+
+
+def plan_goto(cfg, q_now, q_goal, theta=None, lift_mm=0.0):
+    """A checked dense way from q_now to q_goal. Returns (steps [(arm, q)], description) or (None, reasons).
+    lift_mm > 0: a tip that starts in the sponge first goes straight up that far (plan_lift_out)."""
     arms = {a: Arm(cfg, a) for a in q_now}
     theta = theta or {a: None for a in q_now}                      # None: each arm's held wrist
-    start_q = {a: np.asarray(v, float) for a, v in q_now.items()}
+    start_q, lift, lift_desc = plan_lift_out(cfg, arms, q_now, theta, lift_mm)
+    if start_q is None:
+        return None, [lift_desc]
     start = pose_metrics(cfg, arms, start_q, theta)
     problem = start_problem(start)
     if problem:
-        return None, [problem]
+        return None, [problem + (f" (after the lift: {lift_desc})" if lift else "")]
     reasons = []
     candidates = [(m, order, [(a, None) for a in order]) for m in ("cartesian", "joint") for order in (ORDER, ORDER[::-1])]
     for groups in itertools.permutations(range(len(JOINT_GROUPS))):         # fallback: joint groups one after the other
@@ -178,7 +207,7 @@ def plan_goto(cfg, q_now, q_goal, theta=None):
                 break
         desc = f"{method} path, {' then '.join(order)}"
         if not why:
-            return steps, desc
+            return lift + steps, lift_desc + desc
         if not method.startswith("staged"):
             reasons.append(f"{desc}: {why}")
     reasons.append("no staged joint-group order is clear either")
@@ -202,12 +231,12 @@ def distance_to(cfg, robot, q_goal):
     return out
 
 
-def goto_start(cfg, robot, q_goal, log=print, label="the plan start"):
+def goto_start(cfg, robot, q_goal, log=print, label="the plan start", lift_mm=0.0):
     """Slow move to q_goal along the checked dense path, streamed exactly as checked: per tick <= GOTO_JOINT_DEG_S/hz
     per joint and <= safety.hardware_speed_cap/hz at the tips and shaft ends (uniform scaling of the whole step)."""
     q_now = {a: np.array(robot.q[a], float) for a in q_goal}
     theta = {a: robot.theta(a) for a in q_goal}
-    steps, info = plan_goto(cfg, q_now, q_goal, theta)
+    steps, info = plan_goto(cfg, q_now, q_goal, theta, lift_mm)
     if steps is None:
         raise RuntimeError(f"move to {label} refused, no path is clear in the model:\n    " + "\n    ".join(info))
     hz = cfg.timing.stream_hz
