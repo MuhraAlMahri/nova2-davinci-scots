@@ -49,6 +49,22 @@ def _slices(sc, passes, z, x0, last_sync=None):
     return out
 
 
+def _top_cuts(sc, passes, z, hz, last_sync=None):
+    """side_cut.entry = top (T3, user 2026-11-27: the blade is vertical and cuts FROM THE TOP): each pass comes down
+    into the sponge at (x, y_start), cuts to (x, y_in) and lifts straight out; between passes over the top at hover_z.
+    The in-sponge parts are marked as lines only so that coop.blade turns them into the blade-plane rule (SCOTS plans
+    the path; nothing is a fixed line)."""
+    ys, out = float(sc.y_start), []
+    for i, ps in enumerate(passes):
+        x, y_in = float(ps["x"]), float(ps["y_in"])
+        if i:
+            out.append(W([x, ys, hz], TRANSFER))
+        out += [W([x, ys, z], SPONGE, straight=True, contact=True), W([x, y_in, z], SPONGE, straight=True, contact=True),
+                W([x, y_in, hz], SPONGE, straight=True)]
+    out[-1].sync = last_sync
+    return out
+
+
 def side_cut_routes(cfg, task, start):
     sc, g = task.side_cut, task.side_cut.grip
     z, hz = float(sc.cut_z), float(sc.hover_z)
@@ -56,7 +72,11 @@ def side_cut_routes(cfg, task, start):
     x0 = float(passes[0]["x"])
     approach, grip_pt = np.asarray(g.approach, float), np.asarray(g.point, float)
     open_pct = float(g.open_pct)
-    knife = [W([x0, sc.y_out, hz], TRANSFER), W([x0, sc.y_out, z], SPONGE, straight=True, sync="held")]
+    top = sc.get("entry") == "top"
+    if top:                                                   # waits above the first pass until the gripper holds
+        knife = [W([x0, float(sc.y_start), hz], TRANSFER, sync="held")]
+    else:
+        knife = [W([x0, sc.y_out, hz], TRANSFER), W([x0, sc.y_out, z], SPONGE, straight=True, sync="held")]
     info = {"route": f"side_cut ({g.when}{', regrip' if g.get('regrip') else ''})"}
     if g.when == "hold" and g.get("regrip"):
         # T7: the gripper presses the FRONT while the knife cuts the back part, lets go once the knife reaches
@@ -98,8 +118,12 @@ def side_cut_routes(cfg, task, start):
         # the gripper presses the sponge (jaws closed) while the knife slices; once the knife is out it grips the
         # cut layer and peels it (grip.peel); the knife goes home meanwhile
         press = np.asarray(g.press, float)
-        knife += _slices(sc, passes, z, x0, last_sync="sliced")
-        knife += [W([knife[-1].p[0], sc.y_out, hz], SPONGE, straight=True), W(start["right"], TRANSFER)]
+        if top:
+            knife += _top_cuts(sc, passes, z, hz, last_sync="sliced")
+            knife += [W(start["right"], TRANSFER)]
+        else:
+            knife += _slices(sc, passes, z, x0, last_sync="sliced")
+            knife += [W([knife[-1].p[0], sc.y_out, hz], SPONGE, straight=True), W(start["right"], TRANSFER)]
         grip = [W([*press[:2], hz], TRANSFER, jaw=0.0), W(press, SPONGE, straight=True, contact=True),
                 W(press, contact=True, sync="held"), W(press, contact=True, sync="sliced"),
                 W([*press[:2], hz], SPONGE, straight=True), W([*approach[:2], hz], TRANSFER, jaw=open_pct),
