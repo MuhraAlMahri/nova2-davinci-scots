@@ -537,13 +537,13 @@ tasks:
     start_left: [378.8, 159.0, 140.0]
     goal_left: [378.8, 159.0, 140.0]
     wrist:                      # held for the whole of T7 (both swaps too): the t7_work leg grips the front face
-      right: [71.6, -25.2, 85.0]    # 2026-11-27 (tool tilted 35 deg): blade points LEFT, 29 deg down (yaw limit), SHARP EDGE (the -y4 side) to the FRONT; [-108, 24.8, -85] had the blunt side leading
+      right: [66.1, -24.2, 86.0]    # 2026-11-27 (tool tilted 35 deg): blade points LEFT, 25 deg down (yaw limit 87.5), SHARP EDGE (the -y4 side) to the FRONT, and the cut direction (y) lies exactly in the blade plane (0.04 mm drift over the cut)
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
     mode: sequence
     legs:
-      - {task: swap, direction: forward}
+      - {task: swap_around, direction: forward}   # 2026-11-27: the swap at ONE height (the plain swap's make-way dip stalled at the edge of the gripper's certified region with T7's wrist)
       - {task: t7_work, direction: forward}
-      - {task: swap, direction: back}
+      - {task: swap_around, direction: back}
     pause_s: 0.0               # continuous (user 2026-11-19)
     goal_tolerance: 10.0
     plan:
@@ -571,7 +571,7 @@ tasks:
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
     coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 7.0, trigger: 5.0, blade: true}   # T7 2026-11-27: shafts >= 27 mm (runtime gate slack: 4.5 gave 0.5 s shaft holds); tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
-      right: [71.6, -25.2, 85.0]    # 2026-11-27 (tool tilted 35 deg): blade points LEFT, 29 deg down (yaw limit), SHARP EDGE (the -y4 side) to the FRONT; [-108, 24.8, -85] had the blunt side leading
+      right: [66.1, -24.2, 86.0]    # 2026-11-27 (tool tilted 35 deg): blade points LEFT, 25 deg down (yaw limit 87.5), SHARP EDGE (the -y4 side) to the FRONT, and the cut direction (y) lies exactly in the blade plane (0.04 mm drift over the cut)
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
     side_cut:
       cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
@@ -593,11 +593,11 @@ tasks:
         when: hold              # releases, let it grab from another position: the sponge needs support". Shafts lean
                                 # toward each other: the gripper may press the FRONT half only while the knife is behind
                                 # y ~280, the BACK half only once the knife is in front of y ~250 (tips >= 46, shafts >= 20)
-        approach: [348.8, 56.0, 45.0]    # 1st press: front middle, 11 mm inside the front edge (226), before the knife
-        point: [348.8, 56.0, 24.0]       # enters; held until the knife tip passes release_y
+        approach: [353.0, 80.0, 45.0]    # user 2026-11-27: 1st press at the sponge's middle (front-back), 3 mm left of the centre: the nearest the 46 mm tip rule allows to the cut at x 401.8
+        point: [353.0, 80.0, 24.0]       # held until the knife tip passes release_y (shafts >= 27 mm only while the knife is behind y 106)
         release_y: 107.0
         retreat:                          # the knife STOPS (tip at release_y); the gripper lifts out (10 mm/s), then
-          - [348.8, 56.0, 45.0]          # 2026-11-27 (knife tilted 35 deg, blade left and 29 deg down): out over the
+          - [353.0, 80.0, 45.0]          # 2026-11-27 (knife tilted 35 deg, blade left and 29 deg down): out over the
           - [345.0, 40.0, 80.0]          # FRONT edge, up, and round to a high waiting point far right; shafts >= 51 mm
           - [370.0, 40.0, 140.0]         # from the knife there for every knife y 107..63 (grid search 2026-11-27)
           - [410.0, 50.0, 160.0]

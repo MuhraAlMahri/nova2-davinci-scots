@@ -577,15 +577,21 @@ class CoopPlanner:
                                for a, x in (("right", cr), ("left", cl)))
                     pairs.append((cost, cr, cl))
             pairs.sort(key=lambda x: x[0])
-            chosen = None
+            chosen, widest = None, None
             for _, cr, cl in pairs[: int(c.pair_tests)]:
                 mn = min(self.margins({"right": cr[1], "left": cl[1]}, {"right": cr[3], "left": cl[3]}))
                 if mn >= 0.0 or (margin < 0.0 and mn >= margin - 1e-6):
                     chosen = {"right": cr, "left": cl}
                     break
+                if widest is None or mn > widest[0]:
+                    widest = (mn, cr, cl)
             if chosen is None:                                      # nobody may move safely: both hold
-                held_steps += 1
-                chosen = {a: (np.zeros(3), p[a].copy(), q[a], s[a]) for a in ARMS}
+                hold_ok = all(any(np.all(np.abs(x[0]) < 1e-9) for x in cand[a]) for a in ARMS)
+                if hold_ok or widest is None:
+                    held_steps += 1
+                    chosen = {a: (np.zeros(3), p[a].copy(), q[a], s[a]) for a in ARMS}
+                else:               # 2026-11-27: a hold is NOT certified here for one arm (edge of its domain): the
+                    chosen = {"right": widest[1], "left": widest[2]}    # certified pair that keeps the widest margin
             moving = [a for a in ARMS if np.any(np.abs(chosen[a][0]) > 1e-9)]
             dwelling = any(at[a] and R[a].dwelt < R[a].wp.dwell for a in ARMS)
             still = 0 if (moving or dwelling) else still + 1        # nobody moves (held, or a local minimum)
