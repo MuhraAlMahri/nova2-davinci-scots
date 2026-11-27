@@ -101,6 +101,21 @@ def side_cut_routes(cfg, task, start):
         grip += [W(w, SPONGE if i == 0 else gstep, straight=(i == 0)) for i, w in enumerate(rg.leave)]
         grip += [W(start["left"], TRANSFER)]
         return {"right": (start["right"], knife, 0.0), "left": (start["left"], grip, 0.0)}, info
+    if g.when == "support":
+        # T10 (user 2026-11-27): NOTHING about the hand-off is scripted. The gripper presses at its preferred spot;
+        # the knife cuts once it holds, back to front; when and whether the gripper lets go, where it presses again
+        # and how it gets there is decided by the planner (coop.support, CoopPlanner.support_step)
+        x, y_in = float(passes[0]["x"]), float(passes[0]["y_in"])
+        knife += [W([x, y_in, z], SPONGE, straight=True, contact=True, sync="through")]
+        knife += [W(w, SPONGE, straight=True, contact=True) for w in sc.get("knife_return", [])]
+        knife += [W(start["right"], SPONGE, straight=True)]
+        hold = W(grip_pt, contact=True, sync="through")
+        hold.support = True
+        grip = [W([*approach[:2], hz], TRANSFER, jaw=open_pct), W(approach, SPONGE, straight=True),
+                W(grip_pt, SPONGE, straight=True, contact=True),
+                W(grip_pt, jaw=0.0, dwell=CLOSE, contact=True, sync="held"), hold,
+                W(approach, SPONGE, straight=True), W(start["left"], TRANSFER)]
+        return {"right": (start["right"], knife, 0.0), "left": (start["left"], grip, 0.0)}, info
     if g.when == "hold":
         # the gripper comes in, closes and holds; the knife slices (pass by pass) once it holds; the gripper lets
         # go once the knife is out of the sponge
