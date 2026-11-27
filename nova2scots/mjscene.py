@@ -160,8 +160,10 @@ class Scene:
         shaft_start = hz[1] * MM
         kind = cfg.arms[arm].instrument
         e = g.e * MM
-        if kind == "knife":                                          # flat blade along z4
-            tip_geoms = (f'<geom type="box" pos="0 0 {e / 2:.6f}" size="0.0035 0.0006 {e / 2:.6f}" rgba="{COLORS["knife"]}" '
+        if kind == "knife":         # flat blade along z4: thin along x4, 7 mm wide along y4, SHARP edge on the -y4 side
+            tip_geoms = (f'<geom type="box" pos="0 0 {e / 2:.6f}" size="0.0006 0.0035 {e / 2:.6f}" rgba="{COLORS["knife"]}" '
+                         f'group="0" contype="0" conaffinity="0"/>'       # (seen on the arm 2026-11-27); red = sharp
+                         f'<geom type="box" pos="0 -0.0035 {e / 2:.6f}" size="0.0009 0.0009 {e / 2:.6f}" rgba="0.95 0.1 0.1 1" '
                          f'group="0" contype="0" conaffinity="0"/>')
         else:                                                        # two closed jaws along z4
             tip_geoms = "".join(f'<geom type="box" pos="{s * 0.0012:.6f} 0 {e / 2:.6f}" size="0.0011 0.0022 {e / 2:.6f}" '
