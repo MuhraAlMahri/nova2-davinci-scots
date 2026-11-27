@@ -570,7 +570,7 @@ tasks:
     start_left: [288.8, 89.0, 140.0]     # = swap goal_left
     goal_left: [288.8, 89.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
-    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 4.5, trigger: 5.0}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
+    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 7.0, trigger: 5.0}   # T7 2026-11-27: shafts >= 27 mm (runtime gate slack: 4.5 gave 0.5 s shaft holds); tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [124.0, 28.0, 87.0]   # knife blade points LEFT (user 2026-11-23), tilted 20 deg (flat is beyond the yaw limit)
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
@@ -598,18 +598,19 @@ tasks:
         point: [348.8, 56.0, 24.0]       # enters; held until the knife tip passes release_y
         release_y: 107.0
         retreat:                          # the knife STOPS (tip at release_y); the gripper lifts out (10 mm/s), then
-          - [348.8, 56.0, 45.0]          # takes the route that keeps the shafts >= 24 mm from the stopped knife
-          - [323.8, 45.0, 60.0]          # 2026-11-25 setup (tilted tools): the gripper is certified only up to z 60
-          - [323.8, 75.0, 100.0]         # within 40 mm of the front edge, so it climbs further back (was: up along
-          - [323.8, 119.0, 140.0]        # the front edge, y 19-29, then over at z 160)
-        regrip:                           # waiting point above: shafts >= 26 mm for EVERY knife y 288..244, so the
-          above: [323.8, 119.0, 140.0]    # knife cuts on to engage_y meanwhile; then it stops again and the gripper
-          path: [[313.8, 119.0, 100.0], [333.8, 109.0, 60.0], [343.8, 101.0, 45.0]]   # comes down (>= 30 mm)
-          point: [343.8, 101.0, 24.0]     # 2nd press: back middle, 14 mm inside the back edge (296), behind the knife
-          engage_y: 63.0
-          leave:                          # after the cut: up out of the sponge (10 mm/s), then to the waiting point
-            - [343.8, 101.0, 45.0]        # high over the right side (shafts >= 24 mm while the knife goes back
-            - [363.8, 79.0, 160.0]       # through the cut; grid search 2026-11-24)
+          - [348.8, 56.0, 45.0]          # 2026-11-27 (knife tilted 35 deg: its shaft leans back over everything
+          - [345.0, 40.0, 80.0]          # behind it): out over the FRONT edge, up, and round to a high waiting point
+          - [370.0, 40.0, 140.0]         # at the back-right; shafts >= 30 mm from the knife for every knife y
+          - [390.0, 50.0, 160.0]         # 107..63 at the waiting point (grid search 2026-11-27)
+          - [390.0, 140.0, 160.0]
+        regrip:                           # 2nd press at the back-right, 6 mm inside the back edge (116), behind the
+          above: [390.0, 140.0, 160.0]    # knife's cut start: the ONLY spot on the sponge with shafts >= 27.6 mm for
+          path: [[378.0, 136.0, 120.0], [372.0, 128.0, 80.0], [372.0, 122.0, 48.0], [372.0, 116.0, 36.0]]   # every
+          point: [372.0, 110.0, 24.0]     # knife y 63..45 (the knife waits at engage_y while the gripper comes down
+          engage_y: 63.0                  # from behind: shafts 29-33 mm on the way)
+          leave:                          # after the cut: up out of the sponge (10 mm/s), then forward-left while the
+            - [372.0, 110.0, 45.0]        # knife goes back through the cut
+            - [330.0, 90.0, 120.0]
         retreat_step: 2.0
         open_pct: 0.0
     goal_tolerance: 10.0
