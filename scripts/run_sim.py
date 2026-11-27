@@ -112,6 +112,7 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation=""):
     dist = getattr(args, "disturbance", None)
     result = simrun.execute(cfg, p, ctrls, robot=robot, task_name=args.task, faults=faults, confirmation=confirmation,
                             goto=getattr(args, "goto_start", False), no_rig=getattr(args, "no_rig", False),
+                            home_after=getattr(args, "home_after", False),
                             disturbance=dist)
     summary, series, traj = simrun.evaluate(cfg, p, result, args.task)
     traj["ref"] = dict(result.ref)
@@ -257,6 +258,9 @@ def main():
                          "in nova2, the fork's gripper nodes in locked mode, and the typed confirmation)")
     real.add_argument("--rehearse", action="store_true",
                     help="the --hardware code path on the fake controllers + a fake wrist (practise the lab run)")
+    ap.add_argument("--home-after", action="store_true",
+                    help="with --hardware / --rehearse: when the task finished, move both arms slowly back to the home "
+                         "pose (teleop start) along a model-checked path")
     ap.add_argument("--goto-start", action="store_true",
                     help="with --hardware / --rehearse: first move the arms slowly (5 deg/s, model-checked path) to the "
                          "plan start")

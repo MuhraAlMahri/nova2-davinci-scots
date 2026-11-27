@@ -121,13 +121,15 @@ def time_scale(cfg, task_name, robot, plan=None):
 
 
 def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), log=print, confirmation="",
-            goto=False, no_rig=False, disturbance=None):
+            goto=False, no_rig=False, disturbance=None, home_after=False):
     """plan: {"t", "right", "left" (world refs, 50 Hz), "q_right", "q_left" (joints along the plan)}.
     robot: "sim" (simulated tip plants), "fake" (fake Nova 2 controllers, test harness), "hardware" (the REAL arms:
     every gate, the typed confirmation, live wrist read-back) or "rehearsal" (the real path on the fake controllers).
     faults: nova2scots.faults.Fault list in run time (faults.scenario(cfg, name, time_scale(...))), empty = nominal;
     never on the real-arm path. goto: first move both arms slowly to the plan start (nova2scots/hardware.py).
-    disturbance: nova2scots.disturbance.Disturbance (T4): hold on the first press, then resume on the moved scene."""
+    disturbance: nova2scots.disturbance.Disturbance (T4): hold on the first press, then resume on the moved scene.
+    home_after: real-arm path only (hardware / rehearsal): when the task FINISHED, move both arms slowly back to the home
+    pose (arms.<arm>.start_joints_deg, nova2's teleop start) along the model-checked goto path (user 2026-11-27)."""
     if faults and robot in ("hardware", "rehearsal"):
         raise PermissionError("fault injection is for the simulated arms and the fake controllers only")
     from . import faults as fl
@@ -298,6 +300,11 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                 finished_since = (finished_since if finished_since is not None else now) if finished else None
                 if finished and (not faults or now - finished_since >= END_DWELL):
                     break                                   # (a run that never recovers stops at max_s, holding)
+            if home_after and robot in ("hardware", "rehearsal") and all(op.done for op in ops.values()):
+                from . import hardware
+                log("  task finished: back to the home pose (teleop start), slow and model-checked")
+                hardware.goto_start(cfg, base, {a: np.asarray(cfg.arms[a].start_joints_deg, float) for a in ARMS},
+                                    log=log, label="the home pose")
         except Exception as e:                              # reported in the summary / fault table, never hidden
             error = f"{type(e).__name__}: {e}"
             log(f"  ERROR during streaming: {error}")

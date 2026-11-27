@@ -202,17 +202,17 @@ def distance_to(cfg, robot, q_goal):
     return out
 
 
-def goto_start(cfg, robot, q_goal, log=print):
+def goto_start(cfg, robot, q_goal, log=print, label="the plan start"):
     """Slow move to q_goal along the checked dense path, streamed exactly as checked: per tick <= GOTO_JOINT_DEG_S/hz
     per joint and <= safety.hardware_speed_cap/hz at the tips and shaft ends (uniform scaling of the whole step)."""
     q_now = {a: np.array(robot.q[a], float) for a in q_goal}
     theta = {a: robot.theta(a) for a in q_goal}
     steps, info = plan_goto(cfg, q_now, q_goal, theta)
     if steps is None:
-        raise RuntimeError("move to the start refused, no path is clear in the model:\n    " + "\n    ".join(info))
+        raise RuntimeError(f"move to {label} refused, no path is clear in the model:\n    " + "\n    ".join(info))
     hz = cfg.timing.stream_hz
     cap_mm, cap_deg = float(cfg.safety.hardware_speed_cap) / hz, GOTO_JOINT_DEG_S / hz
-    log(f"  moving to the plan start: {info} ({len(steps)} checked poses; <= {GOTO_JOINT_DEG_S:g} deg/s per joint, "
+    log(f"  moving to {label}: {info} ({len(steps)} checked poses; <= {GOTO_JOINT_DEG_S:g} deg/s per joint, "
         f"<= {cfg.safety.hardware_speed_cap:g} mm/s at the tips and shaft ends)")
     q_cmd = dict(q_now)
     t0, k = time.monotonic(), 0
@@ -236,11 +236,11 @@ def goto_start(cfg, robot, q_goal, log=print):
         _live_checks(cfg, robot)
         err = distance_to(cfg, robot, q_goal)
         if err <= START_TOL_MM:
-            log("  both arms at the plan start")
+            log(f"  both arms at {label}")
             return
         time.sleep(0.02)
     robot.stop()
-    raise RuntimeError(f"the arms did not settle at the plan start ({err:.1f} mm off)")
+    raise RuntimeError(f"the arms did not settle at {label} ({err:.1f} mm off)")
 
 
 def _live_checks(cfg, robot):
