@@ -763,7 +763,7 @@ tasks:
     start_left: [378.8, 159.0, 140.0]
     goal_left: [378.8, 159.0, 140.0]
     mode: coop                  # was probe (scripted timing); collaborative routes (nova2scots/routes.py)
-    coop: {route: probe}
+    coop: {route: probe, blade: true}   # blade: no hard-coded line (user 2026-11-27): each probe is a stab along the blade, planned by SCOTS inside the blade plane
     probe:
       points: [[323.8, 65.0], [323.8, 95.0], [348.8, 100.0], [348.8, 70.0]]   # 2026-11-19: the knife-side half of the sponge on the table (x 282-382, y 226-296, measured 2026-11-20), >= 15 mm from its edges
                                 # y 243-313; >= 12 mm from its edges, its position is known to ~+-10 mm) where the knife

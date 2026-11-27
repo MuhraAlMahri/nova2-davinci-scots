@@ -144,13 +144,30 @@ def probe_routes(cfg, task, start, controllers):
     pr = task.probe
     floor = float(cfg.task.sponge.top_z) - float(cfg.task.sponge.d_max)
     knife, grip, pts = [], [], []
+    top, stab = float(cfg.task.sponge.top_z), None
+    if (task.get("coop") or {}).get("blade"):                 # the blade's tip axis in the world (held wrist, tool tilt)
+        from .arm import Arm
+        A = Arm(cfg, "right")
+        stab = (A.R_yaw @ A.R_flange @ A.T_tcp()[:3, :3])[:, 2]
+        if stab[2] > -0.3:
+            raise RuntimeError(f"probe: the blade points too flat for a stab (tip axis {np.round(stab, 2).tolist()})")
     for i, (px, py) in enumerate([tuple(p) for p in pr.points[: int(pr.n_points)]]):
         assist = assist_position(cfg, controllers["left"], (px, py), pr)
         low = lowest_certified_z(cfg, controllers["right"], (px, py), pr.hover_z, floor)
         if assist is None or low is None:
             raise RuntimeError(f"probe: no assist position / certified descent for ({px:g}, {py:g})")
-        knife += [W([px, py, pr.hover_z], TRANSFER, sync=f"assist{i}"), W([px, py, low], SPONGE, straight=True),
-                  W([px, py, pr.hover_z], SPONGE, straight=True, sync=f"up{i}")]
+        if stab is not None:
+            # coop.blade (user 2026-11-27: SCOTS plans the probe too): a STAB along the blade's own axis. The knife
+            # comes down to the entry point 1 mm above the sponge, beside the target, from where the target lies
+            # straight along the blade (so the whole way in and out is inside the blade plane), and back the same way
+            entry = np.round(np.array([px, py, low]) - stab * ((top + 1.0 - low) / -stab[2]))
+            above = [entry[0], entry[1], pr.hover_z]
+            knife += [W(above, TRANSFER, sync=f"assist{i}"), W(entry, SPONGE, straight=True),
+                      W([px, py, low], SPONGE, straight=True), W(entry, SPONGE, straight=True),
+                      W(above, SPONGE, straight=True, sync=f"up{i}")]
+        else:
+            knife += [W([px, py, pr.hover_z], TRANSFER, sync=f"assist{i}"), W([px, py, low], SPONGE, straight=True),
+                      W([px, py, pr.hover_z], SPONGE, straight=True, sync=f"up{i}")]
         grip += [W(assist, TRANSFER, sync=f"assist{i}"), W(assist, sync=f"up{i}")]
         pts.append({"point": [px, py], "lowest_z": float(low), "above_sponge_mm": float(low - cfg.task.sponge.top_z),
                     "assist": assist.tolist(), "assist_mm": float(np.linalg.norm(assist[:2] - (px, py)))})
