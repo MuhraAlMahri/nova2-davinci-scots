@@ -418,17 +418,15 @@ tasks:
       y_start: 111.0            # cut to y_in, lift out (4 mm inside the back edge 115); y_out is not used
       transfer_speed: 15.0
       passes:                   # slice the sponge's LEFT part between the layers FULLY from the back to the front (front
-        - {x: 319.8, y_in: 42.0}    # edge y 226; user 2026-11-20): the black strip x ~282-324 comes free
-        - {x: 333.8, y_in: 42.0}
-        - {x: 347.8, y_in: 42.0}
+        - {x: 316.3, y_in: 42.0}   # user 2026-11-27: ONE cut 10 mm inside the left edge (306.3), so the gripper can press near the centre (tips >= 48 mm)
       knife_park: [273.8, 134.0, 140.0]   # the knife leaves (low behind the sponge to x 265, then up) for the peel
       grip:                     # user 2026-11-20: hold the sponge still while cutting, then really peel
         when: after
-        press: [399.8, 69.0, 24.0]       # pressed down on the right part while the knife slices (tips >= 50)
-        approach: [333.8, 121.0, 40.0]    # then: above, just behind the cut layer's back edge, jaws fully open
-        point: [333.8, 115.0, 29.0]       # jaws (opening front-back) straddle the black layer's back edge; close
+        press: [365.0, 80.0, 24.0]       # user 2026-11-27: pressed on the sponge's middle (front-back), 8.7 mm right of the centre: the nearest the 46 mm tip rule allows to the cut at x 316.3
+        approach: [311.0, 121.0, 40.0]    # then: above, just behind the cut layer's back edge, jaws fully open
+        point: [311.0, 115.0, 29.0]       # jaws (opening front-back) straddle the black layer's back edge; close
         open_pct: 100.0
-        peel: [[333.8, 115.0, 42.0], [333.8, 89.0, 60.0], [323.8, 149.0, 60.0]]   # lift the freed black strip off,
+        peel: [[311.0, 115.0, 42.0], [311.0, 89.0, 60.0], [301.0, 149.0, 60.0]]   # lift the freed black strip off,
                                 # then carry it behind the sponge (back edge y 296), where the jaws open and drop it
     goal_tolerance: 10.0
     plan:
@@ -465,12 +463,11 @@ tasks:
       hover_z: 100.0
       transfer_speed: 15.0
       passes:                   # the knife slices the LEFT part through toward the front (front edge y 226)
-        - {x: 321.8, y_in: 42.0}
-        - {x: 333.8, y_in: 42.0}
+        - {x: 316.3, y_in: 42.0}   # user 2026-11-27: ONE cut 10 mm inside the left edge (306.3), so the gripper can press near the centre (tips >= 48 mm)
       grip:                     # user 2026-11-20: hold the sponge DOWN (it was in the air): pressed on the front-right
         when: hold
-        approach: [383.8, 57.0, 45.0]
-        point: [383.8, 57.0, 24.0]       # pressed in (top 30); 50 mm from the knife's slices
+        approach: [365.0, 80.0, 45.0]    # user 2026-11-27: above the sponge's middle (front-back), 8.7 mm right of the centre
+        point: [365.0, 80.0, 24.0]       # the nearest to the centre the 46 mm tip rule allows with the cut at x 316.3 (48.7 mm away)
         open_pct: 0.0
     goal_tolerance: 10.0
     plan:
@@ -507,11 +504,11 @@ tasks:
       hover_z: 100.0
       transfer_speed: 15.0
       passes:                   # the knife SAWS in and out 4 times on one line between the layers, through
-        - {x: 338.8, y_in: 42.0, strokes: 4}   # fully from the back through the front (user 2026-11-20)
+        - {x: 316.3, y_in: 42.0, strokes: 4}   # user 2026-11-27: ONE cut 10 mm inside the left edge (306.3), so the gripper can press near the centre (tips >= 48 mm)
       grip:                     # user 2026-11-20: hold the sponge still (it only stood beside it): pressed on the right
         when: hold
-        approach: [395.8, 80.0, 45.0]
-        point: [395.8, 80.0, 24.0]
+        approach: [365.0, 80.0, 45.0]    # user 2026-11-27: above the sponge's middle (front-back), 8.7 mm right of the centre
+        point: [365.0, 80.0, 24.0]       # the nearest to the centre the 46 mm tip rule allows with the cut at x 316.3 (48.7 mm away)
         open_pct: 0.0
     goal_tolerance: 10.0
     plan:
@@ -651,12 +648,11 @@ tasks:
       hover_z: 100.0
       transfer_speed: 15.0
       passes:                   # the knife slices through the sponge toward the front in its LEFT part
-        - {x: 315.8, y_in: 42.0}    # (blade ~20 mm left of the tip: x ~282-312 sliced; front edge y 226)
-        - {x: 327.8, y_in: 42.0}
+        - {x: 316.3, y_in: 42.0}   # user 2026-11-27: ONE cut 10 mm inside the left edge (306.3), so the gripper can press near the centre (tips >= 48 mm)
       grip:                     # user 2026-11-20: the side grip held only a little; PRESS the sponge down near its middle
         when: hold              # so it stays fixed while the knife slices (nearest the middle the 46 mm tip limit allows)
-        approach: [375.8, 80.0, 45.0]    # above the sponge (centre [332.5, 261]), 20 mm right of the middle
-        point: [375.8, 80.0, 24.0]       # pressed in (top 30; the lowest certified hold for the gripper here)
+        approach: [365.0, 80.0, 45.0]    # user 2026-11-27: above the sponge's middle (front-back), 8.7 mm right of the centre
+        point: [365.0, 80.0, 24.0]       # the nearest to the centre the 46 mm tip rule allows with the cut at x 316.3 (48.7 mm away)
         open_pct: 0.0                     # jaws stay closed
     goal_tolerance: 10.0
     plan:
