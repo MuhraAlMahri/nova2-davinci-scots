@@ -406,7 +406,7 @@ tasks:
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
     coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 4.5, trigger: 5.0}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
-      right: [80.0, 10.0, -58.0]
+      right: [77.0, -25.0, 25.0]   # user 2026-11-27: blade pointing STRAIGHT DOWN (world -z, within 1 deg with the 35 deg tool tilt), flat along y, sharp edge to the front (was [80, 10, -58]: flat)
       left: [0.0, 0.0, 0.0]        # straight: presses the sponge down while slicing; its jaws open FRONT-BACK, so
                                 # they pinch the cut layer's back edge for the peel
     side_cut:
