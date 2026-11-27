@@ -1,38 +1,43 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 25.5,
- "plan_duration_s": 21.3,
+ "task_time_s": 23.46,
+ "plan_duration_s": 19.3,
  "time_scale": 1.0,
- "executed_duration_s": 29.12,
+ "executed_duration_s": 27.12,
  "final_error_to_plan_end_mm": {
-  "right": 0.9,
-  "left": 2.4
+  "right": 1.9,
+  "left": 2.0
  },
  "final_error_to_task_goal_mm": {
-  "right": 0.9,
-  "left": 2.4
+  "right": 2.0,
+  "left": 2.1
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 4.4,
-  "left": 6.6
+  "right": 5.3,
+  "left": 4.6
  },
- "min_tip_tip_mm": 69.3,
+ "min_tip_tip_mm": 77.6,
  "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 42.5,
- "min_shaft_pole_mm": 86.5,
- "min_shaft_camera_mm": 104.6,
+ "min_shaft_shaft_mm": 45.8,
+ "min_shaft_pole_mm": 166.6,
+ "min_shaft_camera_mm": 56.6,
+ "min_shaft_obstacle_mm": 37.1,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
-   "camera pole": 88.5,
-   "camera": 279.4,
-   "depth limit": 112.2
+   "camera pole": 266.4,
+   "camera": 312.0,
+   "plate": 72.3,
+   "slider": 60.1,
+   "depth limit": 109.3
   },
   "left": {
-   "camera pole": 93.2,
-   "camera": 281.8,
-   "depth limit": 49.9
+   "camera pole": 284.7,
+   "camera": 337.8,
+   "plate": 41.1,
+   "slider": 69.1,
+   "depth limit": 62.9
   }
  },
  "modes": [
@@ -41,10 +46,10 @@
  "supervisor_events": [],
  "monitor_failures": {},
  "filter_modified_fraction": 0.0,
- "servoj_commands_streamed": 2914,
+ "servoj_commands_streamed": 2714,
  "controller_replies": {
-  "right": 1457,
-  "left": 1457
+  "right": 1357,
+  "left": 1357
  },
  "controller_rejections": {
   "right": 0,
@@ -60,21 +65,21 @@
   "keyboard": false,
   "events": [
    {
-    "t": 8.54,
+    "t": 7.74,
     "event": "hold",
-    "plan_clock_s": 8.54
+    "plan_clock_s": 7.74
    },
    {
-    "t": 12.54,
+    "t": 11.74,
     "event": "resume",
-    "plan_clock_s": 8.78
+    "plan_clock_s": 7.98
    }
   ],
   "hold_s": 4.0
  },
  "task": "t4",
  "controllers": "right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap",
- "plan": "cache, demo 1 legs from the forward end, re-checked (coop (joint action pairs, elected right of way; certified by plan.check))",
+ "plan": "planned, demo 1 legs from the forward end, re-checked (coop (joint action pairs, elected right of way; certified by plan.check))",
  "reach_margin": null,
  "coop": {
   "events": [
@@ -94,19 +99,19 @@
     "event": "make_way",
     "arm": "left",
     "target": [
-     410.0,
-     355.0,
+     436.0,
+     159.0,
      83.0
     ]
    },
    {
-    "t": 3.5,
+    "t": 2.9,
     "event": "make_way",
     "arm": "left",
     "target": [
-     410.0,
-     355.0,
-     43.0
+     436.0,
+     99.0,
+     83.0
     ]
    },
    {
@@ -115,135 +120,108 @@
     "leader": "right"
    },
    {
-    "t": 5.6,
+    "t": 4.6,
     "event": "elect",
     "leader": "left",
     "rule": "closest to its target",
     "to_target_mm": {
      "right": 0.0,
-     "left": 158.9
+     "left": 163.2
     },
-    "margin_mm": 8.9
+    "margin_mm": 14.0
    },
    {
-    "t": 5.6,
+    "t": 4.6,
     "event": "make_way",
     "arm": "right",
     "target": [
-     327.0,
-     353.0,
-     140.0
+     361.0,
+     175.0,
+     158.0
     ]
    },
    {
-    "t": 7.0,
+    "t": 6.2,
     "event": "make_way",
     "arm": "right",
     "target": [
-     248.0,
-     352.0,
-     140.0
+     301.0,
+     175.0,
+     158.0
     ]
    },
    {
-    "t": 11.0,
+    "t": 9.2,
     "event": "make_way",
     "arm": "right",
     "target": [
-     248.0,
-     352.0,
-     100.0
+     302.0,
+     175.0,
+     118.0
     ]
    },
    {
-    "t": 11.9,
+    "t": 11.2,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     302.0,
+     175.0,
+     159.0
+    ]
+   },
+   {
+    "t": 12.1,
     "event": "release",
     "leader": "left"
-   },
-   {
-    "t": 12.0,
-    "event": "elect",
-    "leader": "left",
-    "rule": "closest to its target",
-    "to_target_mm": {
-     "right": 111.6,
-     "left": 1.0
-    },
-    "margin_mm": 14.5
-   },
-   {
-    "t": 12.0,
-    "event": "make_way",
-    "arm": "right",
-    "target": [
-     248.0,
-     351.0,
-     162.0
-    ]
    },
    {
     "t": 12.2,
-    "event": "release",
-    "leader": "left"
-   },
-   {
-    "t": 12.5,
     "event": "elect",
     "leader": "right",
     "rule": "closest to its target",
     "to_target_mm": {
-     "right": 105.1,
+     "right": 82.1,
      "left": 0.0
     },
-    "margin_mm": 8.2
+    "margin_mm": 16.5
    },
    {
-    "t": 12.5,
+    "t": 12.2,
     "event": "make_way",
     "arm": "left",
     "target": [
-     271.0,
-     231.0,
-     147.0
+     289.0,
+     89.0,
+     100.0
     ]
    },
    {
-    "t": 14.5,
+    "t": 14.2,
     "event": "make_way",
     "arm": "left",
     "target": [
-     311.0,
-     231.0,
-     147.0
+     274.0,
+     74.0,
+     67.0
     ]
    },
    {
-    "t": 16.5,
-    "event": "make_way",
-    "arm": "left",
-    "target": [
-     350.0,
-     231.0,
-     147.0
-    ]
-   },
-   {
-    "t": 17.6,
+    "t": 16.0,
     "event": "release",
     "leader": "right"
    }
   ],
-  "steps": 213,
-  "duration_s": 21.3,
-  "both_moving_s": 16.1,
+  "steps": 193,
+  "duration_s": 19.3,
+  "both_moving_s": 15.9,
   "both_held_s": 0.0,
   "leader_s": {
-   "right": 9.7,
-   "left": 6.5
+   "right": 8.4,
+   "left": 7.5
   },
   "leaders_elected": [
    "right",
-   "left",
    "left",
    "right"
   ],

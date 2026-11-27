@@ -72,7 +72,7 @@ class SafetyController:
         return self.inputs[self.allowed[c]]
 
 
-GEOMETRY_VERSION = 3       # 2: load cells padded by the touch depth margin; 3: frame / load cells may be absent (floor depth limit)
+GEOMETRY_VERSION = 4       # 4: the load-cell plate as a keep-out (task.platform); 2: load cells padded by the touch depth margin; 3: frame / load cells may be absent (floor depth limit)
 
 
 def config_hash(cfg):

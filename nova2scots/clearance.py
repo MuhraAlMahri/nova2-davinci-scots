@@ -56,7 +56,9 @@ def clearances(cfg, tips, shafts):
            "shaft_pole": {a: segment_closest(*shafts[a], *pole_seg)[0] - r - pole.radius for a in shafts},
            "shaft_camera": {a: segment_box(*shafts[a], geometry.camera_box(cfg)) - r for a in shafts}}
     obs = geometry.obstacles(cfg)
-    if obs:                                                              # T9: shaft to each obstacle rod (surface)
-        out["shaft_obstacle"] = {a: min(segment_closest(*shafts[a], *o["seg"])[0] - r - o["radius"] for o in obs)
+    plat = geometry.platform_boxes(cfg)
+    if obs or plat:              # T9: shaft to each obstacle rod (surface); 2026-11-25: the load-cell plate
+        out["shaft_obstacle"] = {a: min([segment_closest(*shafts[a], *o["seg"])[0] - r - o["radius"] for o in obs]
+                                        + [segment_box(*shafts[a], b) - r for b in plat])
                                  for a in shafts}
     return out

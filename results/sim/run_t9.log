@@ -1,0 +1,105 @@
+  right wrist held at roll / pitch / yaw [80.0, 10.0, -58.0] deg for this task
+  left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
+1/5 safety controllers (SCOTS safety, both arms)
+  right: synthesizing the safety controller (pfaces; 392084 cells x 343 inputs) ...
+  right: synthesized (pfaces), 284189 certified cells of 392084, pFaces = numpy: True
+  left: synthesizing the safety controller (pfaces; 392084 cells x 343 inputs) ...
+  left: synthesized (pfaces), 275708 certified cells of 392084, pFaces = numpy: True
+2/5 two-arm plan + checks
+  sequence: swap (forward) -> swap (back) -> t9_work (forward)
+  planned: 102.4 s; tips >= 54.1 mm, shafts >= 24.5 mm, keep-outs >= 14.0 mm, 0 of 2048 sub-steps uncertified
+2b/5 DEMO: 1 legs from the forward end, 102.4 s; re-checked: tips >= 54.1 mm, shafts >= 24.5 mm, keep-outs >= 14.0 mm, 0 of 2048 sub-steps uncertified
+3/5 execution through the safety runtime (fake Nova 2 controllers, dry run)
+  streaming to the fake Nova 2 controllers in real time: plan 105.4 s
+4/5 video, plot, summary
+    video  10.0 / 105.4 s
+    video  20.0 / 105.4 s
+    video  30.0 / 105.4 s
+    video  40.0 / 105.4 s
+    video  50.0 / 105.4 s
+    video  60.0 / 105.4 s
+    video  70.0 / 105.4 s
+    video  80.0 / 105.4 s
+    video  90.0 / 105.4 s
+    video 100.0 / 105.4 s
+  video: 2636 frames 1520x720 in 35 s -> /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/t9_demo1/video.mp4
+
+# Simulation: task t9 (2026-11-27 15:54)
+
+- Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
+- Controllers: right synthesized (pfaces); left synthesized (pfaces); demo 1 legs at 36 mm/s cap; plan: planned, demo 1 legs from the forward end, re-checked (sequence (swap forward, swap back, t9_work forward; certified by plan.check)).
+- **Task time: 102.06 s** (both tips settled within 4.3 mm of the plan's end); plan 102.4 s, run x1.0 slower under the 36 mm/s hardware tip-speed cap.
+- Final error to the plan end: right 0.9 mm, left 1.2 mm (to the task goal: right 1.0 / left 1.2 mm; the plan ends inside the 10 mm goal box).
+- Max deviation from the schedule: right 5.2 mm, left 5.0 mm.
+
+## Collaboration (mode coop: joint action pairs, right of way elected; no fixed leader)
+
+- Plan 102.4 s, both arms moving 39.0 s; right of way held: knife (right) 13.9 s, gripper (left) 14.1 s.
+
+- plan t 0.0 (swap (forward)) s: right of way to the **knife (right)** (closest to its target; to target: knife 90.6 mm, gripper 114.0 mm)
+- plan t 0.0 (swap (forward)) s: gripper (left) makes way toward [436, 159, 83]
+- plan t 2.9 (swap (forward)) s: gripper (left) makes way toward [436, 99, 83]
+- plan t 4.6 (swap (forward)) s: knife (right) at its goal, roles released
+- plan t 4.6 (swap (forward)) s: right of way to the **gripper (left)** (closest to its target; to target: knife 0.0 mm, gripper 163.2 mm)
+- plan t 4.6 (swap (forward)) s: knife (right) makes way toward [361, 175, 158]
+- plan t 6.2 (swap (forward)) s: knife (right) makes way toward [321, 175, 158]
+- plan t 8.2 (swap (forward)) s: knife (right) makes way toward [282, 175, 158]
+- plan t 10.2 (swap (forward)) s: knife (right) makes way toward [282, 175, 118]
+- plan t 12.1 (swap (forward)) s: gripper (left) at its goal, roles released
+- plan t 12.3 (swap (forward)) s: right of way to the **knife (right)** (closest to its target; to target: knife 100.1 mm, gripper 0.0 mm)
+- plan t 12.3 (swap (forward)) s: gripper (left) makes way toward [289, 89, 80]
+- plan t 15.3 (swap (forward)) s: gripper (left) makes way toward [289, 49, 81]
+- plan t 17.0 (swap (forward)) s: knife (right) at its goal, roles released
+- plan t 0.0 (swap (back)) s: right of way to the **knife (right)** (closest to its target; to target: knife 90.6 mm, gripper 114.0 mm)
+- plan t 0.0 (swap (back)) s: gripper (left) makes way toward [289, 89, 80]
+- plan t 3.0 (swap (back)) s: gripper (left) makes way toward [274, 65, 52]
+- plan t 4.4 (swap (back)) s: gripper (left) makes way toward [302, 65, 81]
+- plan t 4.6 (swap (back)) s: knife (right) at its goal, roles released
+- plan t 6.2 (swap (back)) s: right of way to the **gripper (left)** (closest to its target; to target: knife 0.0 mm, gripper 119.6 mm)
+- plan t 6.2 (swap (back)) s: knife (right) makes way toward [284, 169, 159]
+- plan t 8.0 (swap (back)) s: knife (right) makes way toward [284, 89, 159]
+- plan t 10.6 (swap (back)) s: gripper (left) at its goal, roles released
+- plan t 3.2 (t9_work (forward)) s: right of way to the **gripper (left)** (closest to its target; to target: knife 62.0 mm, gripper 44.2 mm)
+- plan t 3.2 (t9_work (forward)) s: knife (right) makes way toward [282, 151, 81]
+- plan t 4.9 (t9_work (forward)) s: knife (right) makes way toward [283, 151, 121]
+- plan t 5.4 (t9_work (forward)) s: gripper (left) at its goal, roles released
+
+## Clearances (minimum over the run)
+
+| between | min (mm) | threshold (mm) |
+|---|---|---|
+| tip - tip | 54.2 | 46 |
+| shaft - shaft (surface) | 29.6 | 20 |
+| shaft - camera pole | 176.0 | 20 |
+| shaft - camera | 67.2 | 20 |
+| shaft - obstacle (pencil) | 24.9 | 20 |
+
+Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes):
+
+| keep-out | right (knife) tip | left (gripper) tip |
+|---|---|---|
+| camera pole | 266.4 | 283.5 |
+| camera | 312.0 | 336.7 |
+| pencil | 44.2 | 28.9 |
+| plate | 42.6 | 41.1 |
+| slider | 63.3 | 69.1 |
+| depth limit | 17.2 | 15.7 |
+
+## Monitor and supervisor events
+
+- Modes seen: DEGRADED, NOMINAL.
+- Supervisor transitions: 6:
+  - t = 39.14 s, right: NOMINAL -> DEGRADED (slow zone)
+  - t = 84.16 s, right: DEGRADED -> NOMINAL (clear)
+  - t = 24.02 s, left: NOMINAL -> DEGRADED (slow zone)
+  - t = 24.52 s, left: DEGRADED -> NOMINAL (clear)
+  - t = 39.76 s, left: NOMINAL -> DEGRADED (slow zone)
+  - t = 92.5 s, left: DEGRADED -> NOMINAL (clear)
+- Monitor failures: 0
+- SCOTS filter changed 21.7 % of the nominal commands.
+- ServoJ commands streamed: 10544; late control ticks: 0.
+- Controller replies read: {'right': 5272, 'left': 5272}; rejected commands: {'right': 0, 'left': 0}.
+
+Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.
+
+(total 196 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/t9_demo1

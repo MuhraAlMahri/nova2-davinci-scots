@@ -30,7 +30,7 @@ arms:
     instrument_e: 26.6          # mm, yaw-to-tip link, knife (PDF Table 1)
     tcp_status: cad             # cad | verified (scripts/check_tcp.py on lab day)
     start_joints_deg: [-37.0, -13.0, -65.0, 51.0, 32.0, -35.0]  # teleop start (robots.yaml); fixes the tool orientation
-    tool_tilt_deg: [0.0, 0.0, 0.0]   # deg, held tool orientation = teleop start orientation rotated about the flange x, y, z
+    tool_tilt_deg: [0.0, 35.0, 0.0]  # 2026-11-25: tilted to reach the sponge in front of the plate. deg, held tool orientation = teleop start orientation rotated about the flange x, y, z
                                      # (scripts/propose_targets.py --tilt: e.g. if the registered bases are closer)
   left:
     ip: 192.168.5.1
@@ -38,7 +38,7 @@ arms:
     instrument_e: 9.6           # mm, yaw-to-tip link, gripper (PDF Table 1)
     tcp_status: cad
     start_joints_deg: [37.0, 13.0, 65.0, -51.0, -32.0, 35.0]  # teleop start (robots.yaml); fixes the tool orientation
-    tool_tilt_deg: [0.0, 0.0, 0.0]   # deg, held tool orientation = teleop start orientation rotated about the flange x, y, z
+    tool_tilt_deg: [15.0, -15.0, 0.0]  # 2026-11-25: tilted to reach the sponge in front of the plate. deg, held tool orientation = teleop start orientation rotated about the flange x, y, z
                                      # (scripts/propose_targets.py --tilt: e.g. if the registered bases are closer)
 
 robots:                         # base positions in the world frame (Nova 2 base frame origin = mounting face)
@@ -81,7 +81,8 @@ task:
                                 # from the right, 27 cm from the front, 18 cm from the back -> x 300-400 (left gap) /
                                 # 305-405 (right gap), y 270-340 (front) / 260-330 (back): the means, +-5 mm.
                                 # The previous sponge (on the load cells): centre [345.3, 262.0], 84 x 70 x 20, top 56
-    center_xy: [332.5, 261.0]   # MEASURED 2026-11-20 (corner touches, both arms: knife [334.8, 259.8], gripper
+    center_xy: [356.3, 80.0]    # MEASURED 2026-11-25 (knife corner touches, results/touch_check/20261125-203147:
+                                # 100.4 x 71.7, top 29.7, yaw -2.7 deg; the gripper read 92 x 71, 6.5 mm low). Before: [332.5, 261.0] MEASURED 2026-11-20 (corner touches, both arms: knife [334.8, 259.8], gripper
                                 # [329.9, 262.7]; results/touch_check/20261120-0027*/0029*); the tape gave [352.5, 300]
     size_xy: [100.0, 70.0]      # ruler (photo 2026-11-19): 10 cm along the front edge, 7 cm deep
     top_z: 30.0                 # 3 cm thick, on the table (z 0); corner touches: knife 30.2, gripper 26.8 (2026-11-20)
@@ -110,6 +111,14 @@ task:
                                 # plate window
     housing_height: 14.0        # mm (ruler, 2026-11-13)
     under_sponge: 10.0          # mm, how far a bar reaches under the sponge edge (viewer only; estimate)
+  platform:                     # 2026-11-25: the load-cell plate stands 6 cm behind the sponge with the slider / white block
+    present: true               # on it (knife touches, results/touch_check/20261125-203847: x 245.8-457.0, y 177.6-350.9,
+                                # plate corners z 40-47, tallest point 78.5 at (346, 271)). Each box is a tip keep-out AND
+                                # a shaft obstacle (monitors.shafts)
+    boxes:
+      - {name: plate, lo: [245.8, 177.6, 0.0], hi: [457.0, 350.9, 47.0]}     # the highest corner touch
+      - {name: slider, lo: [296.0, 221.0, 0.0], hi: [396.0, 321.0, 80.0]}   # 100 x 100 around the tallest point
+                                # (78.5): footprint ESTIMATED from the photo # TBD touch its 4 sides
   camera_pole:                  # clamped to the table's back edge
     center_xy: [344.0, 458.0]   # registered 2026-11-13: both arms touched its front face (x 350 / 338, y 436 / 450 + r).
                                 # Before: x centred behind the frame, between the arms (front photo 2026-11-13; it stood on the
@@ -125,11 +134,11 @@ task:
     offset: 50.0                # mm, camera centre in front of the pole toward the sponge (estimate from photo)
     underside_z: 430.0          # mm, "camera vertical height to the table 43 cm" (ruler, 2026-11-13), taken as the
                                 # lowest point (the conservative reading for the keep-out)
-    look_at: [332.5, 261.0, 30.0]   # mm, optical axis aims at the sponge top centre (estimate)
+    look_at: [356.3, 80.0, 30.0]   # mm, optical axis aims at the sponge top centre (estimate)
   workspace:                    # tip workspace box above the frame (both arms); x from 240 (10 mm inside the frame's
                                 # knife-side edge at 230) for the 2026-11-12 swap targets
-    x: [240.0, 430.0]
-    y: [180.0, 370.0]           # 370 (was 350; 2026-11-19): T8 knife comes down behind the sponge (back edge 335)
+    x: [264.0, 454.0]           # 2026-11-25: the 2026-11-20 box moved with the sponge (+23.8, -181)
+    y: [0.0, 189.0]           # 370 (was 350; 2026-11-19): T8 knife comes down behind the sponge (back edge 335)
     z: [5.0, 170.0]             # floor 5 (2026-11-19, sponge top 30, depth limit 10); was 35:: below the depth limit (sponge top 56 - d_max 16 = 40), so the knife can
                                 # probe into the sponge (2026-11-16); top 170: higher up the right arm stretches (J3 -> 0)
   slow_zone_lateral_margin: 20.0  # mm, slow zone extends this far beyond the sponge footprint
@@ -268,10 +277,10 @@ coop_defaults:                  # every task (user 2026-11-25: "everything colla
 # ------------------------------------------------------------------ tasks (world frame, mm)
 tasks:
   swap: &swap_task             # task (a): the tips swap sides above the sponge (rob8501 coop_plan/coop.yaml)
-    start_right: [265.0, 315.0, 140.0]    # knife tip. 2026-11-13 (user: the paths must CROSS, both arms moving):
-    goal_right: [355.0, 325.0, 140.0]     # the top-view lines cross; at the end the knife must stay ~50 mm behind the
-    start_left: [355.0, 340.0, 140.0]     # gripper tip   (gripper, else the shafts end crossed: -8 mm). Targets for
-    goal_left: [265.0, 270.0, 140.0]      # mode orbit / reach_avoid (2026-11-12, propose_targets.py): right
+    start_right: [288.8, 134.0, 140.0]    # knife tip. 2026-11-13 (user: the paths must CROSS, both arms moving):
+    goal_right: [378.8, 144.0, 140.0]     # the top-view lines cross; at the end the knife must stay ~50 mm behind the
+    start_left: [378.8, 159.0, 140.0]     # gripper tip   (gripper, else the shafts end crossed: -8 mm). Targets for
+    goal_left: [288.8, 89.0, 140.0]      # mode orbit / reach_avoid (2026-11-12, propose_targets.py): right
                                           # [265,325,140] -> [355,340,140], left [355,325,140] -> [265,290,140]
     mode: coop                            # coop: collaborative (nova2scots/coop.py, coop_defaults; user 2026-11-25)
                                           # cross: straight crossing lines, knife over, gripper under (plan.cross_paths)
@@ -296,7 +305,7 @@ tasks:
       u_max: 20.0                         # mm/s, inputs {-u_max, 0, u_max}^3; below the 30 mm/s runtime cap
       horizon: 18.0                       # s, follower time axis
       band_z: [125.0, 170.0]              # mm, planning band: above the slow zone, below the workspace top
-      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}   # sponge centre + (-80..80, -55..80): 40 mm deeper toward
+      band_xy: {x: [263.8, 413.8], y: [34.0, 169.0]}   # sponge centre + (-80..80, -55..80): 40 mm deeper toward
                                           # the front than rob8501, room for the 63.5 mm separation budget (8 mm CAD tips)
       slices_per_box: 2                   # leader occupancy merged over this many time slices (pFaces: <= 50 boxes)
       leader_delay: 8.0                   # s the leader holds at its start so the follower can step aside first
@@ -329,10 +338,10 @@ tasks:
                                 # side), the gripper in front. The knife can NOT pass in front with the held orientations:
                                 # right after the pass the knife would be on the right and in front, and the shafts (both
                                 # leaning back to their bases) would cross in an X (-7.8 mm, any lift up to +-60 mm).
-    start_right: [265.0, 315.0, 140.0]    # = the swap's start and goal (T1 and T1.2 can follow each other)
-    goal_right: [355.0, 325.0, 140.0]
-    start_left: [355.0, 340.0, 140.0]
-    goal_left: [265.0, 270.0, 140.0]
+    start_right: [288.8, 134.0, 140.0]    # = the swap's start and goal (T1 and T1.2 can follow each other)
+    goal_right: [378.8, 144.0, 140.0]
+    start_left: [378.8, 159.0, 140.0]
+    goal_left: [288.8, 89.0, 140.0]
     mode: coop                  # was orbit (plan.orbit_paths); collaborative, both tips at the same height
     coop: {planar: true}
     orbit:
@@ -348,7 +357,7 @@ tasks:
       u_max: 20.0
       horizon: 18.0
       band_z: [125.0, 170.0]
-      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      band_xy: {x: [263.8, 413.8], y: [34.0, 169.0]}
       slices_per_box: 2
       leader_delay: 8.0
     execute:
@@ -361,10 +370,10 @@ tasks:
                                 # start. Both legs: the tips swap sides passing AROUND each other at the same height, the
                                 # knife BEHIND the gripper (swap_around there and back). A crossing where only the knife
                                 # rises fails (it can rise 25-30 mm at most: tips 27-33 mm < 46); in front: shafts cross.
-    start_right: [265.0, 315.0, 140.0]
-    goal_right: [265.0, 315.0, 140.0]
-    start_left: [355.0, 340.0, 140.0]
-    goal_left: [355.0, 340.0, 140.0]
+    start_right: [288.8, 134.0, 140.0]
+    goal_right: [288.8, 134.0, 140.0]
+    start_left: [378.8, 159.0, 140.0]
+    goal_left: [378.8, 159.0, 140.0]
     mode: sequence
     legs:
       - {task: swap_around, direction: forward}
@@ -378,7 +387,7 @@ tasks:
       u_max: 20.0
       horizon: 18.0
       band_z: [125.0, 170.0]
-      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      band_xy: {x: [263.8, 413.8], y: [34.0, 169.0]}
       slices_per_box: 2
       leader_delay: 8.0
     execute:
@@ -390,10 +399,10 @@ tasks:
   cut:                         # T3 (2026-11-19): SIDE CUT + PEEL. The knife slices the sponge's back part between the
                                 # layers across the whole width (5 passes); it leaves, then the gripper grips the cut black
                                 # layer at the right edge (lower jaw in the slit) and peels it up and back
-    start_right: [265.0, 315.0, 140.0]
-    goal_right: [265.0, 315.0, 140.0]
-    start_left: [355.0, 340.0, 140.0]
-    goal_left: [355.0, 340.0, 140.0]
+    start_right: [288.8, 134.0, 140.0]
+    goal_right: [288.8, 134.0, 140.0]
+    start_left: [378.8, 159.0, 140.0]
+    goal_left: [378.8, 159.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
     coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 4.5, trigger: 5.0}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
@@ -403,21 +412,21 @@ tasks:
     side_cut:
       cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer; then 1 mm more)
-      y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
+      y_out: 132.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
       passes:                   # slice the sponge's LEFT part between the layers FULLY from the back to the front (front
-        - {x: 296.0, y_in: 223.0}    # edge y 226; user 2026-11-20): the black strip x ~282-324 comes free
-        - {x: 310.0, y_in: 223.0}
-        - {x: 324.0, y_in: 223.0}
-      knife_park: [250.0, 315.0, 140.0]   # the knife leaves (low behind the sponge to x 265, then up) for the peel
+        - {x: 319.8, y_in: 42.0}    # edge y 226; user 2026-11-20): the black strip x ~282-324 comes free
+        - {x: 333.8, y_in: 42.0}
+        - {x: 347.8, y_in: 42.0}
+      knife_park: [273.8, 134.0, 140.0]   # the knife leaves (low behind the sponge to x 265, then up) for the peel
       grip:                     # user 2026-11-20: hold the sponge still while cutting, then really peel
         when: after
-        press: [376.0, 250.0, 24.0]       # pressed down on the right part while the knife slices (tips >= 50)
-        approach: [310.0, 302.0, 40.0]    # then: above, just behind the cut layer's back edge, jaws fully open
-        point: [310.0, 296.0, 29.0]       # jaws (opening front-back) straddle the black layer's back edge; close
+        press: [399.8, 69.0, 24.0]       # pressed down on the right part while the knife slices (tips >= 50)
+        approach: [333.8, 121.0, 40.0]    # then: above, just behind the cut layer's back edge, jaws fully open
+        point: [333.8, 115.0, 29.0]       # jaws (opening front-back) straddle the black layer's back edge; close
         open_pct: 100.0
-        peel: [[310.0, 296.0, 42.0], [310.0, 270.0, 60.0], [300.0, 330.0, 60.0]]   # lift the freed black strip off,
+        peel: [[333.8, 115.0, 42.0], [333.8, 89.0, 60.0], [323.8, 149.0, 60.0]]   # lift the freed black strip off,
                                 # then carry it behind the sponge (back edge y 296), where the jaws open and drop it
     goal_tolerance: 10.0
     plan:
@@ -427,7 +436,7 @@ tasks:
       u_max: 20.0
       horizon: 18.0
       band_z: [125.0, 170.0]
-      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      band_xy: {x: [263.8, 413.8], y: [34.0, 169.0]}
       slices_per_box: 2
       leader_delay: 8.0
     execute:
@@ -438,10 +447,10 @@ tasks:
 
   t5:                          # T5 (2026-11-19): SIDE CUT, "two surgeons next to each other": the gripper grips the
                                 # sponge's FRONT face on the right; the knife slices the left part toward the front
-    start_right: [265.0, 315.0, 140.0]
-    goal_right: [265.0, 315.0, 140.0]
-    start_left: [355.0, 340.0, 140.0]
-    goal_left: [355.0, 340.0, 140.0]
+    start_right: [288.8, 134.0, 140.0]
+    goal_right: [288.8, 134.0, 140.0]
+    start_left: [378.8, 159.0, 140.0]
+    goal_left: [378.8, 159.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
     coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 4.5, trigger: 5.0}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
@@ -450,16 +459,16 @@ tasks:
     side_cut:
       cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer; then 1 mm more)
-      y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
+      y_out: 132.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
       passes:                   # the knife slices the LEFT part through toward the front (front edge y 226)
-        - {x: 298.0, y_in: 223.0}
-        - {x: 310.0, y_in: 223.0}
+        - {x: 321.8, y_in: 42.0}
+        - {x: 333.8, y_in: 42.0}
       grip:                     # user 2026-11-20: hold the sponge DOWN (it was in the air): pressed on the front-right
         when: hold
-        approach: [360.0, 238.0, 45.0]
-        point: [360.0, 238.0, 24.0]       # pressed in (top 30); 50 mm from the knife's slices
+        approach: [383.8, 57.0, 45.0]
+        point: [383.8, 57.0, 24.0]       # pressed in (top 30); 50 mm from the knife's slices
         open_pct: 0.0
     goal_tolerance: 10.0
     plan:
@@ -469,7 +478,7 @@ tasks:
       u_max: 20.0
       horizon: 18.0
       band_z: [125.0, 170.0]
-      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      band_xy: {x: [263.8, 413.8], y: [34.0, 169.0]}
       slices_per_box: 2
       leader_delay: 8.0
     execute:
@@ -480,10 +489,10 @@ tasks:
 
   t6:                          # T6 (2026-11-19): SIDE CUT, pin and SAW: the gripper grips the sponge's right side near the
                                 # front; the knife saws in and out 4 times on one line between the layers
-    start_right: [265.0, 315.0, 140.0]
-    goal_right: [265.0, 315.0, 140.0]
-    start_left: [355.0, 340.0, 140.0]
-    goal_left: [355.0, 340.0, 140.0]
+    start_right: [288.8, 134.0, 140.0]
+    goal_right: [288.8, 134.0, 140.0]
+    start_left: [378.8, 159.0, 140.0]
+    goal_left: [378.8, 159.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
     coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 4.5, trigger: 5.0}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
@@ -492,15 +501,15 @@ tasks:
     side_cut:
       cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer; then 1 mm more)
-      y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
+      y_out: 132.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
       passes:                   # the knife SAWS in and out 4 times on one line between the layers, through
-        - {x: 315.0, y_in: 223.0, strokes: 4}   # fully from the back through the front (user 2026-11-20)
+        - {x: 338.8, y_in: 42.0, strokes: 4}   # fully from the back through the front (user 2026-11-20)
       grip:                     # user 2026-11-20: hold the sponge still (it only stood beside it): pressed on the right
         when: hold
-        approach: [372.0, 261.0, 45.0]
-        point: [372.0, 261.0, 24.0]
+        approach: [395.8, 80.0, 45.0]
+        point: [395.8, 80.0, 24.0]
         open_pct: 0.0
     goal_tolerance: 10.0
     plan:
@@ -510,7 +519,7 @@ tasks:
       u_max: 20.0
       horizon: 18.0
       band_z: [125.0, 170.0]
-      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      band_xy: {x: [263.8, 413.8], y: [34.0, 169.0]}
       slices_per_box: 2
       leader_delay: 8.0
     execute:
@@ -524,10 +533,10 @@ tasks:
                                 # gripper presses the sponge on the KNIFE side, front-left, while the knife saws the
                                 # back-right strip along its blade), then the swap back. Diagonal: the tips must stay
                                 # >= 46 mm apart (52 kept), so the gripper cannot sit right beside the cut line.
-    start_right: [265.0, 315.0, 140.0]
-    goal_right: [265.0, 315.0, 140.0]
-    start_left: [355.0, 340.0, 140.0]
-    goal_left: [355.0, 340.0, 140.0]
+    start_right: [288.8, 134.0, 140.0]
+    goal_right: [288.8, 134.0, 140.0]
+    start_left: [378.8, 159.0, 140.0]
+    goal_left: [378.8, 159.0, 140.0]
     wrist:                      # held for the whole of T7 (both swaps too): the t7_work leg grips the front face
       right: [124.0, 28.0, 87.0]   # knife blade points LEFT (user 2026-11-23), tilted 20 deg (flat is beyond the yaw limit)
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
@@ -545,7 +554,7 @@ tasks:
       u_max: 20.0
       horizon: 18.0
       band_z: [125.0, 170.0]
-      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      band_xy: {x: [263.8, 413.8], y: [34.0, 169.0]}
       slices_per_box: 2
       leader_delay: 8.0
     execute:
@@ -556,10 +565,10 @@ tasks:
 
   t7_work:                     # T7's middle leg (from the swap's END: knife right-back, gripper left-front): the gripper grips
                                 # the FRONT face on the KNIFE side (left); the knife slices the right part toward the front
-    start_right: [355.0, 325.0, 140.0]    # = swap goal_right
-    goal_right: [355.0, 325.0, 140.0]
-    start_left: [265.0, 270.0, 140.0]     # = swap goal_left
-    goal_left: [265.0, 270.0, 140.0]
+    start_right: [378.8, 144.0, 140.0]    # = swap goal_right
+    goal_right: [378.8, 144.0, 140.0]
+    start_left: [288.8, 89.0, 140.0]     # = swap goal_left
+    goal_left: [288.8, 89.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
     coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 4.5, trigger: 5.0}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
@@ -568,14 +577,14 @@ tasks:
     side_cut:
       cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer; then 1 mm more)
-      y_out: 325.0              # 29 mm behind the back edge (296): the left-pointing blade reaches 18 mm in front of its tip
+      y_out: 134.0              # 2026-11-25 setup: 18 mm behind the back edge (116), clear of the plate; 29 mm behind the back edge (296): the left-pointing blade reaches 18 mm in front of its tip
       hover_z: 100.0
       knife_exit_z: 60.0        # the knife leaves the front edge only this high (higher at the front-right it is outside
                                 # its certified reach), then returns back as the gripper has already moved away
       transfer_speed: 15.0
-      knife_return: [[378.0, 325.0, 27.0]]   # T7 regrip: home back through the cut (10 mm/s), behind the sponge, then up
+      knife_return: [[401.8, 134.0, 27.0]]   # T7 regrip: home back through the cut (10 mm/s), behind the sponge, then up
       passes:                   # T8's cut on the GRIPPER side: from the back edge THROUGH the front (user 2026-11-23)
-        - {x: 378.0, y_in: 226.0}    # ONE cut on the right outer edge, back edge -> front edge: tip x 378 (the blade's left
+        - {x: 401.8, y_in: 45.0}    # ONE cut on the right outer edge, back edge -> front edge: tip x 378 (the blade's left
                                      # end). 2026-11-24 (user: "the wrist hits the sponge and pushes it"): with this wrist
                                      # pose the wrist sits 19 mm AHEAD of the tip (front), 16 mm right and only 9 mm up, so
                                      # it reaches the sponge first; at x 372 it cleared the right edge by only 4.1 mm (< the
@@ -585,26 +594,22 @@ tasks:
         when: hold              # releases, let it grab from another position: the sponge needs support". Shafts lean
                                 # toward each other: the gripper may press the FRONT half only while the knife is behind
                                 # y ~280, the BACK half only once the knife is in front of y ~250 (tips >= 46, shafts >= 20)
-        approach: [325.0, 237.0, 45.0]    # 1st press: front middle, 11 mm inside the front edge (226), before the knife
-        point: [325.0, 237.0, 24.0]       # enters; held until the knife tip passes release_y
-        release_y: 288.0
+        approach: [348.8, 56.0, 45.0]    # 1st press: front middle, 11 mm inside the front edge (226), before the knife
+        point: [348.8, 56.0, 24.0]       # enters; held until the knife tip passes release_y
+        release_y: 107.0
         retreat:                          # the knife STOPS (tip at release_y); the gripper lifts out (10 mm/s), then
-          - [325.0, 237.0, 45.0]          # takes the route that keeps the shafts >= 24 mm from the stopped knife
-          - [300.0, 210.0, 35.0]          # (grid search 2026-11-24): low off the front-left corner, up in front,
-          - [285.0, 200.0, 30.0]          # over at z 160 on the knife's side of the gripper, down behind the sponge
-          - [300.0, 200.0, 80.0]
-          - [320.0, 210.0, 120.0]
-          - [340.0, 230.0, 160.0]
-          - [340.0, 280.0, 160.0]
-          - [300.0, 300.0, 140.0]
+          - [348.8, 56.0, 45.0]          # takes the route that keeps the shafts >= 24 mm from the stopped knife
+          - [323.8, 45.0, 60.0]          # 2026-11-25 setup (tilted tools): the gripper is certified only up to z 60
+          - [323.8, 75.0, 100.0]         # within 40 mm of the front edge, so it climbs further back (was: up along
+          - [323.8, 119.0, 140.0]        # the front edge, y 19-29, then over at z 160)
         regrip:                           # waiting point above: shafts >= 26 mm for EVERY knife y 288..244, so the
-          above: [300.0, 300.0, 140.0]    # knife cuts on to engage_y meanwhile; then it stops again and the gripper
-          path: [[290.0, 300.0, 100.0], [310.0, 290.0, 60.0], [320.0, 282.0, 45.0]]   # comes down (>= 30 mm)
-          point: [320.0, 282.0, 24.0]     # 2nd press: back middle, 14 mm inside the back edge (296), behind the knife
-          engage_y: 244.0
+          above: [323.8, 119.0, 140.0]    # knife cuts on to engage_y meanwhile; then it stops again and the gripper
+          path: [[313.8, 119.0, 100.0], [333.8, 109.0, 60.0], [343.8, 101.0, 45.0]]   # comes down (>= 30 mm)
+          point: [343.8, 101.0, 24.0]     # 2nd press: back middle, 14 mm inside the back edge (296), behind the knife
+          engage_y: 63.0
           leave:                          # after the cut: up out of the sponge (10 mm/s), then to the waiting point
-            - [320.0, 282.0, 45.0]        # high over the right side (shafts >= 24 mm while the knife goes back
-            - [340.0, 260.0, 160.0]       # through the cut; grid search 2026-11-24)
+            - [343.8, 101.0, 45.0]        # high over the right side (shafts >= 24 mm while the knife goes back
+            - [363.8, 79.0, 160.0]       # through the cut; grid search 2026-11-24)
         retreat_step: 2.0
         open_pct: 0.0
     goal_tolerance: 10.0
@@ -615,7 +620,7 @@ tasks:
       u_max: 20.0
       horizon: 18.0
       band_z: [125.0, 170.0]
-      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      band_xy: {x: [263.8, 413.8], y: [34.0, 169.0]}
       slices_per_box: 2
       leader_delay: 8.0
     execute:
@@ -627,10 +632,10 @@ tasks:
   t8:                          # T8 (user 2026-11-19): SIDE CUT between the black and white layers; the gripper GRIPS the
                                 # sponge's right side and holds it while the knife slices twice. Wrist poses from the lab
                                 # (scripts/wrist_pose.py, results/wrist_pose/poses.json); instrument nodes in wrist_mode full
-    start_right: [265.0, 315.0, 140.0]
-    goal_right: [265.0, 315.0, 140.0]
-    start_left: [355.0, 340.0, 140.0]
-    goal_left: [355.0, 340.0, 140.0]
+    start_right: [288.8, 134.0, 140.0]
+    goal_right: [288.8, 134.0, 140.0]
+    start_left: [378.8, 159.0, 140.0]
+    goal_left: [378.8, 159.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
     coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 4.5, trigger: 5.0}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
@@ -639,16 +644,16 @@ tasks:
     side_cut:
       cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer; then 1 mm more)
-      y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
+      y_out: 132.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
       passes:                   # the knife slices through the sponge toward the front in its LEFT part
-        - {x: 292.0, y_in: 223.0}    # (blade ~20 mm left of the tip: x ~282-312 sliced; front edge y 226)
-        - {x: 304.0, y_in: 223.0}
+        - {x: 315.8, y_in: 42.0}    # (blade ~20 mm left of the tip: x ~282-312 sliced; front edge y 226)
+        - {x: 327.8, y_in: 42.0}
       grip:                     # user 2026-11-20: the side grip held only a little; PRESS the sponge down near its middle
         when: hold              # so it stays fixed while the knife slices (nearest the middle the 46 mm tip limit allows)
-        approach: [352.0, 261.0, 45.0]    # above the sponge (centre [332.5, 261]), 20 mm right of the middle
-        point: [352.0, 261.0, 24.0]       # pressed in (top 30; the lowest certified hold for the gripper here)
+        approach: [375.8, 80.0, 45.0]    # above the sponge (centre [332.5, 261]), 20 mm right of the middle
+        point: [375.8, 80.0, 24.0]       # pressed in (top 30; the lowest certified hold for the gripper here)
         open_pct: 0.0                     # jaws stay closed
     goal_tolerance: 10.0
     plan:
@@ -658,7 +663,7 @@ tasks:
       u_max: 20.0
       horizon: 18.0
       band_z: [125.0, 170.0]
-      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      band_xy: {x: [263.8, 413.8], y: [34.0, 169.0]}
       slices_per_box: 2
       leader_delay: 8.0
     execute:
@@ -673,11 +678,11 @@ tasks:
                                 # the gripper pressing beside the pencil. The pencil is a keep-out for the tips (in the SCOTS
                                 # controllers) and a rod for the shaft monitor, as the Franka project's environment obstacles.
     obstacles:
-      - {name: pencil, center_xy: [352.5, 266.0], radius: 4.0, z: [20.0, 70.0]}   # ~8 mm pencil (estimate) # TBD ruler
-    start_right: [265.0, 315.0, 140.0]
-    goal_right: [265.0, 315.0, 140.0]
-    start_left: [355.0, 340.0, 140.0]
-    goal_left: [355.0, 340.0, 140.0]
+      - {name: pencil, center_xy: [376.3, 85.0], radius: 4.0, z: [20.0, 70.0]}   # ~8 mm pencil (estimate) # TBD ruler
+    start_right: [288.8, 134.0, 140.0]
+    goal_right: [288.8, 134.0, 140.0]
+    start_left: [378.8, 159.0, 140.0]
+    goal_left: [378.8, 159.0, 140.0]
     wrist:                      # held for the whole of T9 (the swaps too): T8's knife pose
       right: [80.0, 10.0, -58.0]
       left: [0.0, 0.0, 0.0]
@@ -695,7 +700,7 @@ tasks:
       u_max: 20.0
       horizon: 18.0
       band_z: [125.0, 170.0]
-      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      band_xy: {x: [263.8, 413.8], y: [34.0, 169.0]}
       slices_per_box: 2
       leader_delay: 8.0
     execute:
@@ -707,10 +712,10 @@ tasks:
   t9_work:                     # T9's cut leg: T8 with the pencil in the sponge (the gripper presses beside it)
                                 # sponge's right side and holds it while the knife slices twice. Wrist poses from the lab
                                 # (scripts/wrist_pose.py, results/wrist_pose/poses.json); instrument nodes in wrist_mode full
-    start_right: [265.0, 315.0, 140.0]
-    goal_right: [265.0, 315.0, 140.0]
-    start_left: [355.0, 340.0, 140.0]
-    goal_left: [355.0, 340.0, 140.0]
+    start_right: [288.8, 134.0, 140.0]
+    goal_right: [288.8, 134.0, 140.0]
+    start_left: [378.8, 159.0, 140.0]
+    goal_left: [378.8, 159.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
     coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 4.5, trigger: 5.0}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
@@ -719,16 +724,16 @@ tasks:
     side_cut:
       cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer; then 1 mm more)
-      y_out: 313.0              # behind the sponge (back edge y 296): each pass starts / ends here
+      y_out: 132.0              # behind the sponge (back edge y 296): each pass starts / ends here
       hover_z: 100.0
       transfer_speed: 15.0
       passes:                   # the knife slices through the sponge toward the front in its LEFT part
-        - {x: 292.0, y_in: 223.0}    # (blade ~20 mm left of the tip: x ~282-312 sliced; front edge y 226)
-        - {x: 304.0, y_in: 223.0}
+        - {x: 315.8, y_in: 42.0}    # (blade ~20 mm left of the tip: x ~282-312 sliced; front edge y 226)
+        - {x: 327.8, y_in: 42.0}
       grip:                     # user 2026-11-20: the side grip held only a little; PRESS the sponge down near its middle
         when: hold              # so it stays fixed while the knife slices (nearest the middle the 46 mm tip limit allows)
-        approach: [358.0, 233.0, 45.0]          # T9: the pencil stands where T8 presses, so the gripper presses beside it
-        point: [358.0, 233.0, 24.0]       # 33 mm in front of the pencil, 7 mm inside the front edge (y 226); y 236 -> 233 on 2026-11-25: at 236 the gripper SHAFT was 22.5 mm from the pencil, under the 23.2 mm runtime gate (233: 25.5 mm)
+        approach: [381.8, 52.0, 45.0]          # T9: the pencil stands where T8 presses, so the gripper presses beside it
+        point: [381.8, 52.0, 24.0]       # 33 mm in front of the pencil, 7 mm inside the front edge (y 226); y 236 -> 233 on 2026-11-25: at 236 the gripper SHAFT was 22.5 mm from the pencil, under the 23.2 mm runtime gate (233: 25.5 mm)
         open_pct: 0.0                     # jaws stay closed
     goal_tolerance: 10.0
     plan:
@@ -738,7 +743,7 @@ tasks:
       u_max: 20.0
       horizon: 18.0
       band_z: [125.0, 170.0]
-      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      band_xy: {x: [263.8, 413.8], y: [34.0, 169.0]}
       slices_per_box: 2
       leader_delay: 8.0
     execute:
@@ -750,14 +755,14 @@ tasks:
   probe:                        # T2 DRY version (2026-11-16): the knife visits sponge points while the gripper assists;
                                 # at each point it descends to the LOWEST CERTIFIED height (above the sponge: no
                                 # certified depth with the current error budget) and straight back up (nova2scots/probe.py)
-    start_right: [265.0, 315.0, 140.0]    # = the swap start (T1 with an odd --demo from the end leaves the arms here)
-    goal_right: [265.0, 315.0, 140.0]
-    start_left: [355.0, 340.0, 140.0]
-    goal_left: [355.0, 340.0, 140.0]
+    start_right: [288.8, 134.0, 140.0]    # = the swap start (T1 with an odd --demo from the end leaves the arms here)
+    goal_right: [288.8, 134.0, 140.0]
+    start_left: [378.8, 159.0, 140.0]
+    goal_left: [378.8, 159.0, 140.0]
     mode: coop                  # was probe (scripted timing); collaborative routes (nova2scots/routes.py)
     coop: {route: probe}
     probe:
-      points: [[300.0, 246.0], [300.0, 276.0], [325.0, 281.0], [325.0, 251.0]]   # 2026-11-19: the knife-side half of the sponge on the table (x 282-382, y 226-296, measured 2026-11-20), >= 15 mm from its edges
+      points: [[323.8, 65.0], [323.8, 95.0], [348.8, 100.0], [348.8, 70.0]]   # 2026-11-19: the knife-side half of the sponge on the table (x 282-382, y 226-296, measured 2026-11-20), >= 15 mm from its edges
                                 # y 243-313; >= 12 mm from its edges, its position is known to ~+-10 mm) where the knife
                                 # has a certified way down to z 51 (5 mm into the sponge) and back up (2026-11-16 map,
                                 # 2.5 mm grid, touch-measured depth margin); all in its left part so the gripper
@@ -776,7 +781,7 @@ tasks:
       u_max: 20.0
       horizon: 18.0
       band_z: [125.0, 170.0]
-      band_xy: {x: [240.0, 390.0], y: [215.0, 350.0]}
+      band_xy: {x: [263.8, 413.8], y: [34.0, 169.0]}
       slices_per_box: 2
       leader_delay: 8.0
     execute:

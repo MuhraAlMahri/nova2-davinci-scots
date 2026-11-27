@@ -105,6 +105,7 @@ def build_world(cfg, arm="right"):
     keep.append(Box([px - r, py - r, t.camera_pole.z[0]], [px + r, py + r, t.camera_pole.z[1]], "camera pole"))
     keep.append(camera_box(cfg))
     keep += [o["box"] for o in obstacles(cfg)]             # T9: task obstacles (a pencil standing in the sponge)
+    keep += platform_boxes(cfg)                            # 2026-11-25: the load-cell plate behind the sponge
     depth_z = sp.top_z - sp.d_max
     if t.frame.get("present", True):
         inner = frame_inner(cfg)
@@ -155,6 +156,15 @@ def obstacles(cfg):
         out.append({"name": name, "seg": (np.array([x, y, z0]), np.array([x, y, z1])), "radius": r,
                     "box": Box([x - r, y - r, z0], [x + r, y + r, z1], name)})
     return out
+
+
+def platform_boxes(cfg):
+    """The load-cell plate and the slider block on it (task.platform.boxes, 2026-11-25 setup), [] when absent. Each box
+    is a tip keep-out (build_world) and a shaft obstacle (monitors.shafts, clearance.clearances)."""
+    p = cfg.task.get("platform")
+    if not p or not p.get("present", False):
+        return []
+    return [Box(b["lo"], b["hi"], str(b.get("name") or f"platform {i + 1}")) for i, b in enumerate(p["boxes"])]
 
 
 def frame_inner(cfg):

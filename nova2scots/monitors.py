@@ -32,7 +32,7 @@ import numpy as np
 
 from .clearance import segment_box, segment_closest
 from .config import tip_error
-from .geometry import camera_box, obstacles
+from .geometry import camera_box, obstacles, platform_boxes
 
 
 class Response(IntEnum):          # ordered: a larger value wins
@@ -116,6 +116,7 @@ def shafts(shaft_right, shaft_left, cfg, u_right=None, u_left=None):
     m, t = cfg.monitors, cfg.task.camera_pole
     r = cfg.instrument.shaft_radius
     cam = camera_box(cfg)
+    plat = platform_boxes(cfg)
     zero = np.zeros(3)
     ur = zero if u_right is None else np.asarray(u_right, float)
     ul = zero if u_left is None else np.asarray(u_left, float)
@@ -127,6 +128,8 @@ def shafts(shaft_right, shaft_left, cfg, u_right=None, u_left=None):
         cases.append((name, d - r - t.radius, braking(closing_speed(c1, c2, u, zero), cfg)))
         side = name.split()[0]
         cases.append((f"{side} shaft-camera", segment_box(*shaft, cam) - r, braking(float(np.max(np.abs(u))), cfg)))
+        for b in plat:                                            # 2026-11-25: the load-cell plate behind the sponge
+            cases.append((f"{side} shaft-{b.name}", segment_box(*shaft, b) - r, braking(float(np.max(np.abs(u))), cfg)))
         for o in obstacles(cfg):                                  # T9: upright rods (the pencil)
             d, c1, c2 = segment_closest(*shaft, *o["seg"])
             cases.append((f"{side} shaft-{o['name']}", d - r - o["radius"], braking(closing_speed(c1, c2, u, zero), cfg)))

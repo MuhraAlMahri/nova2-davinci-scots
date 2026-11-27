@@ -9,7 +9,7 @@
   "left": 0.9
  },
  "final_error_to_task_goal_mm": {
-  "right": 1.0,
+  "right": 1.2,
   "left": 0.9
  },
  "goal_tolerance_mm": 10.0,
@@ -20,18 +20,23 @@
  "min_tip_tip_mm": 50.1,
  "tip_tip_threshold_mm": 46.0,
  "min_shaft_shaft_mm": 42.1,
- "min_shaft_pole_mm": 99.2,
- "min_shaft_camera_mm": 113.8,
+ "min_shaft_pole_mm": 226.4,
+ "min_shaft_camera_mm": 124.0,
+ "min_shaft_obstacle_mm": 25.9,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
-   "camera pole": 131.1,
-   "camera": 284.4,
+   "camera pole": 310.1,
+   "camera": 352.6,
+   "plate": 44.7,
+   "slider": 88.1,
    "depth limit": 17.2
   },
   "left": {
-   "camera pole": 102.7,
-   "camera": 280.9,
+   "camera pole": 284.4,
+   "camera": 336.9,
+   "plate": 81.1,
+   "slider": 86.3,
    "depth limit": 15.2
   }
  },

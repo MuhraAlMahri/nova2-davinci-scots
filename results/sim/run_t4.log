@@ -1,0 +1,79 @@
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 293261 certified cells of 392084
+  left: cache (pfaces), 284942 certified cells of 392084
+2/5 two-arm plan + checks
+  coop (goal): both arms choose their steps jointly; right of way elected ['right', 'left', 'right']; 15.9 of 19.3 s with both arms moving
+  planned: 19.3 s; tips >= 75.5 mm, shafts >= 36.1 mm, keep-outs >= 17.5 mm, 0 of 386 sub-steps uncertified
+2b/5 DEMO: 1 legs from the forward end, 19.3 s; re-checked: tips >= 75.5 mm, shafts >= 36.1 mm, keep-outs >= 17.5 mm, 0 of 386 sub-steps uncertified
+2c/5 T4: safety controllers for the sponge platform moved [8.0, 0.0] mm, then the swap + shift checked on the moved scene
+  moved scene: 20.1 s; tips >= 75.5 mm, shafts >= 36.1 mm, keep-outs >= 17.5 mm, 0 of 402 sub-steps uncertified
+  T4 simulated operator: Enter at 40% of the plan, again 4 s later
+3/5 execution through the safety runtime (fake Nova 2 controllers, dry run)
+  streaming to the fake Nova 2 controllers in real time: plan 22.3 s
+  t = 7.7 s: HOLD (sponge move signalled): both arms hold their plan point; the simulated operator moves the sponge
+  t = 11.7 s: RESUME on the moved scene (shift [8.0, 0.0] mm): moved-scene controllers, the rest of the swap, then both tips follow the sponge
+4/5 video, plot, summary
+    video  10.0 / 27.1 s
+    video  20.0 / 27.1 s
+  video: 679 frames 1520x720 in 8 s -> /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/t4_demo1/video.mp4
+
+# Simulation: task t4 (2026-11-27 15:39)
+
+- Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
+- **T4 sponge move [8.0, 0.0] mm:** hold at 7.74 s (plan clock 7.74 s), resume at 11.74 s (plan clock 7.98 s); held 4.0 s
+- Controllers: right cache (pfaces); left cache (pfaces); demo 1 legs at 36 mm/s cap; plan: planned, demo 1 legs from the forward end, re-checked (coop (joint action pairs, elected right of way; certified by plan.check)).
+- **Task time: 23.46 s** (both tips settled within 4.3 mm of the plan's end); plan 19.3 s, run x1.0 slower under the 36 mm/s hardware tip-speed cap.
+- Final error to the plan end: right 1.9 mm, left 2.0 mm (to the task goal: right 2.0 / left 2.1 mm; the plan ends inside the 10 mm goal box).
+- Max deviation from the schedule: right 5.3 mm, left 4.6 mm.
+
+## Collaboration (mode coop: joint action pairs, right of way elected; no fixed leader)
+
+- Plan 19.3 s, both arms moving 15.9 s; right of way held: knife (right) 8.4 s, gripper (left) 7.5 s.
+
+- plan t 0.0 s: right of way to the **knife (right)** (closest to its target; to target: knife 90.6 mm, gripper 114.0 mm)
+- plan t 0.0 s: gripper (left) makes way toward [436, 159, 83]
+- plan t 2.9 s: gripper (left) makes way toward [436, 99, 83]
+- plan t 4.6 s: knife (right) at its goal, roles released
+- plan t 4.6 s: right of way to the **gripper (left)** (closest to its target; to target: knife 0.0 mm, gripper 163.2 mm)
+- plan t 4.6 s: knife (right) makes way toward [361, 175, 158]
+- plan t 6.2 s: knife (right) makes way toward [301, 175, 158]
+- plan t 9.2 s: knife (right) makes way toward [302, 175, 118]
+- plan t 11.2 s: knife (right) makes way toward [302, 175, 159]
+- plan t 12.1 s: gripper (left) at its goal, roles released
+- plan t 12.2 s: right of way to the **knife (right)** (closest to its target; to target: knife 82.1 mm, gripper 0.0 mm)
+- plan t 12.2 s: gripper (left) makes way toward [289, 89, 100]
+- plan t 14.2 s: gripper (left) makes way toward [274, 74, 67]
+- plan t 16.0 s: knife (right) at its goal, roles released
+
+## Clearances (minimum over the run)
+
+| between | min (mm) | threshold (mm) |
+|---|---|---|
+| tip - tip | 77.6 | 46 |
+| shaft - shaft (surface) | 45.8 | 20 |
+| shaft - camera pole | 166.6 | 20 |
+| shaft - camera | 56.6 | 20 |
+| shaft - obstacle (pencil) | 37.1 | 20 |
+
+Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes):
+
+| keep-out | right (knife) tip | left (gripper) tip |
+|---|---|---|
+| camera pole | 266.4 | 284.7 |
+| camera | 312.0 | 337.8 |
+| plate | 72.3 | 41.1 |
+| slider | 60.1 | 69.1 |
+| depth limit | 109.3 | 62.9 |
+
+## Monitor and supervisor events
+
+- Modes seen: NOMINAL.
+- Supervisor transitions: 0
+- Monitor failures: 0
+- SCOTS filter changed 0.0 % of the nominal commands.
+- ServoJ commands streamed: 2714; late control ticks: 0.
+- Controller replies read: {'right': 1357, 'left': 1357}; rejected commands: {'right': 0, 'left': 0}.
+
+Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.
+
+(total 76 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/t4_demo1
