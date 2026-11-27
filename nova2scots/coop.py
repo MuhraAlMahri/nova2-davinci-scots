@@ -89,6 +89,7 @@ class Waypoint:
         self.p = np.round(np.asarray(p, float))
         self.step, self.straight, self.jaw, self.dwell = float(step), bool(straight), jaw, int(dwell)
         self.sync, self.contact = sync, bool(contact)
+        self.blade = False                  # coop.blade: was a line segment; now only the blade-plane rule applies
 
 
 class Field:
@@ -190,6 +191,31 @@ class CoopPlanner:
         stride = int(getattr(self.c, "field_stride", 0) or 0)
         self.fields = {a: Field(controllers[a], self.off[a], stride) for a in ARMS} if stride else None
         self.field_key = {a: None for a in ARMS}
+        # BLADE (user 2026-11-27: "SCOTS should figure out the cut is a line on its own"): coop.blade = true -> the
+        # knife's cuts are NOT given as lines. Its only rule in the sponge is physical: a blade in the material moves
+        # within its own plane (the plane it entered on, within coop.blade_tol mm; its normal = the blade's thin axis
+        # x4 in the world, from the held wrist and the tool tilt). The path inside that plane is the planner's own
+        # (certified inputs, ranked toward the cut's end point).
+        self.blade_n = {a: None for a in ARMS}
+        self.anchor = {a: None for a in ARMS}
+        self.blade_tol = float(getattr(self.c, "blade_tol", 1.0) or 1.0)
+        if getattr(self.c, "blade", False):
+            for a in ARMS:
+                if cfg.arms[a].get("instrument") != "knife":
+                    continue
+                A = self.arm[a]
+                R = A.R_yaw @ A.R_flange @ A.T_tcp()[:3, :3]
+                self.blade_n[a] = R[:, 0] / np.linalg.norm(R[:, 0])
+                for w in self.R[a].wps:                           # no hard-coded lines for the knife
+                    w.blade, w.straight = w.straight, False
+        sp = cfg.task.sponge
+        c, h = np.asarray(sp.center_xy, float), np.asarray(sp.size_xy, float) / 2
+        self.sponge_lo = np.array([c[0] - h[0], c[1] - h[1], float(sp.top_z) - float(sp.thickness)])
+        self.sponge_hi = np.array([c[0] + h[0], c[1] + h[1], float(sp.top_z)])
+
+    def in_sponge(self, x):
+        x = np.atleast_2d(x)
+        return np.all((x >= self.sponge_lo - 1e-6) & (x <= self.sponge_hi + 1e-6), axis=1)
 
     # ------------------------------------------------------------------ geometry
     def free_cells(self, a, p, s):
@@ -266,6 +292,11 @@ class CoopPlanner:
             if _seg_point(self.R[a].seg_from, line_end, p) <= 1.01:            # on its line: stay on it
                 off = np.array([_seg_point(self.R[a].seg_from, line_end, x) for x in nxt])
                 cost, line_ok = cost + 3.0 * off, off <= 1.01
+        n = self.blade_n[a]
+        if n is not None and not hold_only:          # a blade in the sponge moves only within its own plane
+            touch = self.in_sponge(p)[0] | self.in_sponge(nxt)
+            ref = self.anchor[a] if self.anchor[a] is not None else p
+            line_ok &= ~touch | (np.abs((nxt - ref) @ n) <= self.blade_tol + 1e-9)
         order = [int(j) for j in np.argsort(cost, kind="stable") if line_ok[j] and np.isfinite(cost[j])]
         picked = order[: int(self.c.candidates)]
         z = np.where(np.all(np.abs(safe) < 1e-9, axis=1))[0]
@@ -360,7 +391,7 @@ class CoopPlanner:
         """An arm in contact on a straight segment (blade in the sponge) can give room only along its own line:
         the point coop.clear_step back toward the segment start (None: no such segment)."""
         r = self.R[a]
-        if r.done or not r.wp.contact or not r.wp.straight:
+        if r.done or not r.wp.contact or not (r.wp.straight or r.wp.blade):
             return None
         back = r.seg_from - p[a]
         n = float(np.linalg.norm(back))
@@ -598,6 +629,11 @@ class CoopPlanner:
                 us[a].append(u.copy())
                 self.u_age[a] = self.u_age[a] + 1 if np.allclose(u, self.u_prev[a]) else 1
                 self.u_prev[a] = u.copy()
+                if self.blade_n[a] is not None:              # the plane the blade entered the sponge on
+                    if not self.in_sponge(pn)[0]:
+                        self.anchor[a] = None
+                    elif self.anchor[a] is None:
+                        self.anchor[a] = p[a].copy()
                 p[a], q[a], s[a] = pn, qn, sn
                 nodes[a].append(pn.copy())
                 jaws[a].append(r.jaw)
