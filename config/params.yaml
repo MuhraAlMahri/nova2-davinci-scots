@@ -254,6 +254,7 @@ viewer:
 
 # ------------------------------------------------------------------ collaborative planning (nova2scots/coop.py)
 coop_defaults:                  # every task (user 2026-11-25: "everything collaborative, a fixed leader / follower was a
+  reach: true                 # user 2026-11-30: every move from the arm's pFaces REACH controller (its target + keep-outs in the spec file), as on the Frankas; and each also certified by its safety controller
                                 # mistake"): both arms choose their steps JOINTLY every 0.1 s; right of way is ELECTED
                                 # (closest to its target) on a conflict, the other arm makes way; tasks.<task>.coop overrides
   u_max: 30.0                 # mm/s per axis (inputs of each arm's own safety controller); user 2026-11-30: 30 (was 20)

@@ -401,7 +401,8 @@ class CoopPlanner:
             # safety controller. Only where the reach controller offers nothing (inside the target cell: the last
             # 1-2 mm to the exact point; or outside its winning set) the safety controller's moves are used.
             from . import synthesis
-            bits, _ = synthesis.reach_controller(self.cfg, a, np.asarray(target, float) + self.off[a])
+            bits, _ = synthesis.reach_controller(self.cfg, a, np.asarray(target, float) + self.off[a],
+                                                 speed_3d=float(self.c.speed_3d_max))
             r = None if bits is None else synthesis.reach_inputs(bits, self.ctrl[a], p + self.off[a])
             c_ = self.ctrl[a].cell(p + self.off[a])
             both = None if r is None else (r & self.ctrl[a].allowed[c_])
