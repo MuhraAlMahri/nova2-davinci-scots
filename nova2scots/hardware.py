@@ -231,12 +231,25 @@ def distance_to(cfg, robot, q_goal):
     return out
 
 
+def home_joints(cfg, arms=("right", "left")):
+    """The home pose {arm: joints}: arms.<arm>.home_joints_deg (the raised home) when set, else the teleop start."""
+    return {a: np.asarray(cfg.arms[a].get("home_joints_deg") or cfg.arms[a].start_joints_deg, float) for a in arms}
+
+
 def goto_start(cfg, robot, q_goal, log=print, label="the plan start", lift_mm=0.0):
     """Slow move to q_goal along the checked dense path, streamed exactly as checked: per tick <= GOTO_JOINT_DEG_S/hz
     per joint and <= safety.hardware_speed_cap/hz at the tips and shaft ends (uniform scaling of the whole step)."""
     q_now = {a: np.array(robot.q[a], float) for a in q_goal}
     theta = {a: robot.theta(a) for a in q_goal}
     steps, info = plan_goto(cfg, q_now, q_goal, theta, lift_mm)
+    home = home_joints(cfg, q_goal)
+    if steps is None or info.startswith("staged") or " staged " in info:
+        # 2026-11-30: rather than a staged swing-around, go over the RAISED home (arms.<arm>.home_joints_deg): e.g.
+        # from nova2's teleop start straight up to it, then the plain way to the goal; both parts checked as usual
+        s1, i1 = plan_goto(cfg, q_now, home, theta, lift_mm)
+        s2, i2 = plan_goto(cfg, home, q_goal, theta) if s1 is not None else (None, None)
+        if s1 is not None and s2 is not None and "staged" not in i1 and "staged" not in i2:
+            steps, info = list(s1) + list(s2), f"over the raised home ({i1}; then {i2})"
     if steps is None:
         raise RuntimeError(f"move to {label} refused, no path is clear in the model:\n    " + "\n    ".join(info))
     hz = cfg.timing.stream_hz

@@ -59,7 +59,7 @@ def main():
     fr = cfg.safety.first_run
     cfg.safety.hardware_speed_cap = min(float(cfg.safety.hardware_speed_cap), float(fr.speed_cap))
     cfg.first_run_active = {"lift_mm": 0.0, "speed_cap": float(fr.speed_cap), "home_only": True}
-    home = {a: np.asarray(cfg.arms[a].start_joints_deg, float) for a in ARMS}
+    home = {a: np.asarray(cfg.arms[a].get("home_joints_deg") or cfg.arms[a].start_joints_deg, float) for a in ARMS}   # the raised home
     plan = {f"q_{a}": [home[a]] for a in ARMS}          # the "plan start" of _real_path = the home pose
 
     lab = read_lab_joints(cfg)

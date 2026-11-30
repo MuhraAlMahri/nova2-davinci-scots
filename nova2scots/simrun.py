@@ -200,7 +200,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
         rt.simulated_time = robot == "sim"
         rt.rig_checks = not no_rig
         t_last_fault = max((f.t1 for f in faults), default=0.0)
-        max_s = max(t[-1] + ex.settle, t_last_fault) + 0.5 + (40.0 if faults else 0.0)
+        max_s = max(t[-1] + ex.settle, t_last_fault) + 0.5 + (40.0 if faults else 6.0)   # 6 s of slack: a brief hold must not end the run before the task (and the way home) is done
         steps = int(round(max_s * hz))
         dist, extra = disturbance, 0                        # T4: ticks added for the hold and the shift tail
         # 13 progress (ROB8501 L16 slide 38, "a filter can keep a robot stuck"): the shared plan clock has not advanced
@@ -303,9 +303,8 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                     break                                   # (a run that never recovers stops at max_s, holding)
             if home_after and robot in ("hardware", "rehearsal") and all(op.done for op in ops.values()):
                 from . import hardware
-                log("  task finished: back to the home pose (teleop start), slow and model-checked")
-                hardware.goto_start(cfg, base, {a: np.asarray(cfg.arms[a].start_joints_deg, float) for a in ARMS},
-                                    log=log, label="the home pose")
+                log("  task finished: back to the home pose (raised above the plate), slow and model-checked")
+                hardware.goto_start(cfg, base, hardware.home_joints(cfg, ARMS), log=log, label="the home pose")
         except Exception as e:                              # reported in the summary / fault table, never hidden
             error = f"{type(e).__name__}: {e}"
             log(f"  ERROR during streaming: {error}")

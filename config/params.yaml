@@ -30,6 +30,7 @@ arms:
     instrument_e: 26.6          # mm, yaw-to-tip link, knife (PDF Table 1)
     tcp_status: cad             # cad | verified (scripts/check_tcp.py on lab day)
     start_joints_deg: [-37.0, -13.0, -65.0, 51.0, 32.0, -35.0]  # teleop start (robots.yaml); fixes the tool orientation
+    home_joints_deg: [-37.0, -17.14, -45.88, 36.03, 32.0, -35.0]   # user 2026-11-30: RAISED home = the teleop start lifted straight up 50 mm (same tool orientation): tip 78 mm above the sponge on the plate (was 28), so the way to and from every task is the plain joint path (no staged swing-around)
     tool_tilt_deg: [0.0, 35.0, 0.0]  # 2026-11-25: tilted to reach the sponge in front of the plate. deg, held tool orientation = teleop start orientation rotated about the flange x, y, z
                                      # (scripts/propose_targets.py --tilt: e.g. if the registered bases are closer)
   left:
@@ -38,6 +39,7 @@ arms:
     instrument_e: 9.6           # mm, yaw-to-tip link, gripper (PDF Table 1)
     tcp_status: cad
     start_joints_deg: [37.0, 13.0, 65.0, -51.0, -32.0, 35.0]  # teleop start (robots.yaml); fixes the tool orientation
+    home_joints_deg: [37.0, 17.14, 45.88, -36.03, -32.0, 35.0]
     tool_tilt_deg: [15.0, -15.0, 0.0]  # 2026-11-25: tilted to reach the sponge in front of the plate. deg, held tool orientation = teleop start orientation rotated about the flange x, y, z
                                      # (scripts/propose_targets.py --tilt: e.g. if the registered bases are closer)
 
