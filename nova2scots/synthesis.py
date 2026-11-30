@@ -263,3 +263,64 @@ def load_or_synthesize(cfg, arm, backend="auto", log=print):
     info.update(source=f"synthesized ({backend})", seconds=time.monotonic() - start,
                 domain_cells=int(ctrl.domain.sum()), cells=problem.n_x)
     return ctrl, info
+
+
+# ---------------------------------------------------------------- reach controllers (the target in the specification)
+_REACH_PROBLEMS, _REACH = {}, {}
+
+
+def reach_controller(cfg, arm, target_base, half_cells=0.5, keep=24):
+    """pFaces gb_fp in REACH mode for one arm (user 2026-11-30: "all commands from the SCOTS specification file, as on
+    the Frankas"): the specification file holds this arm's TARGET (the grid cell of target_base, arm base frame), the
+    same inflated keep-outs as obstacles and the same speed zones. Growth 0, as in the Franka spec (nominal reach: with
+    the disturbance bound the post of a 0.1 s step always contains its own cell and nothing is winning); every move the
+    planner takes from it must ALSO be in the arm's robust safety controller.
+    Returns (packed bits (n_x, ceil(n_u / 8)): (x, u) is a reach move, cell index of the target)."""
+    from .controller import config_hash
+    h = config_hash(cfg)
+    if (arm, h) not in _REACH_PROBLEMS:
+        _REACH_PROBLEMS[(arm, h)] = Problem(cfg, arm)
+    pr = _REACH_PROBLEMS[(arm, h)]
+    k = np.floor((np.asarray(target_base, float) - pr.lb) / pr.eta + 0.5).astype(int)
+    if np.any(k < 0) or np.any(k >= pr.steps):
+        return None, None
+    key = (arm, h, tuple(int(v) for v in k), float(half_cells))
+    if key in _REACH:
+        _REACH[key] = _REACH.pop(key)                         # (most recently used last)
+        return _REACH[key], k
+    out = OUT_DIR / f"reach_{arm}_{os.getpid()}"
+    out.mkdir(parents=True, exist_ok=True)
+    header = out / "zones.h"
+    header.write_text(pr.zones_header())
+    project = f"reach_{arm}"
+    c, hw = pr.lb.astype(float) + k * pr.eta.astype(float), float(half_cells) * pr.eta.astype(float)
+    text = pr.cfg_text(header, project)
+    safe_line = next(line for line in text.split("\n") if line.startswith("safe{"))
+    tgt = "{" + "},{".join(f"{c[i] - hw[i]:.6f},{c[i] + hw[i]:.6f}" for i in range(3)) + "}"
+    text = text.replace(safe_line, f'target{{ count="1"; t1{{type="rectangle"; h="{tgt}";}} }}')
+    text, n = re.subn(r'rr1 = "[^"]*"; rr2 = "[^"]*"; rr3 = "[^"]*";', 'rr1 = "0.0"; rr2 = "0.0"; rr3 = "0.0";', text)
+    if n != 1:
+        raise RuntimeError("reach spec: the growth line was not found")
+    (out / f"{project}.cfg").write_text(text)
+    raw = out / f"{project}.raw"
+    raw.unlink(missing_ok=True)
+    result = subprocess.run([str(PFACES), "-G", "-d", "1", "-k", f"{VARIANT}@{KERNEL}", "-cfg", f"{project}.cfg", "-p"],
+                            cwd=out, capture_output=True, text=True, timeout=600)
+    if result.returncode != 0 or not raw.exists():
+        tail = "\n".join((result.stdout + result.stderr).splitlines()[-12:])
+        raise RuntimeError(f"pFaces reach synthesis failed for the {arm} arm:\n{tail}")
+    _, flags = read_raw(raw)
+    bits = np.packbits((flags & 0x01).astype(bool), axis=1)   # reach mode: bit 0 = (x, u) first brings x into the winning set
+    raw.unlink()
+    _REACH[key] = bits
+    while len(_REACH) > keep:
+        _REACH.pop(next(iter(_REACH)))
+    return bits, k
+
+
+def reach_inputs(bits, ctrl, p_base):
+    """Boolean (n_u,) of the reach controller's moves at the cell of p_base (None outside the grid)."""
+    c = ctrl.cell(p_base)
+    if c is None:
+        return None
+    return np.unpackbits(bits[c], count=ctrl.inputs.shape[0]).astype(bool)

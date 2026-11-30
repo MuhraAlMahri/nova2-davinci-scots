@@ -217,6 +217,8 @@ class CoopPlanner:
         # clear of the knife for a useful stretch of the cut ahead. If there is one the knife waits for that support,
         # else the knife cuts on alone and the gripper keeps looking (support_step, best_spot).
         self.step_mm = float(self.c.u_max) * self.dt         # mm per step at the planner's speed
+        self.reach_on = bool(getattr(self.c, "reach", False))
+        self.reach_stats = [0, 0]                             # candidate sets taken from the reach controller / not
         self.sup = None
         if getattr(self.c, "support", False):
             g = next(a for a in ARMS if cfg.arms[a].get("instrument") != "knife")
@@ -393,6 +395,21 @@ class CoopPlanner:
         safe = self.ctrl[a].safe_inputs(p + self.off[a])
         if not len(safe):
             raise RuntimeError(f"coop: {NAMES[a]} tip {p.tolist()} is outside its certified domain")
+        if self.reach_on and not hold_only:
+            # REACH (user 2026-11-30, as on the Frankas): the moves come from this arm's reach controller, synthesized by
+            # pFaces from a specification that holds its TARGET and its keep-outs; and each must also be in its robust
+            # safety controller. Only where the reach controller offers nothing (inside the target cell: the last
+            # 1-2 mm to the exact point; or outside its winning set) the safety controller's moves are used.
+            from . import synthesis
+            bits, _ = synthesis.reach_controller(self.cfg, a, np.asarray(target, float) + self.off[a])
+            r = None if bits is None else synthesis.reach_inputs(bits, self.ctrl[a], p + self.off[a])
+            c_ = self.ctrl[a].cell(p + self.off[a])
+            both = None if r is None else (r & self.ctrl[a].allowed[c_])
+            if both is not None and both.any():
+                safe = self.ctrl[a].inputs[both]
+                self.reach_stats[0] += 1
+            else:
+                self.reach_stats[1] += 1
         u_cap = float(cap if cap is not None else (wp.step / self.dt if wp is not None else self.c.u_max))
         safe = safe[np.all(np.abs(safe) <= u_cap + 1e-9, axis=1)
                     & (np.linalg.norm(safe, axis=1) <= float(self.c.speed_3d_max) + 1e-9)]
@@ -797,6 +814,8 @@ class CoopPlanner:
                   "both_moving_s": round(both_moving * dt, 1), "both_held_s": round(held_steps * dt, 1),
                   "leader_s": {a: round(v * dt, 1) for a, v in leader_steps.items()},
                   "leaders_elected": [e["leader"] for e in events if e["event"] in ("elect", "flip")]}
+        if self.reach_on:
+            report["reach"] = {"from_reach_controller": self.reach_stats[0], "from_safety_only": self.reach_stats[1]}
         return paths, report
 
 
