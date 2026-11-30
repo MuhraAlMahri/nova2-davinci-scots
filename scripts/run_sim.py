@@ -70,7 +70,8 @@ def summary_md(cfg, s, info, out, write=True):
              ] + reach_lines(info) + coop_lines(info) + [
              "## Clearances (minimum over the run)", "",
              "| between | min (mm) | threshold (mm) |", "|---|---|---|",
-             f"| tip - tip | {s['min_tip_tip_mm']} | {s['tip_tip_threshold_mm']:g} |",
+             f"| instruments, nearest surfaces | {s.get('min_tool_gap_mm')} | {s.get('tool_gap_threshold_mm', 0):g} |",
+             f"| tip - tip (centres) | {s['min_tip_tip_mm']} | {s['tip_tip_threshold_mm']:g} |",
              f"| shaft - shaft (surface) | {s['min_shaft_shaft_mm']} | {s['shaft_threshold_mm']:g} |",
              f"| shaft - camera pole | {s['min_shaft_pole_mm']} | {s['shaft_threshold_mm']:g} |",
              f"| shaft - camera | {s['min_shaft_camera_mm']} | {s['shaft_threshold_mm']:g} |",

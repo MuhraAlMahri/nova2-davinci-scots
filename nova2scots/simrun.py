@@ -174,7 +174,8 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
         seq = {"n": 0}
         dev = {a: 0.0 for a in ARMS}
         from . import monitors as mon
-        sep_engage = (cfg.monitors.tip_separation_R + tip_error(cfg, "right") + tip_error(cfg, "left")
+        from . import tools
+        sep_engage = (tools.threshold(cfg) + 2.0 * float(cfg.instrument.shaft_radius)      # (on the tip-to-tip distance)
                       + mon.prediction_margin(cfg) + KEEP_APART_BAND)
 
         def nominal(now):
@@ -473,6 +474,10 @@ def evaluate(cfg, plan, result, task_name="swap"):
     for key in ("tip_tip", "shaft_shaft", "shaft_pole", "shaft_camera", "shaft_obstacle"):
         if key in series:
             series[key] = np.array(series[key])
+    from . import tools                                       # the two instruments' real shapes, surface to surface
+    tool_gap = tools.gap_many(cfg, tips["right"] - tips["left"])
+    series["tool_gap"] = tool_gap
+    tools_th = tools.threshold(cfg)
     for a in ARMS:
         series["keepout"][a] = {k: np.array(v) for k, v in series["keepout"][a].items()}
     series["tips"] = tips
@@ -519,7 +524,8 @@ def evaluate(cfg, plan, result, task_name="swap"):
         "goal_tolerance_mm": task.goal_tolerance,
         "max_deviation_from_plan_mm": {a: round(dev[a], 1) for a in ARMS},
         "min_tip_tip_mm": round(float(series["tip_tip"].min()), 1),
-        "tip_tip_threshold_mm": cfg.monitors.tip_separation_R + tip_error(cfg, "right") + tip_error(cfg, "left"),
+        "tip_tip_threshold_mm": tools_th + 2.0 * float(cfg.instrument.shaft_radius),   # tips = the chains' ends
+        "min_tool_gap_mm": round(float(tool_gap.min()), 1), "tool_gap_threshold_mm": tools_th,
         "min_shaft_shaft_mm": round(float(series["shaft_shaft"].min()), 1),
         "min_shaft_pole_mm": round(float(series["shaft_pole"].min()), 1),
         "min_shaft_camera_mm": round(float(series["shaft_camera"].min()), 1),

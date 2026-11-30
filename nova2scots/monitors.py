@@ -98,8 +98,9 @@ def tip_separation(p_right_world, p_left_world, cfg, u_right=None, u_left=None):
     zero = np.zeros(3)
     c = closing_speed(p_right_world, p_left_world, zero if u_right is None else u_right,
                       zero if u_left is None else u_left)
-    threshold = cfg.monitors.tip_separation_R + eps + prediction_margin(cfg) + braking(c, cfg)
-    d = float(np.linalg.norm(np.asarray(p_right_world) - np.asarray(p_left_world)))
+    from . import tools                     # 2026-11-30: the instruments' real shapes, surface to surface
+    threshold = tools.threshold(cfg) + prediction_margin(cfg) + braking(c, cfg)
+    d = tools.gap(cfg, p_right_world, p_left_world)
     return _result("tip_separation", not d >= threshold, d, threshold, Response.HOLD,      # (NaN fails)
                    f"closing {c:.0f} mm/s" if c > 0 else "")
 

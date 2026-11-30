@@ -50,7 +50,7 @@ def plan_hash(cfg, task="swap"):
     if cfg.tasks[task].get("mode") == "sequence":                                     # its legs' task sections too
         task_cfg["_legs"] = {l["task"]: {k: v for k, v in dict(cfg.tasks[l["task"]]).items() if k != "execute"}
                              for l in cfg.tasks[task].legs}
-    used = {k: cfg.monitors[k] for k in ("tip_separation_R", "shaft_min_distance")}   # the plan checks use these
+    used = {k: cfg.monitors[k] for k in ("tip_separation_R", "tool_separation_R", "shaft_min_distance")}   # the plan checks use these
     used["coop_defaults"] = dict(cfg.get("coop_defaults") or {})                       # the collaborative planner
     from pathlib import Path                                                           # ... and its code
     used["coop_code"] = hashlib.sha1(b"".join((Path(__file__).parent / f).read_bytes()
@@ -541,8 +541,9 @@ def check(cfg, paths, controllers):
     arm's safety controller at every 0.1 s sub-step."""
     t, ref = reference(paths)
     out = {"duration_s": float(t[-1])}
-    sep = np.linalg.norm(ref["right"] - ref["left"], axis=1)
-    sep_th = cfg.monitors.tip_separation_R + tip_error(cfg, "right") + tip_error(cfg, "left")
+    from . import tools                     # 2026-11-30: surface distance of the two instruments' real shapes
+    sep = tools.gap_many(cfg, ref["right"] - ref["left"])
+    sep_th = tools.threshold(cfg)
     out["min_tip_separation"], out["tip_separation_threshold"] = float(sep.min()), sep_th
     joints, shafts, ik_fail = {}, {}, 0
     for arm, p in ref.items():

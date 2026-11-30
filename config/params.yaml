@@ -218,7 +218,8 @@ filter:                         # minimal-intervention filter (runtime, does not
 monitors:                       # (rob8501 values)
   force_max: 3.0                # N, load-cell force -> backup (no load cells in the simulation)
   force_release: 0.3            # N
-  tip_separation_R: 30.0        # mm, R_sep: min tip-to-tip distance (plus both tip errors)
+  tip_separation_R: 30.0        # mm, R_sep: min tip-to-tip distance (plus both tip errors); since 2026-11-30 only for the slow move to the start
+  tool_separation_R: 4.0        # mm, real gap between the nearest SURFACES of the two instruments (true chains: shaft, wrist link, blade / jaws; nova2scots/tools.py), plus both tip errors: 20 mm with the CAD tips (user 2026-11-30; was the 46 mm tip-to-tip bubble)
   shaft_min_distance: 20.0      # mm, shaft-shaft, shaft-pole and shaft-camera surface distance -> hold
   residual_max: 6.0             # mm, |measured - predicted tip motion| per delta -> degraded
   sponge_drift_max: 5.0         # mm
@@ -422,7 +423,7 @@ tasks:
       knife_park: [273.8, 134.0, 140.0]   # the knife leaves (low behind the sponge to x 265, then up) for the peel
       grip:                     # user 2026-11-20: hold the sponge still while cutting, then really peel
         when: after
-        press: [373.0, 80.0, 27.0]       # user 2026-11-27: pressed on the sponge's middle (front-back), 8.7 mm right of the centre: the nearest the 46 mm tip rule allows to the cut at x 316.3
+        press: [356.0, 80.0, 27.0]       # user 2026-11-27: pressed on the sponge's middle (front-back), 8.7 mm right of the centre: the nearest the 46 mm tip rule allows to the cut at x 316.3
         approach: [311.0, 121.0, 40.0]    # then: above, just behind the cut layer's back edge, jaws fully open
         point: [311.0, 115.0, 29.0]       # jaws (opening front-back) straddle the black layer's back edge; close
         open_pct: 100.0
@@ -466,8 +467,8 @@ tasks:
         - {x: 316.3, y_in: 42.0}   # user 2026-11-27: ONE cut 10 mm inside the left edge (306.3), so the gripper can press near the centre (tips >= 48 mm)
       grip:                     # user 2026-11-20: hold the sponge DOWN (it was in the air): pressed on the front-right
         when: hold
-        approach: [373.0, 80.0, 45.0]    # user 2026-11-27: above the sponge's middle (front-back), 8.7 mm right of the centre
-        point: [373.0, 80.0, 27.0]       # the nearest to the centre the 46 mm tip rule allows with the cut at x 316.3 (48.7 mm away)
+        approach: [356.0, 80.0, 45.0]    # user 2026-11-27: above the sponge's middle (front-back), 8.7 mm right of the centre
+        point: [356.0, 80.0, 27.0]       # the nearest to the centre the 46 mm tip rule allows with the cut at x 316.3 (48.7 mm away)
         open_pct: 0.0
     goal_tolerance: 10.0
     plan:
@@ -507,8 +508,8 @@ tasks:
         - {x: 316.3, y_in: 42.0, strokes: 4}   # user 2026-11-27: ONE cut 10 mm inside the left edge (306.3), so the gripper can press near the centre (tips >= 48 mm)
       grip:                     # user 2026-11-20: hold the sponge still (it only stood beside it): pressed on the right
         when: hold
-        approach: [373.0, 80.0, 45.0]    # user 2026-11-27: above the sponge's middle (front-back), 8.7 mm right of the centre
-        point: [373.0, 80.0, 27.0]       # the nearest to the centre the 46 mm tip rule allows with the cut at x 316.3 (48.7 mm away)
+        approach: [356.0, 80.0, 45.0]    # user 2026-11-27: above the sponge's middle (front-back), 8.7 mm right of the centre
+        point: [356.0, 80.0, 27.0]       # the nearest to the centre the 46 mm tip rule allows with the cut at x 316.3 (48.7 mm away)
         open_pct: 0.0
     goal_tolerance: 10.0
     plan:
@@ -569,7 +570,7 @@ tasks:
     start_left: [288.8, 89.0, 140.0]     # = swap goal_left
     goal_left: [288.8, 89.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
-    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 7.0, trigger: 5.0, blade: true}   # T7 2026-11-27: shafts >= 27 mm (runtime gate slack: 4.5 gave 0.5 s shaft holds); tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
+    coop: {route: side_cut, tip_buffer: 9.0, shaft_buffer: 7.0, trigger: 5.0, blade: true}   # T7 2026-11-27: shafts >= 27 mm (runtime gate slack: 4.5 gave 0.5 s shaft holds); tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [66.1, -24.2, 86.0]    # 2026-11-27 (tool tilted 35 deg): blade points LEFT, 25 deg down (yaw limit 87.5), SHARP EDGE (the -y4 side) to the FRONT, and the cut direction (y) lies exactly in the blade plane (0.04 mm drift over the cut)
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
@@ -593,11 +594,11 @@ tasks:
         when: hold              # releases, let it grab from another position: the sponge needs support". Shafts lean
                                 # toward each other: the gripper may press the FRONT half only while the knife is behind
                                 # y ~280, the BACK half only once the knife is in front of y ~250 (tips >= 46, shafts >= 20)
-        approach: [347.0, 80.0, 45.0]    # user 2026-11-27: 1st press at the sponge's middle (front-back), 3 mm left of the centre: the nearest the 46 mm tip rule allows to the cut at x 401.8
-        point: [347.0, 80.0, 27.0]       # held until the knife tip passes release_y (shafts >= 27 mm only while the knife is behind y 106)
+        approach: [356.0, 80.0, 45.0]    # user 2026-11-27: 1st press at the sponge's middle (front-back), 3 mm left of the centre: the nearest the 46 mm tip rule allows to the cut at x 401.8
+        point: [356.0, 80.0, 27.0]       # held until the knife tip passes release_y (shafts >= 27 mm only while the knife is behind y 106)
         release_y: 107.0
         retreat:                          # the knife STOPS (tip at release_y); the gripper lifts out (10 mm/s), then
-          - [347.0, 80.0, 45.0]          # 2026-11-27 (knife tilted 35 deg, blade left and 29 deg down): out over the
+          - [356.0, 80.0, 45.0]          # 2026-11-27 (knife tilted 35 deg, blade left and 29 deg down): out over the
           - [345.0, 40.0, 80.0]          # FRONT edge, up, and round to a high waiting point far right; shafts >= 51 mm
           - [370.0, 40.0, 140.0]         # from the knife there for every knife y 107..63 (grid search 2026-11-27)
           - [410.0, 50.0, 160.0]
@@ -671,7 +672,7 @@ tasks:
     start_left: [288.8, 89.0, 140.0]     # = swap goal_left
     goal_left: [288.8, 89.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
-    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 7.0, trigger: 5.0, blade: true, support: true}   # T7 2026-11-27: shafts >= 27 mm (runtime gate slack: 4.5 gave 0.5 s shaft holds); tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
+    coop: {route: side_cut, tip_buffer: 9.0, shaft_buffer: 7.0, trigger: 5.0, blade: true, support: true}   # T7 2026-11-27: shafts >= 27 mm (runtime gate slack: 4.5 gave 0.5 s shaft holds); tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [66.1, -24.2, 86.0]    # 2026-11-27 (tool tilted 35 deg): blade points LEFT, 25 deg down (yaw limit 87.5), SHARP EDGE (the -y4 side) to the FRONT, and the cut direction (y) lies exactly in the blade plane (0.04 mm drift over the cut)
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
@@ -695,8 +696,8 @@ tasks:
         when: support             # T10 (user 2026-11-27): NOTHING about the hand-off is scripted. The gripper presses here
                                   # (its preferred spot, the nearest the centre the tip rule allows); when it lets
                                   # go, where it presses again and how it gets there are the planner's own decisions
-        approach: [347.0, 80.0, 45.0]
-        point: [347.0, 80.0, 27.0]
+        approach: [356.0, 80.0, 45.0]
+        point: [356.0, 80.0, 27.0]
         retreat_step: 3.0
         open_pct: 0.0
     goal_tolerance: 10.0
@@ -738,8 +739,8 @@ tasks:
         - {x: 316.3, y_in: 42.0}   # user 2026-11-27: ONE cut 10 mm inside the left edge (306.3), so the gripper can press near the centre (tips >= 48 mm)
       grip:                     # user 2026-11-20: the side grip held only a little; PRESS the sponge down near its middle
         when: hold              # so it stays fixed while the knife slices (nearest the middle the 46 mm tip limit allows)
-        approach: [373.0, 80.0, 45.0]    # user 2026-11-27: above the sponge's middle (front-back), 8.7 mm right of the centre
-        point: [373.0, 80.0, 27.0]       # the nearest to the centre the 46 mm tip rule allows with the cut at x 316.3 (48.7 mm away)
+        approach: [356.0, 80.0, 45.0]    # user 2026-11-27: above the sponge's middle (front-back), 8.7 mm right of the centre
+        point: [356.0, 80.0, 27.0]       # the nearest to the centre the 46 mm tip rule allows with the cut at x 316.3 (48.7 mm away)
         open_pct: 0.0                     # jaws stay closed
     goal_tolerance: 10.0
     plan:
@@ -803,7 +804,7 @@ tasks:
     start_left: [378.8, 159.0, 140.0]
     goal_left: [378.8, 159.0, 140.0]
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
-    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 4.5, trigger: 5.0, blade: true}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
+    coop: {route: side_cut, tip_buffer: 9.0, shaft_buffer: 4.5, trigger: 5.0, blade: true}   # tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [78.8, -24.5, -63.5]   # 2026-11-27 (tool tilted 35 deg): blade FLAT pointing +x, SHARP EDGE (the -y4 side, seen on the arm) to the FRONT; [-101.2, 24.5, 63.5] had the blunt side leading
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)

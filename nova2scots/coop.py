@@ -38,6 +38,7 @@ import copy
 
 import numpy as np
 
+from . import tools
 from . import monitors as mon
 from .arm import Arm
 from .config import tip_error
@@ -186,7 +187,7 @@ class CoopPlanner:
         self.arm = {a: Arm(cfg, a) for a in ARMS}
         self.off = {a: arm_offset(cfg, a) for a in ARMS}
         self.R = {a: Route(*routes[a]) for a in ARMS}
-        self.tip_th = cfg.monitors.tip_separation_R + tip_error(cfg, "right") + tip_error(cfg, "left")
+        self.tip_th = tools.threshold(cfg)                    # 2026-11-30: the instruments' real shapes (tools.py)
         self.shaft_th = float(cfg.monitors.shaft_min_distance)
         self.r_shaft = float(cfg.instrument.shaft_radius)
         stride = int(getattr(self.c, "field_stride", 0) or 0)
@@ -240,7 +241,7 @@ class CoopPlanner:
         g, k = self.sup["arm"], OTHER[self.sup["arm"]]
         vg, vk = self.shaft_v[g], self.shaft_v[k]
         K = np.array(samples)
-        tip = np.linalg.norm(K - spot, axis=1) - self.tip_th - self.c.tip_buffer
+        tip = tools.gap_many(self.cfg, (K - spot) if k == "right" else (spot - K)) - self.tip_th - self.c.tip_buffer
         sh = _seg_seg_many(K, K + vk, spot, spot + vg) - 2 * self.r_shaft - self.shaft_th - self.c.shaft_buffer
         ok = (tip >= extra) & (sh >= extra)
         if full:
@@ -357,7 +358,7 @@ class CoopPlanner:
         buffers and half a sampled cell's diagonal)."""
         F, o = self.fields[a], OTHER[a]
         pad = F.h * np.sqrt(3) / 2
-        tip_ok = np.linalg.norm(F.x - p[o], axis=1) >= self.tip_th + self.c.tip_buffer + pad
+        tip_ok = tools.gap_many(self.cfg, (F.x - p[o]) if a == "right" else (p[o] - F.x)) >= self.tip_th + self.c.tip_buffer + pad
         v = self.shaft_v[a]
         sh = _seg_seg_many(F.x, F.x + v, *s[o]) - 2 * self.r_shaft
         free = tip_ok & (sh >= self.shaft_th + self.c.shaft_buffer + pad)
@@ -383,7 +384,7 @@ class CoopPlanner:
     def margins(self, p, s):
         """(tip-tip, shafts) margins over the plan check's thresholds + the coop buffers (mm); the shaft margin
         covers shaft-shaft, shaft-pole, shaft-camera and shaft-obstacle (monitors.shafts, at rest)."""
-        tip = float(np.linalg.norm(p["right"] - p["left"])) - self.tip_th - self.c.tip_buffer
+        tip = tools.gap(self.cfg, p["right"], p["left"]) - self.tip_th - self.c.tip_buffer
         sh = mon.shafts(s["right"], s["left"], self.cfg).value - self.shaft_th - self.c.shaft_buffer
         return tip, sh
 
@@ -577,7 +578,7 @@ class CoopPlanner:
             for a in ARMS:
                 d = targets[a] - x[a]
                 x[a] = x[a] + np.clip(d, -step, step)
-            tip = float(np.linalg.norm(x["right"] - x["left"])) - self.tip_th - self.c.tip_buffer
+            tip = tools.gap(self.cfg, x["right"], x["left"]) - self.tip_th - self.c.tip_buffer
             sh = _seg_seg_many(x["right"][None], (x["right"] + self.shaft_v["right"])[None],
                                x["left"], x["left"] + self.shaft_v["left"])[0] - 2 * self.r_shaft \
                 - self.shaft_th - self.c.shaft_buffer
