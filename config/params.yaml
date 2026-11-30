@@ -115,10 +115,10 @@ task:
     present: true               # on it (knife touches, results/touch_check/20261125-203847: x 245.8-457.0, y 177.6-350.9,
                                 # plate corners z 40-47, tallest point 78.5 at (346, 271)). Each box is a tip keep-out AND
                                 # a shaft obstacle (monitors.shafts)
-    boxes:                      # user 2026-11-27: the whole plate with the load cells as ONE box, footprint from the
-                                # corner touches, height = the sponge top (30). NOTE: the touches read the plate corners
-                                # at z 40-47 and the tallest part at 78.5 (not modelled)
-      - {name: plate, lo: [245.8, 177.6, 0.0], hi: [457.0, 350.9, 30.0]}
+    boxes:                      # user 2026-11-30: the plate AND the sponge standing on it (was one 30 mm box, 2026-11-27)
+      - {name: plate, lo: [245.8, 177.6, 0.0], hi: [457.0, 350.9, 47.0]}       # touched corners; top = the highest corner touch
+      - {name: plate sponge, lo: [296.0, 236.0, 0.0], hi: [396.0, 306.0, 80.0]}   # the sponge on the plate: 100 x 70 (ESTIMATE: the
+                                # size of the other sponge) around its touched top (346, 271, 78.5) # TBD touch its sides
   camera_pole:                  # clamped to the table's back edge
     center_xy: [344.0, 458.0]   # registered 2026-11-13: both arms touched its front face (x 350 / 338, y 436 / 450 + r).
                                 # Before: x centred behind the frame, between the arms (front photo 2026-11-13; it stood on the
@@ -576,12 +576,12 @@ tasks:
     side_cut:
       cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer; then 1 mm more)
-      y_out: 134.0              # 2026-11-25 setup: 18 mm behind the back edge (116), clear of the plate; 29 mm behind the back edge (296): the left-pointing blade reaches 18 mm in front of its tip
+      y_out: 130.0              # 2026-11-25 setup: 18 mm behind the back edge (116), clear of the plate; 29 mm behind the back edge (296): the left-pointing blade reaches 18 mm in front of its tip
       hover_z: 100.0
       knife_exit_z: 60.0        # the knife leaves the front edge only this high (higher at the front-right it is outside
                                 # its certified reach), then returns back as the gripper has already moved away
       transfer_speed: 15.0
-      knife_return: [[395.8, 134.0, 27.0]]   # T7 regrip: home back through the cut (10 mm/s), behind the sponge, then up
+      knife_return: [[395.8, 130.0, 27.0]]   # T7 regrip: home back through the cut (10 mm/s), behind the sponge, then up
       passes:                   # T8's cut on the GRIPPER side: from the back edge THROUGH the front (user 2026-11-23)
         - {x: 395.8, y_in: 45.0}    # user 2026-11-27: 6 mm further into the sponge in two steps (now 10.5 mm inside the right edge 406.3; at 401.8 the blade ran beside the real sponge, at 398.8 it only grazed its outline); the 1st press moved to x 347 with it;    # ONE cut on the right outer edge, back edge -> front edge: tip x 378 (the blade's left
                                      # end). 2026-11-24 (user: "the wrist hits the sponge and pushes it"): with this wrist
@@ -678,12 +678,12 @@ tasks:
     side_cut:
       cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
                                 # slice ran just inside the white layer; then 1 mm more)
-      y_out: 134.0              # 2026-11-25 setup: 18 mm behind the back edge (116), clear of the plate; 29 mm behind the back edge (296): the left-pointing blade reaches 18 mm in front of its tip
+      y_out: 130.0              # 2026-11-25 setup: 18 mm behind the back edge (116), clear of the plate; 29 mm behind the back edge (296): the left-pointing blade reaches 18 mm in front of its tip
       hover_z: 100.0
       knife_exit_z: 60.0        # the knife leaves the front edge only this high (higher at the front-right it is outside
                                 # its certified reach), then returns back as the gripper has already moved away
       transfer_speed: 15.0
-      knife_return: [[395.8, 134.0, 27.0]]   # T7 regrip: home back through the cut (10 mm/s), behind the sponge, then up
+      knife_return: [[395.8, 130.0, 27.0]]   # T7 regrip: home back through the cut (10 mm/s), behind the sponge, then up
       passes:                   # T8's cut on the GRIPPER side: from the back edge THROUGH the front (user 2026-11-23)
         - {x: 395.8, y_in: 45.0}    # user 2026-11-27: 6 mm further into the sponge in two steps (now 10.5 mm inside the right edge 406.3; at 401.8 the blade ran beside the real sponge, at 398.8 it only grazed its outline); the 1st press moved to x 347 with it;    # ONE cut on the right outer edge, back edge -> front edge: tip x 378 (the blade's left
                                      # end). 2026-11-24 (user: "the wrist hits the sponge and pushes it"): with this wrist

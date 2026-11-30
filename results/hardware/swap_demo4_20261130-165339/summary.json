@@ -1,0 +1,225 @@
+{
+ "robot": "THE REAL NOVA 2 ARMS (real-time ServoJ stream)",
+ "task_time_s": 47.84,
+ "plan_duration_s": 48.2,
+ "time_scale": 1.0,
+ "executed_duration_s": 51.2,
+ "final_error_to_plan_end_mm": {
+  "right": 2.6,
+  "left": 2.5
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 92.8,
+  "left": 115.6
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 6.6,
+  "left": 5.8
+ },
+ "min_tip_tip_mm": 65.9,
+ "tip_tip_threshold_mm": 46.0,
+ "min_shaft_shaft_mm": 34.6,
+ "min_shaft_pole_mm": 172.0,
+ "min_shaft_camera_mm": 61.4,
+ "min_shaft_obstacle_mm": 45.7,
+ "shaft_threshold_mm": 20.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "camera pole": 271.8,
+   "camera": 310.9,
+   "plate": 87.5,
+   "depth limit": 106.3
+  },
+  "left": {
+   "camera pole": 271.9,
+   "camera": 334.7,
+   "plate": 49.7,
+   "depth limit": 43.5
+  }
+ },
+ "modes": [
+  "NOMINAL"
+ ],
+ "supervisor_events": [],
+ "monitor_failures": {},
+ "filter_modified_fraction": 0.0,
+ "servoj_commands_streamed": 7462,
+ "controller_replies": {
+  "right": 3811,
+  "left": 3651
+ },
+ "controller_rejections": {
+  "right": 0,
+  "left": 0
+ },
+ "late_ticks": 0,
+ "no_rig": false,
+ "task": "swap",
+ "controllers": "right cache (pfaces); left cache (pfaces); demo 4 legs at 40 mm/s cap",
+ "plan": "cache, demo 4 legs from the forward end, re-checked (coop (joint action pairs, elected right of way; certified by plan.check))",
+ "reach_margin": {
+  "max_lift_mm": 0.0,
+  "lift_step_mm": 10.0,
+  "lift_searched_to_mm": 80.0,
+  "reach_keepout_mm": {
+   "right": 74.0,
+   "left": 15.3
+  },
+  "joints": {
+   "right": {
+    "min_abs_J3_deg": 73.2,
+    "J3_limit_deg": 15.0,
+    "min_J5_from_singular_deg": 24.8,
+    "J5_limit_deg": 10.0,
+    "max_condition": 24.1,
+    "condition_limit": 60.0
+   },
+   "left": {
+    "min_abs_J3_deg": 46.4,
+    "J3_limit_deg": 15.0,
+    "min_J5_from_singular_deg": 38.9,
+    "J5_limit_deg": 10.0,
+    "max_condition": 25.5,
+    "condition_limit": 60.0
+   }
+  }
+ },
+ "coop": {
+  "events": [
+   {
+    "t": 0.0,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 90.6,
+     "left": 114.0
+    },
+    "margin_mm": 23.4
+   },
+   {
+    "t": 0.0,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     434.0,
+     174.0,
+     83.0
+    ]
+   },
+   {
+    "t": 2.9,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     435.0,
+     114.0,
+     83.0
+    ]
+   },
+   {
+    "t": 3.3,
+    "event": "release",
+    "leader": "right"
+   },
+   {
+    "t": 3.3,
+    "event": "elect",
+    "leader": "left",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 0.0,
+     "left": 174.5
+    },
+    "margin_mm": 13.3
+   },
+   {
+    "t": 3.3,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     357.0,
+     168.0,
+     163.0
+    ]
+   },
+   {
+    "t": 4.7,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     277.0,
+     168.0,
+     162.0
+    ]
+   },
+   {
+    "t": 8.2,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     277.0,
+     168.0,
+     102.0
+    ]
+   },
+   {
+    "t": 9.7,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 9.7,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 106.7,
+     "left": 0.0
+    },
+    "margin_mm": 12.4
+   },
+   {
+    "t": 9.7,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     289.0,
+     89.0,
+     80.0
+    ]
+   },
+   {
+    "t": 11.9,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     273.0,
+     64.0,
+     55.0
+    ]
+   },
+   {
+    "t": 13.8,
+    "event": "release",
+    "leader": "right"
+   }
+  ],
+  "steps": 168,
+  "duration_s": 16.8,
+  "both_moving_s": 13.1,
+  "both_held_s": 0.0,
+  "leader_s": {
+   "right": 7.4,
+   "left": 6.4
+  },
+  "leaders_elected": [
+   "right",
+   "left",
+   "right"
+  ],
+  "route": "goal",
+  "ranking": "straight line to the target"
+ }
+}

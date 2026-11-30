@@ -1,0 +1,134 @@
+{
+ "robot": "THE REAL NOVA 2 ARMS (real-time ServoJ stream)",
+ "task_time_s": 35.48,
+ "plan_duration_s": 35.3,
+ "time_scale": 1.0,
+ "executed_duration_s": 38.3,
+ "final_error_to_plan_end_mm": {
+  "right": 1.8,
+  "left": 2.1
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 1.7,
+  "left": 2.0
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 6.0,
+  "left": 4.7
+ },
+ "min_tip_tip_mm": 86.4,
+ "tip_tip_threshold_mm": 46.0,
+ "min_shaft_shaft_mm": 78.4,
+ "min_shaft_pole_mm": 226.5,
+ "min_shaft_camera_mm": 115.5,
+ "min_shaft_obstacle_mm": 59.5,
+ "shaft_threshold_mm": 20.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "camera pole": 308.5,
+   "camera": 348.1,
+   "plate": 70.9,
+   "depth limit": 12.1
+  },
+  "left": {
+   "camera pole": 282.8,
+   "camera": 335.8,
+   "plate": 110.7,
+   "depth limit": 129.4
+  }
+ },
+ "modes": [
+  "NOMINAL"
+ ],
+ "supervisor_events": [],
+ "monitor_failures": {},
+ "filter_modified_fraction": 0.02,
+ "servoj_commands_streamed": 6180,
+ "controller_replies": {
+  "right": 3164,
+  "left": 3016
+ },
+ "controller_rejections": {
+  "right": 0,
+  "left": 0
+ },
+ "late_ticks": 0,
+ "no_rig": false,
+ "task": "probe",
+ "controllers": "right cache (pfaces); left cache (pfaces); demo 1 legs at 40 mm/s cap",
+ "plan": "cache, demo 1 legs from the forward end, re-checked (coop (joint action pairs, elected right of way; certified by plan.check))",
+ "reach_margin": null,
+ "coop": {
+  "events": [],
+  "steps": 353,
+  "duration_s": 35.3,
+  "both_moving_s": 9.4,
+  "both_held_s": 0.0,
+  "leader_s": {
+   "right": 0.0,
+   "left": 0.0
+  },
+  "leaders_elected": [],
+  "route": "probe",
+  "probe_points": [
+   {
+    "point": [
+     323.8,
+     65.0
+    ],
+    "lowest_z": 21.0,
+    "above_sponge_mm": -9.0,
+    "assist": [
+     399.0,
+     110.0,
+     150.0
+    ],
+    "assist_mm": 87.6358374182617
+   },
+   {
+    "point": [
+     323.8,
+     95.0
+    ],
+    "lowest_z": 21.0,
+    "above_sponge_mm": -9.0,
+    "assist": [
+     399.0,
+     140.0,
+     150.0
+    ],
+    "assist_mm": 87.6358374182617
+   },
+   {
+    "point": [
+     348.8,
+     100.0
+    ],
+    "lowest_z": 21.0,
+    "above_sponge_mm": -9.0,
+    "assist": [
+     424.0,
+     145.0,
+     150.0
+    ],
+    "assist_mm": 87.6358374182617
+   },
+   {
+    "point": [
+     348.8,
+     70.0
+    ],
+    "lowest_z": 21.0,
+    "above_sponge_mm": -9.0,
+    "assist": [
+     424.0,
+     115.0,
+     150.0
+    ],
+    "assist_mm": 87.6358374182617
+   }
+  ],
+  "ranking": "straight line to the target"
+ }
+}
