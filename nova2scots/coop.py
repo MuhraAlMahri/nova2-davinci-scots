@@ -215,6 +215,7 @@ class CoopPlanner:
         # knife gets the right of way and the gripper lets go; it then looks for a spot on the sponge top that stays
         # clear of the knife for a useful stretch of the cut ahead. If there is one the knife waits for that support,
         # else the knife cuts on alone and the gripper keeps looking (support_step, best_spot).
+        self.step_mm = float(self.c.u_max) * self.dt         # mm per step at the planner's speed
         self.sup = None
         if getattr(self.c, "support", False):
             g = next(a for a in ARMS if cfg.arms[a].get("instrument") != "knife")
@@ -305,12 +306,12 @@ class CoopPlanner:
                            "rule": "support: the cut comes too close to the pressing gripper, the gripper lets go",
                            "margin_mm": round(min(self.margins(p, self.s_now)), 1)})
             spot, reach = self.best_spot(p[k], kt)
-            lift = Waypoint([p[g][0], p[g][1], st["hover"]], 1.0)
+            lift = Waypoint([p[g][0], p[g][1], st["hover"]], self.step_mm)
             if spot is not None and reach >= need:
                 self._regrip(p, spot, reach, [lift], 2, now, events)
             else:                                                # no spot is clear long enough: stay clear, look again
                 park, _ = self.clearance_target(g, {g: lift.p, k: p[k]}, k, kt)
-                wait = Waypoint(park, 2.0, sync=st["tag"])
+                wait = Waypoint(park, self.step_mm, sync=st["tag"])
                 rg.wps[rg.i:rg.i + 2] = [lift, wait]
                 rg.seg_from, rg.dwelt = p[g].copy(), 0
                 st.update(mode="away", last=p[k].copy())
@@ -334,12 +335,12 @@ class CoopPlanner:
         st["n"] += 1
         tag = f"support{st['n']}"
         above = [spot[0], spot[1], st["hover"]]
-        hold = Waypoint(spot, 1.0, contact=True, sync=st["tag"])
+        hold = Waypoint(spot, self.step_mm, contact=True, sync=st["tag"])
         hold.support = True
-        rg.wps[rg.i:rg.i + replace] = before + [Waypoint(above, 2.0), Waypoint(spot, 1.0, contact=True, sync=tag),
-                                               hold, Waypoint(above, 1.0)]
+        rg.wps[rg.i:rg.i + replace] = before + [Waypoint(above, self.step_mm), Waypoint(spot, self.step_mm, contact=True, sync=tag),
+                                               hold, Waypoint(above, self.step_mm)]
         rg.seg_from, rg.dwelt = p[g].copy(), 0
-        wait = Waypoint(p[k], 1.0, contact=True, sync=tag)
+        wait = Waypoint(p[k], self.step_mm, contact=True, sync=tag)
         wait.blade = True
         rk.wps.insert(rk.i, wait)
         st.update(mode="moving", wait=tag)
@@ -701,7 +702,7 @@ class CoopPlanner:
             cand = {}
             for a in ARMS:
                 if a == yield_ and self.slide_back(a, p) is not None:     # along its own cut line, sponge speed
-                    cand[a] = self.candidates(a, p[a], q[a], targets[a], Waypoint(targets[a], 1.0, straight=True))
+                    cand[a] = self.candidates(a, p[a], q[a], targets[a], Waypoint(targets[a], self.step_mm, straight=True))
                 elif a == yield_:
                     cand[a] = self.candidates(a, p[a], q[a], targets[a], None, cap=c.u_max)
                 else:

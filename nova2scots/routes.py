@@ -17,7 +17,8 @@ import numpy as np
 from .coop import Waypoint as W
 
 ARMS = ("right", "left")
-TRANSFER, SPONGE = 2.0, 1.0
+TRANSFER, SPONGE = 3.0, 3.0         # mm per 0.1 s step = 30 mm/s per axis, in the air AND in the sponge (user 2026-11-30;
+                                    # was 2.0, 1.0 = 20 and 10 mm/s). The safety controllers' speed zones are 30 too
 CLOSE = 10                      # steps (1 s) to close / open the jaws
 
 
@@ -89,7 +90,7 @@ def side_cut_routes(cfg, task, start):
                   W([x, y_in, z], SPONGE, straight=True, contact=True, sync="through")]
         knife += [W(w, SPONGE, straight=True, contact=True) for w in sc.knife_return]
         knife += [W(start["right"], SPONGE, straight=True)]
-        gstep = float(g.get("retreat_step", 1.0))
+        gstep = float(g.get("retreat_step", SPONGE))
         grip = [W([*approach[:2], hz], TRANSFER, jaw=open_pct), W(approach, SPONGE, straight=True),
                 W(grip_pt, SPONGE, straight=True, contact=True),
                 W(grip_pt, jaw=0.0, dwell=CLOSE, contact=True, sync="held"),
