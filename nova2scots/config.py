@@ -52,13 +52,19 @@ def for_task(cfg, task_name):
     import copy
     w = cfg.tasks[task_name].get("wrist")
     obs = cfg.tasks[task_name].get("obstacles")          # T9: obstacles that exist only for this task
-    if not w and not obs:
+    tilt = cfg.tasks[task_name].get("tool_tilt")         # T11: this task's own tool lean per arm ([rx, ry, rz] or auto)
+    if not w and not obs and not tilt:
         return cfg
     c = copy.deepcopy(cfg)
     for arm, deg in (w or {}).items():
         c.arms[arm].held_wrist_deg = [float(v) for v in deg]
     if obs:
         c.task.obstacles = copy.deepcopy(obs)
+    for arm, deg in (tilt or {}).items():
+        if deg == "auto":                                 # the planner picks it, once, before the cut (lean.py)
+            from . import lean
+            deg, _ = lean.choose(c, task_name, arm)
+        c.arms[arm].tool_tilt_deg = [float(v) for v in deg]
     return c
 
 

@@ -11,7 +11,7 @@ set -u
 cd "$(dirname "$0")/.."
 declare -A LABEL=([swap]="T1 swap x4" [t1_2]="T1.2 around" [probe]="T2 probe" [cut]="T3 side cut + peel" [t4]="T4 sponge moves"
                   [t5]="T5 front grip" [t6]="T6 pin and saw" [t7]="T7 swap + knife side" [t8]="T8 side cut, grip and hold"
-                  [t9]="T9 swap + side cut around a pencil" [t10]="T10 T7 with an unscripted hand-off")
+                  [t9]="T9 swap + side cut around a pencil" [t10]="T10 T7 with an unscripted hand-off" [t11]="T11 T10 with the gripper lean chosen by the planner")
 declare -A LEGS=([swap]=4)
 tasks=("$@")
 [ ${#tasks[@]} -eq 0 ] && tasks=(swap t1_2 probe cut t4 t5 t6 t7 t8 t9)
