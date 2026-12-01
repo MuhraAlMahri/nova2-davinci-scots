@@ -301,11 +301,17 @@ class CoopPlanner:
         remaining = float(np.linalg.norm(kt - p[k]))
         need = min(float(getattr(c, "support_stretch", 15.0)), remaining)
         if st["mode"] == "hold":
-            if not (rg.wp.support and np.allclose(p[g], rg.wp.p)) or remaining < 1.0:
+            # (pressing = standing at its next support waypoint, also while an earlier waypoint at the same spot is
+            # still open: 2026-12-01, the check started ~1 s late and the knife came 4 mm closer than meant)
+            js = next((i for i in range(rg.i, len(rg.wps)) if rg.wps[i].support), None)
+            if js is None or not np.allclose(p[g], rg.wps[js].p) or remaining < 1.0:
                 return
+            nrep = js - rg.i + 2                                 # up to the hold and the lift after it
             look = min(float(getattr(c, "support_look", 4.0)), remaining)
             room = float(getattr(c, "support_margin", 5.0))     # it lets go while it still has room to move away
-            if self.reach_of(p[g], self.knife_samples(p[k], kt, 1.0), full=True, extra=room) >= look:
+            # (the PAIR's clearances only: the knife's own distance to the plate at the back edge is not the gripper's
+            # to solve, and counted here it made the gripper let go before the cut began)
+            if self.reach_of(p[g], self.knife_samples(p[k], kt, 1.0), extra=room) >= look:
                 return                                           # the next few mm of the cut are clear
             events.append({"t": now, "event": "elect", "leader": k,
                            "rule": "support: the cut comes too close to the pressing gripper, the gripper lets go",
@@ -317,10 +323,10 @@ class CoopPlanner:
                 # beyond the let-go rule's own look-ahead, however short; spots ranked to the mm). No such spot: the cut ends.
                 spot, reach = self.best_spot(p[k], kt, extra=room)
                 if spot is not None and reach >= min(look + float(getattr(c, "support_gain", 3.0)), remaining):
-                    self._regrip(p, spot, reach, [lift], 2, now, events)
+                    self._regrip(p, spot, reach, [lift], nrep, now, events)
                 else:                                            # the cut ends here: the knife's cut target
                     park, _ = self.clearance_target(g, {g: lift.p, k: p[k]}, k, p[k])   # becomes where it stands; it
-                    rg.wps[rg.i:rg.i + 2] = [lift, Waypoint(park, self.step_mm, sync=st["tag"])]    # waits there
+                    rg.wps[rg.i:rg.i + nrep] = [lift, Waypoint(park, self.step_mm, sync=st["tag"])]    # waits there
                     rg.seg_from, rg.dwelt = p[g].copy(), 0       # (same sync tag) until the gripper is clear, then
                     rk.wp.p = p[k].copy()                        # both go on with their routes (the knife draws back)
                     st.update(mode="ended")
@@ -329,11 +335,11 @@ class CoopPlanner:
                 return
             spot, reach = self.best_spot(p[k], kt)
             if spot is not None and reach >= need:
-                self._regrip(p, spot, reach, [lift], 2, now, events)
+                self._regrip(p, spot, reach, [lift], nrep, now, events)
             else:                                                # no spot is clear long enough: stay clear, look again
                 park, _ = self.clearance_target(g, {g: lift.p, k: p[k]}, k, kt)
                 wait = Waypoint(park, self.step_mm, sync=st["tag"])
-                rg.wps[rg.i:rg.i + 2] = [lift, wait]
+                rg.wps[rg.i:rg.i + nrep] = [lift, wait]
                 rg.seg_from, rg.dwelt = p[g].copy(), 0
                 st.update(mode="away", last=p[k].copy())
                 events.append({"t": now, "event": "make_way", "arm": g, "target": park.tolist(),
@@ -439,6 +445,10 @@ class CoopPlanner:
             same = np.all((safe * up >= -1e-9) & (np.abs(safe) <= np.abs(up) + 1e-9), axis=1)
             if same.any() and not hold_only:
                 safe = safe[same]
+        if hold_only and np.all(np.abs(safe) < 1e-9, axis=1).any():
+            du = 0.0        # an arm that has to wait where it stands STOPS (2026-12-01: with the acceleration limit a
+                            # knife told to wait at full speed had no certified-smooth stop and rocked +-1.5 mm about
+                            # its waiting point, in the sponge); the follower smooths the stop
         if du > 0:
             smooth = np.all(np.abs(safe - self.u_prev[a]) <= du + 1e-9, axis=1)
             if smooth.any():
