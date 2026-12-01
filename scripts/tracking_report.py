@@ -37,6 +37,13 @@ def pick(args):
     return runs
 
 
+def shade(ax, t, off):
+    """Grey bands where the safety supervisor is not in normal tracking (hold, retract, recovery, degraded)."""
+    d = np.diff(np.r_[0, off.astype(int), 0]); a, b = np.where(d == 1)[0], np.where(d == -1)[0] - 1
+    for i, j in zip(a, b):
+        ax.axvspan(t[i], t[min(j + 1, len(t) - 1)], color="#000000", alpha=0.08, lw=0)
+
+
 def main():
     runs = pick(sys.argv[1:])
     if not runs:
@@ -49,19 +56,24 @@ def main():
     for r, (title, d) in enumerate(runs):
         z = np.load(os.path.join(d, "ticks.npz"), allow_pickle=True); t = z["t"]; dt = float(np.median(np.diff(t)))
         for c, a in enumerate(("right", "left")):
-            nm, col = ARM[a]; p, u, e = z[f"{a}_p"], z[f"{a}_u"], z[f"{a}_err"]
+            nm, col = ARM[a]; p, e = z[f"{a}_p"], z[f"{a}_err"]
+            hold = np.isnan(z[f"{a}_u"]).any(axis=1)               # no command logged: the safety supervisor holds
+            u = np.nan_to_num(z[f"{a}_u"]); nom = z[f"{a}_mode"] == "NOMINAL"
             w = 2                                                  # measured velocity over +-40 ms: shows the jitter
             v = (p[2 * w:] - p[:-2 * w]) / (2 * w * dt); tv = t[w:-w]
             W = int(round(0.1 / dt)); vs = (p[2 * W:] - p[:-2 * W]) / (2 * W * dt); uc = u[W:-W]
             lag = min((float(np.sqrt(np.mean(np.sum((vs[l:] - uc[:len(vs) - l]) ** 2, axis=1)))), l)
                       for l in range(0, int(0.5 / dt)))[1]         # the arm's response delay
             n = len(vs) - lag; dv = vs[lag:] - uc[:n]
-            spc, spa = np.linalg.norm(uc[:n], axis=1), np.linalg.norm(vs[lag:], axis=1); mov = spc > 5
+            spc, spa = np.linalg.norm(uc[:n], axis=1), np.linalg.norm(vs[lag:], axis=1)
+            okc = np.convolve(~hold & nom, np.ones(2 * W + 1), "valid")[:n] > 2 * W      # whole window in normal tracking
+            dv = dv[okc] if okc.any() else dv; mov = (spc > 5) & okc
             fast = np.linalg.norm(v, axis=1)[W - w:][lag:][:n]
             jit = float(np.std(fast[mov] - spa[mov])) if mov.any() else 0.0        # wiggle around the 0.2 s mean
             jmax = float(np.abs(fast[mov] - spa[mov]).max()) if mov.any() else 0.0
             ax = axs[r, c]
             ax.step(t, np.linalg.norm(u, axis=1), where="post", color=CMD, lw=1.3, label="commanded")
+            shade(ax, t, ~nom)
             ax.plot(tv, np.linalg.norm(v, axis=1), color=col, lw=0.9, alpha=0.95, label="measured")
             ax.set_ylim(0, 66); ax.set_yticks([0, 10, 20, 30, 40]); ax.set_xlim(0, t[-1])
             ax.grid(axis="y", color=GRID, lw=0.7); ax.set_axisbelow(True)
@@ -71,14 +83,16 @@ def main():
                     transform=ax.transAxes, ha="right", va="top", fontsize=8, color=SUB)
             for s_ in ("top", "right"): ax.spines[s_].set_visible(False)
             ax.legend(loc="upper left", frameon=False, fontsize=8, borderaxespad=0.2, handlelength=1.6)
-            i = int(e.argmax())
-            rows.append((title, nm, float(e.max()), float(t[i]), float(e.mean()), float(np.percentile(e, 95)), jit, jmax,
+            en = np.where(nom, e, -1.0); i = int(en.argmax())      # tracking error while in normal tracking
+            rows.append((title, nm, float(en.max()), float(t[i]), float(e[nom].mean()), float(np.percentile(e[nom], 95)),
+                         float(e.max()), 100.0 * float(np.mean(~nom)), jit, jmax,
                          float(np.sqrt(np.mean(dv ** 2))), float(np.abs(dv).max()),
                          float(np.mean(np.abs(dv).max(axis=1) > 8.0)) * 100, lag * dt))
         ax = axs[r, 2]; top = max(19.0, max(float(z[f"{a}_err"].max()) for a in ARM) * 1.35)
+        shade(ax, t, (z["right_mode"] != "NOMINAL") | (z["left_mode"] != "NOMINAL"))
         for a in ("right", "left"):
-            nm, col = ARM[a]; e = z[f"{a}_err"]; i = int(e.argmax())
-            ax.plot(t, e, color=col, lw=1.4, label=f"{nm} (worst {e.max():.1f} mm at {t[i]:.0f} s)")
+            nm, col = ARM[a]; e = z[f"{a}_err"]; i = int(np.where(z[f"{a}_mode"] == "NOMINAL", e, -1.0).argmax())
+            ax.plot(t, e, color=col, lw=1.4, label=f"{nm} (worst {e[i]:.1f} mm at {t[i]:.0f} s)")
             ax.plot([t[i]], [e[i]], "o", ms=5, color=col, mec="white", mew=1.2)
         ax.axhline(12, color=SUB, lw=0.9, ls=(0, (4, 3)))
         ax.text(t[-1], 12.3, "12 mm: the plan slows down", ha="right", va="bottom", fontsize=8, color=SUB)
@@ -91,13 +105,15 @@ def main():
     fig.suptitle(f"Real arms, runs up to {stamp}: commanded vs measured tip speed, and tracking error", x=0.008, ha="left",
                  fontsize=13, fontweight="bold")
     fig.text(0.008, 1 - 0.55 / fig.get_figheight(), "Measured speed = tip position differenced over ±40 ms, so its wiggle is the jitter. "
-             "Tracking error = distance of the tip from its planned point; the dot marks the worst moment.", fontsize=9, color=SUB)
+             "Tracking error = distance of the tip from its planned point; the dot marks the worst moment in normal tracking. "
+             "Grey = a safety hold or retract (not counted).", fontsize=9, color=SUB)
     fig.tight_layout(rect=(0, 0, 1, 1 - 0.65 / fig.get_figheight()))
     out = os.path.join(H, f"tracking_report_{stamp}.png"); fig.savefig(out, dpi=130, facecolor="white")
     print("runs:"); [print("  ", os.path.relpath(d, ROOT)) for _, d in runs]
-    print("%-12s %-8s | tracking error mm: worst (at s)  mean  95%% | jitter mm/s: typ worst | mismatch mm/s: typ worst  %%>8 | delay s" % ("task", "arm"))
+    print("(tracking error and mismatch are counted in normal tracking only; 'incl. holds' also counts safety holds and retracts)")
+    print("%-12s %-8s | tracking error mm: worst (at s)  mean  95%%  incl. holds  %%time held | jitter mm/s: typ worst | mismatch mm/s: typ worst  %%>8 | delay s" % ("task", "arm"))
     for x in rows:
-        print("%-12s %-8s |               %5.1f (%5.1f) %5.1f %5.1f |            %4.1f %5.1f |              %4.1f %5.1f %5.1f | %.2f" % x)
+        print("%-12s %-8s |               %5.1f (%5.1f) %5.1f %5.1f       %5.1f       %5.1f |            %4.1f %5.1f |              %4.1f %5.1f %5.1f | %.2f" % x)
     print("saved", os.path.relpath(out, ROOT))
 
 
