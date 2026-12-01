@@ -248,6 +248,12 @@ class CoopPlanner:
             if self.press_step < self.step_mm and i > 0 and wg[i - 1].p[2] > wg[i].p[2] + self.press_from + 0.5:
                 wg.insert(i, Waypoint(wg[i].p + [0.0, 0.0, self.press_from], wg[i].step))
                 wg[i + 1].step = self.press_step
+            self.exit_dir = None
+            if self.blade_n[k] is not None:                       # the way out of the sponge along the blade
+                wk = self.R[k].wps
+                j = next(i for i, w in enumerate(wk) if w.sync in self.sup["tags"])
+                self.exit_dir = _unit(np.cross(self.blade_n[k], wk[j].p - wk[j - 1].p))
+                self.exit_dir = self.exit_dir if self.exit_dir[2] > 0 else -self.exit_dir
             if self.sup["out"] and self.blade_n[k] is not None:
                 # the knife's way OUT of the sponge (routes: sync "out", straight up) becomes a slide back along its
                 # own blade until the tip is 3 mm over the sponge top, then up: straight up is not in the blade's plane
@@ -309,9 +315,13 @@ class CoopPlanner:
         st["spots"] = st["spots"] or {}
         if key not in st["spots"]:
             lo, hi = self.sponge_lo, self.sponge_hi
-            d = 2.0 if low else 4.0                               # (the room behind the knife is a narrow strip)
-            st["spots"][key] = [np.array([x, y, st["z"]]) for x in np.arange(np.ceil(lo[0]) + inset, hi[0] - inset + 0.1, d)
-                                for y in np.arange(np.ceil(lo[1]) + inset, hi[1] - inset + 0.1, d)
+            d = 1.0 if low else 4.0                               # (the room behind the knife is a narrow strip: every
+                                                                  # mm; on a 2 mm grid from the front edge it was missed)
+            # coop.support_edge (T11, user 2026-12-01): at least this far inside each edge [left, right, front, back]
+            # (x low, x high, y low, y high), whatever the inset: the holds were in the air at the sponge's edges
+            e = [float(v) for v in (getattr(self.c, "support_edge", None) or [0.0, 0.0, 0.0, 0.0])]
+            st["spots"][key] = [np.array([x, y, st["z"]]) for x in np.arange(np.ceil(lo[0] + max(inset, e[0])), hi[0] - max(inset, e[1]) + 0.1, d)
+                                for y in np.arange(np.ceil(lo[1] + max(inset, e[2])), hi[1] - max(inset, e[3]) + 0.1, d)
                                 if self.holds(g, [x, y, st["z"]]) and (low or self.holds(g, [x, y, st["hover"]]))]
         samples = self.knife_samples(pk, kt, 1.0 if extra else 3.0)     # (to the mm where every mm of support counts)
         total = float(np.linalg.norm(kt - pk))
@@ -373,6 +383,7 @@ class CoopPlanner:
         wide = float(self.c.trigger) + 1.0
         cell = lambda x: tuple(int(np.argmin(np.abs(a - v))) for a, v in zip((xs, ys, zs), x))
         a, b = cell(frm), (cell(to) if park is None else None)
+        m[a] = max(m[a], float(pair(np.asarray(frm, float))[0]))  # (where it really stands, not its grid cell's centre)
         # (where it stands it may have less than nav, e.g. just after letting go of a spot behind the knife: the way
         # then has to gain room from the first step on; it must not be in conflict, and the far end needs nav)
         if m[a] < 0.0 or (b is not None and m[b] < nav):
@@ -457,13 +468,29 @@ class CoopPlanner:
             room = float(getattr(c, "support_margin", 5.0))     # it lets go while it still has room to move away
             # (the PAIR's clearances only: the knife's own distance to the plate at the back edge is not the gripper's
             # to solve, and counted here it made the gripper let go before the cut began)
-            if self.reach_of(p[g], self.knife_samples(p[k], kt, 1.0), extra=room) >= look:
+            ahead = self.knife_samples(p[k], kt, 1.0)
+            # A spot entered low, behind the knife: the point it lifts to must stay clear too, or it could not leave.
+            # It may lift straight up or up and 6 mm away to a side (e.g. back over the sponge's edge, away from the
+            # returning knife); it holds on while one of these stays clear a whole knife step ahead, and leaves by
+            # the one that stays clear longest.
+            lift_p = np.array([p[g][0], p[g][1], st.get("cur_via", st["hover"])])
+            up_ok = True
+            if lift_p[2] != st["hover"]:
+                navl = float(getattr(c, "support_nav", 6.0))
+                cands = [lift_p] + [lift_p + np.array([dx, dy, 0.0]) for dx, dy in ((0, 6), (6, 0), (0, -6), (-6, 0), (6, 6), (-6, 6), (6, -6), (-6, -6))]
+                cands = [x for x in cands if self.holds(g, x)]
+                far = [(self.reach_of(x, ahead, extra=navl), -float(np.linalg.norm(x - lift_p)), i) for i, x in enumerate(cands)]
+                best = max(far)
+                up_ok = best[0] >= min(max(look, rk.wp.step), remaining)
+                now_ok = [(f, d, i) for f, d, i in far if f >= 0.0]          # (to leave by: clear where the knife stands)
+                lift_p = cands[max(now_ok)[2]] if now_ok else lift_p
+            if self.reach_of(p[g], ahead, extra=room) >= look and up_ok:
                 return                                           # the next few mm of the cut are clear
             events.append({"t": now, "event": "elect", "leader": k,
                            "rule": "support: the cut comes too close to the pressing gripper, the gripper lets go",
                            "margin_mm": round(min(self.margins(p, self.s_now)), 1)})
             # (it lifts to the height it came in at: over a spot behind the knife the usual height is not clear)
-            lift = Waypoint([p[g][0], p[g][1], st.get("cur_via", st["hover"])], self.step_mm)
+            lift = Waypoint(lift_p, self.step_mm)
             if getattr(c, "support_wait", False):
                 # T11 (user 2026-12-01): the knife never cuts unsupported. It stops the moment the gripper lets go
                 # and goes on only once the gripper presses again, wherever that lets the cut advance (any stretch
@@ -515,6 +542,13 @@ class CoopPlanner:
                     rg.wps[rg.i:rg.i + nrep] = [lift, Waypoint(park, self.step_mm, sync=st["tag"])]    # waits there
                     rg.seg_from, rg.dwelt = p[g].copy(), 0       # (same sync tag) until the gripper is clear, then
                     rk.wp.p = p[k].copy()                        # both go on with their routes (the knife draws back)
+                    if self.exit_dir is not None and "back" in st["tags"]:
+                        # (the cut back ends inside the sponge: the knife leaves it from here along its blade, then
+                        # up, instead of heading for its next waypoint through the sponge)
+                        out = Waypoint(self.exit_point(p[k]), self.step_mm, contact=True)
+                        out.blade = True
+                        up = Waypoint([out.p[0], out.p[1], st["hover"] + 15.0], self.step_mm)
+                        rk.wps[rk.i + 1:rk.i + 1] = [out, up]
                     st.update(mode="ended")
                 if st["mode"] == "ended":
                     events.append({"t": now, "event": "cut_ends", "arm": k, "uncut_mm": round(remaining, 1),
