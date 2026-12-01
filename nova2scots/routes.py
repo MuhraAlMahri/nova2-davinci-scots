@@ -108,14 +108,22 @@ def side_cut_routes(cfg, task, start):
         # and how it gets there is decided by the planner (coop.support, CoopPlanner.support_step)
         x, y_in = float(passes[0]["x"]), float(passes[0]["y_in"])
         knife += [W([x, y_in, z], SPONGE, straight=True, contact=True, sync="through")]
-        knife += [W(w, SPONGE, straight=True, contact=True) for w in sc.get("knife_return", [])]
+        lift_out = sc.get("exit") == "lift"
+        if lift_out:
+            # T11 (user 2026-12-01: "only cut with gripper support", the draw-back through the cut ran unsupported):
+            # the knife leaves the sponge STRAIGHT UP at the end of its cut while the gripper still presses (sync
+            # "out"); only then does the gripper let go, and the knife goes home above the sponge
+            knife += [W([x, y_in, float(sc.knife_exit_z)], SPONGE, straight=True, contact=True, sync="out")]
+        else:
+            knife += [W(w, SPONGE, straight=True, contact=True) for w in sc.get("knife_return", [])]
         knife += [W(start["right"], SPONGE, straight=True)]
         hold = W(grip_pt, contact=True, sync="through")
         hold.support = True
         grip = [W([*approach[:2], hz], TRANSFER, jaw=open_pct), W(approach, SPONGE, straight=True),
                 W(grip_pt, SPONGE, straight=True, contact=True),
-                W(grip_pt, jaw=0.0, dwell=CLOSE, contact=True, sync="held"), hold,
-                W(approach, SPONGE, straight=True), W(start["left"], TRANSFER)]
+                W(grip_pt, jaw=0.0, dwell=CLOSE, contact=True, sync="held"), hold]
+        grip += [W(grip_pt, contact=True, sync="out")] if lift_out else []
+        grip += [W(approach, SPONGE, straight=True), W(start["left"], TRANSFER)]
         return {"right": (start["right"], knife, 0.0), "left": (start["left"], grip, 0.0)}, info
     if g.when == "hold":
         # the gripper comes in, closes and holds; the knife slices (pass by pass) once it holds; the gripper lets

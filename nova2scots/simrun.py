@@ -53,16 +53,40 @@ class PlanClock:
         if not self.pause > self.slow:
             raise ValueError("tasks.<task>.execute.schedule_pause_dev must exceed monitors.schedule_max_dev")
 
-    def update(self, modes, deviations, dt):
+    def update(self, modes, deviations, dt, unsupported=False):
+        """unsupported: the knife is about to move in the sponge and the gripper is not at its press (support_gate):
+        the schedule stands still until it is."""
         dev = float(np.sum(deviations)) if len(deviations) else 0.0
         step = dt / self.ramp_s
         self.hold_gain = max(0.0, self.hold_gain - step) if self.frozen else min(1.0, self.hold_gain + step)
-        if any(m not in ("NOMINAL", "DEGRADED") for m in modes) or not np.isfinite(dev):
+        if any(m not in ("NOMINAL", "DEGRADED") for m in modes) or not np.isfinite(dev) or unsupported:
             self.rate = 0.0
         else:
             self.rate = self.hold_gain * float(np.clip((self.pause - dev) / (self.pause - self.slow), 0.0, 1.0))
         self.s += self.rate * dt
         return self.s
+
+
+def support_gate(cfg, task, plan_t, plan):
+    """tasks.<task>.execute.support_dev (T11, user 2026-12-01: "only cut with gripper support"): a function
+    (plan time, gripper deviation mm) -> True when the knife's plan point moves inside the sponge within the next
+    0.3 s while the gripper's tip is farther than support_dev from its own plan point. None when not configured."""
+    lim = task.execute.get("support_dev")
+    knife = next((a for a in ARMS if cfg.arms[a].get("instrument") == "knife"), None)
+    if lim is None or knife is None:
+        return None, None
+    sp = cfg.task.sponge
+    c, h = np.asarray(sp.center_xy, float), np.asarray(sp.size_xy, float) / 2
+    t, P = np.asarray(plan_t, float), np.asarray(plan[knife], float)
+    inside = (np.all(np.abs(P[:, :2] - c) <= h + 1e-6, axis=1) & (P[:, 2] <= float(sp.top_z) + 1e-6))
+    moving = np.r_[np.linalg.norm(np.diff(P, axis=0), axis=1) > 1e-6, False]
+    need = inside & (moving | np.r_[False, moving[:-1]])
+    gripper = next(a for a in ARMS if a != knife)
+
+    def unsupported(s, dev):
+        i, j = np.searchsorted(t, s, side="right") - 1, np.searchsorted(t, s + 0.3, side="right")
+        return bool(need[max(i, 0):max(j, i + 1)].any()) and not dev <= float(lim)
+    return unsupported, gripper
 
 
 def cap_deviation(cfg):
@@ -171,6 +195,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                                arrived=settle_mm(cfg, task_name)) for a in ARMS}
         offsets = {a: arm_offset(cfg, a) for a in ARMS}
         clock = PlanClock(cfg, task)
+        unsupported, gripper_arm = support_gate(cfg, task, t, plan)
         seq = {"n": 0}
         dev = {a: 0.0 for a in ARMS}
         from . import monitors as mon
@@ -276,7 +301,8 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                 if faults:
                     truth.append(base.state())              # the arms' TRUE state (the runtime may see a faulted one)
                 plan_s.append(clock.s)
-                clock.update([rt.arms[a].supervisor.mode.value for a in ARMS], list(dev.values()), (k - k_prev + 1) / hz)
+                clock.update([rt.arms[a].supervisor.mode.value for a in ARMS], list(dev.values()), (k - k_prev + 1) / hz,
+                             unsupported=bool(unsupported and unsupported(clock.s, dev[gripper_arm])))
                 if stuck_s and progress["stuck"] is None:
                     operator_hold = dist is not None and dist.state == "hold"
                     if clock.s > progress["s"] + 1e-6 or operator_hold or all(op.done for op in ops.values()):
