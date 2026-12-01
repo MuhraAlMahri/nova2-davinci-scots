@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Tracking report of real-arm runs: commanded vs measured tip speed (the jitter) and the tracking error of both tips.
+
+Takes the LATEST run of each named task in results/hardware (or explicit run folders), prints the numbers and saves one
+figure. Read-only on the runs; safe to use while nothing is moving.
+    .venv/bin/python scripts/tracking_report.py                    # swap probe t5 t11
+    .venv/bin/python scripts/tracking_report.py t10 t11
+    .venv/bin/python scripts/tracking_report.py results/hardware/t11_demo1_20261201-110000
+"""
+import glob, os, sys, time
+import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+H = os.path.join(ROOT, "results", "hardware")
+NAME = {"swap": "T1 swap ×4", "t1_2": "T1.2", "probe": "T2 probe", "cut": "T3", "t4": "T4", "t5": "T5", "t6": "T6", "t7": "T7",
+        "t8": "T8", "t9": "T9", "t10": "T10", "t11": "T11"}
+ARM = {"right": ("knife", "#257de0"), "left": ("gripper", "#f47230")}
+INK, SUB, GRID, CMD = "#191919", "#666666", "#e6e6e6", "#444444"
+
+
+def pick(args):
+    runs = []
+    for a in args or ["swap", "probe", "t5", "t11"]:
+        if os.path.isdir(a):
+            d = os.path.normpath(a)
+        else:
+            c = sorted(glob.glob(os.path.join(H, f"{a}_demo*_*")), key=lambda s: s.rsplit("_", 1)[1])
+            c = [x for x in c if os.path.exists(os.path.join(x, "ticks.npz"))]
+            if not c:
+                print(f"no run of '{a}' in results/hardware, skipped"); continue
+            d = c[-1]
+        task = os.path.basename(d).split("_demo")[0]
+        runs.append((NAME.get(task, task), d))
+    return runs
+
+
+def main():
+    runs = pick(sys.argv[1:])
+    if not runs:
+        sys.exit("nothing to report")
+    plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 9, "axes.edgecolor": "#bbbbbb", "axes.linewidth": 0.8,
+                         "xtick.color": SUB, "ytick.color": SUB, "axes.labelcolor": SUB, "text.color": INK})
+    fig, axs = plt.subplots(len(runs), 3, figsize=(15.5, 2.75 * len(runs) + 0.9), squeeze=False,
+                            gridspec_kw={"width_ratios": [1.25, 1.25, 1.0]})
+    rows = []
+    for r, (title, d) in enumerate(runs):
+        z = np.load(os.path.join(d, "ticks.npz"), allow_pickle=True); t = z["t"]; dt = float(np.median(np.diff(t)))
+        for c, a in enumerate(("right", "left")):
+            nm, col = ARM[a]; p, u, e = z[f"{a}_p"], z[f"{a}_u"], z[f"{a}_err"]
+            w = 2                                                  # measured velocity over +-40 ms: shows the jitter
+            v = (p[2 * w:] - p[:-2 * w]) / (2 * w * dt); tv = t[w:-w]
+            W = int(round(0.1 / dt)); vs = (p[2 * W:] - p[:-2 * W]) / (2 * W * dt); uc = u[W:-W]
+            lag = min((float(np.sqrt(np.mean(np.sum((vs[l:] - uc[:len(vs) - l]) ** 2, axis=1)))), l)
+                      for l in range(0, int(0.5 / dt)))[1]         # the arm's response delay
+            n = len(vs) - lag; dv = vs[lag:] - uc[:n]
+            spc, spa = np.linalg.norm(uc[:n], axis=1), np.linalg.norm(vs[lag:], axis=1); mov = spc > 5
+            fast = np.linalg.norm(v, axis=1)[W - w:][lag:][:n]
+            jit = float(np.std(fast[mov] - spa[mov])) if mov.any() else 0.0        # wiggle around the 0.2 s mean
+            jmax = float(np.abs(fast[mov] - spa[mov]).max()) if mov.any() else 0.0
+            ax = axs[r, c]
+            ax.step(t, np.linalg.norm(u, axis=1), where="post", color=CMD, lw=1.3, label="commanded")
+            ax.plot(tv, np.linalg.norm(v, axis=1), color=col, lw=0.9, alpha=0.95, label="measured")
+            ax.set_ylim(0, 66); ax.set_yticks([0, 10, 20, 30, 40]); ax.set_xlim(0, t[-1])
+            ax.grid(axis="y", color=GRID, lw=0.7); ax.set_axisbelow(True)
+            ax.set_title(f"{title}: {nm} tip speed (mm/s)", loc="left", fontsize=10, fontweight="bold", color=INK)
+            ax.text(0.995, 0.985, f"jitter ±{jit:.1f} mm/s typical, {jmax:.1f} worst   delay {lag * dt:.2f} s\n"
+                    f"mismatch per axis: typical {np.sqrt(np.mean(dv ** 2)):.1f}, worst {np.abs(dv).max():.1f} mm/s",
+                    transform=ax.transAxes, ha="right", va="top", fontsize=8, color=SUB)
+            for s_ in ("top", "right"): ax.spines[s_].set_visible(False)
+            ax.legend(loc="upper left", frameon=False, fontsize=8, borderaxespad=0.2, handlelength=1.6)
+            i = int(e.argmax())
+            rows.append((title, nm, float(e.max()), float(t[i]), float(e.mean()), float(np.percentile(e, 95)), jit, jmax,
+                         float(np.sqrt(np.mean(dv ** 2))), float(np.abs(dv).max()),
+                         float(np.mean(np.abs(dv).max(axis=1) > 8.0)) * 100, lag * dt))
+        ax = axs[r, 2]; top = max(19.0, max(float(z[f"{a}_err"].max()) for a in ARM) * 1.35)
+        for a in ("right", "left"):
+            nm, col = ARM[a]; e = z[f"{a}_err"]; i = int(e.argmax())
+            ax.plot(t, e, color=col, lw=1.4, label=f"{nm} (worst {e.max():.1f} mm at {t[i]:.0f} s)")
+            ax.plot([t[i]], [e[i]], "o", ms=5, color=col, mec="white", mew=1.2)
+        ax.axhline(12, color=SUB, lw=0.9, ls=(0, (4, 3)))
+        ax.text(t[-1], 12.3, "12 mm: the plan slows down", ha="right", va="bottom", fontsize=8, color=SUB)
+        ax.set_ylim(0, top); ax.set_yticks([0, 4, 8, 12]); ax.set_xlim(0, t[-1]); ax.grid(axis="y", color=GRID, lw=0.7); ax.set_axisbelow(True)
+        ax.set_title(f"{title}: tracking error (mm)", loc="left", fontsize=10, fontweight="bold", color=INK)
+        ax.legend(loc="upper left", frameon=False, fontsize=8, ncol=1, borderaxespad=0.2)
+        for s_ in ("top", "right"): ax.spines[s_].set_visible(False)
+    for ax in axs[-1]: ax.set_xlabel("time in the task (s)")
+    stamp = max(os.path.basename(d).rsplit("_", 1)[1] for _, d in runs)
+    fig.suptitle(f"Real arms, runs up to {stamp}: commanded vs measured tip speed, and tracking error", x=0.008, ha="left",
+                 fontsize=13, fontweight="bold")
+    fig.text(0.008, 1 - 0.55 / fig.get_figheight(), "Measured speed = tip position differenced over ±40 ms, so its wiggle is the jitter. "
+             "Tracking error = distance of the tip from its planned point; the dot marks the worst moment.", fontsize=9, color=SUB)
+    fig.tight_layout(rect=(0, 0, 1, 1 - 0.65 / fig.get_figheight()))
+    out = os.path.join(H, f"tracking_report_{stamp}.png"); fig.savefig(out, dpi=130, facecolor="white")
+    print("runs:"); [print("  ", os.path.relpath(d, ROOT)) for _, d in runs]
+    print("%-12s %-8s | tracking error mm: worst (at s)  mean  95%% | jitter mm/s: typ worst | mismatch mm/s: typ worst  %%>8 | delay s" % ("task", "arm"))
+    for x in rows:
+        print("%-12s %-8s |               %5.1f (%5.1f) %5.1f %5.1f |            %4.1f %5.1f |              %4.1f %5.1f %5.1f | %.2f" % x)
+    print("saved", os.path.relpath(out, ROOT))
+
+
+if __name__ == "__main__":
+    main()
