@@ -248,26 +248,61 @@ def load_or_synthesize(cfg, arm, backend="auto", log=print):
             return ctrl, {"source": f"cache ({ctrl.meta.get('backend', '?')})", "seconds": 0.0}
     if backend == "auto":
         backend = "pfaces" if pfaces_available() else "numpy"
-    problem = Problem(cfg, arm)
-    log(f"  {arm}: synthesizing the safety controller ({backend}; {problem.n_x} cells x {problem.n_u} inputs) ...")
+    # ONE specification for both arms (run_pfaces_common), each arm's controller = its robot-id slice; both are saved
+    # by this one call, so the other arm then comes from the cache. Each slice is checked against the numpy
+    # reference synthesis of that arm alone, as before.
+    arms = REACH_ARMS if backend == "pfaces" else (arm,)
+    problems = {a: Problem(cfg, a) for a in arms}
+    out = {}
     start = time.monotonic()
-    ref_allowed, ref_domain, iterations, _ = reference_synthesis(problem)
-    info = {"numpy_iterations": iterations, "numpy_seconds": time.monotonic() - start}
-    allowed = ref_allowed
-    if backend == "pfaces":
-        raw, seconds = run_pfaces(problem)
-        _, flags = read_raw(raw)
-        allowed, domain = controller_from_flags(flags)
-        raw.unlink()                                                    # large; the npz keeps the result
-        info.update(pfaces_seconds=seconds, pfaces_equals_numpy=bool(np.array_equal(allowed, ref_allowed)))
-        if not info["pfaces_equals_numpy"]:
-            raise RuntimeError(f"{arm}: pFaces and numpy controllers differ ({int((allowed != ref_allowed).sum())} pairs)")
-    ctrl = SafetyController.from_problem(problem, allowed)
-    ctrl.meta["backend"] = backend
-    ctrl.save(path)
-    info.update(source=f"synthesized ({backend})", seconds=time.monotonic() - start,
-                domain_cells=int(ctrl.domain.sum()), cells=problem.n_x)
-    return ctrl, info
+    slices, seconds = run_pfaces_common(problems) if backend == "pfaces" else ({}, 0.0)
+    for a in arms:
+        problem = problems[a]
+        log(f"  {a}: safety controller ({backend}{', common specification of both arms' if backend == 'pfaces' else ''}; "
+            f"{problem.n_x} cells x {problem.n_u} inputs) ...")
+        t0 = time.monotonic()
+        ref_allowed, ref_domain, iterations, _ = reference_synthesis(problem)
+        info = {"numpy_iterations": iterations, "numpy_seconds": time.monotonic() - t0}
+        allowed = ref_allowed
+        if backend == "pfaces":
+            allowed = slices[a]
+            info.update(pfaces_seconds=seconds, pfaces_equals_numpy=bool(np.array_equal(allowed, ref_allowed)))
+            if not info["pfaces_equals_numpy"]:
+                raise RuntimeError(f"{a}: pFaces and numpy controllers differ ({int((allowed != ref_allowed).sum())} pairs)")
+        ctrl = SafetyController.from_problem(problem, allowed)
+        ctrl.meta["backend"] = backend
+        ctrl.save(CACHE / "controllers" / f"{a}_{h}.npz")
+        info.update(source=f"synthesized ({backend})", seconds=time.monotonic() - start,
+                    domain_cells=int(ctrl.domain.sum()), cells=problem.n_x)
+        out[a] = (ctrl, info)
+    return out[arm]
+
+
+def run_pfaces_common(problems, out_dir=OUT_DIR):
+    """The COMMON safety specification of both arms through pFaces (common_reach_spec(safety=True)): one file, one
+    run. Returns ({arm: allowed[x, u]}, seconds): each arm's controller is its robot-id slice of the result."""
+    out = Path(out_dir) / "safety_common"
+    out.mkdir(parents=True, exist_ok=True)
+    header = out / "zones.h"
+    header.write_text(common_zones_header(problems))
+    project = "safety_common"
+    (out / f"{project}.cfg").write_text(common_reach_spec(problems, {}, header, project, safety=True))
+    raw = out / f"{project}.raw"
+    raw.unlink(missing_ok=True)
+    start = time.monotonic()
+    result = subprocess.run([str(PFACES), "-G", "-d", "1", "-k", f"{VARIANT}@{KERNEL}", "-cfg", f"{project}.cfg", "-p"],
+                            cwd=out, capture_output=True, text=True, timeout=3600)
+    seconds = time.monotonic() - start
+    (out / "pfaces.log").write_text(result.stdout + result.stderr)
+    if result.returncode != 0 or not raw.exists():
+        tail = "\n".join((result.stdout + result.stderr).splitlines()[-15:])
+        raise RuntimeError(f"pFaces failed for the common safety specification (log {out / 'pfaces.log'}):\n{tail}")
+    _, flags = read_raw(raw)
+    raw.unlink()                                                        # large; the npz files keep the result
+    n3 = problems[REACH_ARMS[0]].n_x
+    if flags.shape[0] != 2 * n3:
+        raise RuntimeError(f"common safety spec: {flags.shape[0]} states, expected 2 x {n3}")
+    return {a: controller_from_flags(flags[i * n3:(i + 1) * n3])[0] for i, a in enumerate(REACH_ARMS)}, seconds
 
 
 # ---------------------------------------------------------------- reach controllers (the target in the specification)
@@ -277,14 +312,17 @@ _REACH_PROBLEMS, _REACH = {}, {}
 REACH_ARMS = ("right", "left")      # robot id 0, 1 in the common specification (state x[3])
 
 
-def common_reach_spec(problems, targets, header_path, project, half_cells=0.5):
+def common_reach_spec(problems, targets, header_path, project, half_cells=0.5, safety=False):
     """ONE specification file for BOTH arms, as on the Frankas (dual_franka_common_*_id_online.cfg,
     --coordination-mode common-controller-spec; user 2026-12-01: "the specification file is combined, only the
     controllers are separate"): state x = [px, py, pz, robot_id], robot_id constant (0 = right arm / knife, 1 = left
     arm / gripper). It holds BOTH arms' targets and each arm's own keep-outs, every box conditioned on its arm's id;
     pFaces synthesizes it once and each arm's controller is its id slice of the result.
     Positions are in each arm's LOCAL grid frame (its base frame minus its grid's lower corner), so both arms share
-    one grid. targets: {arm: target cell index (3,) or None}."""
+    one grid. targets: {arm: target cell index (3,) or None}.
+    safety=True: the SAFETY specification of both arms in the same form (user 2026-12-01: "combine the safety
+    specification too like the frankas"): no targets; the safe set is the whole grid for both ids, the keep-outs are
+    the same id-conditioned boxes, and the positions grow by the disturbance bound w_max (the id does not)."""
     f = lambda v: ",".join(f"{float(x):.6f}" for x in v)                         # noqa: E731
     pr0 = problems[REACH_ARMS[0]]
     if any(not np.array_equal(problems[a].steps, pr0.steps) for a in REACH_ARMS):
@@ -294,6 +332,7 @@ def common_reach_spec(problems, targets, header_path, project, half_cells=0.5):
     # the robot-id interval of a box: a TARGET must contain its whole id cell (id +- 0.5, as the position intervals
     # contain their whole cell); a keep-out only has to meet its own id cell and must not touch the other arm's
     box = lambda lo, hi, i, w: ",".join(f"{{{a:.4f},{b:.4f}}}" for a, b in zip(lo, hi)) + f",{{{i - w:.2f},{i + w:.2f}}}"   # noqa: E731
+    # (the safe set of the safety specification: the whole grid, both ids: id centre 0.5, half width 1)
     obstacles, tgts = [], []
     for i, a in enumerate(REACH_ARMS):
         pr = problems[a]
@@ -305,7 +344,12 @@ def common_reach_spec(problems, targets, header_path, project, half_cells=0.5):
             tgts.append(f'type="rectangle"; h="{box(c - hw, c + hw, i, 0.5)}";}}   # {a} arm (robot id {i})')
     obs = "\n".join(f"\tob{j + 1}{{{t}" for j, t in enumerate(obstacles))
     tg = "\n".join(f"\tt{j + 1}{{{t}" for j, t in enumerate(tgts))
-    return f"""# generated by nova2scots.synthesis: COMMON reach specification of both arms (as on the Frankas)
+    w = pr0.w_max
+    growth = (f'rr1 = "r[0] + {dt * w:.6f}{L}"; rr2 = "r[1] + {dt * w:.6f}{L}"; rr3 = "r[2] + {dt * w:.6f}{L}"; rr4 = "0.0";'
+              if safety else 'rr1 = "0.0"; rr2 = "0.0"; rr3 = "0.0"; rr4 = "0.0";')
+    spec = (f'safe{{ count="1"; s1{{type="rectangle"; h="{box(np.zeros(3), ub, 0.5, 1.0)}";}} }}' if safety
+            else f'target{{ count="{len(tgts)}";\n{tg}\n}}')
+    return f"""# generated by nova2scots.synthesis: COMMON {'safety' if safety else 'reach'} specification of both arms (as on the Frankas)
 # x = [px, py, pz, robot_id] in each arm's local grid frame (mm); robot_id 0 = {REACH_ARMS[0]} arm, 1 = {REACH_ARMS[1]} arm
 project_name = "{project}";
 synthesis_pack = "off";
@@ -319,10 +363,8 @@ samplingperiod = "{dt:.6f}";
 states{{ dim = "4"; eta = "{f(eta)},1.000000"; lb = "0.000000,0.000000,0.000000,0.000000"; ub = "{f(ub)},1.001000"; err = "0,0,0,0"; }}
 inputs{{ dim = "3"; eta = "{f(pr0.ueta)}"; lb = "{f(pr0.ulb)}"; ub = "{f(pr0.uub)}"; err = "0,0,0"; }}
 post{{ useode = "false"; xx1 = "x[0] + {dt:.6f}{L}*u[0]"; xx2 = "x[1] + {dt:.6f}{L}*u[1]"; xx3 = "x[2] + {dt:.6f}{L}*u[2]"; xx4 = "x[3]"; }}
-growth{{ useode = "false"; maxposts = "64"; rr1 = "0.0"; rr2 = "0.0"; rr3 = "0.0"; rr4 = "0.0"; }}
-target{{ count="{len(tgts)}";
-{tg}
-}}
+growth{{ useode = "false"; maxposts = "64"; {growth} }}
+{spec}
 obstacles{{ count="{len(obstacles)}";
 {obs}
 }}
