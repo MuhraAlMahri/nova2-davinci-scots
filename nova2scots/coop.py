@@ -285,13 +285,14 @@ class CoopPlanner:
         stays clear of the knife for the longest stretch of its way pk -> kt; ties: nearest the preferred spot. The
         point above it (hover) must be clear of the knife where it stands now. None if no spot is clear now."""
         st, g = self.sup, self.sup["arm"]
-        base = 2.0 if low else 4.0
+        base = 2.0 if (low or getattr(self.c, "support_inset", None) is not None) else 4.0
         want = max(float(getattr(self.c, "support_inset", 4.0)) - (2.0 if low else 0.0), base)
         if inset is None:
             # coop.support_inset (T11, user 2026-12-01: press 3 mm further onto the sponge): as far inside the edges
             # as still lets the cut advance; mm by mm back toward the edge only where nothing further in does
             # (never at the cost of the cut: a spot further in is taken only if the knife gets as far with it, within
             # coop.support_inset_cost mm, as with the best spot nearer the edge)
+            st["via"] = {}                                       # (entry heights of the low spots, all insets)
             found = [(self.best_spot(pk, kt, extra, low, inset=float(ins)), float(ins)) for ins in np.arange(want, base - 0.1, -1.0)]
             found = [(sr, ins) for sr, ins in found if sr[0] is not None]
             if not found:
@@ -313,7 +314,6 @@ class CoopPlanner:
         total = float(np.linalg.norm(kt - pk))
         ranked = []
         nav = float(getattr(self.c, "support_nav", 6.0))      # room to get there: over the route search's cell padding
-        st["via"] = {}
         if low:
             # AROUND THE KNIFE (T11, user 2026-12-01): spots whose usual point 15 mm above is NOT clear (under the
             # knife's shaft, behind the blade) may be entered LOWER: the highest of a few heights over the sponge top
@@ -464,6 +464,9 @@ class CoopPlanner:
                 spot, reach = self.best_spot(p[k], kt, extra=room, need_reach=needw)
                 if spot is None or reach < needw:                # nowhere the usual way: around the knife
                     spot, reach = self.best_spot(p[k], kt, extra=room, low=True, need_reach=needw)
+                if spot is not None and reach >= needw and st["via"].get(tuple(spot)) is None and st["out"]:
+                    st["via"][tuple(spot)] = st["hover"]         # (the usual point above it: the way there is searched
+                                                                 # too, straight at it the pair search wandered for minutes)
                 if spot is not None and reach >= needw and st["via"].get(tuple(spot)) is not None:
                     # around the knife: the way in with the knife where it stands, the way out with the knife at the
                     # end of its cut (it waits there until the gripper has left: it draws back past that spot)
@@ -476,7 +479,7 @@ class CoopPlanner:
                     way_in = self.around(lift.p, entry, p[k], nav)
                     way_out = self.around(entry, None, k_end, nav, park=back) if way_in is not None else None
                     if way_in is None or way_out is None:
-                        spot = None
+                        spot = spot if st["via"][tuple(spot)] == st["hover"] else None     # (the usual way then)
                     else:
                         self._regrip(p, spot, reach, [stay, lift], nrep, now, events, way=(way_in, way_out))
                         return
@@ -615,8 +618,17 @@ class CoopPlanner:
             # safety controller. Only where the reach controller offers nothing (inside the target cell: the last
             # 1-2 mm to the exact point; or outside its winning set) the safety controller's moves are used.
             from . import synthesis
+            # (ONE specification file for both arms, as on the Frankas: it holds this arm's target and the other
+            # arm's current target, each under its robot id; each arm reads its own slice of the one result)
+            o = OTHER[a]
+            self.reach_target = getattr(self, "reach_target", {})
+            self.reach_target[a] = np.asarray(target, float)
+            peer = self.reach_target.get(o)
+            if peer is None:
+                peer = self.R[o].wp.p if not self.R[o].done else self.p_now[o]
             bits, _ = synthesis.reach_controller(self.cfg, a, np.asarray(target, float) + self.off[a],
-                                                 speed_3d=float(self.c.speed_3d_max))
+                                                 speed_3d=float(self.c.speed_3d_max),
+                                                 peer_target_base=np.asarray(peer, float) + self.off[o])
             r = None if bits is None else synthesis.reach_inputs(bits, self.ctrl[a], p + self.off[a])
             c_ = self.ctrl[a].cell(p + self.off[a])
             both = None if r is None else (r & self.ctrl[a].allowed[c_])

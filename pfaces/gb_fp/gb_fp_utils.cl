@@ -131,14 +131,20 @@ inline void radius_dynamics(concrete_t* rr, const concrete_t* r, const concrete_
 #ifdef HAS_TARGET
 inline char is_target(const concrete_t* x) {
 	const concrete_t target[TARGET_COUNT][ssDim][2] = { @@TARGET_DATA@@};
+	/* nova2scots 2026-12-01: x is a target state if it lies in ANY of the target sets (the stock loop returned 0 as
+	   soon as x was outside one of them, i.e. it asked for ALL: with the two arms' targets in one specification
+	   (robot-id state, as on the Frankas) no state was a target and nothing was synthesized) */
 	for (unsigned int k = 0; k < TARGET_COUNT; k++) {
+		char inside = 1;
 		for (unsigned int i = 0; i < ssDim; i++) {
 			if (x[i]<target[k][i][0] || x[i]>target[k][i][1]) {
-				return 0;
+				inside = 0;
+				break;
 			}
 		}
+		if (inside) return 1;
 	}
-	return 1;
+	return 0;
 }
 #endif
 
