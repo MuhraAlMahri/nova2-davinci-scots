@@ -759,7 +759,8 @@ tasks:
       settle: 3.0
       schedule_pause_dev: 24.0
 
-  t11_work:                     # T11's cut leg (user 2026-11-30): T10's, with the gripper arm's LEAN picked by the planner before the cut (nova2scots/lean.py): the reachable lean whose shaft stays clear of the knife's for the longest stretch; fixed for the whole run
+  t11_work:                     # 2026-12-01 (user): the knife NEVER cuts unsupported (coop.support_wait): it stands still while the gripper regrips; where no spot is reachable the usual way the gripper goes AROUND the standing knife (CoopPlanner.around) and presses behind it, the knife waits at the end of its cut until the gripper has left. Full cut: holds at the centre, front-left, then behind the knife.
+                                # T11's cut leg (user 2026-11-30): T10's, with the gripper arm's LEAN picked by the planner before the cut (nova2scots/lean.py): the reachable lean whose shaft stays clear of the knife's for the longest stretch; fixed for the whole run
                                 # the FRONT face on the KNIFE side (left); the knife slices the right part toward the front
     start_right: [378.8, 144.0, 140.0]    # = swap goal_right
     goal_right: [378.8, 144.0, 140.0]
@@ -767,7 +768,7 @@ tasks:
     goal_left: [288.8, 89.0, 140.0]
     tool_tilt: {left: auto}
     mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
-    coop: {route: side_cut, tip_buffer: 9.0, shaft_buffer: 7.0, trigger: 5.0, blade: true, support: true, support_wait: true}   # T7 2026-11-27: shafts >= 27 mm (runtime gate slack: 4.5 gave 0.5 s shaft holds); tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
+    coop: {route: side_cut, tip_buffer: 9.0, shaft_buffer: 7.0, trigger: 5.0, blade: true, support: true, support_wait: true, support_margin: 3.0, support_look: 3.0, support_nav: 3.0}   # T7 2026-11-27: shafts >= 27 mm (runtime gate slack: 4.5 gave 0.5 s shaft holds); tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
     wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
       right: [66.1, -24.2, 86.0]    # 2026-11-27 (tool tilted 35 deg): blade points LEFT, 25 deg down (yaw limit 87.5), SHARP EDGE (the -y4 side) to the FRONT, and the cut direction (y) lies exactly in the blade plane (0.04 mm drift over the cut)
       left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
