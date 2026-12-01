@@ -199,6 +199,9 @@ safety:
   goto_tip_speed: 30.0          # mm/s at the tips and shaft ends for the moves home <-> plan start (user 2026-12-01: both arms
                                 # together at the fast speed; never above hardware_speed_cap of the run). Before: 5 deg/s per
   goto_joint_deg_s: 15.0        # joint was the limit (about 15-25 mm/s at the tips), one arm after the other
+  goto_together: false          # user 2026-12-01, after the real run: "make the gripper and knife go and come back separately
+                                # because they were about to hit each other". true = both arms advance together (every pose
+                                # pair model-checked against the 20 mm limits, but NOT under the SCOTS safety runtime)
   first_run:                    # scripts/run_sim.py --first-run: the cautious first real-arm run
     lift_mm: 50.0               # the whole checked swap shifted up by this (and re-checked)
     speed_cap: 5.0              # mm/s tip-speed cap for it (half the normal cap)

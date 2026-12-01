@@ -181,7 +181,7 @@ def plan_goto(cfg, q_now, q_goal, theta=None, lift_mm=0.0):
     # and back"): each arm along its own tip line (or joint line), both advancing in step; every pose PAIR on the way is
     # checked like the one-arm-at-a-time ways below, which remain the fallback when the two would come too close
     moving = [a for a in ORDER if a in q_goal and a in start_q]
-    if len(moving) == 2:
+    if len(moving) == 2 and bool(cfg.safety.get("goto_together", False)):
         for method in ("cartesian", "joint"):
             paths, why = {}, None
             for a in moving:
