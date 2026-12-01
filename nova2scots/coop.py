@@ -255,7 +255,7 @@ class CoopPlanner:
         last = len(K) - 1 if not len(bad) else int(bad[0]) - 1
         return -1.0 if last < 0 else float(np.linalg.norm(K[last] - K[0]))
 
-    def best_spot(self, pk, kt):
+    def best_spot(self, pk, kt, extra=0.0):
         """(spot, reach): the press spot on the sponge top (4 mm grid, 4 mm inside the edges, certified hold) that
         stays clear of the knife for the longest stretch of its way pk -> kt; ties: nearest the preferred spot. The
         point above it (hover) must be clear of the knife where it stands now. None if no spot is clear now."""
@@ -270,13 +270,13 @@ class CoopPlanner:
         ranked = []
         nav = float(getattr(self.c, "support_nav", 6.0))      # room to get there: over the route search's cell padding
         for sp_ in st["spots"]:
-            r = self.reach_of(sp_, samples)
+            r = self.reach_of(sp_, samples, extra=extra)
             if r >= 0.0 and self.reach_of(sp_, samples[:1], extra=nav) >= 0.0 \
                     and self.reach_of(np.array([sp_[0], sp_[1], st["hover"]]), samples[:1], extra=nav) >= 0.0:
-                ranked.append((-round(min(r, total) / 6.0), float(np.linalg.norm(sp_[:2] - st["prefer"][:2])), tuple(sp_)))
+                ranked.append((-round(min(r, total) / (1.0 if extra else 6.0)), float(np.linalg.norm(sp_[:2] - st["prefer"][:2])), tuple(sp_)))
         for _, _, sp_ in sorted(ranked)[:12]:                       # the full check on the best few
             sp_ = np.array(sp_)
-            r = self.reach_of(sp_, samples, full=True)
+            r = self.reach_of(sp_, samples, full=True, extra=extra)
             if r >= 0.0:
                 return sp_, r
         return None, -1.0
@@ -288,6 +288,8 @@ class CoopPlanner:
         g, k = st["arm"], OTHER[st["arm"]]
         rg, rk = self.R[g], self.R[k]
         if rg.done or rk.done:
+            return
+        if st["mode"] == "ended":
             return
         if st["mode"] == "moving":                              # the knife waits until the gripper presses again
             if st["wait"] in rg.reached:
@@ -308,8 +310,24 @@ class CoopPlanner:
             events.append({"t": now, "event": "elect", "leader": k,
                            "rule": "support: the cut comes too close to the pressing gripper, the gripper lets go",
                            "margin_mm": round(min(self.margins(p, self.s_now)), 1)})
-            spot, reach = self.best_spot(p[k], kt)
             lift = Waypoint([p[g][0], p[g][1], st["hover"]], self.step_mm)
+            if getattr(c, "support_wait", False):
+                # T11 (user 2026-12-01): the knife never cuts unsupported. It stops the moment the gripper lets go
+                # and goes on only once the gripper presses again, wherever that lets the cut advance (any stretch
+                # beyond the let-go rule's own look-ahead, however short; spots ranked to the mm). No such spot: the cut ends.
+                spot, reach = self.best_spot(p[k], kt, extra=room)
+                if spot is not None and reach >= min(look + float(getattr(c, "support_gain", 3.0)), remaining):
+                    self._regrip(p, spot, reach, [lift], 2, now, events)
+                else:                                            # the cut ends here: the knife's cut target
+                    park, _ = self.clearance_target(g, {g: lift.p, k: p[k]}, k, p[k])   # becomes where it stands; it
+                    rg.wps[rg.i:rg.i + 2] = [lift, Waypoint(park, self.step_mm, sync=st["tag"])]    # waits there
+                    rg.seg_from, rg.dwelt = p[g].copy(), 0       # (same sync tag) until the gripper is clear, then
+                    rk.wp.p = p[k].copy()                        # both go on with their routes (the knife draws back)
+                    st.update(mode="ended")
+                    events.append({"t": now, "event": "cut_ends", "arm": k, "uncut_mm": round(remaining, 1),
+                                   "how": "no press spot lets the cut advance: the knife does not cut unsupported, the cut ends here"})
+                return
+            spot, reach = self.best_spot(p[k], kt)
             if spot is not None and reach >= need:
                 self._regrip(p, spot, reach, [lift], 2, now, events)
             else:                                                # no spot is clear long enough: stay clear, look again
