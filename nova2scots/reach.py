@@ -69,13 +69,16 @@ def reach_keepout_distance(cfg, plan):
     return out
 
 
-def reach_margin(cfg, plan, synth, task="swap"):
-    """Cached by the plan's hash (the margin depends only on the plan and the config)."""
+def reach_margin(cfg, plan, synth, task="swap", compute=True):
+    """Cached by the plan's hash (the margin depends only on the plan and the config). compute=False: only the cached
+    value, None when there is none (the lift search re-plans at up to 8 heights: minutes, not for a real-arm run)."""
     key = plan_hash(cfg, task) + hashlib.sha1(json.dumps(np.asarray(plan["right"]).round(3).tolist()
                                                          + np.asarray(plan["left"]).round(3).tolist()).encode()).hexdigest()[:8]
     path = CACHE / f"{key}.json"
     if path.exists():
         return json.loads(path.read_text())
+    if not compute:
+        return None
     m = {"max_lift_mm": max_lift(cfg, plan, synth), "lift_step_mm": LIFT_STEP, "lift_searched_to_mm": LIFT_MAX,
          "reach_keepout_mm": reach_keepout_distance(cfg, plan), "joints": joint_margins(cfg, plan)}
     CACHE.mkdir(parents=True, exist_ok=True)

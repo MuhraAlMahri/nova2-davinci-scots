@@ -328,10 +328,14 @@ def main():
     def synth_all(c):
         return {a: synthesis.load_or_synthesize(c, a, args.backend, log=lambda *x: None)[0] for a in ARMS}
     if args.task == "swap":                                        # the lift search shifts the swap's targets
-        margin = reach_mod.reach_margin(cfg, p, synth_all, args.task)
-        print(f"  reach margin: the plan lifts up to +{margin['max_lift_mm']:g} mm (searched to +{margin['lift_searched_to_mm']:g});"
-              f" reach keep-outs knife {margin['reach_keepout_mm']['right']} / gripper {margin['reach_keepout_mm']['left']} mm")
-        p["report"]["reach_margin"] = margin
+        # a reported number only: on the real-arm path it is read from the cache, never computed (minutes of re-planning)
+        margin = reach_mod.reach_margin(cfg, p, synth_all, args.task, compute=not (args.hardware or args.rehearse))
+        if margin is None:
+            print("  reach margin: not cached for this plan, skipped (a simulated run of the swap computes it)")
+        else:
+            print(f"  reach margin: the plan lifts up to +{margin['max_lift_mm']:g} mm (searched to +{margin['lift_searched_to_mm']:g});"
+                  f" reach keep-outs knife {margin['reach_keepout_mm']['right']} / gripper {margin['reach_keepout_mm']['left']} mm")
+            p["report"]["reach_margin"] = margin
     for q in p["report"].get("probe_points", []):
         print(f"  probe point ({q['point'][0]:g}, {q['point'][1]:g}): knife down to z {q['lowest_z']:g} mm "
               f"({q['above_sponge_mm']:+g} mm from the sponge top)")
