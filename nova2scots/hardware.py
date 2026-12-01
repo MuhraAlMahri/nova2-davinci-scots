@@ -177,6 +177,39 @@ def plan_goto(cfg, q_now, q_goal, theta=None, lift_mm=0.0):
     if problem:
         return None, [problem + (f" (after the lift: {lift_desc})" if lift else "")]
     reasons = []
+    # BOTH ARMS TOGETHER first (user 2026-12-01: "make the knife and gripper move at the same time from home to start
+    # and back"): each arm along its own tip line (or joint line), both advancing in step; every pose PAIR on the way is
+    # checked like the one-arm-at-a-time ways below, which remain the fallback when the two would come too close
+    moving = [a for a in ORDER if a in q_goal and a in start_q]
+    if len(moving) == 2:
+        for method in ("cartesian", "joint"):
+            paths, why = {}, None
+            for a in moving:
+                target = np.asarray(q_goal[a], float)
+                path = (cartesian_path(arms[a], start_q[a], target, theta[a]) if method == "cartesian"
+                        else joint_path(start_q[a], target))
+                if path is None:
+                    why = f"no smooth, singularity-safe IK along the {a} tip line"
+                    break
+                paths[a] = [np.asarray(start_q[a], float)] + densify(arms[a], start_q[a], path, theta[a])
+            steps = []
+            if not why:
+                n = max(len(v) for v in paths.values()) - 1
+                q = dict(start_q)
+                for k in range(1, n + 1):
+                    for a in moving:                              # the same fraction of each arm's own checked path
+                        x = k / n * (len(paths[a]) - 1)
+                        i = min(int(np.floor(x)), len(paths[a]) - 2) if len(paths[a]) > 1 else 0
+                        q[a] = paths[a][i] + (paths[a][min(i + 1, len(paths[a]) - 1)] - paths[a][i]) * (x - i)
+                    w = check_pose(cfg, arms, q, theta, start)
+                    if w:
+                        why = f"moving both arms together: {w}"
+                        break
+                    steps.append(("both", {a: q[a].copy() for a in moving}))
+            desc = f"{method} path, both arms together"
+            if not why:
+                return lift + steps, lift_desc + desc
+            reasons.append(f"{desc}: {why}")
     candidates = [(m, order, [(a, None) for a in order]) for m in ("cartesian", "joint") for order in (ORDER, ORDER[::-1])]
     for groups in itertools.permutations(range(len(JOINT_GROUPS))):         # fallback: joint groups one after the other
         for order in (ORDER, ORDER[::-1]):                       # (e.g. from a parked pose: wrist, elbow, then J1)
@@ -253,21 +286,29 @@ def goto_start(cfg, robot, q_goal, log=print, label="the plan start", lift_mm=0.
     if steps is None:
         raise RuntimeError(f"move to {label} refused, no path is clear in the model:\n    " + "\n    ".join(info))
     hz = cfg.timing.stream_hz
-    cap_mm, cap_deg = float(cfg.safety.hardware_speed_cap) / hz, GOTO_JOINT_DEG_S / hz
-    log(f"  moving to {label}: {info} ({len(steps)} checked poses; <= {GOTO_JOINT_DEG_S:g} deg/s per joint, "
-        f"<= {cfg.safety.hardware_speed_cap:g} mm/s at the tips and shaft ends)")
+    # safety.goto_tip_speed / goto_joint_deg_s (user 2026-12-01: home <-> start at the fast speed of 30 mm/s); before:
+    # the hardware tip-speed cap and 5 deg/s per joint, which is what actually limited it
+    tip_speed = min(float(cfg.safety.get("goto_tip_speed", cfg.safety.hardware_speed_cap)),
+                    float(cfg.safety.hardware_speed_cap))             # (never above the run's own cap: go_home, first run)
+    joint_speed = float(cfg.safety.get("goto_joint_deg_s", GOTO_JOINT_DEG_S))
+    cap_mm, cap_deg = tip_speed / hz, joint_speed / hz
+    log(f"  moving to {label}: {info} ({len(steps)} checked poses; <= {joint_speed:g} deg/s per joint, "
+        f"<= {tip_speed:g} mm/s at the tips and shaft ends)")
     q_cmd = dict(q_now)
     t0, k = time.monotonic(), 0
     for a, target in steps:
-        target = np.asarray(target, float)
-        arm = robot.arms[a]
-        move = float(np.max(np.linalg.norm(_points(arm, target, theta[a]) - _points(arm, q_cmd[a], theta[a]), axis=1)))
-        n = max(1, int(np.ceil(max(move / cap_mm, np.max(np.abs(target - q_cmd[a])) / cap_deg))))
-        q_from = q_cmd[a]
+        tg = {b: np.asarray(v, float) for b, v in target.items()} if a == "both" else {a: np.asarray(target, float)}
+        n = 1
+        for b, t_ in tg.items():                                # the slower arm sets the pace of the step
+            arm = robot.arms[b]
+            move = float(np.max(np.linalg.norm(_points(arm, t_, theta[b]) - _points(arm, q_cmd[b], theta[b]), axis=1)))
+            n = max(n, int(np.ceil(max(move / cap_mm, np.max(np.abs(t_ - q_cmd[b])) / cap_deg))))
+        q_from = {b: q_cmd[b] for b in tg}
         for i in range(1, n + 1):
-            q_cmd[a] = q_from + (target - q_from) * i / n           # the straight segment between two checked poses
             _live_checks(cfg, robot)
-            robot.servo_joints(a, q_cmd[a])
+            for b, t_ in tg.items():
+                q_cmd[b] = q_from[b] + (t_ - q_from[b]) * i / n     # the straight segment between two checked poses
+                robot.servo_joints(b, q_cmd[b])
             k += 1
             sleep = t0 + k / hz - time.monotonic()
             if sleep > 0:

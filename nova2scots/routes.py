@@ -109,7 +109,14 @@ def side_cut_routes(cfg, task, start):
         x, y_in = float(passes[0]["x"]), float(passes[0]["y_in"])
         knife += [W([x, y_in, z], SPONGE, straight=True, contact=True, sync="through")]
         lift_out = sc.get("exit") == "lift"
-        if lift_out:
+        back_cut = bool(sc.get("return_cut", False))
+        if back_cut:
+            # T11 (user 2026-12-01: "it did the cut one way, not the other way back: make it do the full cut"): the
+            # knife cuts BACK through the sponge to where it came in behind it (sync "back"), supported like the way
+            # in (coop.support: the gripper holds through both strokes and regrips on its own), then lifts out there
+            knife += [W([x, sc.y_out, z], SPONGE, straight=True, contact=True, sync="back"),
+                      W([x, sc.y_out, hz], SPONGE, straight=True)]
+        elif lift_out:
             # T11 (user 2026-12-01: "only cut with gripper support", the draw-back through the cut ran unsupported):
             # the knife leaves the sponge STRAIGHT UP at the end of its cut while the gripper still presses (sync
             # "out"); only then does the gripper let go, and the knife goes home above the sponge
@@ -122,7 +129,11 @@ def side_cut_routes(cfg, task, start):
         grip = [W([*approach[:2], hz], TRANSFER, jaw=open_pct), W(approach, SPONGE, straight=True),
                 W(grip_pt, SPONGE, straight=True, contact=True),
                 W(grip_pt, jaw=0.0, dwell=CLOSE, contact=True, sync="held"), hold]
-        grip += [W(grip_pt, contact=True, sync="out")] if lift_out else []
+        if back_cut:
+            hold_b = W(grip_pt, contact=True, sync="back")
+            hold_b.support = True
+            grip += [hold_b]
+        grip += [W(grip_pt, contact=True, sync="out")] if (lift_out and not back_cut) else []
         grip += [W(approach, SPONGE, straight=True), W(start["left"], TRANSFER)]
         return {"right": (start["right"], knife, 0.0), "left": (start["left"], grip, 0.0)}, info
     if g.when == "hold":
