@@ -160,7 +160,11 @@ errors:
                                 # sponge). Knife: 5 touches, model z 52.7-59.8 -> +-3.6 mm around the set top. Depth
                                 # inflation 4 + 5 (cell) + 1 (step) = 10 mm: certified probing down to ~6 mm below the top,
                                 # guaranteed never deeper than d_max (16 mm, 4 mm above the load cells)
-    left: 7.5                   # gripper, touch check 2026-11-18 (results/touch_check/20261118-170534): 5 touches on the
+    left: 3.0                   # user 2026-12-01 ("the gripper didn't hold the sponge, it was in the air, bring it closer"): 3.0
+                                # so it may press down to model z 22 (certified standing from ~22; was 7.5 -> 26.5). Real
+                                # T11 runs today: at model z 28 its tip was at or above the sponge top, i.e. the real tip
+                                # is HIGHER than the model now, so the depth limit keeps more room than the model says.
+                                # Before (7.5): gripper, touch check 2026-11-18 (results/touch_check/20261118-170534): 5 touches on the
                                 # sponge top (the "plate" touch landed on the sponge too, z 58 at (381, 288)): model z -
                                 # real z = +7.4, +0.2, +3.0, +2.1, +2.0 (mean +2.9: the real gripper tip is LOWER than the
                                 # model). The margin covers the worst touch (7.4); jaws closed, held ~10 deg off the task
@@ -796,7 +800,7 @@ tasks:
                                   # (its preferred spot, the nearest the centre the tip rule allows); when it lets
                                   # go, where it presses again and how it gets there are the planner's own decisions
         approach: [356.0, 80.0, 45.0]
-        point: [356.0, 80.0, 27.0]
+        point: [356.0, 80.0, 23.0]   # user 2026-12-01: 4 mm lower (was 27; certified standing from 21.5, 1.5 mm kept for the approach): every hold presses at this height; on the arms the gripper stood at model z 28-30 and was in the air
         retreat_step: 3.0
         open_pct: 0.0
     goal_tolerance: 10.0
