@@ -145,7 +145,7 @@ def time_scale(cfg, task_name, robot, plan=None):
 
 
 def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), log=print, confirmation="",
-            goto=False, no_rig=False, disturbance=None, home_after=False):
+            goto=False, no_rig=False, disturbance=None, home_after=False, start_only=False):
     """plan: {"t", "right", "left" (world refs, 50 Hz), "q_right", "q_left" (joints along the plan)}.
     robot: "sim" (simulated tip plants), "fake" (fake Nova 2 controllers, test harness), "hardware" (the REAL arms:
     every gate, the typed confirmation, live wrist read-back) or "rehearsal" (the real path on the fake controllers).
@@ -167,6 +167,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
     late, error, finished_since = 0, None, None
     progress = {"s": 0.0, "t": 0.0, "stuck": None}       # the progress (stuck) monitor, see below
     truth, plan_s = [], []
+    keep_wrists = False
     try:                                                    # everything after the fake start: never leak the process
         if robot == "fake":
             from .fake import FakeControllers
@@ -174,6 +175,13 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
             base = HardwareRobot(cfg, list(ARMS), fake=True)
         elif robot in ("hardware", "rehearsal"):
             base, fake, wrist, instr = _real_path(cfg, plan, robot, confirmation, goto, log)
+            if start_only:
+                # --start-only (user 2026-12-10: "not the full task, just move the end effector to the initial
+                # position"): the wrists are at the task's held pose and both arms at the plan start; nothing is
+                # streamed. The arms hold there and the wrists STAY at the held pose (not returned to straight).
+                log("  start only: both arms stand at the plan start, wrists at the task's pose; the task is NOT run")
+                keep_wrists = True
+                return None
         else:
             base = DryRunRobot(cfg, {a: starts[a] + arm_offset(cfg, a) for a in ARMS})
         scale = time_scale(cfg, task_name, robot, plan)
@@ -340,7 +348,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
         gc.enable()
         if robot != "sim" and base is not None:
             base.stop()
-        if instr is not None:                              # wrists back to straight, jaws closed (arms stopped)
+        if instr is not None and not keep_wrists:          # wrists back to straight, jaws closed (arms stopped)
             try:
                 instr.close()
             except Exception as e:                         # never hide the run's own error behind this one

@@ -114,7 +114,10 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation=""):
     result = simrun.execute(cfg, p, ctrls, robot=robot, task_name=args.task, faults=faults, confirmation=confirmation,
                             goto=getattr(args, "goto_start", False), no_rig=getattr(args, "no_rig", False),
                             home_after=getattr(args, "home_after", False),
+                            start_only=getattr(args, "start_only", False),
                             disturbance=dist)
+    if result is None:                                     # --start-only: nothing was streamed, nothing to evaluate
+        return None
     summary, series, traj = simrun.evaluate(cfg, p, result, args.task)
     traj["ref"] = dict(result.ref)
     (out / "servoj_commands.txt").write_text("".join(f"{t:.3f} {a} {cmd}\n" for t, a, cmd in result.sent))
@@ -252,7 +255,13 @@ def real_arm_run(cfg, args, p, ctrls, info, t_all):
         + ("_no_rig" if args.no_rig else "")
     out = config.ROOT / "results" / ("hardware" if args.hardware else "rehearsal") / f"{name}_{stamp}"
     try:
-        scene, traj, series = run_one(cfg, args, p, ctrls, robot, out, info, (), confirmation=phrase)
+        done = run_one(cfg, args, p, ctrls, robot, out, info, (), confirmation=phrase)
+        if done is None:
+            if out.exists() and not any(out.iterdir()):
+                out.rmdir()                                    # (nothing was recorded)
+            print(f"\n(total {time.monotonic() - t_all:.0f} s) the arms are at the start of {args.task}; no task was run")
+            return
+        scene, traj, series = done
     except (RuntimeError, PermissionError, ConnectionError) as e:
         raise SystemExit(f"\nSTOPPED (nothing more is sent; the arms hold): {e}")
     finally:
@@ -281,6 +290,9 @@ def main():
     ap.add_argument("--goto-start", action="store_true",
                     help="with --hardware / --rehearse: first move the arms slowly (5 deg/s, model-checked path) to the "
                          "plan start")
+    ap.add_argument("--start-only", action="store_true",
+                    help="with --hardware / --rehearse: only set the wrists and move both arms to the task's plan start "
+                         "(the slow, model-checked move of --goto-start), then stop there; the task itself is not run")
     ap.add_argument("--demo", type=int, metavar="LEGS",
                     help="demo: the checked swap back and forth LEGS times at the plan's own speed (safety.demo, "
                          "36 mm/s cap: smooth, no stop-go), starting from the plan end nearest the arms")
@@ -299,6 +311,10 @@ def main():
                     help="fault injection scenario (faults.<name> in the config); 'all' runs every one and writes "
                          "results/sim/fault_table.md")
     args = ap.parse_args()
+    if args.start_only:
+        if not (args.hardware or args.rehearse):
+            raise SystemExit("--start-only needs --hardware or --rehearse")
+        args.goto_start, args.home_after = True, False       # (it goes there and stays there)
     cfg = config.for_task(config.load(), args.task)            # held wrists for a task that sets them (T8)
     t_all = time.monotonic()
     for a in ARMS:
