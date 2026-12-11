@@ -529,16 +529,18 @@ tasks:
       hover_z: 152.0
       transfer_speed: 15.0
       passes:
-        - {y: 107.0, x_in: 325.0}   # tip 3 mm inside the far edge (104.1). 17 mm into the sponge: the flat blade is 26.6 mm long, further in
+        - {y: 107.0, x_in: 329.0}   # tip 3 mm inside the far edge (104.1). 21 mm into the sponge (user 2026-12-12: horizontal, 21 mm, pressed): the flat blade is 26.6 mm long, further in
                                     # the instrument's wrist would push into the knife-side face; and up to here the tools stay >= 29 mm
                                     # from the pressing gripper
       grip:
         when: after
-        press: [352.0, 133.0, 81.0]     # pressed on the top at the back-right corner region (5 mm inside the right edge, 6 inside the back)
-        approach: [318.0, 100.0, 92.0]  # then: above, just in front of the far edge, jaws fully open
-        point: [318.0, 104.0, 81.0]     # jaws (opening front-back) straddle the dissected strip's far edge; close
+        press: [354.0, 135.0, 81.0]     # pressed on the top at the back-right corner (2.8 mm inside the right edge, 4.1 inside the back): from here
+                                        # the tools stay >= 29 mm apart up to x_in 329 (from [352, 133] only up to 325)
+        approach: [316.0, 100.0, 92.0]  # then: above, just in front of the far edge, jaws fully open
+        point: [316.0, 104.0, 81.0]     # jaws (opening front-back) straddle the dissected strip's far edge; close
         open_pct: 100.0
-        peel: [[318.0, 104.0, 95.0], [318.0, 95.0, 125.0], [300.0, 85.0, 140.0]]   # lift the strip off and carry it to the front-left
+        peel: [[316.0, 104.0, 95.0], [316.0, 112.0, 112.0], [316.0, 120.0, 125.0]]   # user 2026-12-12: PULL the cut layer up and back over the
+                                        # sponge (toward the uncut side) to show the dissection succeeded, then let go
     goal_tolerance: 10.0
     plan:
       leader: right
