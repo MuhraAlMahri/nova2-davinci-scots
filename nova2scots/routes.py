@@ -89,6 +89,8 @@ def side_cut_routes(cfg, task, start):
         for k in ("approach", "point", "press"):
             if s2["grip"].get(k) is not None:
                 s2["grip"][k] = _swap_xy([float(v) for v in s2["grip"][k]])
+        if s2["grip"].get("peel") is not None:
+            s2["grip"]["peel"] = [_swap_xy([float(v) for v in w]) for w in s2["grip"]["peel"]]
         routes, info = side_cut_routes(cfg, t, {a: np.asarray(_swap_xy(start[a]), float) for a in start})
         out = {}
         for a, (p0, wps, delay) in routes.items():
