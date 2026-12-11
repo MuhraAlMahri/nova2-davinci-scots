@@ -477,7 +477,8 @@ tasks:
       schedule_pause_dev: 24.0
 
   t12:                         # T12 (user 2026-12-12: "both the knife and gripper cross, similar to T11"): the tips change sides
-                                # (swap_around), the knife dissects the sponge's far edge along x (t12_work), then the swap back
+                                # (swap_around), T11's supported cut on the line furthest toward the gripper that the camera and the
+                                # tool spacing allow (t12_work), then the swap back
     start_right: [264.8, 175.6, 165.0]
     goal_right: [264.8, 175.6, 165.0]
     start_left: [354.8, 200.6, 165.0]
@@ -508,41 +509,38 @@ tasks:
       settle: 3.0
       schedule_pause_dev: 24.0
 
-  t12_work:                    # T12's cut leg (user 2026-12-12): the knife DISSECTS the sponge's far edge (front, y 104.1, the edge away
-                                # from the arms): blade FLAT (horizontal, T5's wrist pose), slid in from the knife-side face along x
-                                # (parallel to the line between the arms) under the top layer, and drawn back out. The gripper PRESSES
-                                # the sponge the whole time the knife is in it (user: "the gripper provides the sponge with support"),
-                                # then grips the dissected strip at the far edge, lifts it and carries it away.
+  t12_work:                    # T12's cut leg (user 2026-12-12: "the same as T11 ... a cut at the furthest point closest to the gripper
+                                # allowed by all the constraints ... alternating motions as in T11, the gripper holds the sponge down"):
+                                # T11's supported cut (the knife never cuts unsupported; the gripper presses, lets go and presses again
+                                # where the planner finds room), with the knife entering from ITS OWN side: from the gripper's side its
+                                # housing is at the camera (T11's line x 347: 8-27 mm). Blade flat, tip toward the gripper (T5's wrist);
+                                # the cut runs back to front and back, on the line furthest toward the gripper that still leaves a press
+                                # spot >= 29 mm from the tools at every point of the cut.
     start_right: [295.0, 185.0, 165.0]    # = swap_around goal_right
     goal_right: [295.0, 185.0, 165.0]
     start_left: [264.8, 116.6, 165.0]     # = swap_around goal_left
     goal_left: [264.8, 116.6, 165.0]
     mode: coop
-    coop: {route: side_cut, tip_buffer: 9.0, shaft_buffer: 4.5, trigger: 5.0, blade: true}
+    coop: {route: side_cut, tip_buffer: 9.0, shaft_buffer: 7.0, trigger: 5.0, blade: true, support: true, support_wait: true, support_margin: 1.5, support_look: 1.0, support_nav: 1.0, support_inset: 4.0, support_press_speed: 10.0, support_edge: [2.0, 2.0, 2.0, 2.0]}   # T11's, with the holds allowed to 2 mm from every edge (the room is at the gripper-side edge)
     wrist:
-      right: [78.3, -29.4, -64.6]        # T5's: blade flat (thin axis vertical), tip along +x
-      left: [0.0, 0.0, 0.0]              # straight: presses from above, jaws closed; they open front-back for the carry
+      right: [78.3, -29.4, -64.6]        # T5's: blade flat, tip along +x
+      left: [0.0, 0.0, 0.0]              # straight: presses the sponge down from above (jaws closed)
     side_cut:
-      axis: x                   # the cut runs along x (routes.side_cut_routes)
-      cut_z: 79.0               # 3 mm below the top (82): the black / white boundary, as the other layer cuts
-      x_out: 296.0              # 12 mm outside the knife-side face (307.8): the stroke starts / ends here
+      cut_z: 79.0               # the black / white boundary
+      y_out: 149.1              # 10 mm behind the back edge (139.1)
       hover_z: 152.0
+      knife_exit_z: 112.0
       transfer_speed: 15.0
+      return_cut: true          # in to the front edge and back out, supported both ways (T11)
       passes:
-        - {y: 107.0, x_in: 329.0}   # tip 3 mm inside the far edge (104.1). 21 mm into the sponge (user 2026-12-12: horizontal, 21 mm, pressed): the flat blade is 26.6 mm long, further in
-                                    # the instrument's wrist would push into the knife-side face; and up to here the tools stay >= 29 mm
-                                    # from the pressing gripper
+        - {x: 318.0, y_in: 101.1}   # 10.2 mm inside the knife-side edge (307.8): the furthest line where the planner completes the whole cut with
+                                    # support (3 holds). At x 320 / 322 it plans only the first 22 mm; at 323 no press spot is left at mid-depth
       grip:
-        when: after
-        press: [354.0, 135.0, 81.0]     # pressed on the top at the back-right corner (2.8 mm inside the right edge, 4.1 inside the back): from here
-                                        # the tools stay >= 29 mm apart up to x_in 329 (from [352, 133] only up to 325)
-        approach: [316.0, 100.0, 92.0]  # then: above, just in front of the far edge, jaws fully open
-        point: [316.0, 104.0, 81.0]     # jaws (opening front-back) straddle the dissected strip's far edge; close
-        open_pct: 100.0
-        peel: [[316.0, 104.0, 95.0], [316.0, 112.0, 112.0], [316.0, 120.0, 125.0]]   # user 2026-12-12: PULL the cut layer up and back over the
-                                        # sponge (toward the uncut side) to show the dissection succeeded, then let go
-        home_via: [[316.0, 117.0, 165.0]]   # 2026-12-12: home along the swap's own line (y 117, z 165). Straight from above the far edge the
-                                        # simulated gripper stopped at [301, 110, 158], held by its safety filter, and the task ended in a retract
+        when: support
+        approach: [350.0, 121.6, 97.0]
+        point: [350.0, 121.6, 75.0]     # first press at the gripper side, 30 mm from the cut line
+        retreat_step: 3.0
+        open_pct: 0.0
     goal_tolerance: 10.0
     plan:
       leader: right
