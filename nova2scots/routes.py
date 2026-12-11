@@ -89,8 +89,9 @@ def side_cut_routes(cfg, task, start):
         for k in ("approach", "point", "press"):
             if s2["grip"].get(k) is not None:
                 s2["grip"][k] = _swap_xy([float(v) for v in s2["grip"][k]])
-        if s2["grip"].get("peel") is not None:
-            s2["grip"]["peel"] = [_swap_xy([float(v) for v in w]) for w in s2["grip"]["peel"]]
+        for k in ("peel", "home_via"):
+            if s2["grip"].get(k) is not None:
+                s2["grip"][k] = [_swap_xy([float(v) for v in w]) for w in s2["grip"][k]]
         routes, info = side_cut_routes(cfg, t, {a: np.asarray(_swap_xy(start[a]), float) for a in start})
         out = {}
         for a, (p0, wps, delay) in routes.items():
@@ -176,7 +177,9 @@ def side_cut_routes(cfg, task, start):
         grip += [W(w, SPONGE, straight=True, contact=True) for w in g.get("peel", [])]
         last = grip[-1].p
         grip += [W(last, jaw=open_pct, dwell=CLOSE), W([*approach[:2], last[2]], SPONGE, straight=True),
-                 W([*approach[:2], hz], SPONGE, straight=True), W(start["left"], TRANSFER, jaw=0.0)]
+                 W([*approach[:2], hz], SPONGE, straight=True)]
+        grip += [W(w, TRANSFER, jaw=0.0) for w in g.get("home_via", [])]      # T12: the way home over a proven corridor
+        grip += [W(start["left"], TRANSFER, jaw=0.0)]
         return {"right": (start["right"], knife, 0.0), "left": (start["left"], grip, 0.0)}, info
     if g.when == "press" and top:
         # T12 (user 2026-12-12): the gripper presses the sponge (jaws closed) while the knife cuts from the top; once

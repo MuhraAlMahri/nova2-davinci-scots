@@ -541,6 +541,8 @@ tasks:
         open_pct: 100.0
         peel: [[316.0, 104.0, 95.0], [316.0, 112.0, 112.0], [316.0, 120.0, 125.0]]   # user 2026-12-12: PULL the cut layer up and back over the
                                         # sponge (toward the uncut side) to show the dissection succeeded, then let go
+        home_via: [[316.0, 117.0, 165.0]]   # 2026-12-12: home along the swap's own line (y 117, z 165). Straight from above the far edge the
+                                        # simulated gripper stopped at [301, 110, 158], held by its safety filter, and the task ended in a retract
     goal_tolerance: 10.0
     plan:
       leader: right
