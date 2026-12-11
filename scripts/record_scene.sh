@@ -9,6 +9,7 @@
 # Setup: both arms powered and on the network; the right gripper node running (it reads the wrist back).
 # Usage:  bash scripts/record_scene.sh            # sponge, then plate
 #         bash scripts/record_scene.sh sponge     # only the sponge       (or: plate)
+#         bash scripts/record_scene.sh pole [left]   # the camera pole and the camera (with the knife, or the gripper)
 set -u
 cd "$(dirname "$0")/.."
 what="${1:-both}"
@@ -20,6 +21,10 @@ if [ "$what" = "both" ] || [ "$what" = "plate" ]; then
   echo
   echo "=================== 2/2 FORCE-SENSOR PLATE: its top corners, tallest part, slider faces ==================="
   .venv/bin/python scripts/touch_check.py --platform --arm right || { echo "STOPPED at the plate."; exit 1; }
+fi
+if [ "$what" = "pole" ]; then
+  echo "=================== CAMERA POLE and CAMERA: pole faces at two heights, camera lowest / front / ends ==================="
+  .venv/bin/python scripts/touch_check.py --pole --arm "${2:-right}" || { echo "STOPPED at the camera pole."; exit 1; }
 fi
 echo
 echo "Done. The two newest folders in results/touch_check/ hold the measurements:"

@@ -117,6 +117,70 @@ def platform_points(cfg):
     return pts
 
 
+def pole_points(cfg):
+    """2026-12-11 (user: T1 came close to the camera pole): the pole's faces at two heights (position, thickness, lean)
+    and the camera unit's lowest point, front face and both ends. Every point may be skipped (s)."""
+    t = cfg.task
+    px, py = t.camera_pole.center_xy
+    r = float(t.camera_pole.radius)
+    cz = float(t.camera.underside_z)
+    cy = py - float(t.camera.offset)
+    pts = []
+    for h, z in (("LOW, about 10 cm above the table", 100.0), ("HIGH, as high as the tip reaches comfortably", 300.0)):
+        tag = "low" if z < 200 else "high"
+        pts += [{"name": f"pole_front_{tag}", "world": [px, py - r, z],
+                 "what": f"CAMERA POLE, the face TOWARD THE SPONGE (front), {h}: the tip just touching the pole"},
+                {"name": f"pole_knife_{tag}", "world": [px - r, py, z],
+                 "what": f"CAMERA POLE, the KNIFE-side face (left, seen from the front), {h}: the tip just touching"},
+                {"name": f"pole_gripper_{tag}", "world": [px + r, py, z],
+                 "what": f"CAMERA POLE, the GRIPPER-side face (right), {h}: the tip just touching"}]
+    pts += [{"name": "camera_lowest", "world": [px, cy, cz],
+             "what": "CAMERA unit, its LOWEST point (underside): the tip just touching it from below"},
+            {"name": "camera_front", "world": [px, cy - 45.0, cz + 30.0],
+             "what": "CAMERA unit, its point NEAREST THE SPONGE / the arms' work area (front face or lens rim): just touching"},
+            {"name": "camera_knife_end", "world": [px - 70.0, cy, cz + 30.0],
+             "what": "CAMERA unit, its outermost point on the KNIFE side (left end): just touching"},
+            {"name": "camera_gripper_end", "world": [px + 70.0, cy, cz + 30.0],
+             "what": "CAMERA unit, its outermost point on the GRIPPER side (right end): just touching"},
+            {"name": "camera_top", "world": [px, cy, cz + 90.0],
+             "what": "CAMERA unit or its bracket, the HIGHEST point (s = skip if out of reach): just touching"}]
+    return pts
+
+
+def fit_pole(cfg, rows):
+    """Pole centre / diameter / lean and the camera's extents from the touches (tips on the surfaces)."""
+    R = {r["name"]: np.asarray(r["model_tip"], float) for r in rows}
+    out = {"touched": sorted(R)}
+    levels = {}
+    for tag in ("low", "high"):
+        f, k, g = (R.get(f"pole_{n}_{tag}") for n in ("front", "knife", "gripper"))
+        d = {}
+        if k is not None and g is not None:
+            d["center_x"], d["diameter"] = round(float((k[0] + g[0]) / 2), 1), round(float(g[0] - k[0]), 1)
+        elif f is not None:
+            d["center_x"] = round(float(f[0]), 1)
+        if f is not None:
+            rad = d["diameter"] / 2 if "diameter" in d else float(cfg.task.camera_pole.radius)
+            d["front_y"], d["center_y"], d["z"] = round(float(f[1]), 1), round(float(f[1] + rad), 1), round(float(f[2]), 1)
+        elif k is not None and g is not None:
+            d["center_y"], d["z"] = round(float((k[1] + g[1]) / 2), 1), round(float((k[2] + g[2]) / 2), 1)
+        if d:
+            levels[tag] = d
+    out["pole"] = levels
+    if "low" in levels and "high" in levels and all(k in levels[t] for t in levels for k in ("center_x", "center_y", "z")):
+        dz = levels["high"]["z"] - levels["low"]["z"]
+        if dz > 20:
+            out["pole_lean_mm_per_100mm"] = [round((levels["high"][k] - levels["low"][k]) / dz * 100.0, 1) for k in ("center_x", "center_y")]
+    cam = {k[7:]: [round(float(v), 1) for v in R[k]] for k in R if k.startswith("camera_")}
+    if cam:
+        P = np.array(list(cam.values()))
+        out["camera"] = dict(cam, touched_lo=[round(float(v), 1) for v in P.min(axis=0)], touched_hi=[round(float(v), 1) for v in P.max(axis=0)])
+    out["config"] = {"pole_center_xy": list(cfg.task.camera_pole.center_xy), "pole_radius": float(cfg.task.camera_pole.radius),
+                     "camera_underside_z": float(cfg.task.camera.underside_z), "camera_offset": float(cfg.task.camera.offset),
+                     "camera_size": list(cfg.task.camera.size), "camera_arm_z": float(cfg.task.camera.arm_z)}
+    return out
+
+
 def fit_platform(rows):
     """Plate footprint (front edge, x extent, depth if the back was reached), top and tallest point from the touches
     (tips ~3 mm inside the corners)."""
@@ -161,10 +225,11 @@ def main():
     ap.add_argument("--arm", choices=("right", "left"), default="right")
     ap.add_argument("--corners", action="store_true", help="touch the 4 sponge-top corners: fits the sponge's real position")
     ap.add_argument("--platform", action="store_true", help="touch the black load-cell plate's corners and its tallest part")
+    ap.add_argument("--pole", action="store_true", help="touch the camera pole's faces and the camera unit: their real position")
     ap.add_argument("--robots", choices=("lab", "fake"), default="lab")
     args = ap.parse_args()
     cfg = config.load()
-    pts = (corner_points(cfg) if args.corners else platform_points(cfg) if args.platform
+    pts = (corner_points(cfg) if args.corners else platform_points(cfg) if args.platform else pole_points(cfg) if args.pole
            else gripper_points(cfg) if args.arm == "left" else points(cfg))
     from nova2scots import live
     from nova2scots.fake import IPS
@@ -225,6 +290,13 @@ def main():
                       f"yaw {pf['yaw_deg']} deg, plate top z {pf['plate_top_z']}, tallest part {pf.get('tallest', 'not touched')}, "
                       f"slider faces (front / back y, knife / gripper x) {pf.get('slider_faces', 'not touched')}."]
         (out / "platform_fit.json").write_text(json.dumps(pf, indent=1))
+    po = fit_pole(cfg, rows) if args.pole else None
+    if po:
+        lines += ["", f"Camera pole from the touches: {po['pole']} (config: centre {po['config']['pole_center_xy']}, radius "
+                      f"{po['config']['pole_radius']:g}); lean per 100 mm of height (x, y): {po.get('pole_lean_mm_per_100mm', 'needs both heights')}.",
+                  f"Camera from the touches: {po.get('camera', 'not touched')} (config: underside z {po['config']['camera_underside_z']:g}, "
+                  f"{po['config']['camera_offset']:g} mm in front of the pole, size {po['config']['camera_size']})."]
+        (out / "pole_fit.json").write_text(json.dumps(po, indent=1))
     (out / "summary.md").write_text("\n".join(lines) + "\n")
     print("\n" + "\n".join(lines) + f"\n\n(saved: {out})")
 
