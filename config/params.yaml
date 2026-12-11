@@ -484,7 +484,7 @@ tasks:
     start_left: [354.8, 200.6, 165.0]
     goal_left: [354.8, 200.6, 165.0]
     wrist:                      # held for the whole of T12 (both swaps too)
-      right: [78.3, -29.4, -64.6]
+      right: [76.4, -29.9, 23.7]
       left: [0.0, 0.0, 0.0]
     mode: sequence
     legs:
@@ -513,7 +513,7 @@ tasks:
                                 # allowed by all the constraints ... alternating motions as in T11, the gripper holds the sponge down"):
                                 # T11's supported cut (the knife never cuts unsupported; the gripper presses, lets go and presses again
                                 # where the planner finds room), with the knife entering from ITS OWN side: from the gripper's side its
-                                # housing is at the camera (T11's line x 347: 8-27 mm). Blade flat, tip toward the gripper (T5's wrist);
+                                # housing is at the camera (T11's line x 347: 8-27 mm). Blade VERTICAL (a cut, T3's wrist);
                                 # the cut runs back to front and back, on the line furthest toward the gripper that still leaves a press
                                 # spot >= 29 mm from the tools at every point of the cut.
     start_right: [295.0, 185.0, 165.0]    # = swap_around goal_right
@@ -523,7 +523,7 @@ tasks:
     mode: coop
     coop: {route: side_cut, tip_buffer: 9.0, shaft_buffer: 7.0, trigger: 5.0, blade: true, support: true, support_wait: true, support_margin: 1.5, support_look: 1.0, support_nav: 1.0, support_inset: 4.0, support_press_speed: 10.0, support_edge: [2.0, 2.0, 2.0, 2.0]}   # T11's, with the holds allowed to 2 mm from every edge (the room is at the gripper-side edge)
     wrist:
-      right: [78.3, -29.4, -64.6]        # T5's: blade flat, tip along +x
+      right: [76.4, -29.9, 23.7]         # T3's: blade VERTICAL, in the y-z plane (user 2026-12-12: a cut, not a dissection), tip straight down
       left: [0.0, 0.0, 0.0]              # straight: presses the sponge down from above (jaws closed)
     side_cut:
       cut_z: 79.0               # the black / white boundary
