@@ -732,6 +732,144 @@ tasks:
       schedule_pause_dev: 24.0
       support_dev: 6.0         # mm (user 2026-12-01: "only cut with gripper support"): while the knife's plan point moves in the sponge the schedule stands still unless the gripper's tip is within this of its own plan point (its press). Real run: the safety layer had lifted the gripper and the knife cut on
 
+  t11a:                         # 2026-12-11 (new sponge position): T11's supported cut with the knife on ITS OWN side (no swap first): the knife (left, from its base side) cuts the left strip, the gripper supports from the right; the shafts lean apart instead of crossing. Mirror of t11_work about the sponge centre x 346.5
+    start_right: [279.0, -3.0, 140.0]   
+    goal_right: [279.0, -3.0, 140.0]
+    start_left: [369.0, 22.0, 140.0]    
+    goal_left: [369.0, 22.0, 140.0]
+    mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
+    coop: {route: side_cut, tip_buffer: 9.0, shaft_buffer: 7.0, trigger: 5.0, blade: true, support: true, support_wait: true, support_margin: 1.5, support_look: 1.0, support_nav: 1.0, support_inset: 7.0, support_press_speed: 10.0, support_edge: [10.3, 2.0, 8.0, 2.0]}   # T7 2026-11-27: shafts >= 27 mm (runtime gate slack: 4.5 gave 0.5 s shaft holds); tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
+    wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
+      right: [76.8, -39.2, -67.2]      # T5's knife pose (blade toward the sponge from the left side)
+      left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
+    side_cut:
+      cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
+                                # slice ran just inside the white layer; then 1 mm more)
+      y_out: -12.0             # 2026-11-25 setup: 18 mm behind the back edge (116), clear of the plate; 29 mm behind the back edge (296): the left-pointing blade reaches 18 mm in front of its tip # 2026-12-11: -12 = 10 mm behind the back edge (-22), was 15-17 mm: keeps the knife shaft further from the plate
+      hover_z: 100.0
+      knife_exit_z: 60.0        # the knife leaves the front edge only this high (higher at the front-right it is outside
+                                # its certified reach), then returns back as the gripper has already moved away
+      transfer_speed: 15.0
+      return_cut: true          # user 2026-12-01: "it did the cut one way, not the other way back: make it do the full cut": the knife cuts in to the front edge AND back out through the sponge, the gripper supporting both strokes; it lifts out behind the sponge where it came in (before: exit: lift, out along its blade at the front)
+      passes:                   # T8's cut on the GRIPPER side: from the back edge THROUGH the front (user 2026-11-23)
+        - {x: 316.0, y_in: -92.0}   # 19.5 mm inside the LEFT edge (296.5): the mirror of t11_work's 377
+                                     # end). 2026-11-24 (user: "the wrist hits the sponge and pushes it"): with this wrist
+                                     # pose the wrist sits 19 mm AHEAD of the tip (front), 16 mm right and only 9 mm up, so
+                                     # it reaches the sponge first; at x 372 it cleared the right edge by only 4.1 mm (< the
+                                     # 8 mm tip allowance). x 378: wrist / shaft >= 8.9 mm clear of the edge (radius 4), and
+                                     # the blade stays below the top until x 383.3 (past the edge 382.5) (was 372, 366)
+      grip:                     # user 2026-11-24: "make it hold the sponge, and when the knife comes and the gripper
+        when: support             # T10 (user 2026-11-27): NOTHING about the hand-off is scripted. The gripper presses here
+                                  # (its preferred spot, the nearest the centre the tip rule allows); when it lets
+                                  # go, where it presses again and how it gets there are the planner's own decisions
+        approach: [354.8, -57.0, 45.0]
+        point: [354.8, -57.0, 23.0]   # the mirror of t11_work's first press (8 mm from the centre, away from the knife)
+        retreat_step: 3.0
+        open_pct: 0.0
+    goal_tolerance: 10.0
+    plan:
+      leader: right
+      delta: 0.5
+      eta_x: 5.0
+      u_max: 30.0
+      horizon: 18.0
+      band_z: [125.0, 170.0]
+      band_xy: {x: [254.0, 404.0], y: [-103.0, 32.0]}
+      slices_per_box: 2
+      leader_delay: 8.0
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+      support_dev: 6.0         # mm (user 2026-12-01: "only cut with gripper support"): while the knife's plan point moves in the sponge the schedule stands still unless the gripper's tip is within this of its own plan point (its press). Real run: the safety layer had lifted the gripper and the knife cut on
+
+  t11b:                    # 2026-12-11 (new sponge position): T11 as before (swap, cut on the gripper's side, swap back) with SMALLER planning reserves in the cut leg (t11b_work) and the default tool leans (no lean search)
+    start_right: [279.0, -3.0, 140.0]
+    goal_right: [279.0, -3.0, 140.0]
+    start_left: [369.0, 22.0, 140.0]
+    goal_left: [369.0, 22.0, 140.0]
+    wrist:                      # held for the whole of T7 (both swaps too): the t7_work leg grips the front face
+      right: [62.1, -37.7, 78.4]       # 2026-12-11: same blade orientation with the 50 deg tool tilt (was [66.1, -24.2, 86.0] at 35 deg). 2026-11-27 (tool tilted 35 deg): blade points LEFT, 25 deg down (yaw limit 87.5), SHARP EDGE (the -y4 side) to the FRONT, and the cut direction (y) lies exactly in the blade plane (0.04 mm drift over the cut)
+      left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
+    tool_tilt: {left: auto}
+    lean_from: t11b_work
+    mode: sequence
+    legs:
+      - {task: swap_around, direction: forward}   # 2026-11-27: the swap at ONE height (the plain swap's make-way dip stalled at the edge of the gripper's certified region with T7's wrist)
+      - {task: t11b_work, direction: forward}
+      - {task: swap_around, direction: back}
+    pause_s: 0.0               # continuous (user 2026-11-19)
+    goal_tolerance: 10.0
+    plan:
+      leader: right
+      delta: 0.5
+      eta_x: 5.0
+      u_max: 30.0
+      horizon: 18.0
+      band_z: [125.0, 170.0]
+      band_xy: {x: [254.0, 404.0], y: [-103.0, 32.0]}
+      slices_per_box: 2
+      leader_delay: 8.0
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+
+  t11b_work:                    # 2026-12-11: t11_work with tip_buffer 3 (was 9) and shaft_buffer 3 (was 7): with the steeper tools the hand-over front-left -> behind the knife only fits with less reserve
+    start_right: [369.0, 7.0, 140.0]    # = swap goal_right
+    goal_right: [369.0, 7.0, 140.0]
+    start_left: [279.0, -62.0, 140.0]     # = swap goal_left
+    goal_left: [279.0, -62.0, 140.0]
+    tool_tilt: {left: auto}
+    mode: coop                  # was side_cut (scripted timing); collaborative routes (nova2scots/routes.py)
+    coop: {route: side_cut, tip_buffer: 3.0, shaft_buffer: 3.0, trigger: 5.0, blade: true, support: true, support_wait: true, support_margin: 1.5, support_look: 1.0, support_nav: 1.0, support_inset: 7.0, support_press_speed: 10.0, support_edge: [2.0, 10.3, 8.0, 2.0]}   # T7 2026-11-27: shafts >= 27 mm (runtime gate slack: 4.5 gave 0.5 s shaft holds); tips as close as the scripted cuts came (T8: 48.1 mm); shafts >= 24.5 mm (runtime gate 20 + 3.2 in flight + braking)
+    wrist:                      # (roll, pitch, yaw) deg held for the whole task (knife: blade flat, edge to the front)
+      right: [62.1, -37.7, 78.4]       # 2026-12-11: same blade orientation with the 50 deg tool tilt (was [66.1, -24.2, 86.0] at 35 deg). 2026-11-27 (tool tilted 35 deg): blade points LEFT, 25 deg down (yaw limit 87.5), SHARP EDGE (the -y4 side) to the FRONT, and the cut direction (y) lies exactly in the blade plane (0.04 mm drift over the cut)
+      left: [0.0, 0.0, 0.0]        # straight: the gripper PRESSES the sponge down from above (jaws closed)
+    side_cut:
+      cut_z: 27.0               # the black / white boundary; 27, 2 mm above the nominal 25 (user 2026-11-20: the real T8
+                                # slice ran just inside the white layer; then 1 mm more)
+      y_out: -12.0             # 2026-11-25 setup: 18 mm behind the back edge (116), clear of the plate; 29 mm behind the back edge (296): the left-pointing blade reaches 18 mm in front of its tip # 2026-12-11: -12 = 10 mm behind the back edge (-22), was 15-17 mm: keeps the knife shaft further from the plate
+      hover_z: 100.0
+      knife_exit_z: 60.0        # the knife leaves the front edge only this high (higher at the front-right it is outside
+                                # its certified reach), then returns back as the gripper has already moved away
+      transfer_speed: 15.0
+      return_cut: true          # user 2026-12-01: "it did the cut one way, not the other way back: make it do the full cut": the knife cuts in to the front edge AND back out through the sponge, the gripper supporting both strokes; it lifts out behind the sponge where it came in (before: exit: lift, out along its blade at the front)
+      passes:                   # T8's cut on the GRIPPER side: from the back edge THROUGH the front (user 2026-11-23)
+        - {x: 377.0, y_in: -92.0}   # user 2026-12-01 (3rd time: "not in the air anymore, but I want the touch to be more": knife 3 mm more in -x = 19.5 mm inside the right edge, front hold 3 mm more in +y, hold behind the knife 3 mm more in -x: support_edge [2, 10.3, 8, 2]). Before: 389.8; (2nd time: "knife and gripper are in the air"): another 3 mm in -x, now 16.5 mm inside the right edge. Before: 392.8,   # user 2026-12-01: 3 mm further into the sponge (13.5 mm inside the right edge; both tools barely touched it). Before: 395.8,    # user 2026-11-27: 6 mm further into the sponge in two steps (now 10.5 mm inside the right edge 406.3; at 401.8 the blade ran beside the real sponge, at 398.8 it only grazed its outline); the 1st press moved to x 347 with it;    # ONE cut on the right outer edge, back edge -> front edge: tip x 378 (the blade's left
+                                     # end). 2026-11-24 (user: "the wrist hits the sponge and pushes it"): with this wrist
+                                     # pose the wrist sits 19 mm AHEAD of the tip (front), 16 mm right and only 9 mm up, so
+                                     # it reaches the sponge first; at x 372 it cleared the right edge by only 4.1 mm (< the
+                                     # 8 mm tip allowance). x 378: wrist / shaft >= 8.9 mm clear of the edge (radius 4), and
+                                     # the blade stays below the top until x 383.3 (past the edge 382.5) (was 372, 366)
+      grip:                     # user 2026-11-24: "make it hold the sponge, and when the knife comes and the gripper
+        when: support             # T10 (user 2026-11-27): NOTHING about the hand-off is scripted. The gripper presses here
+                                  # (its preferred spot, the nearest the centre the tip rule allows); when it lets
+                                  # go, where it presses again and how it gets there are the planner's own decisions
+        approach: [338.2, -57.0, 45.0]
+        point: [338.2, -57.0, 23.0]   # user 2026-12-01: 4 mm lower (was 27; certified standing from 21.5, 1.5 mm kept for the approach): every hold presses at this height; on the arms the gripper stood at model z 28-30 and was in the air
+        retreat_step: 3.0
+        open_pct: 0.0
+    goal_tolerance: 10.0
+    plan:
+      leader: right
+      delta: 0.5
+      eta_x: 5.0
+      u_max: 30.0
+      horizon: 18.0
+      band_z: [125.0, 170.0]
+      band_xy: {x: [254.0, 404.0], y: [-103.0, 32.0]}
+      slices_per_box: 2
+      leader_delay: 8.0
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+      support_dev: 6.0         # mm (user 2026-12-01: "only cut with gripper support"): while the knife's plan point moves in the sponge the schedule stands still unless the gripper's tip is within this of its own plan point (its press). Real run: the safety layer had lifted the gripper and the knife cut on
+
   t8:                          # T8 (user 2026-11-19): SIDE CUT between the black and white layers; the gripper GRIPS the
                                 # sponge's right side and holds it while the knife slices twice. Wrist poses from the lab
                                 # (scripts/wrist_pose.py, results/wrist_pose/poses.json); instrument nodes in wrist_mode full
