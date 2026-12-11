@@ -1,0 +1,138 @@
+[
+ {
+  "task": "swap",
+  "reach": true,
+  "ok": true,
+  "plan_s": 9.8,
+  "duration": 11.8,
+  "tips": 58.18912297349165,
+  "shafts": 56.441602066261005,
+  "keepout": 16.64331697709324,
+  "path_mm": 602,
+  "ranking": "straight line to the target",
+  "stats": {
+   "from_reach_controller": 239,
+   "from_safety_only": 0
+  },
+  "elections": 2,
+  "cut_ends": []
+ },
+ {
+  "task": "swap",
+  "reach": false,
+  "ok": true,
+  "plan_s": 2.1,
+  "duration": 13.3,
+  "tips": 56.97691897897283,
+  "shafts": 56.47751966627784,
+  "keepout": 17.0,
+  "path_mm": 597,
+  "ranking": "straight line to the target",
+  "stats": null,
+  "elections": 2,
+  "cut_ends": []
+ },
+ {
+  "task": "probe",
+  "reach": true,
+  "ok": true,
+  "plan_s": 26.4,
+  "duration": 35.9,
+  "tips": 79.28688332160795,
+  "shafts": 52.551985372931654,
+  "keepout": 11.0,
+  "path_mm": 1189,
+  "ranking": "straight line to the target",
+  "stats": {
+   "from_reach_controller": 866,
+   "from_safety_only": 8
+  },
+  "elections": 0,
+  "cut_ends": []
+ },
+ {
+  "task": "probe",
+  "reach": false,
+  "ok": true,
+  "plan_s": 5.3,
+  "duration": 35.300000000000004,
+  "tips": 79.28688332160795,
+  "shafts": 52.551985372931554,
+  "keepout": 11.0,
+  "path_mm": 1158,
+  "ranking": "straight line to the target",
+  "stats": null,
+  "elections": 0,
+  "cut_ends": []
+ },
+ {
+  "task": "t5",
+  "reach": true,
+  "ok": true,
+  "plan_s": 11.7,
+  "duration": 21.900000000000002,
+  "tips": 32.000499996875035,
+  "shafts": 27.57103481774012,
+  "keepout": 16.0,
+  "path_mm": 795,
+  "ranking": "straight line to the target",
+  "stats": {
+   "from_reach_controller": 554,
+   "from_safety_only": 0
+  },
+  "elections": 0,
+  "cut_ends": []
+ },
+ {
+  "task": "t5",
+  "reach": false,
+  "ok": true,
+  "plan_s": 3.4,
+  "duration": 23.8,
+  "tips": 32.000499996875035,
+  "shafts": 26.654015547950166,
+  "keepout": 15.0,
+  "path_mm": 803,
+  "ranking": "straight line to the target",
+  "stats": null,
+  "elections": 0,
+  "cut_ends": []
+ },
+ {
+  "task": "t11_work",
+  "reach": true,
+  "ok": true,
+  "plan_s": 122.9,
+  "duration": 41.4,
+  "tips": 29.01423192638525,
+  "shafts": 27.037311494177196,
+  "keepout": 13.0,
+  "path_mm": 1361,
+  "ranking": "straight line to the target",
+  "stats": {
+   "from_reach_controller": 915,
+   "from_safety_only": 60
+  },
+  "elections": 6,
+  "cut_ends": [
+   61.0
+  ]
+ },
+ {
+  "task": "t11_work",
+  "reach": false,
+  "ok": true,
+  "plan_s": 91.8,
+  "duration": 41.2,
+  "tips": 29.431435803890928,
+  "shafts": 27.037311494177516,
+  "keepout": 13.0,
+  "path_mm": 1305,
+  "ranking": "straight line to the target",
+  "stats": null,
+  "elections": 5,
+  "cut_ends": [
+   61.0
+  ]
+ }
+]
