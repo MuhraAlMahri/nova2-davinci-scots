@@ -476,6 +476,55 @@ tasks:
       settle: 3.0
       schedule_pause_dev: 24.0
 
+  t12:                         # T12 (user 2026-12-12, instead of T11 at the load-cell sponge): the knife dissects the sponge's FAR
+                                # edge (front, y 104.1, the edge away from the arms) with a cut PARALLEL to the line between the two
+                                # arms (along x), blade vertical, from the top, there and back; the gripper assists beside the back-right
+                                # corner meanwhile. The knife stays on its own side of the camera the whole time.
+    start_right: [264.8, 175.6, 165.0]
+    goal_right: [264.8, 175.6, 165.0]
+    start_left: [354.8, 200.6, 165.0]
+    goal_left: [354.8, 200.6, 165.0]
+    mode: coop
+    coop: {route: side_cut, tip_buffer: 9.0, shaft_buffer: 4.5, trigger: 5.0, blade: true}
+    wrist:
+      right: [-24.8, -21.9, -31.9]       # blade vertical, in the x-z plane (thin axis along y), tip straight down (40 deg tool tilt)
+      left: [0.0, 0.0, 0.0]              # straight: presses the sponge down (jaws closed)
+    side_cut:
+      axis: x                   # the cut runs along x (routes.side_cut_routes)
+      cut_z: 79.0               # tip 3 mm below the top (82), as T3's cut from the top
+      hover_z: 152.0
+      entry: top                # down into the sponge at x_start, cut to x_in, lift out
+      x_start: 311.8            # 4 mm inside the knife-side edge (307.8)
+      transfer_speed: 15.0
+      return_cut: true          # back through the cut and out where it came in: lifting out at the gripper-side end would bring
+                                # the knife's shaft to the camera (shaft-camera < 7 mm above z 110 at x 350)
+      passes:
+        - {y: 110.1, x_in: 332.0}   # 6 mm inside the far edge (104.1); 20 mm of cut. Not the whole edge (x_in 352.8 plans and simulates, but there
+                                    # the knife's HOUSING, which the planner does not check, is 28 mm from the touched camera points; at 332: 39 mm)
+      grip:
+        when: press
+        press: [380.0, 140.0, 95.0]     # the gripper ASSISTS beside the sponge's back-right corner, 13 mm above its top, without touching:
+                                        # on this 49 x 35 mm sponge a press on the top keeps the tools >= 29 mm apart for only ~16 mm of cut
+        approach: [380.0, 140.0, 110.0]  # (unused by when: press)
+        point: [380.0, 140.0, 95.0]
+        open_pct: 0.0
+    goal_tolerance: 10.0
+    plan:
+      leader: right
+      delta: 0.5
+      eta_x: 5.0
+      u_max: 30.0
+      horizon: 18.0
+      band_z: [150.0, 195.0]
+      band_xy: {x: [239.8, 389.8], y: [75.6, 210.6]}
+      slices_per_box: 2
+      leader_delay: 8.0
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+
   t5:                          # T5 (2026-11-19): SIDE CUT, "two surgeons next to each other": the gripper grips the
                                 # sponge's FRONT face on the right; the knife slices the left part toward the front
     start_right: [264.8, 175.6, 165.0]

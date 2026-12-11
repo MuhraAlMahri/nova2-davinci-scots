@@ -60,13 +60,43 @@ def _top_cuts(sc, passes, z, hz, last_sync=None):
         x, y_in = float(ps["x"]), float(ps["y_in"])
         if i:
             out.append(W([x, ys, hz], TRANSFER))
-        out += [W([x, ys, z], SPONGE, straight=True, contact=True), W([x, y_in, z], SPONGE, straight=True, contact=True),
-                W([x, y_in, hz], SPONGE, straight=True)]
+        out += [W([x, ys, z], SPONGE, straight=True, contact=True), W([x, y_in, z], SPONGE, straight=True, contact=True)]
+        if sc.get("return_cut", False):       # T12: back through the cut, and out where it came in
+            out += [W([x, ys, z], SPONGE, straight=True, contact=True), W([x, ys, hz], SPONGE, straight=True)]
+        else:
+            out += [W([x, y_in, hz], SPONGE, straight=True)]
     out[-1].sync = last_sync
     return out
 
 
+def _swap_xy(p):
+    return [p[1], p[0], *list(p)[2:]]
+
+
 def side_cut_routes(cfg, task, start):
+    if task.side_cut.get("axis") == "x":
+        # T12 (user 2026-12-12): a cut ALONG X (parallel to the line between the two arms). Same routes as a cut along
+        # y, built with x and y exchanged and exchanged back: passes {y, x_in}, x_start / x_out, grip points as usual
+        import copy
+        t = copy.deepcopy(task)
+        s2 = t.side_cut
+        s2["axis"] = "y"
+        s2["passes"] = [dict({k: v for k, v in dict(ps).items() if k not in ("y", "x_in")}, x=ps["y"], y_in=ps["x_in"])
+                        for ps in task.side_cut.passes]
+        for a, b in (("x_start", "y_start"), ("x_out", "y_out")):
+            if task.side_cut.get(a) is not None:
+                s2[b] = task.side_cut[a]
+        for k in ("approach", "point", "press"):
+            if s2["grip"].get(k) is not None:
+                s2["grip"][k] = _swap_xy([float(v) for v in s2["grip"][k]])
+        routes, info = side_cut_routes(cfg, t, {a: np.asarray(_swap_xy(start[a]), float) for a in start})
+        out = {}
+        for a, (p0, wps, delay) in routes.items():
+            for w in wps:
+                w.p = np.asarray(_swap_xy(w.p), float)
+            out[a] = (start[a], wps, delay)
+        info["route"] += ", along x"
+        return out, info
     sc, g = task.side_cut, task.side_cut.grip
     z, hz = float(sc.cut_z), float(sc.hover_z)
     passes = [dict(p) for p in sc.passes]
@@ -145,6 +175,16 @@ def side_cut_routes(cfg, task, start):
         last = grip[-1].p
         grip += [W(last, jaw=open_pct, dwell=CLOSE), W([*approach[:2], last[2]], SPONGE, straight=True),
                  W([*approach[:2], hz], SPONGE, straight=True), W(start["left"], TRANSFER, jaw=0.0)]
+        return {"right": (start["right"], knife, 0.0), "left": (start["left"], grip, 0.0)}, info
+    if g.when == "press" and top:
+        # T12 (user 2026-12-12): the gripper presses the sponge (jaws closed) while the knife cuts from the top; once
+        # the knife is out it lifts off and both go home (T3 without the peel)
+        press = np.asarray(g.press, float)
+        knife += _top_cuts(sc, passes, z, hz, last_sync="sliced")
+        knife += [W(start["right"], TRANSFER)]
+        grip = [W([*press[:2], hz], TRANSFER, jaw=0.0), W(press, SPONGE, straight=True, contact=True),
+                W(press, contact=True, sync="held"), W(press, contact=True, sync="sliced"),
+                W([*press[:2], hz], SPONGE, straight=True), W(start["left"], TRANSFER, jaw=0.0)]
         return {"right": (start["right"], knife, 0.0), "left": (start["left"], grip, 0.0)}, info
     raise ValueError(f"side_cut grip.when {g.when!r} has no collaborative route")
 
