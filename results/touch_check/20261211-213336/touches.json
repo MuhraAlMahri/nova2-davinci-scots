@@ -1,0 +1,471 @@
+{
+ "arm": "right",
+ "points": [
+  {
+   "name": "pole_front_low",
+   "world": [
+    344.0,
+    443.0,
+    100.0
+   ],
+   "what": "CAMERA POLE, the face TOWARD THE SPONGE (front), LOW, about 10 cm above the table: the tip just touching the pole"
+  },
+  {
+   "name": "pole_knife_low",
+   "world": [
+    329.0,
+    458.0,
+    100.0
+   ],
+   "what": "CAMERA POLE, the KNIFE-side face (left, seen from the front), LOW, about 10 cm above the table: the tip just touching"
+  },
+  {
+   "name": "pole_gripper_low",
+   "world": [
+    359.0,
+    458.0,
+    100.0
+   ],
+   "what": "CAMERA POLE, the GRIPPER-side face (right), LOW, about 10 cm above the table: the tip just touching"
+  },
+  {
+   "name": "pole_front_high",
+   "world": [
+    344.0,
+    443.0,
+    300.0
+   ],
+   "what": "CAMERA POLE, the face TOWARD THE SPONGE (front), HIGH, as high as the tip reaches comfortably: the tip just touching the pole"
+  },
+  {
+   "name": "pole_knife_high",
+   "world": [
+    329.0,
+    458.0,
+    300.0
+   ],
+   "what": "CAMERA POLE, the KNIFE-side face (left, seen from the front), HIGH, as high as the tip reaches comfortably: the tip just touching"
+  },
+  {
+   "name": "pole_gripper_high",
+   "world": [
+    359.0,
+    458.0,
+    300.0
+   ],
+   "what": "CAMERA POLE, the GRIPPER-side face (right), HIGH, as high as the tip reaches comfortably: the tip just touching"
+  },
+  {
+   "name": "camera_lowest",
+   "world": [
+    344.0,
+    408.0,
+    430.0
+   ],
+   "what": "CAMERA unit, its LOWEST point (underside): the tip just touching it from below"
+  },
+  {
+   "name": "camera_front",
+   "world": [
+    344.0,
+    363.0,
+    460.0
+   ],
+   "what": "CAMERA unit, its point NEAREST THE SPONGE / the arms' work area (front face or lens rim): just touching"
+  },
+  {
+   "name": "camera_knife_end",
+   "world": [
+    274.0,
+    408.0,
+    460.0
+   ],
+   "what": "CAMERA unit, its outermost point on the KNIFE side (left end): just touching"
+  },
+  {
+   "name": "camera_gripper_end",
+   "world": [
+    414.0,
+    408.0,
+    460.0
+   ],
+   "what": "CAMERA unit, its outermost point on the GRIPPER side (right end): just touching"
+  },
+  {
+   "name": "camera_top",
+   "world": [
+    344.0,
+    408.0,
+    520.0
+   ],
+   "what": "CAMERA unit or its bracket, the HIGHEST point (s = skip if out of reach): just touching"
+  }
+ ],
+ "samples": {
+  "pole_front_low": {
+   "tip_base": [
+    480.4884773185219,
+    -313.10162913588573,
+    98.24223823324365
+   ],
+   "spread_mm": 0.0006365603227322936,
+   "q": [
+    -52.824554901123044,
+    -28.915109527587884,
+    -46.733237731933606,
+    39.33385372924804,
+    51.32942138671876,
+    -33.56230599975586
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "pole_knife_low": {
+   "tip_base": [
+    463.9041408547151,
+    -294.6508735795519,
+    105.259826748109
+   ],
+   "spread_mm": 0.00081261163796853,
+   "q": [
+    -46.894658203125,
+    -23.33730102539062,
+    -46.73571295166016,
+    32.79344210815429,
+    43.66808486938476,
+    -33.53017126464844
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "pole_gripper_low": {
+   "tip_base": [
+    513.6637900505866,
+    -311.05205689435616,
+    95.91771684702915
+   ],
+   "spread_mm": 0.0007924072809828431,
+   "q": [
+    -44.16535025024414,
+    -28.00563244628906,
+    -46.73238436889648,
+    44.3143391418457,
+    44.82811010742187,
+    -36.09162405395507
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "pole_front_high": {
+   "tip_base": [
+    483.37982486917974,
+    -318.20749119728373,
+    314.2014087654445
+   ],
+   "spread_mm": 0.0005382273989198438,
+   "q": [
+    -67.0462808532715,
+    -14.462712158203122,
+    -46.73253543090821,
+    41.04117581176758,
+    68.57937268066408,
+    -29.525312438964853
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "pole_knife_high": {
+   "tip_base": [
+    453.1531052852752,
+    -305.71654869712637,
+    321.59890451615115
+   ],
+   "spread_mm": 0.0008973758251045183,
+   "q": [
+    -47.2354450378418,
+    -1.3494509582519532,
+    -46.81012252807617,
+    43.19997637939453,
+    47.46385684204101,
+    -41.74279760742188
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "pole_gripper_high": {
+   "tip_base": [
+    499.41400266239873,
+    -317.29363309459046,
+    306.03782755346924
+   ],
+   "spread_mm": 0.0006870800266938204,
+   "q": [
+    -70.4951875305176,
+    -23.432678009033207,
+    -46.83844940185545,
+    60.49029034423828,
+    82.6436343383789,
+    -32.35264920043946
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "camera_lowest": {
+   "tip_base": [
+    397.88471105025377,
+    -338.4765614622429,
+    379.94916756457883
+   ],
+   "spread_mm": 0.000536956184362225,
+   "q": [
+    -94.9458076171875,
+    -23.43275958251953,
+    -46.83834887695311,
+    60.470302368164056,
+    101.68501354980472,
+    -27.339042205810543
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "camera_front": {
+   "tip_base": [
+    442.9335641068049,
+    -382.41538196934437,
+    375.43036115049756
+   ],
+   "spread_mm": 0.0006991816944150742,
+   "q": [
+    -85.14208905029298,
+    -21.174294342041016,
+    -46.832496734619134,
+    60.50776547241212,
+    88.56511248779296,
+    -27.370786376953124
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "camera_knife_end": {
+   "tip_base": [
+    401.6351284408377,
+    -336.13806614398317,
+    381.7582166120615
+   ],
+   "spread_mm": 0.0005390209229290122,
+   "q": [
+    -89.2476664123535,
+    -15.595157592773438,
+    -46.135256011962895,
+    60.59431576538086,
+    95.34287960815429,
+    -31.68880197143554
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "camera_gripper_end": {
+   "tip_base": [
+    500.1195431465465,
+    -306.70079637020643,
+    213.9318685793027
+   ],
+   "spread_mm": 0.0008395146655288954,
+   "q": [
+    19.200213775634765,
+    -29.29818466186524,
+    -11.396873474121092,
+    3.2007620544433597,
+    -30.979849273681637,
+    -39.63886441040038
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "camera_top": {
+   "tip_base": [
+    476.3590594940397,
+    -375.80479388742026,
+    472.21766523260436
+   ],
+   "spread_mm": 0.000543990304208819,
+   "q": [
+    34.65881433105469,
+    2.8403412780761714,
+    -11.539847076416013,
+    17.667759704589844,
+    -61.303687042236334,
+    -38.58367098999023
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "rows": [
+  {
+   "name": "pole_front_low",
+   "surface_z": 100.0,
+   "model_tip": [
+    343.8,
+    343.4,
+    97.4
+   ],
+   "dz_model_minus_surface": -2.6,
+   "dxy_from_point": 99.6,
+   "tilt_vs_held_deg": 52.2
+  },
+  {
+   "name": "pole_knife_low",
+   "surface_z": 100.0,
+   "model_tip": [
+    325.8,
+    360.5,
+    104.5
+   ],
+   "dz_model_minus_surface": 4.5,
+   "dxy_from_point": 97.6,
+   "tilt_vs_held_deg": 49.1
+  },
+  {
+   "name": "pole_gripper_low",
+   "surface_z": 100.0,
+   "model_tip": [
+    376.7,
+    348.0,
+    95.1
+   ],
+   "dz_model_minus_surface": -4.9,
+   "dxy_from_point": 111.4,
+   "tilt_vs_held_deg": 48.1
+  },
+  {
+   "name": "pole_front_high",
+   "surface_z": 300.0,
+   "model_tip": [
+    347.1,
+    338.5,
+    313.4
+   ],
+   "dz_model_minus_surface": 13.4,
+   "dxy_from_point": 104.5,
+   "tilt_vs_held_deg": 52.3
+  },
+  {
+   "name": "pole_knife_high",
+   "surface_z": 300.0,
+   "model_tip": [
+    316.0,
+    348.6,
+    320.8
+   ],
+   "dz_model_minus_surface": 20.8,
+   "dxy_from_point": 110.2,
+   "tilt_vs_held_deg": 40.6
+  },
+  {
+   "name": "pole_gripper_high",
+   "surface_z": 300.0,
+   "model_tip": [
+    363.0,
+    340.7,
+    305.2
+   ],
+   "dz_model_minus_surface": 5.2,
+   "dxy_from_point": 117.4,
+   "tilt_vs_held_deg": 56.9
+  },
+  {
+   "name": "camera_lowest",
+   "surface_z": 430.0,
+   "model_tip": [
+    263.4,
+    311.6,
+    379.1
+   ],
+   "dz_model_minus_surface": -50.9,
+   "dxy_from_point": 125.6,
+   "tilt_vs_held_deg": 57.6
+  },
+  {
+   "name": "camera_front",
+   "surface_z": 460.0,
+   "model_tip": [
+    311.8,
+    271.3,
+    374.6
+   ],
+   "dz_model_minus_surface": -85.4,
+   "dxy_from_point": 97.2,
+   "tilt_vs_held_deg": 53.4
+  },
+  {
+   "name": "camera_knife_end",
+   "surface_z": 460.0,
+   "model_tip": [
+    267.0,
+    314.3,
+    381.0
+   ],
+   "dz_model_minus_surface": -79.0,
+   "dxy_from_point": 94.0,
+   "tilt_vs_held_deg": 51.0
+  },
+  {
+   "name": "camera_gripper_end",
+   "surface_z": 460.0,
+   "model_tip": [
+    362.9,
+    351.3,
+    213.1
+   ],
+   "dz_model_minus_surface": -246.9,
+   "dxy_from_point": 76.4,
+   "tilt_vs_held_deg": 23.0
+  },
+  {
+   "name": "camera_top",
+   "surface_z": 520.0,
+   "model_tip": [
+    344.6,
+    280.5,
+    471.4
+   ],
+   "dz_model_minus_surface": -48.6,
+   "dxy_from_point": 127.5,
+   "tilt_vs_held_deg": 36.4
+  }
+ ]
+}

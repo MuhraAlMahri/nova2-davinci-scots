@@ -1,0 +1,87 @@
+{
+ "touched": [
+  "camera_front",
+  "camera_gripper_end",
+  "camera_knife_end",
+  "camera_lowest",
+  "camera_top",
+  "pole_front_high",
+  "pole_front_low",
+  "pole_gripper_high",
+  "pole_gripper_low",
+  "pole_knife_high",
+  "pole_knife_low"
+ ],
+ "pole": {
+  "low": {
+   "center_x": 351.2,
+   "diameter": 50.9,
+   "front_y": 343.4,
+   "center_y": 368.8,
+   "z": 97.4
+  },
+  "high": {
+   "center_x": 339.5,
+   "diameter": 47.0,
+   "front_y": 338.5,
+   "center_y": 362.0,
+   "z": 313.4
+  }
+ },
+ "pole_lean_mm_per_100mm": [
+  -5.4,
+  -3.1
+ ],
+ "camera": {
+  "lowest": [
+   263.4,
+   311.6,
+   379.1
+  ],
+  "front": [
+   311.8,
+   271.3,
+   374.6
+  ],
+  "knife_end": [
+   267.0,
+   314.3,
+   381.0
+  ],
+  "gripper_end": [
+   362.9,
+   351.3,
+   213.1
+  ],
+  "top": [
+   344.6,
+   280.5,
+   471.4
+  ],
+  "touched_lo": [
+   263.4,
+   271.3,
+   213.1
+  ],
+  "touched_hi": [
+   362.9,
+   351.3,
+   471.4
+  ]
+ },
+ "config": {
+  "pole_center_xy": [
+   344.0,
+   458.0
+  ],
+  "pole_radius": 15.0,
+  "camera_underside_z": 430.0,
+  "camera_offset": 50.0,
+  "camera_size": [
+   140.0,
+   70.0,
+   90.0
+  ],
+  "camera_arm_z": 480.0
+ }
+}

@@ -30,7 +30,11 @@ arms:
     instrument_e: 26.6          # mm, yaw-to-tip link, knife (PDF Table 1)
     tcp_status: cad             # cad | verified (scripts/check_tcp.py on lab day)
     start_joints_deg: [-37.0, -13.0, -65.0, 51.0, 32.0, -35.0]  # teleop start (robots.yaml); fixes the tool orientation
-    home_joints_deg: [-37.0, -17.14, -45.88, 36.03, 32.0, -35.0]   # user 2026-11-30: RAISED home = the teleop start lifted straight up 50 mm (same tool orientation): tip 78 mm above the sponge on the plate (was 28), so the way to and from every task is the plain joint path (no staged swing-around)
+    home_joints_deg: [-49.79, -26.84, -41.18, 47.66, 43.75, -43.36]   # 2026-12-11: home moved away from the camera pole (measured, results/touch_check/20261211-213336): the old home
+                                # [-37.0, -17.14, -45.88, 36.03, 32.0, -35.0] held the knife tip 4 mm from the modelled pole (~13 mm from the touched
+                                # face). New = old home with the knife tip moved (-40, -70, -30) mm, same tool orientation: tip [322.7, 260.1, 128.1],
+                                # pole 72 mm, camera 66 mm. Before that:
+                                # user 2026-11-30: RAISED home = the teleop start lifted straight up 50 mm (same tool orientation): tip 78 mm above the sponge on the plate (was 28), so the way to and from every task is the plain joint path (no staged swing-around)
     tool_tilt_deg: [0.0, 40.0, 0.0]    # 2026-12-11 (evening): 40 deg for the sponge ON THE LOAD CELL (y 121.6, top 82); 50 at the table position earlier today; 35 on 2026-11-25
                                      # (scripts/propose_targets.py --tilt: e.g. if the registered bases are closer)
   left:
@@ -39,7 +43,8 @@ arms:
     instrument_e: 9.6           # mm, yaw-to-tip link, gripper (PDF Table 1)
     tcp_status: cad
     start_joints_deg: [37.0, 13.0, 65.0, -51.0, -32.0, 35.0]  # teleop start (robots.yaml); fixes the tool orientation
-    home_joints_deg: [37.0, 17.14, 45.88, -36.03, -32.0, 35.0]
+    home_joints_deg: [47.32, 30.59, 34.79, -44.07, -41.43, 42.06]   # 2026-12-11: old home [37.0, 17.14, 45.88, -36.03, -32.0, 35.0] had the gripper shaft inside the camera's
+                                # box; new = old with the tip moved (+20, -70, -30) mm: tip [313.3, 206.4, 168.3], camera 55 mm, pole 127 mm
     tool_tilt_deg: [15.0, -15.0, 0.0]    # 2026-12-11 (evening): [15, -15] again (as 2026-11-25) for the sponge on the load cell; [0, -45] at the table position earlier today
                                      # (scripts/propose_targets.py --tilt: e.g. if the registered bases are closer)
 
@@ -122,19 +127,21 @@ task:
       - {name: plate, lo: [224.7, 27.3, 0.0], hi: [443.1, 214.8, 52.0]}   # the load-cell plate UNDER the sponge now (touches 2026-12-11 18:08: corners + 3 mm, tops 39-44; parts of it touched at z ~50, so 52)
                                 # size of the other sponge) around its touched top (346, 271, 78.5) # TBD touch its sides
   camera_pole:                  # clamped to the table's back edge
-    center_xy: [344.0, 458.0]   # registered 2026-11-13: both arms touched its front face (x 350 / 338, y 436 / 450 + r).
+    center_xy: [345.0, 366.0]   # 2026-12-11 knife touches (results/touch_check/20261211-213336): front face y 343 / 339,
+                                # sides x 326..377 low, 316..363 high. Was [344, 458] registered 2026-11-13: both arms touched its front face (x 350 / 338, y 436 / 450 + r).
                                 # Before: x centred behind the frame, between the arms (front photo 2026-11-13; it stood on the
                                 # knife side in the older photos) (estimate from photo, +-3 cm); y: its ~6 cm base plate
                                 # starts 8 cm behind the frame's back edge (measured, Nov 2026) and reaches the back edge
-    radius: 15.0                # ~3 cm diameter (estimate)
+    radius: 32.0                # touched width 47..51 mm (pole + clamp), plus its lean between low and high touches; was 15
     z: [0.0, 500.0]             # the camera sits at its top (photo 2026-11-13); camera underside at 43 cm, so the
                                 # pole is taken as 50 cm (estimate) # TBD ruler
     plate: 60.0                 # mm, square base plate (estimate)
   camera:                       # two-cylinder camera unit at the top of the pole (photo 2026-11-13), looking at the sponge
-    size: [140.0, 70.0, 90.0]   # mm, bounding box: two ~65 mm cylinders side by side, ~90 mm long (estimate from photo) # TBD ruler
-    arm_z: 480.0                # mm, bracket height on the pole (estimate from photo)
-    offset: 50.0                # mm, camera centre in front of the pole toward the sponge (estimate from photo)
-    underside_z: 430.0          # mm, "camera vertical height to the table 43 cm" (ruler, 2026-11-13), taken as the
+    size: [170.0, 70.0, 95.0]   # 2026-12-11 touches (lowest 379 / 375, front y 271, knife end x 263, top 471); was [140, 70, 90]
+                                # mm, bounding box: two ~65 mm cylinders side by side, ~90 mm long (estimate from photo) # TBD ruler
+    arm_z: 425.0                # mm, bracket height on the pole (estimate from photo)
+    offset: 75.0                # mm, camera centre in front of the pole toward the sponge (estimate from photo)
+    underside_z: 372.0          # mm, "camera vertical height to the table 43 cm" (ruler, 2026-11-13), taken as the
                                 # lowest point (the conservative reading for the keep-out)
     look_at: [332.3, 121.6, 82.0]   # mm, optical axis aims at the sponge top centre (estimate)
   workspace:                    # tip workspace box above the frame (both arms); x from 240 (10 mm inside the frame's
@@ -298,7 +305,9 @@ coop_defaults:                  # every task (user 2026-11-25: "everything colla
 tasks:
   swap: &swap_task             # task (a): the tips swap sides above the sponge (rob8501 coop_plan/coop.yaml)
     start_right: [264.8, 175.6, 165.0]    # knife tip. 2026-11-13 (user: the paths must CROSS, both arms moving):
-    goal_right: [354.8, 185.6, 165.0]     # the top-view lines cross; at the end the knife must stay ~50 mm behind the
+    goal_right: [305.0, 170.0, 165.0]     # 2026-12-11 (pole/camera measured): was [354.8, 185.6]; there the knife shaft ran through the
+                                          # camera's box (the real run came close to the camera). At x 305 shaft-camera is ~30 mm, housing ~60.
+                                          # the top-view lines cross; at the end the knife must stay ~50 mm behind the
     start_left: [354.8, 200.6, 165.0]     # gripper tip   (gripper, else the shafts end crossed: -8 mm). Targets for
     goal_left: [264.8, 116.6, 165.0]      # mode orbit / reach_avoid (2026-11-12, propose_targets.py): right
                                           # [265,325,140] -> [355,340,140], left [355,325,140] -> [265,290,140]
