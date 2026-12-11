@@ -26,6 +26,7 @@ VIEWS = {
     "task": ((262.0, 290.0, 125.0), 0.62, 58.0, -30.0),        # the swap above the sponge
     "rig_top": ((260.0, 300.0, 60.0), 0.75, 90.0, -89.9),
 }
+VIEW_SPONGE = (356.3, 80.0)   # sponge centre the views above were made for
 # plus the model camera "depth_camera" (the camera on the pole, looking down at the sponge)
 EDGES = [(0, 1), (1, 3), (3, 2), (2, 0), (4, 5), (5, 7), (7, 6), (6, 4), (0, 4), (1, 5), (2, 6), (3, 7)]
 
@@ -46,6 +47,9 @@ class Renderer:
     def _camera(self, view):
         if isinstance(view, str) and view in VIEWS:
             lookat, dist, az, el = VIEWS[view]
+            # 2026-12-11: the views follow the sponge (they were set up for its 2026-11-25 place, centre VIEW_SPONGE)
+            c = self.scene.cfg.task.sponge.center_xy
+            lookat = np.asarray(lookat, float) + [c[0] - VIEW_SPONGE[0], c[1] - VIEW_SPONGE[1], 0.0]
             self.cam.type = mujoco.mjtCamera.mjCAMERA_FREE
             self.cam.lookat[:] = np.asarray(lookat) * MM
             self.cam.distance, self.cam.azimuth, self.cam.elevation = dist, az, el

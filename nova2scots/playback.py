@@ -234,7 +234,8 @@ def play_interactive(cfg, scene, traj, series, controllers, speed=1.0):
     plan_h = float(np.median(np.r_[traj["ref"]["right"][:, 2], traj["ref"]["left"][:, 2]]))
     with mujoco.viewer.launch_passive(scene.model, scene.data) as v:
         v.opt.geomgroup[3] = 1
-        v.cam.lookat[:] = np.array([260.0, 300.0, 150.0]) * 1e-3
+        c = scene.cfg.task.sponge.center_xy                      # 2026-12-11: the view follows the sponge (set up for its 2026-11-25 place)
+        v.cam.lookat[:] = np.array([260.0 + c[0] - 356.3, 300.0 + c[1] - 80.0, 150.0]) * 1e-3
         v.cam.distance, v.cam.azimuth, v.cam.elevation = 1.0, 68.0, -32.0
         while v.is_running():
             t0 = time.monotonic()

@@ -193,7 +193,8 @@ class Scene:
         # sponge table (corner at O, top at z = 0) on four legs, and a stand under each robot, down to the floor
         tx, ty = t.table.size_xy
         floor = -t.table.height
-        g.append(_box_geom("table_top", geometry.Box([0, 0, -25], [tx, ty, 0]), G, COLORS["table_top"]))
+        y0 = min(0.0, t.sponge.center_xy[1] - t.sponge.size_xy[1] / 2 - 60.0)   # 2026-12-11 (drawing only): the sponge now lies in front of y = 0
+        g.append(_box_geom("table_top", geometry.Box([0, y0, -25], [tx, ty, 0]), G, COLORS["table_top"]))
         for i, (x, y) in enumerate(((25, 25), (tx - 25, 25), (25, ty - 25), (tx - 25, ty - 25))):
             g.append(_box_geom(f"table_leg{i}", geometry.Box([x - 15, y - 15, floor], [x + 15, y + 15, -25]), G, COLORS["leg"]))
         for arm in ARMS:
