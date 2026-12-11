@@ -1,0 +1,406 @@
+\documentclass[conference,a4paper]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{xcolor}
+
+\graphicspath{{fig/}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{R}{>{\raggedleft\arraybackslash}X}
+\newcommand{\mm}{\,mm}
+\newcommand{\mms}{\,mm/s}
+
+\begin{document}
+
+\title{Certified Collaborative Motion for Two Surgical Instrument Arms: Symbolic Controllers from a Common Specification and a Runtime Safety Architecture}
+
+\author{\IEEEauthorblockN{Malak, Muhra, Peili and Dunxing (Group 1)}
+\IEEEauthorblockA{ROB8501 Motion Planning and Control, course project final report\\
+Robotics Program, MBZUAI, December 2026}}
+
+\maketitle
+
+\begin{abstract}
+Two Dobot Nova 2 arms carry da Vinci instruments, a knife and a gripper, and work on one $100 \times 70$\mm{} sponge between a force-sensor plate and a camera pole. The instruments' 40\,cm shafts cross within centimetres of each other, so the problem is to plan and execute two-arm motions that complete a cutting task and never bring the arms into contact with each other or with the rig. We synthesize one symbolic controller per arm with SCOTS/pFaces from a single common specification that carries a robot-identity state, plan both arms jointly from the controllers' certified moves without a fixed leader, track the plan with a feed-forward and proportional follower on a shared clock, and wrap every command in a runtime architecture of a safety filter, thirteen monitors and a supervisor with hold and retract backups. On the real arms at 30\mms{} the final system ran a swap, a probing task, a press-and-slice task and a supported cut with regrasps; tracking error was at most 8.1\mm{} in normal tracking and the closest approach of the instruments was 28.9\mm{} against a 20\mm{} limit. A first real run of the supported cut failed, with 14 safety holds, one retract and 213 of 337 cutting ticks unsupported; three changes derived from that failure brought the next run to zero holds and zero unsupported ticks. Ablations in simulation show that under an injected unsafe command either the filter or the monitors alone prevent a keep-out breach, and that removing both produces a 24\mm{} penetration.
+\end{abstract}
+
+\section{Introduction and problem}
+Robot-assisted surgery with more than one instrument arm puts long, thin tools into a small shared volume. In our bench version of that problem (Fig.~\ref{fig:scene}), a knife on the right arm and a gripper on the left arm work on a sponge that stands in for tissue. The planning and control problem has three parts.
+\begin{itemize}
+\item \textbf{Task.} Reach task targets in order: swap sides, probe points on the sponge, press the sponge while the knife slices it, and cut along a line while the gripper holds the sponge down and regrasps when the knife comes close.
+\item \textbf{Safety.} Keep each tip out of the keep-outs (force-sensor plate, camera, pole, a depth limit above the table) and keep the two instruments apart along their whole length, under tracking error, delay and imperfect calibration.
+\item \textbf{Execution.} Run this on position-controlled arms through a 50\,Hz joint stream with a command-to-motion delay of about 0.1 to 0.2\,s, and stay safe when a command, a sensor or the timing fails.
+\end{itemize}
+
+Our position is that the safety part should not rest on tuned margins alone. Each arm's admissible motions come from a controller that is correct by construction for a stated model, both the planner and the runtime filter draw from that same set, and every assumption of the model is watched at run time with a defined response. The report describes that system, separates what we built from what we reused, and evaluates it on the real arms and in simulation, including the runs that failed.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{frame_t11.jpg}
+\caption{Replay of a real-arm run of the supported cut (T11) in the scene model: plan (light) and executed tip paths (solid), the certified cells at the plan height, inflated keep-outs (thin red boxes), and the logged clearances, tip speeds and supervisor modes.}
+\label{fig:scene}
+\end{figure}
+
+\section{Related work}
+\textbf{Abstraction-based synthesis.} Symbolic control computes a finite abstraction of a continuous system and solves a safety or reachability game on it; controllers refined through a feedback refinement relation are correct for the original system under the modelled disturbance \cite{reissig2017,tabuada2009}. SCOTS implements this for grid abstractions \cite{rungger2016} and pFaces parallelizes the fixed-point computations on CPUs and GPUs \cite{khaled2019}. The method scales exponentially with the state dimension, which is why we abstract each arm's tool tip in three dimensions and handle the coupling between the arms elsewhere.
+
+\textbf{Safety filters and runtime assurance.} Control barrier functions filter a nominal input through a quadratic program that keeps a safe set invariant \cite{ames2017}; predictive safety filters do the same with a model-predictive backup \cite{wabersich2021}; backup barrier functions and online verification make the fallback explicit \cite{chen2021,agrawal2024}; sampled-data analyses account for the interval between decisions \cite{breeden2022}. Runtime assurance in the Simplex tradition switches from a performance controller to a verified backup when a monitor fires \cite{slagel2024,sha2001}, and ModelPlex derives monitors from the verified model \cite{mitsch2016}. Our filter plays the role of a barrier-function filter, but its admissible set is the winning set of the symbolic game, so robustness to the modelled tracking error is part of the synthesis instead of a tuning parameter.
+
+\textbf{Multi-arm planning.} Sampling- and schedule-based planners produce fast two-arm motions and are our baselines: ScheduleStream \cite{garrett2025} and PMAF as packaged in our group's benchmark \cite{nova2bench}. They do not come with a certificate for the executed inputs. Reactive multi-robot schemes give each robot right of way by rule; we adopt a cooperative variant developed earlier in our group for two Franka arms \cite{frankabridge}, in which both robots choose a joint pair of certified moves.
+
+\textbf{Surgical platform.} The instruments and their cable-driven wrists follow the da Vinci Research Kit lineage \cite{kazanzides2014}; the Nova 2 arm and instrument drivers come from our lab's teleoperation stack \cite{teleop}.
+
+\section{Problem setting}
+\subsection{Hardware}
+Two Dobot Nova 2 six-axis arms face a table. Each carries a da Vinci instrument with a roll-pitch-yaw wrist driven over CAN: a knife glued into the jaws on the right arm, a gripper on the left. A control PC streams joint targets (ServoJ) to each arm's controller over TCP at 50\,Hz and reads joint feedback every 8\,ms; the wrist angles are read back at 10\,Hz. The sponge ($100 \times 70 \times 30$\mm) lies on the table, with a force-sensor plate behind it and a camera on a pole above.
+
+\subsection{Tasks}
+All tasks start and end at a pair of tip positions 140\mm{} above the table. The five used in the final evaluation are: \textbf{T1}, the tips swap sides four times; \textbf{T2}, the knife probes four points on the sponge; \textbf{T5}, the gripper presses the sponge beside the cut while the knife slices; \textbf{T10}, a swap, a side cut during which the gripper lets go and regrasps on its own, and a swap back; \textbf{T11}, T10 with the rule that the knife never moves in the sponge unless the gripper is pressing, and with the gripper's lean chosen by the planner.
+
+\subsection{Requirements}
+\begin{itemize}
+\item The nearest surfaces of the two instruments stay at least 20\mm{} apart, as do each shaft and the pole and camera.
+\item Each tip stays out of the keep-out boxes and above the depth limit.
+\item Every commanded tip velocity is one the arm's controller certifies.
+\item For T11: no knife motion inside the sponge without the gripper on the sponge.
+\end{itemize}
+
+\section{Approach}
+Fig.~\ref{fig:pipeline} shows the pipeline. Table~\ref{tab:components} states which parts are motion planning and which are control.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{pipeline.png}
+\caption{The pipeline. Blue: synthesis from the common specification. Orange: planning. Grey: tracking control and the command path. Green: the runtime safety layer.}
+\label{fig:pipeline}
+\end{figure}
+
+\begin{table}[t]
+\caption{Motion planning and control components.}
+\label{tab:components}
+\centering
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}p{0.27\columnwidth}Lp{0.17\columnwidth}@{}}
+\toprule
+Component & Role & Rate \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Motion planning (offline, before anything moves)}} \\
+Symbolic synthesis & Certified input sets per cell; reach moves toward each target & per target pair \\
+Collaborative planner & One joint pair of certified moves per step; right of way; support & 10\,Hz steps \\
+Route search & Shortest clear route for a regrasp around the standing knife & per regrasp \\
+Plan check & IK, clearances and certificates along the whole plan & once \\
+\midrule
+\multicolumn{3}{@{}l}{\emph{Control (online)}} \\
+Plan follower & Feed-forward velocity plus proportional position feedback & 50\,Hz \\
+Plan clock & One schedule for both arms; slows and stops with deviation & 50\,Hz \\
+Safety filter & Replaces a command by the nearest certified input & 10\,Hz \\
+Supervisor, backups & Degrade, hold, retract, recover on monitor results & 50\,Hz \\
+Joint stream & Low-pass, inverse kinematics, ServoJ & 50\,Hz \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Model and abstraction}
+The state of one arm is its tool-tip position $x$ in its base frame, computed from the joint angles and the measured wrist angles through the instrument's forward kinematics, with the tool orientation held fixed during a task. The abstraction is a sampled single integrator with a bounded disturbance,
+\begin{equation}
+x_{k+1} = x_k + \delta u_k + \delta w_k, \quad \delta = 0.1\,\mathrm{s}, \quad |w| \le 8\,\mathrm{mm/s}\ \text{per axis},
+\end{equation}
+on a 2.5\mm{} grid ($77 \times 76 \times 67 = 392{,}084$ cells per arm) with 343 inputs ($-30$ to 30\mms{} in 10\mms{} steps per axis). The disturbance bound covers the execution error between the commanded and the achieved tip velocity; the command delay is handled outside the abstraction by evaluating everything at the delay-predicted tip. Keep-outs are inflated by the tip error, one cell and one step.
+
+\subsection{One common specification, two controllers}
+Following the two-Franka design \cite{frankabridge}, both arms are described in one specification file with a fourth, constant state, the robot identity: $x = [p_x, p_y, p_z, \mathrm{id}]$, $\mathrm{id}_{k+1} = \mathrm{id}_k$. Positions are written in each arm's local grid frame so the two arms share one grid. Each arm's keep-outs, speed zones and target are boxes conditioned on its id. pFaces solves the game once and each arm's controller is its id slice of the result. Two games are solved this way.
+\begin{itemize}
+\item \textbf{Safety game} (disturbance on): a cell-input pair is kept only if every successor under the disturbance stays inside the winning set. 293,261 cells are winning for the knife arm and 289,821 for the gripper arm. One run for both arms takes 0.8\,s.
+\item \textbf{Reach game} (nominal): for the current pair of targets, the inputs that bring a cell into the reach winning set. One run per target pair takes 1.1 to 1.4\,s. A reach move is used only if it is also in the safety controller.
+\end{itemize}
+
+The id slices are bit-for-bit equal to controllers synthesized from two separate per-arm specifications, and the safety slices equal an independent numpy fixed-point implementation. The stock kernel treated several target sets as a conjunction; we changed its target test to a disjunction, without which the two-target specification has an empty winning set.
+
+\subsection{Collaborative planning}
+The planner advances both arms in 0.1\,s steps. At each step every arm lists its certified moves toward its current waypoint, ranked by remaining distance. The planner picks one joint pair whose resulting tips and shafts keep the instruments at least 20\mm{} apart plus a buffer (up to 9\mm{} at the tips and 7\mm{} along the shafts). There is no fixed leader. If the best pair leaves both arms blocked, right of way is elected for the arm nearer its target and the other arm makes way to a point off the leader's corridor, then rejoins its route. Task order is kept by rendezvous tags only, for example the knife enters the sponge once the gripper holds. While a blade is in the sponge it moves only within its own plane.
+
+\textbf{Support and regrasp (T10, T11).} The gripper's goal during a cut is to press the sponge. Nothing about the hand-off is scripted. Each step the planner checks how far the knife can still advance with the gripper where it is. When that distance runs out the gripper keeps pressing until the knife has stopped, then lifts and presses again at the spot on the sponge top that lets the knife advance furthest, searched on a 1\mm{} grid. If the usual point above a spot is not clear, as it is behind the knife, the gripper enters from above and behind along a line, and its way there is a shortest path on a 4\mm{} grid of certified cells that keeps the pair's clearance (Dijkstra, then string pulling). In T11 the knife stands still during every regrasp. Fig.~\ref{fig:holds} shows the three holds of the final T11.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.9\columnwidth]{holds.png}
+\caption{Final T11, top view: the cut line and the three press points chosen by the planner, with the knife positions each hold covers. The third hold is reached by a route searched around the standing knife.}
+\label{fig:holds}
+\end{figure}
+
+\textbf{Plan check.} Before anything is streamed the plan is re-checked as a whole: an inverse-kinematics solution away from singularities at every step, clearances of tips, shafts and keep-outs at 20\,ms resolution, and a certificate for every 0.1\,s sub-step. A plan that fails is refused. This check caught the planner's widest-margin fallback crossing the two instruments during development.
+
+\subsection{Tracking control}
+Each arm follows its time-parametrized tip path with a velocity feed-forward and a proportional position term, aimed ahead by the command delay $\tau$:
+\begin{equation}
+u = r\, v_{\mathrm{ref}}(s+\tau) + K \bigl( p_{\mathrm{ref}}(s+\tau) - p \bigr), \quad K = 2\,\mathrm{s}^{-1}, \quad \tau = 0.2\,\mathrm{s}.
+\end{equation}
+Both arms read one plan clock $s$ whose rate $r$ falls linearly from 1 to 0 as the combined deviation of the two tips from their plan points grows from 12 to 24\mm, and is 0 while either arm is in a hold or retract. The space-time separation of the plan therefore survives a lagging arm. For T11 a support gate stops the clock whenever the knife's plan point is about to move inside the sponge and the gripper is more than 6\mm{} from its press point. The command passes the safety filter, is low-passed with a 0.1\,s time constant, constrained to stay within 4\mms{} of the certified grid input, and is converted to joint targets.
+
+\subsection{Safety architecture (Lectures 15 and 16)}
+Lecture 15 gives the tools: a robust clearance condition, and a certificate that constrains a model. Lecture 16 asks what execution loop makes that certificate hold on a robot \cite{rob8501}. We answer its five questions as follows.
+\begin{itemize}
+\item \textbf{Who may send a command?} There is one command path. A real run is refused while another program is connected to an arm's motion port, and needs a typed confirmation. The filter and the supervisor sit on that path.
+\item \textbf{Certified inputs and the filter.} The filter sends the certified input nearest to the follower's request, $\arg\min \| u - u_N \|$ over the cell's safe set, so it is minimally invasive and a safe input always remains inside the winning set.
+\item \textbf{Fallbacks.} The supervisor moves between NOMINAL, DEGRADED (10\mms{} cap), HOLD, RETRACT (upward, certified inputs only) and RECOVERY (0.5\,s with every monitor clear, then a new command). A hold that makes no progress for 20\,s ends the task with both arms retracted, because a filter can otherwise keep a robot stuck.
+\item \textbf{Delay and stopping budget.} Monitors and the filter act on the delay-predicted tip $\hat{p} = p + \tau u$. The separation check adds the prediction error of both tips and the braking distance $c^2/(2b)$ at the closing speed $c$, with $b = 100$\,mm/s$^2$.
+\item \textbf{Monitoring the assumptions.} Thirteen monitors each have a threshold and one response: controller domain, tool separation, shaft distances (which the per-arm certificates do not cover), command and feedback freshness, loop deadline, prediction residual, wrist angle and its read-back age, schedule deviation, robot status, sponge drift, contact force and progress.
+\end{itemize}
+
+The robust clearance condition of Lecture 15 appears twice: in the keep-out inflation used at synthesis, and in the run-time separation limit on the nearest surfaces of the two instruments (20\mm{} plus prediction and braking terms). It is checked before motion by the plan check and during motion by the monitors every 20\,ms. The guarantee is conditional on a ledger of assumptions (tip error, execution error, delay, braking, fresh state, wrist pose, registration); each is either monitored or re-measured by a touch procedure. Table~\ref{tab:concepts} links the course topics to their implementation.
+
+\section{Contributions and what we reused}
+Table~\ref{tab:contrib} separates our contributions from existing methods, code, models and data.
+
+\begin{table}[t]
+\caption{Our contributions against existing methods, code, models and data.}
+\label{tab:contrib}
+\centering
+\footnotesize
+\begin{tabularx}{\columnwidth}{@{}p{0.27\columnwidth}p{0.27\columnwidth}L@{}}
+\toprule
+Item & Source & Ours \\
+\midrule
+Symbolic synthesis theory and tools & SCOTS \cite{rungger2016}, pFaces and its gb\_fp kernel \cite{khaled2019} & Problem formulation for the instrument tips; kernel fix for several target sets; cross-check against our numpy solver \\
+\addlinespace
+Common specification with a robot-id state; cooperative pair choice & Idea from our group's two-Franka project \cite{frankabridge} & Re-implementation for the Nova 2 arms, offline, for both the reach and the safety game \\
+\addlinespace
+Arm and instrument drivers, fake controllers, instrument kinematics & Lab teleoperation stack and its fork \cite{teleop} & Tip model with measured wrist angles; touch-based calibration tools \\
+\addlinespace
+Safety filter, monitors, supervisor (first version) & Our earlier ROB8501 single-task code & Two-arm monitors, shared plan clock, progress monitor, tool-shape separation \\
+\addlinespace
+Collaborative planner, routes, support and regrasp, route search, plan check & none & New in this project \\
+\addlinespace
+Support gate, slow press approach, home-move planner, tracking report & none & New in this project \\
+\addlinespace
+Baseline planners & ScheduleStream \cite{garrett2025}, PMAF, run in our benchmark \cite{nova2bench} & Common scene, audit and runtime for all methods \\
+\addlinespace
+Models and datasets & Nova 2 URDF (Dobot); no learned model, no external dataset & All evaluation data are our own run logs \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Experimental setup}
+\textbf{Tiers.} Every result is labelled by where it ran: \emph{real} (the two Nova 2 arms), \emph{rehearsal} (the real command path against fake Nova 2 controllers in real time), or \emph{sim} (simulated tip plants). Real runs use a 30\mms{} per-axis speed limit and a 40\mms{} tip cap.
+
+\textbf{Metrics.}
+\begin{itemize}
+\item \emph{Completion:} both tips settle within 4.3\mm{} of the plan end; task time.
+\item \emph{Safety margins:} minimum distance between the instruments' nearest surfaces and between the shafts (limit 20\mm), minimum tip distance to a real keep-out (limit 0).
+\item \emph{Interventions:} number of safety holds and retracts, share of commands the filter changed.
+\item \emph{Tracking error:} distance of a tip from its plan point, counted in normal tracking only; worst and mean.
+\item \emph{Jitter:} standard deviation of the tip speed measured over $\pm 40$\,ms around its own 0.2\,s mean, while moving.
+\item \emph{Unsupported cutting (T10, T11):} control ticks in which the knife moves inside the sponge while the gripper tip is not on the sponge.
+\end{itemize}
+
+\textbf{Baselines.} (i) ScheduleStream and PMAF in our benchmark, in simulation, on simplified versions of T1 to T4, three difficulty levels and ten seeds each, with the same audit and runtime for all methods. That comparison dates from 15 and 16 November and used the planner of that date. (ii) Our own earlier planner with a fixed leader and scripted timing, against the collaborative planner, on ten tasks in rehearsal.
+
+\textbf{Ablations.} (A) the runtime layers, by disabling the filter, the supervisor, or both, under five injected faults; (B) the reach controller in the planner; (C) the support rule and its run-time gate on the real arms; (D) the common against per-arm specifications; (E) the speed limit.
+
+\section{Results}
+\subsection{Real arms}
+Table~\ref{tab:real} lists the final set of real runs and three earlier runs that matter for the discussion. All four final tasks completed. No run had a late control tick or a rejected command. The closest approach of the instruments over the final set was 28.9\mm. T5 and T11 had short holds of about 0.5\,s each from the predictive shaft monitor; they did not stop the tasks.
+
+\begin{table*}[t]
+\caption{Real-arm runs. Gap = nearest surfaces of the two instruments. Tracking error in normal tracking. Unsupported = ticks with the knife moving in the sponge and the gripper off it, of all cutting ticks.}
+\label{tab:real}
+\centering
+\footnotesize
+\begin{tabular}{@{}llrrrrrrrrr@{}}
+\toprule
+Run (2026) & Task & Time & Plan & Min gap & Min shafts & Holds / & Filter & Worst error (mm) & Mean error & Unsupported \\
+ & & (s) & (s) & (mm) & (mm) & retracts & changed & knife / gripper & (mm) & \\
+\midrule
+\multicolumn{11}{@{}l}{\emph{Final set, 1 Dec 14:27 to 14:33}} \\
+14:27 & T1 swap $\times 4$ & 34.0 & 34.0 & 46.1 & 46.1 & 0 / 0 & 0.0\,\% & 5.2 / 5.9 & 2.7 / 2.8 & n/a \\
+14:29 & T2 probe & 35.7 & 35.9 & 80.0 & 80.0 & 0 / 0 & 0.6\,\% & 5.9 / 5.2 & 2.8 / 2.0 & n/a \\
+14:31 & T5 press and slice & 22.7 & 21.9 & 35.3 & 35.3 & 2 / 0 & 0.0\,\% & 8.1 / 6.3 & 3.0 / 3.0 & n/a \\
+14:32 & T11 supported cut & 58.2 & 57.7 & 28.9 & 27.9 & 1 / 0 & 0.4\,\% & 5.5 / 5.7 & 3.1 / 2.9 & 10 of 221 \\
+\midrule
+\multicolumn{11}{@{}l}{\emph{Earlier runs used in the discussion}} \\
+30 Nov 17:02 & T10, no support rule & 41.7 & 41.8 & n/r & 28.3 & 0 / 0 & 0.8\,\% & 7.6 / 6.0 & 2.9 / 3.8 & 213 of 313 \\
+1 Dec 11:02 & T11, first real run & not finished & 59.5 & 23.6 & 27.9 & 14 / 1 & 1.1\,\% & 9.3 / 12.0 & 2.6 / 3.5 & 213 of 337 \\
+1 Dec 12:09 & T11, after the fixes & 56.9 & 57.0 & 28.7 & 28.6 & 0 / 0 & 0.7\,\% & 6.6 / 5.6 & 3.0 / 3.2 & 0 of 157 \\
+\bottomrule
+\multicolumn{11}{@{}p{0.97\textwidth}@{}}{\scriptsize n/a: the task has no support rule. n/r: the tool-surface gap was not yet recorded on that date (tip distance 60.8\mm). The 10 unsupported ticks of the 14:32 run fall at the end of the knife's slide out of the sponge, when the blade tip is at the sponge top and the gripper has started to leave.}
+\end{tabular}
+\end{table*}
+
+\subsection{Tracking and jitter}
+Fig.~\ref{fig:tracking} shows commanded and measured tip speed and the tracking error for the final set. The mean tracking error is 2.0 to 3.1\mm{} and the worst 8.1\mm; the plan slows only from 12\mm. Two systematic effects explain most of it. The tips run 2 to 4\mm{} ahead of the plan point, because the follower aims 0.2\,s ahead while the measured response delay is 0.10\,s. And a tip at rest can stand up to 2.5\mm{} per axis from its target, because a smaller error asks for less than half an input step and rounds to zero. Speed jitter is $\pm 1.9$ to $\pm 3.0$\mms{} while moving. The mismatch between commanded and measured velocity is 1.1 to 3.0\mms{} per axis (root mean square); it exceeds the 8\mms{} assumed by the certificate in 1.0 to 7.4\,\% of the ticks, at the instants a command steps by 10\mms{} or more.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{tracking.png}
+\caption{Real arms, final set. Left and middle: commanded (dark) and measured tip speed of the knife and the gripper; the measured speed is the tip position differenced over $\pm 40$\,ms, so its wiggle is the jitter. Right: tracking error of both tips; the dot marks the worst moment in normal tracking and grey bands are safety holds, which are not counted.}
+\label{fig:tracking}
+\end{figure*}
+
+\subsection{Baselines}
+\textbf{Against other planners (sim).} Table~\ref{tab:bench} summarizes the benchmark. The symbolic planner's plans are slower to execute and, without pFaces, slow to compute (64 to 68\,s per T1 plan; about 1.9\,s with pFaces). In return it was the only method without a limit breach when faults were injected: the baselines' plans produced 5 breaches in the fault runs, and many of their plans that pass the audit were held by the two-arm monitors and did not finish even without a fault.
+
+\begin{table}[t]
+\caption{Benchmark in simulation, 15 and 16 Nov: runs finished of 30 (3 levels $\times$ 10 seeds) and one example task time per level (L0 / L1 / L2).}
+\label{tab:bench}
+\centering
+\footnotesize
+\begin{tabular}{@{}llrr@{}}
+\toprule
+Task & Method & Finished & Time (s) \\
+\midrule
+T1 swap & SCOTS (ours) & 26 & 13.8 / 13.0 / 14.3 \\
+ & PMAF & 9 & 7.0 / 6.3 / no plan \\
+ & ScheduleStream & 22 & 9.9 / 9.9 / 11.6 \\
+\midrule
+T2 probe & SCOTS (ours) & 30 & 40.4 / 58.3 / 78.4 \\
+ & PMAF & 26 & 22.8 / 33.3 / 45.3 \\
+ & ScheduleStream & 30 & 22.7 / 32.9 / 44.9 \\
+\midrule
+T3 grasp and cut & SCOTS (ours) & 30 & 42.8 / 40.4 / 44.7 \\
+ & ScheduleStream & 30 & 33.5 / 31.4 / 36.3 \\
+\midrule
+T4 sponge moved & SCOTS (ours) & 20 & react 4.3 / 4.2 / 77.8 \\
+ & PMAF & 8 & react 2.9 / 3.9 / -- \\
+ & ScheduleStream & 21 & react 3.4 / 2.9 / 2.9 \\
+\bottomrule
+\multicolumn{4}{@{}p{0.97\columnwidth}@{}}{\scriptsize The benchmark tasks are simplified versions of ours and used the planner of mid November (fixed leader, per-arm specifications, 10\mms{} in the sponge). PMAF was not run on T3.}
+\end{tabular}
+\end{table}
+
+\textbf{Against our own fixed-leader planner (rehearsal, 25 Nov).} On ten tasks the collaborative planner completed all ten and raised the minimum shaft distance in nine (for example T1 from 31.3 to 42.6\mm, T9 from 31.3 to 43.2\mm). It was slower in eight of the ten (T1: 44.7 to 66.6\,s at the speed cap of that date), because an arm that makes way travels further than one that is scheduled around.
+
+\subsection{Ablations}
+\textbf{(A) Runtime layers under faults (sim, T1).} Table~\ref{tab:layers} gives the smallest margins when the filter, the supervisor with its monitors, or both are disabled. With an unsafe command, the full system keeps the knife 66.1\mm{} from the nearest real keep-out. Without the filter the monitors alone stop it 1.1\mm{} short of the keep-out; without the supervisor the filter alone stops it at 6.6\mm; without both the knife ends 24.1\mm{} inside. When both arms are driven at each other, the supervisor accounts for 8.5\mm{} of instrument separation (38.3 against 29.8\mm); the filter does not act on that fault, because each arm's certificate knows nothing of the other arm. The stale-feedback and missed-deadline faults change no margin in simulation with any layer removed: their windows are short and the simulated arm keeps tracking, so these two tests show detection, not necessity.
+
+\begin{table}[t]
+\caption{Ablation A: minimum margins (mm) in simulation, T1, per injected fault. Limits: gap 20, keep-out 0.}
+\label{tab:layers}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Layers active & Unsafe cmd: & Unsafe cmd: & Converge: & Breach \\
+ & keep-out & gap & gap & \\
+\midrule
+Filter + supervisor & 66.1 & 24.1 & 38.3 & no \\
+Supervisor only & 1.1 & 50.8 & 38.4 & no \\
+Filter only & 6.6 & 24.7 & 29.8 & no \\
+Neither & $-24.1$ & 26.2 & 29.8 & yes \\
+\bottomrule
+\multicolumn{5}{@{}p{0.97\columnwidth}@{}}{\scriptsize Without a fault all four variants give the same margins (gap 53.3, keep-out 81.8 to 82.1). The filter changed 24\,\% of the commands in the full system's unsafe-command run.}
+\end{tabular}
+\end{table}
+
+\textbf{(B) Reach controller in the planner.} Table~\ref{tab:reach} compares planning with moves taken from the reach controller, as in the final system, against moves taken from the safety controller alone and ranked by distance to the target. Both variants pass the plan check with nearly the same clearances. The reach controller shortens the swap and the press-and-slice plans by 11\,\% and 8\,\%, leaves the probe and the T11 cut leg unchanged within 2\,\%, and costs 1.3 to 5 times the planning time, which is the synthesis of one reach controller per target pair. Its benefit in these scenes is therefore modest; it matters where a straight line to the target is blocked by a keep-out, which these open scenes rarely have. In the T11 cut leg 60 of 975 candidate sets fell back to the safety controller, inside the target cell or for the slow press.
+
+\begin{table}[t]
+\caption{Ablation B: planner with and without the reach controller. Plan = duration of the plan; planning = time to compute it.}
+\label{tab:reach}
+\centering
+\footnotesize
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Task & Moves from & Plan & Planning & Min shafts \\
+ & & (s) & (s) & (mm) \\
+\midrule
+T1 swap (one leg) & reach $\cap$ safety & 11.8 & 9.8 & 56.4 \\
+ & safety only & 13.3 & 2.1 & 56.5 \\
+\midrule
+T2 probe & reach $\cap$ safety & 35.9 & 26.4 & 52.6 \\
+ & safety only & 35.3 & 5.3 & 52.6 \\
+\midrule
+T5 press and slice & reach $\cap$ safety & 21.9 & 11.7 & 27.6 \\
+ & safety only & 23.8 & 3.4 & 26.7 \\
+\midrule
+T11 cut leg & reach $\cap$ safety & 41.4 & 122.9 & 27.0 \\
+ & safety only & 41.2 & 91.8 & 27.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{(C) Support rule and its run-time gate (real).} Three real runs in Table~\ref{tab:real} isolate the rule. T10, which has no support rule, cut with the gripper off the sponge in 213 of 313 cutting ticks. The first T11 enforced the rule in the plan only and still had 213 of 337 unsupported ticks (Fig.~\ref{fig:support}a), because the safety layer lifted the gripper and the schedule went on. With the run-time gate and the slow press the next run had none (Fig.~\ref{fig:support}b).
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{support.png}
+\caption{Real arms, T11. Knife position along the cut and gripper tip height. Red bands: the knife moves in the sponge while the gripper is off it. (a) First run: the gripper is lifted by a safety retract at 38.6\,s and the knife finishes the cut and draws back unsupported. (b) Next run, with the slow press, the run-time gate and a supported exit.}
+\label{fig:support}
+\end{figure*}
+
+\textbf{(D) Common against per-arm specification.} The controllers are identical bit for bit, and the swap and T5 re-plan to exactly the plans executed before the change. One run for both arms takes about as long as one per-arm run did (reach: 1.1 to 1.4\,s against 0.8 to 0.9\,s per arm). The common specification changes the structure, not the behaviour: one file states both arms' targets and obstacles, so they are written and checked in one place.
+
+\textbf{(E) Speed (real).} The same three tasks ran on 30 Nov at the earlier, slower setting (task times 55, 74 and 50\,s for T1, T2, T5) and at 30\mms{} (34, 36 and 23\,s). Mean tracking error rose from 1.0--1.9\mm{} to 2.0--3.0\mm{} and the worst from 6.9 to 8.1\mm, still inside the 12\mm{} at which the schedule slows. The slower runs spent 40 to 60\,\% of the time in the speed-capped DEGRADED mode, which is excluded from these figures, so the comparison is indicative only.
+
+\subsection{Representative failures}
+\begin{itemize}
+\item \textbf{First real run of T11 (1 Dec 11:02).} Fourteen holds, one retract, not finished. Three causes. (i) The gripper came down on its third press at 30\mms{} to a point 3\mm{} above the floor of its certified region; the delay-predicted tip crossed that floor and the domain monitor triggered a retract. (ii) Support was a property of the plan, so the knife cut on when the gripper was lifted. (iii) Ten holds in the opening swap came from the closing speed of the tips. Fixes: a 10\mms{} press over the last 6\mm, the run-time support gate, an exit of the knife while the gripper still presses.
+\item \textbf{Gripper in the air (1 Dec 12:35).} The gripper stood at 27.7 to 30.5\mm{} model height during the holds, at or above the sponge top. The real tip is higher than the model, and the follower stops up to 2.5\mm{} short. We lowered the press by 4\mm{} and the certified depth with it; the next run pressed at 22.3 to 23.4\mm.
+\item \textbf{Geometric limit of the supported cut.} Moving the cut line and the press points further into the sponge, as the observed contact required, left a 1 to 2\mm{} window in which the hold behind the knife must be left and the front hold is not yet clear. The planner then ends the return stroke early, at $y = 68$\mm, and slides the knife out along its blade instead of cutting unsupported.
+\item \textbf{Home moves.} Letting both arms travel together between the home pose and the task start passed the model check with 27\mm{} between the shafts and looked unsafe on the arms. That move is outside the certified region (home lies beyond the grid and at a different tool angle), so we returned to one arm at a time.
+\item \textbf{Planner fallback.} When no pair of moves keeps the buffers, the planner takes the widest-margin pair and can push through; only the plan check catches this. It did, each time.
+\end{itemize}
+
+\subsection{What the results support}
+They support three claims. First, on these tasks and at these speeds the executed motions stayed above the 20\mm{} limits on the real arms in every run, including the failed one (smallest gap 23.6\mm{} there, 28.9\mm{} in the final set); the failure was a task failure caught by the safety layer, not a safety violation. Second, both runtime layers are needed: each alone prevents a breach in the tested fault, with a margin of a few millimetres, and together they keep tens of millimetres. Third, a property that matters physically must be enforced at run time and not only in the plan, as the support rule showed. They do not support a claim of formal safety of the physical system: the certificate holds for the model, the 8\mms{} execution-error assumption is exceeded in a few percent of ticks, and the number of real runs per task is small.
+
+\section{Limitations}
+\begin{itemize}
+\item \textbf{Model.} The abstraction covers the tool tip with a fixed tool angle. Shaft-shaft distance, wrist motion and the moves between the home pose and the task start are outside it and rely on monitors or on a model check.
+\item \textbf{Execution error.} The bound is violated briefly at command steps; a shorter look-ahead (0.10\,s) and a gain of 3 to 4\,s$^{-1}$ are identified but not yet tested on the arms.
+\item \textbf{Calibration.} The gripper's tip height is off by several millimetres and the sponge position is measured by touch; the sponge moved after the final runs and the scene has to be re-measured.
+\item \textbf{Planner.} The joint choice is greedy over one step with heuristics for making way; it is not complete, and its hand-over in T11 depends on reserves of 1 to 1.5\mm.
+\item \textbf{Evidence.} One to a few real runs per task; the baseline comparison is in simulation, on simplified tasks, with an earlier version of our planner; the ablation of the runtime layers is in simulation.
+\item \textbf{Architecture.} The monitors share a process with the follower. An independent watchdog and the camera-based sponge-drift monitor are not connected. Force is not used for the cut.
+\item \textbf{Tests.} The repository's test suite was not re-run after the last two days of planner changes; those were verified by rehearsals and the plan check.
+\end{itemize}
+
+\section{Conclusion}
+Symbolic controllers per arm, synthesized from one common specification, give both the planner and the runtime filter the same certified set of moves. A collaborative planner without a fixed leader turns those sets into two-arm plans that include unscripted regrasps, and a layered runtime keeps the executed motion inside the limits when the plan, the calibration or the timing is wrong. On the real arms the system completed four tasks at 30\mms{} with the instruments never closer than 28.9\mm, and its most instructive result was a failure that the safety layer contained and that pointed to three specific fixes.
+
+\begin{table*}[t]
+\caption{Course concept coverage. Lecture numbers are given for Lectures 15 to 17; the other rows name the course topic.}
+\label{tab:concepts}
+\centering
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}p{0.11\textwidth}p{0.20\textwidth}Lp{0.20\textwidth}p{0.06\textwidth}@{}}
+\toprule
+Course topic & Concept & Implementation in this project & Where & Status \\
+\midrule
+Kinematics & Forward and inverse kinematics, singularities & Tip from arm joints and measured wrist angles; IK at every plan step with joint and conditioning margins; regions without a singularity-safe IK become keep-outs & \texttt{arm.py}, \texttt{instrument.py} & Done \\
+Configuration and task space & Obstacles and clearance in the workspace & Keep-out boxes inflated by tip error; distances between the true tool shapes (shaft, wrist link, blade, jaws) & \texttt{geometry.py}, \texttt{tools.py} & Done \\
+Discrete planning & Graph search & Dijkstra on a 4\mm{} grid of certified cells, then string pulling, for regrasp routes & \texttt{coop.around} & Done \\
+Feedback motion planning & Reach-avoid by abstraction; controllers as policies & Safety and reach games on a 2.5\mm{} grid with a disturbance bound, solved with pFaces & \texttt{synthesis.py} & Done \\
+Multi-robot planning & Coupled against decoupled planning; coordination & Per-arm certified sets, one joint pair per step, elected right of way, rendezvous tags, shared plan clock & \texttt{coop.py}, \texttt{routes.py} & Done \\
+Trajectory tracking & Feed-forward and feedback, time scaling & Velocity feed-forward plus P with delay look-ahead; clock slows with deviation & \texttt{plan.PlanOperator}, \texttt{simrun.PlanClock} & Done \\
+\midrule
+Lecture 15 & Robust clearance condition & Instrument surfaces $\ge 20$\mm{} plus prediction and braking terms; keep-outs inflated by tip error, a cell and a step & \texttt{monitors.py} & Done \\
+Lecture 15 & A certificate constrains a model; check before and during motion & Synthesis certificate; whole-plan check; monitors every 20\,ms; gate on the next command & \texttt{plan.check}, \texttt{runtime.py} & Done \\
+Lecture 16 & Safety filter with a backup; command authority & Nearest certified input; one command path; refusal while another program drives the arms & \texttt{safety\_filter.py}, \texttt{robot\_io.py} & Done \\
+Lecture 16 & Certified held inputs & An input is kept only if every successor under the disturbance stays winning for the whole interval & \texttt{synthesis.py} & Done \\
+Lecture 16 & Delay and stopping budget & Delay-predicted tips; braking distance in the separation limit & \texttt{monitors.Predictor} & Done \\
+Lecture 16 & Fallback and recovery state machine & Degrade, hold, retract upward, recover after 0.5\,s clear & \texttt{supervisor.py} & Done \\
+Lecture 16 & Monitor the assumptions & 13 monitors with one response each; assumption ledger & \texttt{monitors.py}, \texttt{docs/SAFETY\_LECTURES.md} & Done \\
+Lecture 16 & A filter can keep a robot stuck & No plan progress for 20\,s: retract, hold, end the task; in T11 the cut ends where support is impossible & \texttt{simrun.py}, \texttt{coop.py} & Done \\
+Lecture 16 & Test the boundaries; measure both sides & Five injected faults; ablation of the layers; margins, interventions and task time logged per run & \texttt{faults.py}, Table~\ref{tab:layers} & Done \\
+Lecture 16 & Shared compute stall & Independent watchdog process & -- & Open \\
+Lecture 17 & Belief over a hidden state; value of information & Gaussian belief over the sponge pose, corrected by corner touches; $Q(\text{cut})$ against $Q(\text{scan})$ before a cut & \texttt{belief.py} & Advisory \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+\section*{Acknowledgements}
+Parts of the code and of this report were written with an AI coding assistant, under the authors' direction; the experiments on the real arms were run by the authors.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\end{document}
