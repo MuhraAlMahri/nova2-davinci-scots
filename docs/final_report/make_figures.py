@@ -51,7 +51,7 @@ def support_figure():
 def holds_figure():
     fig, ax = plt.subplots(figsize=(3.4, 2.7))
     ax.add_patch(Rectangle((306.3, 45), 100, 70, fc="#f3efe2", ec="#8a8470", lw=1.0))
-    ax.text(309, 64, "sponge (top view)", fontsize=6.8, color=SUB)
+    ax.text(309, 88, "sponge (top view)", fontsize=6.8, color=SUB)
     ax.annotate("", xy=(386.8, 46), xytext=(386.8, 131), arrowprops=dict(arrowstyle="-|>", color=KN, lw=1.8))
     ax.text(389.5, 127, "cut line x = 386.8", fontsize=7, color=KN)
     for (x, y), n in (((356, 80), "1"), ((310, 53), "2"), ((385, 111), "3")):
