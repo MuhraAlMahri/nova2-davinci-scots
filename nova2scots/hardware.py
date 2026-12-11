@@ -243,7 +243,34 @@ def plan_goto(cfg, q_now, q_goal, theta=None, lift_mm=0.0):
             return lift + steps, lift_desc + desc
         if not method.startswith("staged"):
             reasons.append(f"{desc}: {why}")
-    reasons.append("no staged joint-group order is clear either")
+    # last fallback (2026-12-11: the knife arm was left folded over, J1 135 deg from home, after the pole touches): an arm far
+    # from its goal moves ONE JOINT AT A TIME, in the first joint order whose every pose passes the same checks
+    far = [a for a in ORDER if a in q_goal and a in start_q
+           and float(np.max(np.abs(np.asarray(q_goal[a], float) - start_q[a]))) > 45.0]
+    for a in far:
+        rest = [b for b in ORDER if b != a and b in q_goal]
+        for perm in itertools.permutations(range(6)):
+            for legs in ([(a, [j]) for j in perm] + [(b, None) for b in rest],
+                         [(b, None) for b in rest] + [(a, [j]) for j in perm]):
+                q, steps, why = dict(start_q), [], None
+                for arm, joints in legs:
+                    target = np.asarray(q_goal[arm], float)
+                    if joints is not None:
+                        target = q[arm].copy()
+                        target[joints] = np.asarray(q_goal[arm], float)[joints]
+                    for qa in densify(arms[arm], q[arm], joint_path(q[arm], target), theta[arm]):
+                        q[arm] = qa
+                        if check_pose(cfg, arms, q, theta, start):
+                            why = True
+                            break
+                        steps.append((arm, qa))
+                    if why:
+                        break
+                if not why:
+                    return lift + steps, lift_desc + (f"one joint at a time, {a} arm, joint order "
+                                                      + " > ".join(f"J{j + 1}" for j in perm)
+                                                      + f" ({'then' if legs[0][0] == a else 'after'} the other arm)")
+    reasons.append("no staged joint-group order is clear either (also not one joint at a time)")
     return None, reasons
 
 
