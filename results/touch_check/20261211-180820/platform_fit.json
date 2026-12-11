@@ -1,0 +1,21 @@
+{
+ "front_y": 31.4,
+ "x": [
+  237.1,
+  443.1
+ ],
+ "yaw_deg": 2.3,
+ "plate_top_z": 40.9,
+ "back_y": 211.2,
+ "tallest": [
+  331.0,
+  123.9,
+  81.4
+ ],
+ "slider_faces": {
+  "front": 78.1,
+  "back": 189.8,
+  "knife": 276.4,
+  "gripper": 386.6
+ }
+}

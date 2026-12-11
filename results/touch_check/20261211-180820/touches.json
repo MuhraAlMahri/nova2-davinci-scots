@@ -1,0 +1,387 @@
+{
+ "arm": "right",
+ "points": [
+  {
+   "name": "plate_corner_front_knife",
+   "world": [
+    252.5,
+    325.0,
+    32.0
+   ],
+   "what": "BLACK PLATE TOP, FRONT corner on the KNIFE side: put the tip ON the plate just inside that corner (about 3 mm in from both edges), just touching"
+  },
+  {
+   "name": "plate_corner_front_gripper",
+   "world": [
+    477.5,
+    325.0,
+    32.0
+   ],
+   "what": "BLACK PLATE TOP, FRONT corner on the GRIPPER side: put the tip ON the plate just inside that corner (about 3 mm in from both edges), just touching"
+  },
+  {
+   "name": "plate_corner_back_gripper",
+   "world": [
+    477.5,
+    515.0,
+    32.0
+   ],
+   "what": "BLACK PLATE TOP, BACK corner on the GRIPPER side (s = skip if the tip cannot reach): put the tip ON the plate just inside that corner (about 3 mm in from both edges), just touching"
+  },
+  {
+   "name": "plate_corner_back_knife",
+   "world": [
+    252.5,
+    515.0,
+    32.0
+   ],
+   "what": "BLACK PLATE TOP, BACK corner on the KNIFE side (s = skip if the tip cannot reach): put the tip ON the plate just inside that corner (about 3 mm in from both edges), just touching"
+  },
+  {
+   "name": "plate_tallest",
+   "world": [
+    365.0,
+    420.0,
+    32.0
+   ],
+   "what": "the TALLEST part standing on the plate (the slider / white block): its highest point, just touching"
+  },
+  {
+   "name": "slider_front",
+   "world": [
+    365.0,
+    420.0,
+    47.0
+   ],
+   "what": "the slider block's FRONT face (toward the sponge): the tip just touching that face about half-way up, at its outermost point (s = skip if the tip cannot reach it)"
+  },
+  {
+   "name": "slider_back",
+   "world": [
+    365.0,
+    420.0,
+    47.0
+   ],
+   "what": "the slider block's BACK face (toward the camera pole): the tip just touching that face about half-way up, at its outermost point (s = skip if the tip cannot reach it)"
+  },
+  {
+   "name": "slider_knife",
+   "world": [
+    365.0,
+    420.0,
+    47.0
+   ],
+   "what": "the slider block's KNIFE-side face (left, seen from the front): the tip just touching that face about half-way up, at its outermost point (s = skip if the tip cannot reach it)"
+  },
+  {
+   "name": "slider_gripper",
+   "world": [
+    365.0,
+    420.0,
+    47.0
+   ],
+   "what": "the slider block's GRIPPER-side face (right): the tip just touching that face about half-way up, at its outermost point (s = skip if the tip cannot reach it)"
+  }
+ ],
+ "samples": {
+  "plate_corner_front_knife": {
+   "tip_base": [
+    352.6603112500991,
+    -617.161658636531,
+    44.46819232456613
+   ],
+   "spread_mm": 0.0008765637287524441,
+   "q": [
+    -42.60877981567383,
+    -48.60290533447266,
+    -15.287626647949219,
+    39.271040771484365,
+    2.905367431640625,
+    -43.177685668945315
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "plate_corner_front_gripper": {
+   "tip_base": [
+    552.7145450513361,
+    -624.643916011984,
+    41.44912609168543
+   ],
+   "spread_mm": 0.0009208776999685142,
+   "q": [
+    -33.935167694091795,
+    -57.74311450195313,
+    -8.121959472656249,
+    37.53938067626954,
+    3.050341369628905,
+    -29.77526156616211
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "plate_corner_back_gripper": {
+   "tip_base": [
+    560.9014005434932,
+    -451.3166964127839,
+    39.85209935661756
+   ],
+   "spread_mm": 0.0008448440866004603,
+   "q": [
+    -31.87476123046875,
+    -55.316289825439455,
+    -3.515391540527344,
+    34.64476062011718,
+    19.088364166259765,
+    -41.716001953124994
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "plate_corner_back_knife": {
+   "tip_base": [
+    353.90771632849106,
+    -442.5137341392876,
+    40.76327314676164
+   ],
+   "spread_mm": 0.0005900258471456254,
+   "q": [
+    -40.86680603027344,
+    -39.28455422973632,
+    -23.973873596191407,
+    35.38577691650391,
+    19.886195709228517,
+    -50.078371948242186
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "plate_tallest": {
+   "tip_base": [
+    450.6642019284238,
+    -530.9305574512646,
+    82.17927557295693
+   ],
+   "spread_mm": 0.00048206904875769396,
+   "q": [
+    -39.84222766113282,
+    -46.11299963378905,
+    -11.97074542236328,
+    37.061134552001946,
+    15.737955139160157,
+    -44.2981051940918
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "slider_front": {
+   "tip_base": [
+    452.1556553418202,
+    -577.0106465749632,
+    52.386723219980034
+   ],
+   "spread_mm": 0.0032410702375500478,
+   "q": [
+    -44.279489410400394,
+    -52.05268652343751,
+    -8.309956970214843,
+    34.56719357299805,
+    16.947315032958983,
+    -38.50987225341797
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "slider_back": {
+   "tip_base": [
+    448.3487275396572,
+    -464.63412207965854,
+    50.37683206987305
+   ],
+   "spread_mm": 0.0006648332264376222,
+   "q": [
+    -44.13316580200196,
+    -51.76767617797851,
+    -0.9128020935058594,
+    20.19530126953125,
+    26.193079742431642,
+    -38.587834533691414
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "slider_knife": {
+   "tip_base": [
+    395.5407693971229,
+    -534.5915733209482,
+    51.405987028066626
+   ],
+   "spread_mm": 0.0006998276554099903,
+   "q": [
+    -44.24938989257812,
+    -54.25901586914062,
+    5.804462768554688,
+    16.641033233642577,
+    15.81569192504883,
+    -38.55062466430664
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  },
+  "slider_gripper": {
+   "tip_base": [
+    506.69869030210435,
+    -527.0275815453609,
+    51.09069078225887
+   ],
+   "spread_mm": 0.0007168953187601801,
+   "q": [
+    -39.025798461914064,
+    -54.663551971435545,
+    2.2401617431640632,
+    15.431142425537109,
+    15.73408575439453,
+    -28.16349581909179
+   ],
+   "theta": [
+    0.009843656981248013,
+    0.0,
+    0.0
+   ]
+  }
+ },
+ "rows": [
+  {
+   "name": "plate_corner_front_knife",
+   "surface_z": 32.0,
+   "model_tip": [
+    240.1,
+    30.3,
+    43.7
+   ],
+   "dz_model_minus_surface": 11.7,
+   "dxy_from_point": 295.0,
+   "tilt_vs_held_deg": 24.9
+  },
+  {
+   "name": "plate_corner_front_gripper",
+   "surface_z": 32.0,
+   "model_tip": [
+    440.1,
+    38.4,
+    40.6
+   ],
+   "dz_model_minus_surface": 8.6,
+   "dxy_from_point": 289.0,
+   "tilt_vs_held_deg": 18.3
+  },
+  {
+   "name": "plate_corner_back_gripper",
+   "surface_z": 32.0,
+   "model_tip": [
+    434.7,
+    211.8,
+    39.1
+   ],
+   "dz_model_minus_surface": 7.1,
+   "dxy_from_point": 306.2,
+   "tilt_vs_held_deg": 27.1
+  },
+  {
+   "name": "plate_corner_back_knife",
+   "surface_z": 32.0,
+   "model_tip": [
+    227.7,
+    204.5,
+    40.0
+   ],
+   "dz_model_minus_surface": 8.0,
+   "dxy_from_point": 311.5,
+   "tilt_vs_held_deg": 31.2
+  },
+  {
+   "name": "plate_tallest",
+   "surface_z": 32.0,
+   "model_tip": [
+    331.0,
+    123.9,
+    81.4
+   ],
+   "dz_model_minus_surface": 49.4,
+   "dxy_from_point": 298.1,
+   "tilt_vs_held_deg": 22.6
+  },
+  {
+   "name": "slider_front",
+   "surface_z": 47.0,
+   "model_tip": [
+    336.1,
+    78.1,
+    51.6
+   ],
+   "dz_model_minus_surface": 4.6,
+   "dxy_from_point": 343.2,
+   "tilt_vs_held_deg": 24.2
+  },
+  {
+   "name": "slider_back",
+   "surface_z": 47.0,
+   "model_tip": [
+    323.6,
+    189.8,
+    49.6
+   ],
+   "dz_model_minus_surface": 2.6,
+   "dxy_from_point": 233.9,
+   "tilt_vs_held_deg": 31.8
+  },
+  {
+   "name": "slider_knife",
+   "surface_z": 47.0,
+   "model_tip": [
+    276.4,
+    115.9,
+    50.6
+   ],
+   "dz_model_minus_surface": 3.6,
+   "dxy_from_point": 316.7,
+   "tilt_vs_held_deg": 27.3
+  },
+  {
+   "name": "slider_gripper",
+   "surface_z": 47.0,
+   "model_tip": [
+    386.6,
+    132.1,
+    50.3
+   ],
+   "dz_model_minus_surface": 3.3,
+   "dxy_from_point": 288.7,
+   "tilt_vs_held_deg": 26.2
+  }
+ ]
+}
