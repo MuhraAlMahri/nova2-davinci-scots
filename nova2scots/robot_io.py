@@ -58,8 +58,11 @@ def clamp_reference(p_ref, p_meas, limit):
 class SimRobot:
     def __init__(self, cfg, start_tips, tau=None, b=None, w_max=None, seed=0):
         self.cfg = cfg
-        tau = cfg.timing.tau if tau is None else tau
-        b = cfg.model.b_decel if b is None else b
+        # the simulated arm's response: `sim` in the config (measured on the real arms), else the certificate's own
+        # worst-case model values (timing.tau, model.b_decel)
+        sim = cfg.get("sim") or {}
+        tau = float(sim.get("tau", cfg.timing.tau)) if tau is None else tau
+        b = float(sim.get("accel", cfg.model.b_decel)) if b is None else b
         w_max = cfg.model.w_max if w_max is None else w_max
         self.arms = {a: Arm(cfg, a) for a in start_tips}
         self.theta = {a: self.arms[a].theta_held.copy() for a in start_tips}   # measured wrist (simulated: the held one)

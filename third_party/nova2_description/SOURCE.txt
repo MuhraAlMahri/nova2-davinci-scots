@@ -1,0 +1,2 @@
+Dobot-Arm/DOBOT_6Axis_ROS2_V3 dobot_rviz (nova2_robot.urdf, meshes/nova2), commit 34a9fce
+No license (package.xml: "TODO: License declaration"). Included in the course submission (see third_party/README.md); do not redistribute further.

@@ -282,7 +282,7 @@ T4 sponge moved & SCOTS (ours) & 20 & react 4.3 / 4.2 / 77.8 \\
 \textbf{(A) Runtime layers under faults (sim, T1).} Table~\ref{tab:layers} gives the smallest margins when the filter, the supervisor with its monitors, or both are disabled. With an unsafe command, the full system keeps the knife 66.1\mm{} from the nearest real keep-out. Without the filter the monitors alone stop it 1.1\mm{} short of the keep-out; without the supervisor the filter alone stops it at 6.6\mm; without both the knife ends 24.1\mm{} inside. When both arms are driven at each other, the supervisor accounts for 8.5\mm{} of instrument separation (38.3 against 29.8\mm); the filter does not act on that fault, because each arm's certificate knows nothing of the other arm. The stale-feedback and missed-deadline faults change no margin in simulation with any layer removed: their windows are short and the simulated arm keeps tracking, so these two tests show detection, not necessity.
 
 \begin{table}[t]
-\caption{Ablation A: minimum margins (mm) in simulation, T1, per injected fault. Limits: gap 20, keep-out 0.}
+\caption{Ablation A: minimum margins (mm) in simulation, T1, per injected fault, on a simulated arm with the model's worst-case delay and acceleration (0.2\,s, 100\,mm/s$^2$). Limits: gap 20, keep-out 0.}
 \label{tab:layers}
 \centering
 \footnotesize
@@ -360,7 +360,7 @@ They support three claims. First, on these tasks and at these speeds the execute
 \item \textbf{Planner.} The joint choice is greedy over one step with heuristics for making way; it is not complete, and its hand-over in T11 depends on reserves of 1 to 1.5\mm.
 \item \textbf{Evidence.} One to a few real runs per task; the baseline comparison is in simulation, on simplified tasks, with an earlier version of our planner; the ablation of the runtime layers is in simulation.
 \item \textbf{Architecture.} The monitors share a process with the follower. An independent watchdog and the camera-based sponge-drift monitor are not connected. Force is not used for the cut.
-\item \textbf{Tests.} The repository's test suite was not re-run after the last two days of planner changes; those were verified by rehearsals and the plan check.
+\item \textbf{Tests.} The test suite of the submitted version covers synthesis, planning, the runtime and the fault scenarios in simulation and on the fake controllers; it cannot cover the real arms.
 \end{itemize}
 
 \section{Conclusion}

@@ -1,224 +1,57 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 169.52,
- "plan_duration_s": 58.0,
- "time_scale": 2.94,
- "executed_duration_s": 173.5,
+ "task_time_s": 127.04,
+ "plan_duration_s": 35.9,
+ "time_scale": 3.6,
+ "executed_duration_s": 132.26,
  "final_error_to_plan_end_mm": {
-  "right": 0.2,
-  "left": 1.1
+  "right": 0.6,
+  "left": 0.9
  },
  "final_error_to_task_goal_mm": {
-  "right": 0.2,
+  "right": 0.8,
   "left": 1.1
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 2.6,
-  "left": 3.2
+  "right": 3.8,
+  "left": 4.1
  },
- "min_tip_tip_mm": 86.4,
- "tip_tip_threshold_mm": 46.0,
- "min_shaft_shaft_mm": 78.4,
- "min_shaft_pole_mm": 99.5,
- "min_shaft_camera_mm": 114.9,
+ "min_tip_tip_mm": 87.0,
+ "tip_tip_threshold_mm": 28.0,
+ "min_tool_gap_mm": 79.0,
+ "tool_gap_threshold_mm": 20.0,
+ "min_shaft_shaft_mm": 79.0,
+ "min_shaft_pole_mm": 228.7,
+ "min_shaft_camera_mm": 118.5,
+ "min_shaft_obstacle_mm": 52.7,
  "shaft_threshold_mm": 20.0,
  "min_keepout_margin_mm": {
   "right": {
-   "frame front": 104.6,
-   "frame back": 58.6,
-   "frame right": 66.6,
-   "frame left": 126.2,
-   "load cells +x": 73.9,
-   "load cells -x": 27.0,
-   "load cells +y": 27.5,
-   "load cells -y": 62.4,
-   "camera pole": 142.9,
-   "camera": 284.6,
-   "depth limit": 22.9
+   "camera pole": 309.8,
+   "camera": 351.6,
+   "plate": 72.5,
+   "plate sponge": 117.1,
+   "depth limit": 12.4
   },
   "left": {
-   "frame front": 183.5,
-   "frame back": 108.0,
-   "frame right": 150.6,
-   "frame left": 126.0,
-   "load cells +x": 108.1,
-   "load cells -x": 118.2,
-   "load cells +y": 94.0,
-   "load cells -y": 144.3,
-   "camera pole": 103.0,
-   "camera": 271.7,
-   "depth limit": 90.0
+   "camera pole": 284.5,
+   "camera": 337.2,
+   "plate": 94.8,
+   "plate sponge": 97.6,
+   "depth limit": 130.0
   }
  },
  "modes": [
-  "DEGRADED",
   "NOMINAL"
  ],
- "supervisor_events": [
-  {
-   "t": 17.68,
-   "arm": "right",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 17.86,
-   "arm": "right",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 17.94,
-   "arm": "right",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 34.06,
-   "arm": "right",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 34.12,
-   "arm": "right",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 34.26,
-   "arm": "right",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 57.18,
-   "arm": "right",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 57.38,
-   "arm": "right",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 57.4,
-   "arm": "right",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 73.44,
-   "arm": "right",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 73.52,
-   "arm": "right",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 73.66,
-   "arm": "right",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 73.86,
-   "arm": "right",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 73.88,
-   "arm": "right",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 96.4,
-   "arm": "right",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 96.56,
-   "arm": "right",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 96.74,
-   "arm": "right",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 112.9,
-   "arm": "right",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 113.08,
-   "arm": "right",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 113.22,
-   "arm": "right",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 135.76,
-   "arm": "right",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 135.82,
-   "arm": "right",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 135.96,
-   "arm": "right",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 152.2,
-   "arm": "right",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  },
-  {
-   "t": 152.34,
-   "arm": "right",
-   "event": "NOMINAL -> DEGRADED",
-   "reason": "slow zone"
-  },
-  {
-   "t": 152.54,
-   "arm": "right",
-   "event": "DEGRADED -> NOMINAL",
-   "reason": "clear"
-  }
- ],
+ "supervisor_events": [],
  "monitor_failures": {},
- "filter_modified_fraction": 0.003,
- "servoj_commands_streamed": 17352,
+ "filter_modified_fraction": 0.008,
+ "servoj_commands_streamed": 13228,
  "controller_replies": {
-  "right": 8676,
-  "left": 8676
+  "right": 6614,
+  "left": 6614
  },
  "controller_rejections": {
   "right": 0,
@@ -228,6 +61,82 @@
  "no_rig": false,
  "task": "probe",
  "controllers": "right cache (pfaces); left cache (pfaces)",
- "plan": "planned (probe (geometric; certified by plan.check))",
- "reach_margin": null
+ "plan": "planned (coop (joint action pairs, elected right of way; certified by plan.check))",
+ "reach_margin": null,
+ "coop": {
+  "events": [],
+  "steps": 359,
+  "duration_s": 35.9,
+  "both_moving_s": 7.6,
+  "both_held_s": 0.0,
+  "leader_s": {
+   "right": 0.0,
+   "left": 0.0
+  },
+  "leaders_elected": [],
+  "reach": {
+   "from_reach_controller": 866,
+   "from_safety_only": 8
+  },
+  "route": "probe",
+  "probe_points": [
+   {
+    "point": [
+     323.8,
+     65.0
+    ],
+    "lowest_z": 21.0,
+    "above_sponge_mm": -9.0,
+    "assist": [
+     399.0,
+     110.0,
+     150.0
+    ],
+    "assist_mm": 87.6358374182617
+   },
+   {
+    "point": [
+     323.8,
+     95.0
+    ],
+    "lowest_z": 21.0,
+    "above_sponge_mm": -9.0,
+    "assist": [
+     399.0,
+     140.0,
+     150.0
+    ],
+    "assist_mm": 87.6358374182617
+   },
+   {
+    "point": [
+     348.8,
+     100.0
+    ],
+    "lowest_z": 21.0,
+    "above_sponge_mm": -9.0,
+    "assist": [
+     424.0,
+     145.0,
+     150.0
+    ],
+    "assist_mm": 87.6358374182617
+   },
+   {
+    "point": [
+     348.8,
+     70.0
+    ],
+    "lowest_z": 21.0,
+    "above_sponge_mm": -9.0,
+    "assist": [
+     424.0,
+     115.0,
+     150.0
+    ],
+    "assist_mm": 87.6358374182617
+   }
+  ],
+  "ranking": "straight line to the target"
+ }
 }

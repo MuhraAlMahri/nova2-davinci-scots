@@ -1,39 +1,30 @@
 """
-Prioritized space-time planning of a two-arm task with SCOTS-style reach-avoid controllers (task a: side swap).
+Two-arm plans: planning entry point, the whole-plan check and the plan follower.
 
-  1. Leader (tasks.swap.plan.leader, right / knife): holds leader_delay s, then 3D reach-avoid start -> goal.
-         state  tip p (leader base frame), grid eta_x;  input u in {-u_max, 0, u_max}^3 held for delta
-         post   p + delta u, growth r + delta w_max (the model of the safety controllers)
-         avoid  the same inflated keep-outs, reach limits and speed zones as the safety controllers
-  2. Follower (left / gripper): 4D space-time reach-avoid, state (p, t), t+ = t + delta exactly. The leader's
-         planned path becomes boxes in (x, y, z, t): per group of time slices, the bounding box of the leader tip
-         (+- one step), inflated by the separation budget (separation_inflation).
-  3. Each controller is rolled out on the abstraction (among the synthesized inputs, the one heading most
-         directly to the goal); both paths share one clock.
+  plan_task          mode coop: the collaborative planner (nova2scots/coop.py), both arms choosing one joint pair of
+                     SCOTS-certified moves per step; mode sequence: coop legs one after the other (forward, or
+                     planned again from their goals)
+  check              before anything moves: tool separation, shafts (+ pole, camera), keep-out margins, joints, and
+                     every planned input certified by the arm's safety controller
+  PlanOperator       the follower: velocity feed-forward plus proportional position feedback, aimed tau ahead
+  load_or_make_plan  the checked plan from the cache, or planned now
 
-Backends: pFaces (gb_fp.cmem, reach mode: flags 0x01 = controller) when installed, else numpy (same
-abstraction: a cell joins the winning set at iteration k when some admissible input keeps its whole post box
-inside the set of iteration k - 1; its controller is those inputs).
-
-Adapted from rob8501_safe_teleop/coop_plan/{planner,validate,execute}.py (this group, 2026-11): the task and
-plan parameters live in config/params.yaml (tasks.swap), tip errors per arm, the numpy backend is new, the
-checks include the shaft-camera distance.
+History: adapted from rob8501_safe_teleop/coop_plan (this group, 2026-11). The earlier fixed-leader / follower
+reach-avoid planner and the scripted cut, probe, orbit and cross paths were removed for the submission (2026-12-11):
+no task used them any more (git history before tag v1.0-final keeps them).
 """
 
 import hashlib
-import itertools
 import json
-import subprocess
 import time
 
 import numpy as np
 
 from . import monitors as mon
 from .arm import Arm
-from .config import tip_error
 from .controller import config_hash
 from .geometry import arm_offset, build_arm_world
-from .synthesis import CACHE, KERNEL, PFACES, pfaces_available, read_raw
+from .synthesis import CACHE
 from .vendor import kinematics as kin
 
 OUT = CACHE / "plan"
@@ -57,314 +48,6 @@ def plan_hash(cfg, task="swap"):
                                               for f in ("coop.py", "routes.py"))).hexdigest()[:12]
     blob = json.dumps([task_cfg, used], sort_keys=True, default=str)
     return hashlib.sha1((config_hash(cfg) + blob + f"v{PLAN_VERSION}").encode()).hexdigest()[:16]
-
-
-def separation_inflation(cfg, task):
-    """Centre-to-centre distance the follower's cell centre keeps from the leader's planned tip (mm): tip-tip
-    threshold (R_sep + both tip errors + prediction margin) + one follower step + half a cell diagonal."""
-    pl = task.plan
-    pred = 2.0 * cfg.model.w_max * cfg.timing.tau
-    return (cfg.monitors.tip_separation_R + tip_error(cfg, "right") + tip_error(cfg, "left") + pred
-            + pl.u_max * pl.delta + pl.eta_x / 2 * np.sqrt(3))
-
-
-class ReachProblem:
-    """One arm's reach-avoid problem in its base frame; dims 3 (p) or 4 (p, t)."""
-
-    def __init__(self, cfg, task, arm, start_world, goal_world, extra_avoid=(), with_time=False):
-        self.cfg, self.task, self.arm, self.with_time = cfg, task, arm, with_time
-        pl = task.plan
-        self.delta, self.u_max = pl.delta, pl.u_max
-        self.world = build_arm_world(cfg, arm)
-        self.offset = arm_offset(cfg, arm)
-        bx, by, bz = pl.band_xy["x"], pl.band_xy["y"], pl.band_z
-        lo = np.array([bx[0], by[0], bz[0]]) + self.offset
-        hi = np.array([bx[1], by[1], bz[1]]) + self.offset
-        eta = pl.eta_x
-        self.lb = list(lo) + ([0.0] if with_time else [])
-        self.eta = [eta] * 3 + ([self.delta] if with_time else [])
-        steps = [int(np.floor((h - l) / eta + 1e-6)) + 1 for l, h in zip(lo, hi)]
-        if with_time:
-            steps.append(int(np.floor(pl.horizon / self.delta + 1e-6)) + 1)
-        self.steps = np.array(steps)
-        # a hair (eta/1000) past the last cell centre, so pFaces (float32, printed bounds) counts the same grid with
-        # non-round (registered) arm offsets; see synthesis.Problem
-        self.ub = [l + (s - 1) * e + e * 1e-3 for l, s, e in zip(self.lb, self.steps, self.eta)]
-        self.start = np.asarray(start_world, float) + self.offset
-        self.goal = np.asarray(goal_world, float) + self.offset
-        tol = task.goal_tolerance
-        # target clipped to the grid: a target reaching past the domain edge stalls gb_fp's reach iteration
-        self.target = [(max(g - tol, l), min(g + tol, h)) for g, l, h in zip(self.goal, self.lb, self.ub)] \
-            + ([(0.0, self.ub[3])] if with_time else [])
-        t_all = [(-1.0, pl.horizon + 1.0)] if with_time else []
-        self.avoid = [([(l, h) for l, h in zip(b.lo, b.hi)] + t_all, b.name) for b in self.world.avoid]
-        self.avoid += list(extra_avoid)
-        self.u_values = np.array([[a, b, c] for c in (-1, 0, 1) for b in (-1, 0, 1) for a in (-1, 0, 1)],
-                                 float) * self.u_max            # pFaces order: dimension 0 fastest
-        self.n_x = int(np.prod(self.steps))
-
-    # -------------------------------------------------------------- pFaces
-    def zones_header(self):
-        lines = ["// generated by nova2scots/plan.py: speed zones of the safety controllers",
-                 "void post_ODE(concrete_t* xx, concrete_t* rr, const concrete_t* x, const concrete_t* r, const concrete_t* u) {",
-                 "  concrete_t s = fmax(fabs(u[0]), fmax(fabs(u[1]), fabs(u[2])));",
-                 f"  concrete_t cap = {self.world.free_cap:.6f}f;"]
-        for zone in reversed(self.world.zones):
-            lo, hi = zone.box.lo, zone.box.hi
-            cond = " && ".join(f"x[{i}] >= {lo[i]:.6f}f && x[{i}] <= {hi[i]:.6f}f" for i in range(3))
-            lines.append(f"  if ({cond}) cap = {zone.cap:.6f}f;")
-        lines += ["  if (s > cap + 0.5f) { xx[0] = 1.0e9f; }", "}", ""]
-        return "\n".join(lines)
-
-    def cfg_text(self, header, project):
-        f = lambda v: ",".join(f"{x:.6f}" for x in v)                         # noqa: E731
-        dt, w = self.delta, self.cfg.model.w_max
-        n = 4 if self.with_time else 3
-        post = "; ".join(f'xx{i + 1} = "x[{i}] + {dt:.6f}f*u[{i}]"' for i in range(3))
-        growth = "; ".join(f'rr{i + 1} = "r[{i}] + {dt * w:.6f}f"' for i in range(3))
-        if self.with_time:
-            post += f'; xx4 = "x[3] + {dt:.6f}f"'
-            growth += '; rr4 = "0.0f"'                                         # time advances exactly
-        box = lambda b: ",".join(f"{{{lo:.4f},{hi:.4f}}}" for lo, hi in b)     # noqa: E731
-        obstacles = "\n".join(f'\tob{i + 1}{{type="rectangle"; h="{box(b)}";}}   # {name}'
-                              for i, (b, name) in enumerate(self.avoid))
-        u = self.u_max
-        return f'''# generated by nova2scots/plan.py: {self.arm} arm reach-avoid ({n}D)
-project_name = "{project}";
-synthesis_pack = "off";
-extra_include_file = "{header}";
-after_oars_callback = "true";
-data = "raw";
-save_transitions = "false";
-save_controller = "true";
-implement = "no";
-samplingperiod = "{dt:.6f}";
-states{{ dim = "{n}"; eta = "{f(self.eta)}"; lb = "{f(self.lb)}"; ub = "{f(self.ub)}"; err = "{",".join(["0"] * n)}"; }}
-inputs{{ dim = "3"; eta = "{u:.6f},{u:.6f},{u:.6f}"; lb = "{-u:.6f},{-u:.6f},{-u:.6f}"; ub = "{u:.6f},{u:.6f},{u:.6f}"; err = "0,0,0"; }}
-post{{ useode = "false"; {post}; }}
-growth{{ useode = "false"; maxposts = "64"; {growth}; }}
-target{{ count="1"; t1{{type="rectangle"; h="{box(self.target)}";}} }}
-obstacles{{ count="{len(self.avoid)}";
-{obstacles}
-}}
-'''
-
-    def synthesize_pfaces(self, name):
-        if len(self.avoid) > 50:
-            raise ValueError(f"{len(self.avoid)} avoid boxes > pFaces limit 50: raise plan.slices_per_box")
-        out = OUT / name
-        out.mkdir(parents=True, exist_ok=True)
-        header = out / "zones.h"
-        header.write_text(self.zones_header())
-        cfg_path = out / f"{name}.cfg"
-        cfg_path.write_text(self.cfg_text(header, name))
-        raw = out / f"{name}.raw"
-        raw.unlink(missing_ok=True)
-        result = subprocess.run([str(PFACES), "-G", "-d", "1", "-k", f"gb_fp.cmem@{KERNEL}", "-cfg", cfg_path.name, "-p"],
-                                cwd=out, capture_output=True, text=True, timeout=1800)
-        (out / "pfaces.log").write_text(result.stdout + result.stderr)
-        if result.returncode != 0 or not raw.exists():
-            raise RuntimeError(f"pFaces failed ({out / 'pfaces.log'}):\n" + "\n".join(result.stdout.splitlines()[-12:]))
-        meta, flags = read_raw(raw)
-        if (int(meta["x-width"]), int(meta["u-width"])) != (self.n_x, 27):
-            raise RuntimeError(f"unexpected grid {meta['x-width']} x {meta['u-width']}")
-        raw.unlink()                                                    # large; the plan is saved instead
-        return (flags & 0x01).astype(bool) & ~(flags & 0x04).astype(bool)
-
-    # -------------------------------------------------------------- numpy
-    def synthesize_numpy(self, max_iter=2000):
-        """Reach-avoid fixed point on the same abstraction (float32 like pFaces)."""
-        F = np.float32
-        n = len(self.steps)
-        k = np.stack(np.unravel_index(np.arange(self.n_x), self.steps, order="F"), axis=1)
-        lb, eta = np.array(self.lb, F), np.array(self.eta, F)
-        x = (lb + k.astype(F) * eta).astype(F)
-        ub = np.array(self.ub, F)
-        half = eta / F(2.0)
-        rr = np.full(n, F(self.eta[0] / 2.0 + self.delta * self.cfg.model.w_max), F)
-        if self.with_time:
-            rr[3] = F(0.0)
-        inside = lambda pts, box: np.all([(pts[:, i] >= F(lo)) & (pts[:, i] <= F(hi))       # noqa: E731
-                                          for i, (lo, hi) in enumerate(box)], axis=0)
-        avoid = np.zeros(self.n_x, bool)
-        for box, _ in self.avoid:
-            avoid |= inside(x, box)
-        target = inside(x, self.target) & ~avoid
-        cap = np.full(self.n_x, F(self.world.free_cap), F)
-        for zone in reversed(self.world.zones):
-            cap = np.where(inside(x[:, :3], list(zip(zone.box.lo, zone.box.hi))), F(zone.cap), cap)
-        n_u = len(self.u_values)
-        sym_lo = np.empty((n_u, self.n_x, n), np.int64)
-        sym_hi = np.empty_like(sym_lo)
-        admissible = np.empty((n_u, self.n_x), bool)
-        for j, u in enumerate(self.u_values.astype(F)):
-            step = np.r_[F(self.delta) * u, [F(self.delta)] if self.with_time else []].astype(F)
-            xx = (x + step).astype(F)
-            plo, phi = (xx - rr).astype(F), (xx + rr).astype(F)
-            ok = np.all((plo >= lb) & (phi <= ub), axis=1)
-            admissible[j] = ok & ~(np.max(np.abs(u)) > cap + F(0.5)) & ~avoid
-            sym_lo[j] = np.floor(((plo - lb) + half) / eta).astype(np.int64)
-            sym_hi[j] = np.floor(((phi - lb) + half) / eta).astype(np.int64)
-        sym_lo, sym_hi = np.clip(sym_lo, 0, self.steps - 1), np.clip(sym_hi, 0, self.steps - 1) + 1
-        corners = list(itertools.product((0, 1), repeat=n))
-        W = target.copy()
-        allowed = np.zeros((self.n_x, n_u), bool)
-        for _ in range(max_iter):
-            S = np.zeros(tuple(self.steps + 1), np.int32)
-            g = W.reshape(self.steps, order="F").astype(np.int32)
-            for axis in range(n):
-                g = g.cumsum(axis)
-            S[tuple(slice(1, None) for _ in range(n))] = g
-            new = np.zeros(self.n_x, bool)
-            for j in range(n_u):
-                a, b = sym_lo[j], sym_hi[j]
-                count = np.zeros(self.n_x, np.int64)
-                for c in corners:
-                    idx = tuple(np.where(c[i], b[:, i], a[:, i]) for i in range(n))
-                    count += (-1) ** (n - sum(c)) * S[idx]
-                good = admissible[j] & (count == np.prod(b - a, axis=1)) & ~W
-                allowed[good, j] = True
-                new |= good
-            if not new.any():
-                break
-            W |= new
-        return allowed
-
-    def synthesize(self, name, backend):
-        start = time.monotonic()
-        self.allowed = self.synthesize_pfaces(name) if backend == "pfaces" else self.synthesize_numpy()
-        self.domain = self.allowed.any(axis=1)
-        return time.monotonic() - start
-
-    # -------------------------------------------------------------- rollout
-    def cell(self, x):
-        k = np.floor((np.asarray(x, float) - self.lb) / self.eta + 0.5).astype(int)
-        if np.any(k < 0) or np.any(k >= self.steps):
-            return None
-        flat, mul = 0, 1
-        for i in range(len(k)):
-            flat += k[i] * mul
-            mul *= self.steps[i]
-        return int(flat)
-
-    def center(self, flat):
-        k = np.array(np.unravel_index(flat, self.steps, order="F"))
-        return np.array(self.lb) + k * np.array(self.eta)
-
-    def in_target(self, x):
-        return all(lo <= v <= hi for v, (lo, hi) in zip(x, self.target))
-
-    def rollout(self, max_steps=400):
-        """Nominal path (world frame): cell centres visited, inputs, times. None if the start is not winning."""
-        x = np.r_[self.start, 0.0] if self.with_time else self.start.copy()
-        c = self.cell(x)
-        if c is None or not (self.domain[c] or self.in_target(self.center(c))):
-            return None
-        xs, us, prev = [self.center(c)], [], None
-        for _ in range(max_steps):
-            x = xs[-1]
-            if self.in_target(x):
-                break
-            cand = self.u_values[self.allowed[self.cell(x)]]
-            cost = np.linalg.norm(x[:3] + self.delta * cand - self.goal, axis=1)
-            if prev is not None:
-                cost = cost + 1e-3 * np.linalg.norm(cand - prev, axis=1)        # prefer smooth on ties
-            u = cand[int(np.argmin(cost))]
-            x_next = np.r_[x[:3] + self.delta * u, x[3] + self.delta] if self.with_time else x + self.delta * u
-            c = self.cell(x_next)
-            if c is None:
-                raise RuntimeError(f"rollout left the grid at {x_next}")
-            xs.append(self.center(c))
-            us.append(u)
-            prev = u
-        else:
-            raise RuntimeError("rollout did not reach the target")
-        xs = np.array(xs)
-        t = xs[:, 3] if self.with_time else np.arange(len(xs)) * self.delta
-        return {"p": xs[:, :3] - self.offset, "u": np.array(us), "t": t}
-
-
-def occupancy_boxes(cfg, task, leader_path, follower_offset):
-    """Leader path -> avoid boxes in the follower's (x, y, z, t), follower base frame."""
-    pl = task.plan
-    dt, k_box = pl.delta, pl.slices_per_box
-    infl = separation_inflation(cfg, task)
-    t, p = leader_path["t"], leader_path["p"]
-    t_end = pl.horizon + 1.0
-    boxes = []
-    for t0 in np.arange(0.0, pl.horizon + 1e-9, dt * k_box):
-        t1 = t0 + dt * k_box
-        ts = np.linspace(t0 - dt, t1 + dt, 12)
-        pts = np.array([[np.interp(s, t, p[:, i]) for i in range(3)] for s in ts])   # holds the end pose after t[-1]
-        lo, hi = pts.min(0) - infl + follower_offset, pts.max(0) + infl + follower_offset
-        boxes.append(([(a, b) for a, b in zip(lo, hi)] + [(t0 - dt / 2, t1 + dt / 2)], f"leader {t0:.2f}-{t1:.2f} s"))
-        if t0 > t[-1] + dt:                                           # leader parked: one box to the end
-            boxes[-1] = (boxes[-1][0][:3] + [(t0 - dt / 2, t_end)], f"leader parked from {t0:.2f} s")
-            break
-    return boxes, infl
-
-
-def orbit_paths(task, dt=0.1):
-    """Both tips rotate about their common midpoint AT THE SAME TIME (tasks.<task>.orbit): the separation vector
-    d = left - right turns from its start to its goal direction (clockwise or not), its length goes from |d_start| to
-    |d_goal|; mid-way its y part is squashed by y_scale and the midpoint dips toward the front by front_dip (the arms'
-    certified region ends at y ~ 342). Cosine timing (smooth start and stop). Each 0.1 s step moves a whole number of
-    mm per axis, i.e. an input on the safety controllers' grid (10 mm/s steps, |u| <= 30), so plan.check certifies
-    every step like any reach-avoid plan; the geometry (tips, shafts, keep-outs, IK) is checked there too."""
-    o = task.orbit
-    s = {a: np.asarray(task[f"start_{a}"], float) for a in ARMS}
-    g = {a: np.asarray(task[f"goal_{a}"], float) for a in ARMS}
-    m0, m1 = (s["right"] + s["left"]) / 2, (g["right"] + g["left"]) / 2
-    d0, d1 = s["left"] - s["right"], g["left"] - g["right"]
-    a0, a1 = np.arctan2(d0[1], d0[0]), np.arctan2(d1[1], d1[0])
-    da = (a1 - a0) % (2 * np.pi)
-    if o.clockwise:
-        da -= 2 * np.pi
-    r0, r1 = np.hypot(*d0[:2]), np.hypot(*d1[:2])
-    n = int(np.ceil(abs(da) * max(r0, r1) / 2 / (o.speed * dt)))
-    f = (1 - np.cos(np.linspace(0, np.pi, n + 1))) / 2
-    bump = np.sin(np.pi * f)
-    phi, r = a0 + da * f, r0 + (r1 - r0) * f
-    d = np.column_stack([r * np.cos(phi), r * np.sin(phi) * (1 - (1 - o.y_scale) * bump), d0[2] + (d1[2] - d0[2]) * f])
-    m = m0 + (m1 - m0) * f[:, None]
-    m[:, 1] -= o.front_dip * bump
-    paths = {}
-    for arm, sign in (("right", -1.0), ("left", 1.0)):
-        p = np.round(m + sign * d / 2)
-        p[0], p[-1] = np.round(s[arm]), np.round(g[arm])
-        u = np.diff(p, axis=0) / dt
-        if np.abs(u).max() > 30.0 + 1e-9:
-            raise RuntimeError(f"orbit: {arm} needs {np.abs(u).max():.0f} mm/s per axis (> 30): lower orbit.speed")
-        paths[arm] = {"p": p, "u": u, "t": np.arange(n + 1) * dt}
-    return paths
-
-
-def cross_paths(task, dt=0.1):
-    """Both tips move AT THE SAME TIME on straight lines (top view) from start to goal that cross each other
-    (tasks.<task>.cross): one tip arcs up (lift_right) while the other dips (lift_left) by a half sine, so at the
-    crossing they pass one over the other; cosine timing; lag_steps (x 0.1 s) delays the left (> 0) or the right
-    (< 0). Each 0.1 s step moves a whole number of mm per axis (safety-controller input grid); plan.check certifies
-    every step and checks tips, shafts, keep-outs and IK."""
-    c = task.cross
-    s = {a: np.asarray(task[f"start_{a}"], float) for a in ARMS}
-    g = {a: np.asarray(task[f"goal_{a}"], float) for a in ARMS}
-    length = max(np.linalg.norm((g[a] - s[a])[:2]) for a in ARMS)
-    n = int(np.ceil(length / (c.speed * dt)))
-    lag = int(c.get("lag_steps", 0))
-    total = n + abs(lag)
-    k = np.arange(total + 1)
-    paths = {}
-    for arm, lift, delay in (("right", c.lift_right, max(-lag, 0)), ("left", c.lift_left, max(lag, 0))):
-        f = (1 - np.cos(np.pi * np.clip((k - delay) / n, 0.0, 1.0))) / 2
-        p = s[arm] + (g[arm] - s[arm]) * f[:, None]
-        p[:, 2] += lift * np.sin(np.pi * f)
-        p = np.round(p)
-        p[0], p[-1] = np.round(s[arm]), np.round(g[arm])
-        u = np.diff(p, axis=0) / dt
-        if np.abs(u).max() > 30.0 + 1e-9:
-            raise RuntimeError(f"cross: {arm} needs {np.abs(u).max():.0f} mm/s per axis (> 30): lower cross.speed")
-        paths[arm] = {"p": p, "u": u, "t": k * dt}
-    return paths
 
 
 def sequence_paths(cfg, task, log=print, dt=0.1):
@@ -414,13 +97,10 @@ def sequence_paths(cfg, task, log=print, dt=0.1):
 
 
 def plan_task(cfg, task_name="swap", backend="auto", log=print):
-    """Plan start -> goal for both arms (world mm). Returns (paths {arm: {p, u, t}}, report)."""
+    """Plan start -> goal for both arms (world mm). Returns (paths {arm: {p, u, t}}, report).
+    Two modes: coop (the collaborative planner, nova2scots/coop.py) and sequence (coop legs one after the other)."""
     task = cfg.tasks[task_name]
-    pl = task.plan
-    mode = task.get("mode", "reach_avoid")
-    if mode == "orbit":
-        log("  orbit: both tips rotate about their midpoint together (every step checked below)")
-        return orbit_paths(task), {"backend": "orbit (geometric; certified by plan.check)"}
+    mode = task.get("mode")
     if mode == "sequence":
         paths, legs_coop = sequence_paths(cfg, task, log)
         out = {"backend": "sequence (" + ", ".join(f"{l['task']} {l.get('direction', 'forward')}" for l in task.legs)
@@ -434,25 +114,6 @@ def plan_task(cfg, task_name="swap", backend="auto", log=print):
                            "events": [dict(e, leg=l["leg"]) for l in legs_coop for e in l["events"]],
                            "route": "sequence"}
         return paths, out
-    if mode == "cut":
-        from .probe import cut_paths
-        paths, rep = cut_paths(cfg, task)
-        log(f"  cut: gripper holds at {rep['hold']} ({rep['hold_above_sponge_mm']:+g} mm), knife cuts "
-            f"{rep['cut_length_mm']:.0f} mm at {rep['cut_depth_mm']:g} mm deep, {rep.get('strokes', 1)} stroke(s)")
-        return paths, {"backend": "cut (geometric; certified by plan.check)", "cut": rep}
-    if mode == "side_cut":
-        from .probe import side_cut_paths
-        paths, rep = side_cut_paths(cfg, task)
-        log(f"  side cut: knife slices at z {rep['cut_z']:g} ({rep['below_top_mm']:g} mm below the top), passes "
-            f"{[(p['x'], p['y_in'], p.get('strokes', 1)) for p in rep['passes']]}; gripper grips at {rep['grip']} "
-            f"({rep['grip_when']})")
-        return paths, {"backend": "side cut (geometric; certified by plan.check)", "side_cut": rep}
-    if mode == "probe":
-        from .probe import probe_paths
-        paths, points = probe_paths(cfg, task)
-        log("  probe (T2 dry): " + "; ".join(f"({q['point'][0]:g}, {q['point'][1]:g}) down to z {q['lowest_z']:g} "
-                                             f"({q['above_sponge_mm']:+g} mm)" for q in points))
-        return paths, {"backend": "probe (geometric; certified by plan.check)", "probe_points": points}
     if mode == "coop":
         from .coop import coop_paths
         paths, rep = coop_paths(cfg, task, log)
@@ -463,69 +124,7 @@ def plan_task(cfg, task_name="swap", backend="auto", log=print):
         if "probe_points" in rep:
             out["probe_points"] = rep["probe_points"]
         return paths, out
-    if mode == "cross":
-        log("  cross: both tips move together on crossing lines, one over the other (every step checked below)")
-        return cross_paths(task), {"backend": "cross (geometric; certified by plan.check)"}
-    if backend == "auto":
-        backend = "pfaces" if pfaces_available() else "numpy"
-    lead = pl.leader
-    follow = "left" if lead == "right" else "right"
-    starts = {a: np.asarray(task[f"start_{a}"], float) for a in ARMS}
-    goals = {a: np.asarray(task[f"goal_{a}"], float) for a in ARMS}
-    report = {"backend": backend}
-    n_hold = int(round(pl.leader_delay / pl.delta))
-    L = ReachProblem(cfg, task, lead, starts[lead], goals[lead])
-    log(f"  leader ({lead}): 3D reach-avoid, {L.n_x} cells x 27 inputs ({backend}) ...")
-    report["leader_s"] = L.synthesize(f"{lead}_leader", backend)
-    report["leader_domain"] = int(L.domain.sum())
-    leg = L.rollout()
-    if leg is None:
-        raise RuntimeError(f"{lead}: start {starts[lead]} is not in its reach-avoid domain")
-    lp = {"p": np.vstack([np.repeat(starts[lead][None], n_hold + 1, 0), leg["p"][1:]]),
-          "u": np.vstack([np.zeros((n_hold, 3)), leg["u"]]),
-          "t": np.r_[np.arange(n_hold + 1) * pl.delta, n_hold * pl.delta + leg["t"][1:]]}
-    lp = with_approach(lp, goals[lead])                     # before the follower: its occupancy includes the approach
-    boxes, infl = occupancy_boxes(cfg, task, lp, arm_offset(cfg, follow))
-    F = ReachProblem(cfg, task, follow, starts[follow], goals[follow], extra_avoid=boxes, with_time=True)
-    log(f"  follower ({follow}): 4D space-time reach-avoid, {F.n_x} cells x 27 inputs, {len(F.avoid)} avoid boxes ...")
-    report["follower_s"] = F.synthesize(f"{follow}_follower", backend)
-    report["follower_domain"] = int(F.domain.sum())
-    report["separation_inflation"] = infl
-    fp = F.rollout()
-    if fp is None:
-        raise RuntimeError(f"{follow}: start is not in its space-time reach-avoid domain (cannot avoid the leader)")
-    fp = {k: (np.asarray(v)[:, :3] if k == "p" else np.asarray(v)) for k, v in fp.items()}
-    fp = with_approach(fp, goals[follow])
-    return {lead: lp, follow: fp}, report
-
-
-def approach(p_end, goal, t_end, step_speed=10.0, dt=0.1):
-    """Final approach from the reach plan's end (the first cell inside the goal box, i.e. near its edge) to the goal
-    centre, with inputs on the safety controllers' grid (step_speed per axis, each axis stopping when it arrives),
-    so plan.check certifies it like every other segment. Returns {p, u, t} to append (without the first node)."""
-    p = np.asarray(p_end, float).copy()
-    steps = np.round((np.asarray(goal, float) - p) / (step_speed * dt)).astype(int)    # whole 1 mm steps per axis
-    nodes, us, ts, t = [], [], [], float(t_end)
-    while np.any(steps != 0):
-        u = np.sign(steps) * step_speed
-        n = int(np.min(np.abs(steps[steps != 0])))                       # until the next axis arrives
-        p = p + u * n * dt
-        t = t + n * dt
-        steps = steps - np.sign(steps) * n
-        nodes.append(p.copy())
-        us.append(u)
-        ts.append(round(t, 6))
-    if not nodes:
-        return None
-    return {"p": np.array(nodes), "u": np.array(us), "t": np.array(ts)}
-
-
-def with_approach(path, goal):
-    tail = approach(path["p"][-1], goal, path["t"][-1])
-    if tail is None:
-        return path
-    return {"p": np.vstack([path["p"], tail["p"]]), "u": np.vstack([path["u"], tail["u"]]),
-            "t": np.r_[path["t"], tail["t"]]}
+    raise ValueError(f"task {task_name!r}: unknown mode {mode!r} (coop or sequence)")
 
 
 # ------------------------------------------------------------------ checks before anything moves

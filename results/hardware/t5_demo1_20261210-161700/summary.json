@@ -1,0 +1,144 @@
+{
+ "robot": "THE REAL NOVA 2 ARMS (real-time ServoJ stream)",
+ "task_time_s": null,
+ "plan_duration_s": 21.9,
+ "time_scale": 1.0,
+ "executed_duration_s": 24.5,
+ "final_error_to_plan_end_mm": {
+  "right": 93.3,
+  "left": 97.0
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 93.4,
+  "left": 96.9
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 12.4,
+  "left": 4.8
+ },
+ "min_tip_tip_mm": 45.0,
+ "tip_tip_threshold_mm": 28.0,
+ "min_tool_gap_mm": 37.0,
+ "tool_gap_threshold_mm": 20.0,
+ "min_shaft_shaft_mm": 37.0,
+ "min_shaft_pole_mm": 247.2,
+ "min_shaft_camera_mm": 144.8,
+ "min_shaft_obstacle_mm": 40.2,
+ "shaft_threshold_mm": 20.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "camera pole": 311.6,
+   "camera": 353.6,
+   "plate": 47.5,
+   "plate sponge": 105.7,
+   "depth limit": 40.8
+  },
+  "left": {
+   "camera pole": 284.7,
+   "camera": 337.8,
+   "plate": 79.1,
+   "plate sponge": 97.6,
+   "depth limit": 84.0
+  }
+ },
+ "modes": [
+  "BACKUP_HOLD",
+  "DEGRADED",
+  "NOMINAL"
+ ],
+ "supervisor_events": [
+  {
+   "t": 0.2,
+   "arm": "right",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "residual, schedule (behind / off the plan)"
+  },
+  {
+   "t": 0.3,
+   "arm": "right",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 3.58,
+   "arm": "right",
+   "event": "NOMINAL -> BACKUP_HOLD",
+   "reason": "feedback (feedback stale)"
+  },
+  {
+   "t": 3.52,
+   "arm": "left",
+   "event": "NOMINAL -> BACKUP_HOLD",
+   "reason": "robot_status (mode 3 (power off), error flag)"
+  }
+ ],
+ "monitor_failures": {
+  "right: residual": {
+   "first_t": 0.2,
+   "ticks": 5
+  },
+  "right: schedule": {
+   "first_t": 0.2,
+   "ticks": 2
+  },
+  "right: feedback": {
+   "first_t": 3.58,
+   "ticks": 1047
+  },
+  "right: progress": {
+   "first_t": 23.52,
+   "ticks": 50
+  },
+  "left: robot_status": {
+   "first_t": 3.52,
+   "ticks": 1050
+  },
+  "left: feedback": {
+   "first_t": 3.58,
+   "ticks": 1047
+  },
+  "left: progress": {
+   "first_t": 23.52,
+   "ticks": 50
+  }
+ },
+ "filter_modified_fraction": 0.002,
+ "servoj_commands_streamed": 355,
+ "controller_replies": {
+  "right": 176,
+  "left": 176
+ },
+ "controller_rejections": {
+  "right": 0,
+  "left": 0
+ },
+ "late_ticks": 0,
+ "no_rig": false,
+ "stuck": {
+  "t": 23.5,
+  "ended": "both arms retracted and held; task ended"
+ },
+ "task": "t5",
+ "controllers": "right cache (pfaces); left cache (pfaces); demo 1 legs at 40 mm/s cap",
+ "plan": "cache, demo 1 legs from the forward end, re-checked (coop (joint action pairs, elected right of way; certified by plan.check))",
+ "reach_margin": null,
+ "coop": {
+  "events": [],
+  "steps": 219,
+  "duration_s": 21.9,
+  "both_moving_s": 5.8,
+  "both_held_s": 0.0,
+  "leader_s": {
+   "right": 0.0,
+   "left": 0.0
+  },
+  "leaders_elected": [],
+  "reach": {
+   "from_reach_controller": 554,
+   "from_safety_only": 0
+  },
+  "route": "side_cut (hold)",
+  "ranking": "straight line to the target"
+ }
+}

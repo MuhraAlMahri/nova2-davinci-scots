@@ -78,30 +78,7 @@ def side_cut_routes(cfg, task, start):
         knife = [W([x0, float(sc.y_start), hz], TRANSFER, sync="held")]
     else:
         knife = [W([x0, sc.y_out, hz], TRANSFER), W([x0, sc.y_out, z], SPONGE, straight=True, sync="held")]
-    info = {"route": f"side_cut ({g.when}{', regrip' if g.get('regrip') else ''})"}
-    if g.when == "hold" and g.get("regrip"):
-        # T7: the gripper presses the FRONT while the knife cuts the back part, lets go once the knife reaches
-        # release_y (its retreat path), presses AGAIN behind the knife (regrip.point) before the knife cuts past
-        # regrip.engage_y, and holds until the knife is through; the knife returns through its own cut
-        rg = g.regrip
-        x, y_in = float(passes[0]["x"]), float(passes[0]["y_in"])
-        knife += [W([x, g.release_y, z], SPONGE, straight=True, contact=True, sync="release"),
-                  W([x, rg.engage_y, z], SPONGE, straight=True, contact=True, sync="regripped"),
-                  W([x, y_in, z], SPONGE, straight=True, contact=True, sync="through")]
-        knife += [W(w, SPONGE, straight=True, contact=True) for w in sc.knife_return]
-        knife += [W(start["right"], SPONGE, straight=True)]
-        gstep = float(g.get("retreat_step", SPONGE))
-        grip = [W([*approach[:2], hz], TRANSFER, jaw=open_pct), W(approach, SPONGE, straight=True),
-                W(grip_pt, SPONGE, straight=True, contact=True),
-                W(grip_pt, jaw=0.0, dwell=CLOSE, contact=True, sync="held"),
-                W(grip_pt, contact=True, sync="release")]
-        grip += [W(w, SPONGE if i == 0 else gstep, straight=(i == 0)) for i, w in enumerate(g.retreat)]
-        grip += [W(w, gstep) for w in rg.get("path", [])]
-        grip += [W(rg.point, SPONGE, straight=True, contact=True, sync="regripped"),
-                 W(rg.point, contact=True, sync="through")]
-        grip += [W(w, SPONGE if i == 0 else gstep, straight=(i == 0)) for i, w in enumerate(rg.leave)]
-        grip += [W(start["left"], TRANSFER)]
-        return {"right": (start["right"], knife, 0.0), "left": (start["left"], grip, 0.0)}, info
+    info = {"route": f"side_cut ({g.when})"}
     if g.when == "support":
         # T10 (user 2026-11-27): NOTHING about the hand-off is scripted. The gripper presses at its preferred spot;
         # the knife cuts once it holds, back to front; when and whether the gripper lets go, where it presses again

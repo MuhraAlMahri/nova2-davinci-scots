@@ -290,6 +290,9 @@ def main():
     ap.add_argument("--goto-start", action="store_true",
                     help="with --hardware / --rehearse: first move the arms slowly (5 deg/s, model-checked path) to the "
                          "plan start")
+    ap.add_argument("--reach-margin", action="store_true",
+                    help="task swap, simulation only: compute how far the whole plan could be lifted (the lift search "
+                         "re-plans at up to 8 raised heights: about 15 minutes); without it the cached value is shown")
     ap.add_argument("--start-only", action="store_true",
                     help="with --hardware / --rehearse: only set the wrists and move both arms to the task's plan start "
                          "(the slow, model-checked move of --goto-start), then stop there; the task itself is not run")
@@ -344,10 +347,12 @@ def main():
     def synth_all(c):
         return {a: synthesis.load_or_synthesize(c, a, args.backend, log=lambda *x: None)[0] for a in ARMS}
     if args.task == "swap":                                        # the lift search shifts the swap's targets
-        # a reported number only: on the real-arm path it is read from the cache, never computed (minutes of re-planning)
-        margin = reach_mod.reach_margin(cfg, p, synth_all, args.task, compute=not (args.hardware or args.rehearse))
+        # a reported number only: read from the cache; computed (about 15 minutes of re-planning at raised heights)
+        # only on request, never on the real-arm path
+        margin = reach_mod.reach_margin(cfg, p, synth_all, args.task,
+                                        compute=bool(args.reach_margin) and not (args.hardware or args.rehearse))
         if margin is None:
-            print("  reach margin: not cached for this plan, skipped (a simulated run of the swap computes it)")
+            print("  reach margin: not cached for this plan, skipped (--reach-margin computes it: about 15 minutes)")
         else:
             print(f"  reach margin: the plan lifts up to +{margin['max_lift_mm']:g} mm (searched to +{margin['lift_searched_to_mm']:g});"
                   f" reach keep-outs knife {margin['reach_keepout_mm']['right']} / gripper {margin['reach_keepout_mm']['left']} mm")

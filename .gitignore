@@ -18,8 +18,8 @@ results/logs/
 *.key
 *token*
 hosts.yml
-# third-party files fetched by scripts/setup_assets.sh (no upstream license: local use only)
-third_party/
+# third_party/ is committed since the course submission (2026-12-11, see third_party/README.md); only its caches stay out
+third_party/**/__pycache__/
 # python virtual environment
 .venv/
 # caches (controllers, plans, fake-controller workdir: regenerated) and live dry-run logs

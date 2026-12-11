@@ -217,7 +217,10 @@ class CoopPlanner:
         # clear of the knife for a useful stretch of the cut ahead. If there is one the knife waits for that support,
         # else the knife cuts on alone and the gripper keeps looking (support_step, best_spot).
         self.step_mm = float(self.c.u_max) * self.dt         # mm per step at the planner's speed
-        self.reach_on = bool(getattr(self.c, "reach", False))
+        # (the reach controllers are synthesized by pFaces; without it the moves come from the safety controllers alone,
+        # ranked by distance to the target: report Table 6 compares the two)
+        from .synthesis import pfaces_available
+        self.reach_on = bool(getattr(self.c, "reach", False)) and pfaces_available()
         self.reach_stats = [0, 0]                             # candidate sets taken from the reach controller / not
         self.sup = None
         if getattr(self.c, "support", False):

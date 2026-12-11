@@ -313,7 +313,9 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                              unsupported=bool(unsupported and unsupported(clock.s, dev[gripper_arm])))
                 if stuck_s and progress["stuck"] is None:
                     operator_hold = dist is not None and dist.state == "hold"
-                    if clock.s > progress["s"] + 1e-6 or operator_hold or all(op.done for op in ops.values()):
+                    # (progress = at least 0.25 s of plan time: a clock creeping at the edge of its pause threshold,
+                    # under 1.25 % of real time, is stuck too; found by the stuck test at 30 mm/s, 2026-12-11)
+                    if clock.s > progress["s"] + 0.25 or operator_hold or all(op.done for op in ops.values()):
                         progress["s"], progress["t"] = clock.s, now
                     elif now - progress["t"] >= stuck_s:
                         progress["stuck"] = now

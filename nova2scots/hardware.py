@@ -247,12 +247,6 @@ def plan_goto(cfg, q_now, q_goal, theta=None, lift_mm=0.0):
     return None, reasons
 
 
-def check_joint_path(cfg, q_now, q_goal, theta=None):
-    """None if some checked way to q_goal exists, else the reasons (all candidates)."""
-    steps, info = plan_goto(cfg, q_now, q_goal, theta)
-    return None if steps is not None else "; ".join(info)
-
-
 def distance_to(cfg, robot, q_goal):
     """Largest distance (mm) of a tip or shaft end from where it is at q_goal."""
     out = 0.0

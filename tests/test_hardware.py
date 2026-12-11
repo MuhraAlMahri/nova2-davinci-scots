@@ -206,6 +206,7 @@ def test_plan_ends_at_the_goals_and_runs_under_the_cap():
     assert simrun.plan_peak_speed(p) * 1.2 / scale <= float(cfg.safety.hardware_speed_cap) + 1e-9
 
 
+@pytest.mark.slow          # the lift search re-plans the swap at raised heights: about 15 minutes
 def test_first_run_is_raised_rechecked_and_slower():
     from nova2scots import firstrun, plan as P, synthesis
     cfg = config.load()
@@ -304,7 +305,8 @@ def test_demo_legs_alternate_and_are_rechecked():
     ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
     p = P.load_or_make_plan(cfg, ctrls, "swap", "auto", log=lambda *a: None)
     cd = demo.demo_config(cfg)
-    assert cap_deviation(cd) == 0.0 and time_scale(cd, "swap", "hardware", p) == 1.0
+    # (at 30 mm/s per axis a requested (30, 30, 30) is scaled to the 40 mm/s tip cap: within the certificate's w_max)
+    assert cap_deviation(cd) <= cd.model.w_max and time_scale(cd, "swap", "hardware", p) == 1.0
     d = demo.demo_plan(cd, p, ctrls, 3, "back", 1.0)
     assert d["report"]["checks"]["ok"]
     r = np.asarray(d["right_nodes"]); f = np.asarray(p["right_nodes"])[:, :3]
@@ -325,7 +327,7 @@ def test_t2_probe_plan_is_certified_and_stays_above_the_depth_limit():
     assert c["ok"] and c["uncertified_substeps"] == 0
     knife = np.asarray(p["right_nodes"])
     assert knife[:, 2].min() > cfg.task.sponge.top_z - cfg.task.sponge.d_max          # never below the depth limit
-    assert np.allclose(knife[0], knife[-1]) and np.allclose(knife[0], cfg.tasks.probe.start_right)   # back at start
+    assert np.allclose(knife[0], knife[-1]) and np.allclose(knife[0], cfg.tasks.probe.start_right, atol=0.5)   # back at start (whole mm)
     pts = p["report"]["probe_points"]
     assert len(pts) == cfg.tasks.probe.probe.n_points and all(84.0 <= q["assist_mm"] <= 100.0 for q in pts)   # (candidates are rounded to whole mm)
 
@@ -395,9 +397,9 @@ def test_t4_sponge_move_holds_then_resumes_on_the_moved_scene():
     assert s["min_tip_tip_mm"] >= s["tip_tip_threshold_mm"]
 
 
-@pytest.mark.parametrize("task", ["cut", "t5", "t6", "t7", "t8", "t9"])
+@pytest.mark.parametrize("task", ["cut", "t5", "t6", "t8", "t9"])
 def test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists(task):
-    """T3 (peel), T5, T6 (saw), T7 (swap + knife side), T8 (hold), 2026-11-19: both wrists held bent (model,
+    """T3 (peel), T5, T6 (saw), T8 (hold), T9 (pencil obstacle), 2026-11-19: both wrists held bent (model,
     controllers, plan), the knife slices at the black / white boundary from behind the sponge; the gripper's jaws are
     closed while it grips (hold: during the slicing; peel: after it, while it lifts the cut layer)."""
     from nova2scots import plan as P, synthesis
@@ -408,31 +410,16 @@ def test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists(task):
     p = P.load_or_make_plan(cfg, ctrls, task, "auto", log=lambda *a: None)
     c = p["report"]["checks"]
     assert c["ok"] and c["uncertified_substeps"] == 0 and c["min_tip_separation"] >= c["tip_separation_threshold"]
-    work = cfg.tasks[{"t7": "t7_work", "t9": "t9_work"}.get(task, task)]
+    work = cfg.tasks[{"t9": "t9_work"}.get(task, task)]
     sc, sp = work.side_cut, cfg.task.sponge
     k, g, jaw = np.asarray(p["right_nodes"]), np.asarray(p["left_nodes"]), np.asarray(p["left_jaw"])
     back = sp.center_xy[1] + sp.size_xy[1] / 2
     slicing = np.isclose(k[:, 2], sc.cut_z) & (k[:, 1] < back)
     assert slicing.any() and k[slicing, 1].min() == pytest.approx(min(q["y_in"] for q in sc.passes))
-    gripping = np.all(np.isclose(g, sc.grip.point), axis=1)
+    gripping = np.all(np.isclose(g, sc.grip.point, atol=0.5), axis=1)                # (waypoints are whole millimetres)
     assert gripping.any() and np.all(jaw[gripping & (jaw < 1e-9)] == 0.0)
-    if sc.grip.when == "hold" and sc.grip.get("release_y") is not None:            # T7: holds before the cut and until
-        first = int(np.argmax(slicing))                                             # the knife passes release_y
-        # NEW material only: the blade at a y it has not reached before (collaborative plans may slide the knife back
-        # along its own cut to make way and come forward again through material that is already cut)
-        y_min = np.minimum.accumulate(np.where(slicing, k[:, 1], np.inf))
-        new_cut = slicing & (k[:, 1] < np.r_[np.inf, y_min[:-1]])
-        assert gripping[first] and np.all(gripping[new_cut & (k[:, 1] > sc.grip.release_y)])
-        assert k[slicing, 1].min() <= 226.0                                          # ... the cut goes to the front edge
-        if sc.grip.get("regrip"):                                                    # T7 (2026-11-24): presses AGAIN
-            again = np.all(np.isclose(g, sc.grip.regrip.point), axis=1)              # behind the knife from engage_y
-            late = new_cut & (k[:, 1] < sc.grip.regrip.engage_y)                     # to the front edge (no timing
-            assert late.any() and np.all(again[late])                                # beyond that: collaborative)
-    elif sc.grip.when == "hold":
+    if sc.grip.when == "hold":
         assert np.all(gripping[slicing]) and np.all(jaw[slicing] == 0.0)            # held, jaws closed, while slicing
-    elif sc.grip.when == "hold_after":                                              # T7: presses once the knife is past
-        late = slicing & (k[:, 1] <= 235.0)                                         # (the shafts allow it once the knife
-        assert late.any() and np.all(gripping[late]) and k[slicing, 1].min() <= 226.0   # is far enough ahead), to the front
     else:
         assert not np.any(gripping[slicing])                                        # peel: grips only after the cut
         assert g[:, 2].max() >= sc.grip.peel[-1][2] - 1e-6

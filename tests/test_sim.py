@@ -28,26 +28,32 @@ def swap_plan(cfg, ctrls):
 
 
 @pytest.mark.skipif(not synthesis.pfaces_available(), reason="pFaces not installed")
-def test_safety_controller_pfaces_equals_numpy(cfg):
-    p = synthesis.Problem(cfg, "left")
-    ref, _, _, _ = synthesis.reference_synthesis(p)
-    raw, _ = synthesis.run_pfaces(p, out_dir=synthesis.CACHE / "test")
-    _, flags = synthesis.read_raw(raw)
-    raw.unlink()
-    assert np.array_equal(synthesis.controller_from_flags(flags)[0], ref)
+def test_common_safety_specification_equals_numpy_per_arm(cfg):
+    """ONE specification for both arms (robot-id state): each arm's slice of the one pFaces run is exactly the numpy
+    fixed point of that arm alone."""
+    problems = {a: synthesis.Problem(cfg, a) for a in synthesis.REACH_ARMS}
+    slices, _ = synthesis.run_pfaces_common(problems, out_dir=synthesis.CACHE / "test")
+    for a in synthesis.REACH_ARMS:
+        ref, _, _, _ = synthesis.reference_synthesis(problems[a])
+        assert np.array_equal(slices[a], ref), a
 
 
 @pytest.mark.skipif(not synthesis.pfaces_available(), reason="pFaces not installed")
-def test_reach_pfaces_equals_numpy(cfg):
+def test_common_reach_specification_gives_each_arm_its_own_controller(cfg, ctrls):
+    """The reach game of both arms in one specification: an arm's controller does not depend on the OTHER arm's
+    target (the robot ids decouple them), its target cell is where asked, and reach moves exist next to the target."""
     task = cfg.tasks.swap
-    L = plan.ReachProblem(cfg, task, "right", task.start_right, task.goal_right)
-    a = L.synthesize_pfaces("test_leader")
-    b = L.synthesize_numpy()
-    k = np.stack(np.unravel_index(np.arange(L.n_x), L.steps, order="F"), axis=1)
-    x = np.array(L.lb) + k * np.array(L.eta)
-    in_target = np.all([(x[:, i] >= lo) & (x[:, i] <= hi) for i, (lo, hi) in enumerate(L.target)], axis=0)
-    # same controller outside the target (pFaces also marks inputs inside the target box)
-    assert np.array_equal(a[~in_target], b[~in_target])
+    tgt = {a: np.asarray(task[f"goal_{a}"], float) + arm_offset(cfg, a) for a in ARMS}
+    other = np.asarray(task["start_left"], float) + arm_offset(cfg, "left")
+    synthesis._REACH.clear()
+    a1, k1 = synthesis.reach_controller(cfg, "right", tgt["right"], speed_3d=30.0, peer_target_base=tgt["left"])
+    left_bits, _ = synthesis.reach_controller(cfg, "left", tgt["left"], speed_3d=30.0)       # from the same run
+    synthesis._REACH.clear()
+    a2, k2 = synthesis.reach_controller(cfg, "right", tgt["right"], speed_3d=30.0, peer_target_base=other)
+    assert np.array_equal(a1, a2) and np.array_equal(k1, k2) and left_bits is not None
+    near = tgt["right"] + np.array([0.0, 0.0, 10.0])                              # 10 mm above the target
+    moves = ctrls["right"].inputs[synthesis.reach_inputs(a1, ctrls["right"], near)]
+    assert len(moves) and np.all(moves[:, 2] <= 0.0) and np.any(moves[:, 2] < 0.0)   # every reach move there goes down
 
 
 def test_plan_passes_its_checks(cfg, swap_plan):
@@ -91,7 +97,9 @@ def test_fake_controllers_follow_servoj(cfg):
     from nova2scots.robot_io import HardwareRobot
     if not fake.available():
         pytest.skip("fake controllers not fetched (scripts/setup_assets.sh)")
-    q0 = {a: np.array(cfg.arms[a].start_joints_deg) for a in ARMS}
+    from nova2scots.arm import Arm                    # at the swap start (the held tool orientation: IK exists there)
+    arms = {a: Arm(cfg, a) for a in ARMS}
+    q0 = {a: arms[a].ik(np.asarray(cfg.tasks.swap[f"start_{a}"], float) + arm_offset(cfg, a), arms[a].q_start) for a in ARMS}
     with fake.FakeControllers(cfg, q0):
         robot = HardwareRobot(cfg, list(ARMS), fake=True)
         try:

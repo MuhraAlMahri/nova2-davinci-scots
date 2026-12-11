@@ -105,11 +105,6 @@ def tip_separation(p_right_world, p_left_world, cfg, u_right=None, u_left=None):
                    f"closing {c:.0f} mm/s" if c > 0 else "")
 
 
-def segment_distance(p1, q1, p2, q2):
-    """Closest distance between segments p1-q1 and p2-q2."""
-    return segment_closest(p1, q1, p2, q2)[0]
-
-
 def shafts(shaft_right, shaft_left, cfg, u_right=None, u_left=None):
     """4. Surface distance between the two shafts and from each shaft to the camera pole and camera (world).
     The tool orientation is held, so a shaft translates with its tip velocity; the threshold of each

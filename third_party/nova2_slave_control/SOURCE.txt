@@ -1,0 +1,2 @@
+giakhuyendihoc/nova2-dual-arm-teleop origin/in_progress (29c34bb), ros2_ws/src/nova2_slave_control/nova2_slave_control: fake_robot.py, kinematics.py, pose_math.py, robot_config.py
+No license. Included in the course submission (see third_party/README.md); do not redistribute further.

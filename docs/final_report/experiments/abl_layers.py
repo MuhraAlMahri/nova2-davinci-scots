@@ -5,6 +5,7 @@ from nova2scots import config, synthesis, simrun, runtime, faults as fl, plan as
 from nova2scots.safety_filter import FilterResult, quantize, filter_command as real_filter
 from nova2scots.supervisor import Supervisor, Decision, Mode
 cfg = config.for_task(config.load(), "swap")
+cfg.sim = {"tau": cfg.timing.tau, "accel": cfg.model.b_decel}      # the worst-case simulated arm of the certificate's model (0.2 s, 100 mm/s^2), as used for the report
 ctrls = {a: synthesis.load_or_synthesize(cfg, a, log=lambda *a, **k: None)[0] for a in ("right", "left")}
 p = planning.load_or_make_plan(cfg, ctrls, "swap", log=lambda *a, **k: None)
 real_update = Supervisor.update

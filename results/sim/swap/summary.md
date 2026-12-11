@@ -1,52 +1,53 @@
-# Simulation: task swap (2026-11-13 17:50)
+# Simulation: task swap (2026-12-11 17:09)
 
-- Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
-- Controllers: right cache (pfaces); left cache (pfaces); plan: cache (cross (geometric; certified by plan.check)).
-- **Task time: 38.26 s** (both tips settled within 4.3 mm of the plan's end); plan 11.5 s, run x3.6 slower under the 10 mm/s hardware tip-speed cap.
-- Final error to the plan end: right 1.9 mm, left 1.7 mm (to the task goal: right 1.9 / left 1.7 mm; the plan ends inside the 10 mm goal box).
-- Max deviation from the schedule: right 2.3 mm, left 2.3 mm.
+- Robot: simulated tip plants (dry run); nothing was sent to a real arm.
+- Controllers: right cache (pfaces); left cache (pfaces); plan: cache (coop (joint action pairs, elected right of way; certified by plan.check)).
+- **Task time: 11.46 s** (both tips settled within 4.3 mm of the plan's end); plan 11.8 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
+- Final error to the plan end: right 3.3 mm, left 1.4 mm (to the task goal: right 3.4 / left 1.5 mm; the plan ends inside the 10 mm goal box).
+- Max deviation from the schedule: right 5.5 mm, left 6.5 mm.
 
-## Reach margin of the plan
+## Collaboration (mode coop: joint action pairs, right of way elected; no fixed leader)
 
-- Highest lift that still passes every check: **+0 mm** (searched to +80 mm in 10 mm steps); this is what --first-run can use.
-- Planned tips to the reach keep-outs (no singularity-safe IK there): knife 22.0 mm, gripper 52.4 mm.
-- right: min |J3| 50.7 deg (limit 15), J5 33.3 deg from singular (limit 10), max condition number 23.8 (limit 60).
-- left: min |J3| 61.2 deg (limit 15), J5 29.0 deg from singular (limit 10), max condition number 20.2 (limit 60).
+- Plan 11.8 s, both arms moving 9.1 s; right of way held: knife (right) 3.6 s, gripper (left) 5.6 s.
+
+- plan t 0.0 s: right of way to the **knife (right)** (closest to its target; to target: knife 90.6 mm, gripper 114.0 mm)
+- plan t 0.0 s: gripper (left) makes way toward [443, 111, 140]
+- plan t 2.9 s: gripper (left) makes way toward [442, 112, 100]
+- plan t 3.6 s: knife (right) at its goal, roles released
+- plan t 3.9 s: right of way to the **gripper (left)** (closest to its target; to target: knife 0.0 mm, gripper 147.3 mm)
+- plan t 3.9 s: knife (right) makes way toward [360, 178, 147]
+- plan t 5.4 s: knife (right) makes way toward [319, 178, 147]
+- plan t 6.8 s: knife (right) makes way toward [279, 177, 147]
+- plan t 9.5 s: gripper (left) at its goal, roles released
 
 ## Clearances (minimum over the run)
 
 | between | min (mm) | threshold (mm) |
 |---|---|---|
-| tip - tip | 71.5 | 46 |
-| shaft - shaft (surface) | 31.0 | 20 |
-| shaft - camera pole | 99.4 | 20 |
-| shaft - camera | 114.4 | 20 |
+| instruments, nearest surfaces | 60.9 | 20 |
+| tip - tip (centres) | 68.9 | 28 |
+| shaft - shaft (surface) | 60.9 | 20 |
+| shaft - camera pole | 165.5 | 20 |
+| shaft - camera | 55.8 | 20 |
+| shaft - obstacle (pencil) | 83.0 | 20 |
 
 Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes):
 
 | keep-out | right (knife) tip | left (gripper) tip |
 |---|---|---|
-| frame front | 165.2 | 117.0 |
-| frame back | 110.5 | 57.9 |
-| frame right | 109.0 | 70.7 |
-| frame left | 136.2 | 120.3 |
-| load cells +x | 104.8 | 76.0 |
-| load cells -x | 96.4 | 35.5 |
-| load cells +y | 95.4 | 35.0 |
-| load cells -y | 134.1 | 78.0 |
-| camera pole | 118.8 | 103.0 |
-| camera | 264.9 | 281.7 |
-| depth limit | 90.0 | 31.0 |
+| camera pole | 260.8 | 284.6 |
+| camera | 317.9 | 337.8 |
+| plate | 94.2 | 94.6 |
+| plate sponge | 87.0 | 97.4 |
+| depth limit | 127.8 | 107.1 |
 
 ## Monitor and supervisor events
 
-- Modes seen: DEGRADED, NOMINAL.
-- Supervisor transitions: 2:
-  - t = 13.18 s, left: NOMINAL -> DEGRADED (slow zone)
-  - t = 27.68 s, left: DEGRADED -> NOMINAL (clear)
+- Modes seen: NOMINAL.
+- Supervisor transitions: 0
 - Monitor failures: 0
 - SCOTS filter changed 0.0 % of the nominal commands.
-- ServoJ commands streamed: 4292; late control ticks: 0.
-- Controller replies read: {'right': 2146, 'left': 2146}; rejected commands: {'right': 0, 'left': 0}.
+- ServoJ commands streamed: 1484; late control ticks: 0.
+- Controller replies read: -; rejected commands: -.
 
-Files: `video.mp4`, `clearances.png`, `summary.json`, `servoj_commands.txt`.
+Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.

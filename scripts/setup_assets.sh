@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Fetch the third-party files the simulation needs into third_party/ (gitignored, never committed):
+# Re-fetch the third-party files the simulation needs into third_party/ (they are committed since the course submission):
 #   third_party/nova2_description/   Nova 2 URDF + STL meshes (Dobot DOBOT_6Axis_ROS2_V3, dobot_rviz)
 #   third_party/nova2_slave_control/ fake Nova 2 controllers (nova2-dual-arm-teleop fork, branch in_progress)
 # Neither upstream has a license, so they are copied locally for this group's use only.
@@ -31,7 +31,7 @@ mkdir -p "$OUT/nova2_description/meshes"
 cp "$desc_src/dobot_rviz/urdf/nova2_robot.urdf" "$OUT/nova2_description/"
 cp "$desc_src"/dobot_rviz/meshes/nova2/*.STL "$OUT/nova2_description/meshes/"
 rev="$(git -C "$desc_src" rev-parse --short HEAD 2>/dev/null || echo unknown)"
-printf 'Dobot-Arm/DOBOT_6Axis_ROS2_V3 dobot_rviz (nova2_robot.urdf, meshes/nova2), commit %s, from %s\nNo license (package.xml: "TODO: License declaration"). Local use only; do not commit.\n' \
+printf 'Dobot-Arm/DOBOT_6Axis_ROS2_V3 dobot_rviz (nova2_robot.urdf, meshes/nova2), commit %s, from %s\nNo license (package.xml: "TODO: License declaration"). Included in the course submission (see third_party/README.md); do not redistribute further.\n' \
   "$rev" "$desc_src" > "$OUT/nova2_description/SOURCE.txt"
 echo "Nova 2 description: $(ls "$OUT/nova2_description/meshes" | wc -l) meshes from $desc_src ($rev)"
 
@@ -52,6 +52,6 @@ rm -rf "$OUT/nova2_slave_control"
 mkdir -p "$OUT/nova2_slave_control"
 cp "$TMP/pkg/$PKG"/*.py "$OUT/nova2_slave_control/"
 : > "$OUT/nova2_slave_control/__init__.py"
-printf 'giakhuyendihoc/nova2-dual-arm-teleop %s (%s), %s: fake_robot.py, kinematics.py, pose_math.py, robot_config.py\nNo license. Local use only; do not commit.\n' \
+printf 'giakhuyendihoc/nova2-dual-arm-teleop %s (%s), %s: fake_robot.py, kinematics.py, pose_math.py, robot_config.py\nNo license. Included in the course submission (see third_party/README.md); do not redistribute further.\n' \
   "$ref" "$(git -C "$fork" rev-parse --short "$ref")" "$PKG" > "$OUT/nova2_slave_control/SOURCE.txt"
 echo "fake controllers: $OUT/nova2_slave_control ($ref $(git -C "$fork" rev-parse --short "$ref"))"

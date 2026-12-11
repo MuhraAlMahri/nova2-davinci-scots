@@ -98,17 +98,20 @@ def test_measured_rig_geometry(cfg):
     w = geometry.build_world(cfg)
     names = [b.name for b in w.keepouts]
     assert not any("clamp" in n for n in names)
-    sp = geometry.Box([326.5, 242.7, 36], [410.5, 312.7, 56])                   # sponge 8.4 x 7 x 2 cm at the touch, bottom z 36
-    f = cfg.task.frame
-    for b in geometry.load_cell_boxes(cfg):                                      # exposed parts: sponge edge -> plate edge
-        assert b.hi[2] == 36.0 and b.lo[2] == 22.0
-        assert np.all(b.lo[:2] >= f.origin_xy) and np.all(b.hi[:2] <= np.add(f.origin_xy, f.outer_xy))
-        overlap = np.minimum(b.hi, sp.hi) - np.maximum(b.lo, sp.lo)
-        assert np.any(overlap <= 1e-9)                                           # not under the sponge
-    f = cfg.task.frame
-    sp_c, w = np.asarray(cfg.task.sponge.center_xy), geometry.frame_inner(cfg)              # measured (touch), not
-    assert np.all(sp_c - np.asarray(cfg.task.sponge.size_xy) / 2 >= w.lo[:2]) and np.all(  # assumed centred: inside
-        sp_c + np.asarray(cfg.task.sponge.size_xy) / 2 <= w.hi[:2])                         # the window
+    if cfg.task.frame.get("present", True):                                    # (the frame and its load cells were removed
+        sp = geometry.Box([326.5, 242.7, 36], [410.5, 312.7, 56])                   # sponge 8.4 x 7 x 2 cm at the touch, bottom z 36
+        f = cfg.task.frame
+        for b in geometry.load_cell_boxes(cfg):                                      # exposed parts: sponge edge -> plate edge
+            assert b.hi[2] == 36.0 and b.lo[2] == 22.0
+            assert np.all(b.lo[:2] >= f.origin_xy) and np.all(b.hi[:2] <= np.add(f.origin_xy, f.outer_xy))
+            overlap = np.minimum(b.hi, sp.hi) - np.maximum(b.lo, sp.lo)
+            assert np.any(overlap <= 1e-9)                                           # not under the sponge
+        f = cfg.task.frame
+        sp_c, w = np.asarray(cfg.task.sponge.center_xy), geometry.frame_inner(cfg)              # measured (touch), not
+        assert np.all(sp_c - np.asarray(cfg.task.sponge.size_xy) / 2 >= w.lo[:2]) and np.all(  # assumed centred: inside
+            sp_c + np.asarray(cfg.task.sponge.size_xy) / 2 <= w.hi[:2])                         # the window
+    else:                                                                       # 2026-11-19: the sponge lies on the table)
+        assert not geometry.load_cell_boxes(cfg)
     centre, R = geometry.camera_pose(cfg)
     aim = np.asarray(cfg.task.camera.look_at) - centre
     assert np.allclose(-R[:, 2], aim / np.linalg.norm(aim)) and np.allclose(R.T @ R, np.eye(3))

@@ -125,28 +125,6 @@ obstacles{{ count="{len(self.world.avoid)}";
 '''
 
 
-def run_pfaces(problem, out_dir=OUT_DIR):
-    """Write the files, run pFaces, return (raw path, seconds, log tail)."""
-    out = Path(out_dir) / problem.arm
-    out.mkdir(parents=True, exist_ok=True)
-    header = out / "zones.h"
-    header.write_text(problem.zones_header())
-    project = f"safety_{problem.arm}"
-    cfg_path = out / f"{project}.cfg"
-    cfg_path.write_text(problem.cfg_text(header, project))
-    raw = out / f"{project}.raw"
-    raw.unlink(missing_ok=True)
-    start = time.monotonic()
-    result = subprocess.run([str(PFACES), "-G", "-d", "1", "-k", f"{VARIANT}@{KERNEL}", "-cfg", cfg_path.name, "-p"],
-                            cwd=out, capture_output=True, text=True, timeout=1800)
-    seconds = time.monotonic() - start
-    (out / "pfaces.log").write_text(result.stdout + result.stderr)
-    if result.returncode != 0 or not raw.exists():
-        tail = "\n".join((result.stdout + result.stderr).splitlines()[-15:])
-        raise RuntimeError(f"pFaces failed for the {problem.arm} arm (log {out / 'pfaces.log'}):\n{tail}")
-    return raw, seconds
-
-
 def read_raw(path):
     """pFaces raw data file -> (metadata dict, flags uint8 array of shape (n_x, n_u))."""
     data = Path(path).read_bytes()
@@ -312,6 +290,23 @@ _REACH_PROBLEMS, _REACH = {}, {}
 REACH_ARMS = ("right", "left")      # robot id 0, 1 in the common specification (state x[3])
 
 
+def local_box(pr, lo, hi):
+    """A box of one arm (its base frame) in that arm's LOCAL grid frame, snapped so that it contains exactly the cell
+    centres the per-arm test contains (float32 centres lb + k eta against the float32 box, as in reference_synthesis
+    and in a per-arm pFaces run): from a quarter cell before its first cell to a quarter cell after its last, per
+    axis. None if it contains no cell. Without the snap a face lying exactly on a row of cell centres could fall on
+    the other side after the shift by lb (T9's pencil box, 2026-12-11: 1980 cells differed from the reference)."""
+    lo32, hi32 = np.asarray(lo, np.float32), np.asarray(hi, np.float32)
+    out_lo, out_hi = np.zeros(3), np.zeros(3)
+    for i in range(3):
+        c = (pr.lb[i] + np.arange(int(pr.steps[i]), dtype=np.float32) * pr.eta[i]).astype(np.float32)
+        k = np.where((c >= lo32[i]) & (c <= hi32[i]))[0]
+        if not len(k):
+            return None
+        out_lo[i], out_hi[i] = (k[0] - 0.25) * float(pr.eta[i]), (k[-1] + 0.25) * float(pr.eta[i])
+    return out_lo, out_hi
+
+
 def common_reach_spec(problems, targets, header_path, project, half_cells=0.5, safety=False):
     """ONE specification file for BOTH arms, as on the Frankas (dual_franka_common_*_id_online.cfg,
     --coordination-mode common-controller-spec; user 2026-12-01: "the specification file is combined, only the
@@ -338,7 +333,9 @@ def common_reach_spec(problems, targets, header_path, project, half_cells=0.5, s
         pr = problems[a]
         lb = pr.lb.astype(float)
         for b in pr.world.avoid:
-            obstacles.append(f'type="rectangle"; h="{box(b.lo - lb, b.hi - lb, i, 0.25)}";}}   # {a} arm: {b.name}')
+            lb_ = local_box(pr, b.lo, b.hi)
+            if lb_ is not None:                                  # (a box outside the grid marks no cell)
+                obstacles.append(f'type="rectangle"; h="{box(lb_[0], lb_[1], i, 0.25)}";}}   # {a} arm: {b.name}')
         if targets.get(a) is not None:
             c, hw = np.asarray(targets[a], float) * eta, float(half_cells) * eta
             tgts.append(f'type="rectangle"; h="{box(c - hw, c + hw, i, 0.5)}";}}   # {a} arm (robot id {i})')
@@ -384,7 +381,10 @@ def common_zones_header(problems, speed_3d=None):
         lines.append(f"  if (x[3] {'<' if i == 0 else '>='} 0.5{L}) {{   // {a} arm")
         lines.append(f"    cap = {pr.world.free_cap:.6f}{L};")
         for zone in reversed(pr.world.zones):
-            lo, hi = zone.box.lo.astype(np.float32) - lb, zone.box.hi.astype(np.float32) - lb
+            lb_ = local_box(pr, zone.box.lo, zone.box.hi)
+            if lb_ is None:
+                continue
+            lo, hi = lb_[0].astype(np.float32), lb_[1].astype(np.float32)
             cond = " && ".join(f"x[{j}] >= {lo[j]:.6f}{L} && x[{j}] <= {hi[j]:.6f}{L}" for j in range(3))
             lines.append(f"    if ({cond}) cap = {zone.cap:.6f}{L};   // {zone.box.name}")
         lines.append("  }")
