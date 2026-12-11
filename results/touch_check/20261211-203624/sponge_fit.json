@@ -1,0 +1,17 @@
+{
+ "center_xy": [
+  330.9,
+  121.6
+ ],
+ "top_z": 82.0,
+ "yaw_deg": 2.3,
+ "size_xy_measured": [
+  52.9,
+  36.3
+ ],
+ "size_xy_config": [
+  100.0,
+  70.0
+ ],
+ "top_z_spread": 2.0
+}
