@@ -186,6 +186,12 @@ def side_cut_routes(cfg, task, start):
         if top:
             knife += _top_cuts(sc, passes, z, hz, last_sync="sliced")
             knife += [W(start["right"], TRANSFER)]
+        elif sc.get("one_way", False):
+            # T13 (user 2026-12-12: "from back to front"): ONE stroke from behind the sponge through the front edge to
+            # y_in in front of it; the knife lifts out there, in front of the sponge, and goes home over it
+            x, y_in = float(passes[0]["x"]), float(passes[0]["y_in"])
+            knife += [W([x, y_in, z], SPONGE, straight=True, contact=True, sync="sliced"),
+                      W([x, y_in, hz], SPONGE, straight=True), W(start["right"], TRANSFER)]
         else:
             knife += _slices(sc, passes, z, x0, last_sync="sliced")
             knife += [W([knife[-1].p[0], sc.y_out, hz], SPONGE, straight=True), W(start["right"], TRANSFER)]
@@ -209,9 +215,23 @@ def side_cut_routes(cfg, task, start):
         press = np.asarray(g.press, float)
         knife += _top_cuts(sc, passes, z, hz, last_sync="sliced")
         knife += [W(start["right"], TRANSFER)]
-        grip = [W([*press[:2], hz], TRANSFER, jaw=0.0), W(press, SPONGE, straight=True, contact=True),
+        grip = [W([*press[:2], hz], TRANSFER, jaw=0.0), W(press, float(g.get("press_step", SPONGE)), straight=True, contact=True),
                 W(press, contact=True, sync="held"), W(press, contact=True, sync="sliced"),
-                W([*press[:2], hz], SPONGE, straight=True), W(start["left"], TRANSFER, jaw=0.0)]
+                W([*press[:2], hz], SPONGE, straight=True)]
+        ex = g.get("expose")
+        if ex:                                   # T12: once the knife is home, the open jaws press on the cut line
+            pt = np.asarray(ex.point, float)
+            above = [pt[0], pt[1], float(ex.get("above_z", 97.0))]
+            ejaw, hold_n = float(ex.get("open_pct", 100.0)), int(round(float(ex.get("hold_s", 2.0)) * 10))
+            grip += [W([*press[:2], hz], sync="knife_gone"), W([pt[0], pt[1], hz], TRANSFER), W(above, SPONGE, straight=True),
+                     W(above, jaw=ejaw, dwell=CLOSE), W(pt, float(ex.get("press_step", 1.0)), straight=True, contact=True),
+                     W(pt, dwell=hold_n, contact=True), W(above, SPONGE, straight=True), W(above, jaw=0.0, dwell=CLOSE),
+                     W([pt[0], pt[1], hz], SPONGE, straight=True)]
+            info["route"] += ", then the open jaws press on the cut line"
+        grip += [W(start["left"], TRANSFER, jaw=0.0)]
+        if g.get("after_knife", False):          # the gripper comes across only once the knife stands above its line
+            knife.insert(0, W(knife[0].p, TRANSFER, sync="knife_above"))
+            grip.insert(0, W(start["left"], sync="knife_above"))
         return {"right": (start["right"], knife, 0.0), "left": (start["left"], grip, 0.0)}, info
     raise ValueError(f"side_cut grip.when {g.when!r} has no collaborative route")
 
