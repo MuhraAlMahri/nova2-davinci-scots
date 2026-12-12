@@ -565,7 +565,7 @@ tasks:
       schedule_pause_dev: 24.0
 
   t12_swap:                     # T12's own crossing leg (2026-12-12): swap_around with goals the leaned tools reach; the tips end CROSSED
-    tip_touch_offset: {right: [2.8, 8.2, -2.9]}    # (real - model) knife tip, world mm: ONE touch 2026-12-12 with the knife in this task's wrist
+    tip_touch_offset: {right: [2.8, 8.2, -2.9], left: [-3.7, -1.9, 0.0]}    # left: ONE gripper touch on the same corner (model tip (360.5, 141.0, 76.1); z not used: it sinks in) + the first real run (its press at y 106 landed in the air in front of the sponge). (real - model) knife tip, world mm: ONE touch 2026-12-12 with the knife in this task's wrist
                                 # pose on the back gripper-side top corner (356.8, 139.1, 82): model tip (354.0, 130.9, 84.9)
                                 # (knife on the gripper's side, gripper on the knife's side). Below: swap_around's comment (T1.2, 2026-11-16): the same swap, but the tips pass AROUND each other at the same height
                                 # (plan.orbit_paths, clockwise seen from above): the knife passes BEHIND the gripper (pole
@@ -601,7 +601,7 @@ tasks:
       schedule_pause_dev: 24.0
 
   t12:                         # T12 (user 2026-12-12: "both the knife and gripper cross, similar to T11"): the tips change sides
-    tip_touch_offset: {right: [2.8, 8.2, -2.9]}    # (real - model) knife tip, world mm: ONE touch 2026-12-12 with the knife in this task's wrist
+    tip_touch_offset: {right: [2.8, 8.2, -2.9], left: [-3.7, -1.9, 0.0]}    # left: ONE gripper touch on the same corner (model tip (360.5, 141.0, 76.1); z not used: it sinks in) + the first real run (its press at y 106 landed in the air in front of the sponge). (real - model) knife tip, world mm: ONE touch 2026-12-12 with the knife in this task's wrist
                                 # pose on the back gripper-side top corner (356.8, 139.1, 82): model tip (354.0, 130.9, 84.9)
                                 # (swap_around), T11's supported cut on the line furthest toward the gripper that the camera and the
                                 # tool spacing allow (t12_work), then the swap back
@@ -637,7 +637,7 @@ tasks:
       schedule_pause_dev: 24.0
 
   t12_work:                    # T12's cut leg, 2026-12-12 (evening). User: "the purpose of the task is to have the knife and gripper
-    tip_touch_offset: {right: [2.8, 8.2, -2.9]}    # (real - model) knife tip, world mm: ONE touch 2026-12-12 with the knife in this task's wrist
+    tip_touch_offset: {right: [2.8, 8.2, -2.9], left: [-3.7, -1.9, 0.0]}    # left: ONE gripper touch on the same corner (model tip (360.5, 141.0, 76.1); z not used: it sinks in) + the first real run (its press at y 106 landed in the air in front of the sponge). (real - model) knife tip, world mm: ONE touch 2026-12-12 with the knife in this task's wrist
                                 # pose on the back gripper-side top corner (356.8, 139.1, 82): model tip (354.0, 130.9, 84.9)
                                 # cross, like the gripper supports the knife cut in a cross state"; "keep the knife blade at a
                                 # slanted angle" (answered: leaned along the cut). CROSSED supported cut: the knife reaches over to
@@ -653,7 +653,7 @@ tasks:
     start_left: [295.0, 116.6, 165.0]     # = t12_swap goal_left
     goal_left: [295.0, 116.6, 165.0]
     mode: coop
-    coop: {route: side_cut, tip_buffer: 4.0, shaft_buffer: 7.0, trigger: 5.0, blade: true}   # tip_buffer 4 (others 9): the crossed tools stand 24-32 mm apart; the knife only moves away from the gripper in the sponge
+    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 7.0, trigger: 5.0, blade: true}   # tip_buffer 4 (others 9): the crossed tools stand 24-32 mm apart; the knife only moves away from the gripper in the sponge
     tool_tilt: {right: [10.0, 35.0, 0.0]}
     wrist:
       right: [-111.0, -9.5, -29.8]       # blade in the y-z plane, leaned 40 deg: tip toward the front, handle toward the back, edge down
@@ -661,7 +661,9 @@ tasks:
     side_cut:
       entry: top
       cut_z: 79.0               # 3 mm below the sponge top
-      y_start: 128.1            # the knife enters here: 11 mm inside the back edge (139.1)
+      # 2026-12-12 after the first real run (the gripper pressed in the air in front of the sponge; the cut was short): the gripper's measured tip offset is in the model and
+      # it presses at y 108, the knife enters 2 mm further forward (13 mm of cut), planner tool margin 2 mm (was 4)
+      y_start: 126.1            # the knife enters here: 11 mm inside the back edge (139.1)
       low_entry_z: 84.0         # it comes down behind the sponge and slides forward 2 mm above the top to y_start (at 86 / y 126 the leaned blade was 0.8 mm inside the tool margin) (no room straight down beside the gripper)
       y_out: 149.1
       entry_y: 165.0            # the knife comes down 26 mm behind the sponge and slides forward slowly (full-speed rehearsal: the descent at 149 tripped the tool-spacing monitor)
@@ -671,9 +673,9 @@ tasks:
         - {x: 352.0, y_in: 149.1}   # 4.8 mm inside the gripper-side edge (356.8); pulled out through the back edge to 10 mm behind it
       grip:
         when: press
-        press: [310.0, 106.0, 75.0]     # the front corner on the knife's side (2 mm from both edges): the furthest spot from the cut
-        approach: [310.0, 106.0, 97.0]
-        point: [310.0, 106.0, 75.0]
+        press: [310.0, 108.0, 75.0]     # the front corner on the knife's side (2 mm from both edges): the furthest spot from the cut
+        approach: [310.0, 108.0, 97.0]
+        point: [310.0, 108.0, 75.0]
         press_step: 1.0
         open_pct: 0.0
         after_knife: true               # the gripper comes across only once the knife stands above its line
