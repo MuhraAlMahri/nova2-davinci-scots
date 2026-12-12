@@ -218,8 +218,11 @@ def side_cut_routes(cfg, task, start):
             # the knife comes down BEHIND the sponge (y_out), slides forward just above the top (low_entry_z) to
             # y_start, enters there and is pulled back out to y_in; it waits above y_out until the gripper holds
             x, ys, y_in, ze = float(passes[0]["x"]), float(sc.y_start), float(passes[0]["y_in"]), float(sc.low_entry_z)
-            knife = [W([x, sc.y_out, hz], TRANSFER, sync="held"), W([x, sc.y_out, ze], SPONGE, straight=True),
-                     W([x, ys, ze], SPONGE, straight=True), W([x, ys, z], 1.0, straight=True, contact=True),
+            # (entry_y: it comes down further behind, where the tools are further apart, and slides forward SLOWLY: at
+            # 40 mm/s the descent at y_out closed on the gripper at 16-24 mm/s and tripped the tool-spacing monitor)
+            ey = float(sc.get("entry_y", sc.y_out))
+            knife = [W([x, ey, hz], TRANSFER, sync="held"), W([x, ey, ze], SPONGE, straight=True),
+                     W([x, ys, ze], 1.0 if "entry_y" in sc else SPONGE, straight=True), W([x, ys, z], 1.0, straight=True, contact=True),
                      W([x, y_in, z], SPONGE, straight=True, contact=True, sync="sliced"),
                      W([x, y_in, hz], SPONGE, straight=True)]
         else:

@@ -658,6 +658,7 @@ tasks:
       y_start: 128.1            # the knife enters here: 11 mm inside the back edge (139.1)
       low_entry_z: 84.0         # it comes down behind the sponge and slides forward 2 mm above the top to y_start (at 86 / y 126 the leaned blade was 0.8 mm inside the tool margin) (no room straight down beside the gripper)
       y_out: 149.1
+      entry_y: 165.0            # the knife comes down 26 mm behind the sponge and slides forward slowly (full-speed rehearsal: the descent at 149 tripped the tool-spacing monitor)
       hover_z: 152.0
       transfer_speed: 15.0
       passes:
