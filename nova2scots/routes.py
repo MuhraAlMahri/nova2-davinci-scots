@@ -139,6 +139,12 @@ def side_cut_routes(cfg, task, start):
         grip = [W([*approach[:2], hz], TRANSFER, jaw=open_pct), W(approach, SPONGE, straight=True),
                 W(grip_pt, SPONGE, straight=True, contact=True),
                 W(grip_pt, jaw=0.0, dwell=CLOSE, contact=True, sync="held"), hold]
+        if g.get("after_knife", False):
+            # T12 (2026-12-12): the gripper waits at its start until the knife stands above its cut line, then comes
+            # across. Both approaching at once closed at 36 mm/s with the tools 29 mm apart: the run-time spacing
+            # monitor (its limit grows with the closing speed) held both arms for 0.5 s in the full-speed rehearsal
+            knife[0].sync = "knife_above"
+            grip.insert(0, W(start["left"], sync="knife_above"))
         if back_cut:
             hold_b = W(grip_pt, contact=True, sync="back")
             hold_b.support = True

@@ -539,6 +539,7 @@ tasks:
         when: support
         approach: [350.0, 121.6, 97.0]
         point: [350.0, 121.6, 75.0]     # first press at the gripper side, 30 mm from the cut line
+        after_knife: true               # the gripper comes across only once the knife stands above its line (no fast closing)
         retreat_step: 3.0
         open_pct: 0.0
         expose:                         # user 2026-12-12: at the end the gripper goes to the cut line, opens its jaws and presses down
