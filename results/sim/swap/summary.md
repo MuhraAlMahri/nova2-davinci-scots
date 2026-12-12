@@ -1,45 +1,42 @@
-# Simulation: task swap (2026-12-11 17:09)
+# Simulation: task swap (2026-12-12 00:16)
 
-- Robot: simulated tip plants (dry run); nothing was sent to a real arm.
+- Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
 - Controllers: right cache (pfaces); left cache (pfaces); plan: cache (coop (joint action pairs, elected right of way; certified by plan.check)).
-- **Task time: 11.46 s** (both tips settled within 4.3 mm of the plan's end); plan 11.8 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
-- Final error to the plan end: right 3.3 mm, left 1.4 mm (to the task goal: right 3.4 / left 1.5 mm; the plan ends inside the 10 mm goal box).
-- Max deviation from the schedule: right 5.5 mm, left 6.5 mm.
+- **Task time: 32.78 s** (both tips settled within 4.3 mm of the plan's end); plan 9.3 s, run x3.6 slower under the 10 mm/s hardware tip-speed cap.
+- Final error to the plan end: right 1.7 mm, left 1.2 mm (to the task goal: right 1.7 / left 1.4 mm; the plan ends inside the 10 mm goal box).
+- Max deviation from the schedule: right 3.5 mm, left 3.6 mm.
 
 ## Collaboration (mode coop: joint action pairs, right of way elected; no fixed leader)
 
-- Plan 11.8 s, both arms moving 9.1 s; right of way held: knife (right) 3.6 s, gripper (left) 5.6 s.
+- Plan 9.3 s, both arms moving 5.3 s; right of way held: knife (right) 1.7 s, gripper (left) 4.3 s.
 
-- plan t 0.0 s: right of way to the **knife (right)** (closest to its target; to target: knife 90.6 mm, gripper 114.0 mm)
-- plan t 0.0 s: gripper (left) makes way toward [443, 111, 140]
-- plan t 2.9 s: gripper (left) makes way toward [442, 112, 100]
-- plan t 3.6 s: knife (right) at its goal, roles released
-- plan t 3.9 s: right of way to the **gripper (left)** (closest to its target; to target: knife 0.0 mm, gripper 147.3 mm)
-- plan t 3.9 s: knife (right) makes way toward [360, 178, 147]
-- plan t 5.4 s: knife (right) makes way toward [319, 178, 147]
-- plan t 6.8 s: knife (right) makes way toward [279, 177, 147]
-- plan t 9.5 s: gripper (left) at its goal, roles released
+- plan t 0.0 s: right of way to the **knife (right)** (closest to its target; to target: knife 40.4 mm, gripper 123.1 mm)
+- plan t 0.0 s: gripper (left) makes way toward [394, 212, 165]
+- plan t 1.5 s: gripper (left) makes way toward [393, 212, 205]
+- plan t 1.7 s: knife (right) at its goal, roles released
+- plan t 3.3 s: right of way to the **gripper (left)** (closest to its target; to target: knife 0.0 mm, gripper 115.0 mm)
+- plan t 3.3 s: knife (right) makes way toward [259, 209, 160]
+- plan t 7.6 s: gripper (left) at its goal, roles released
 
 ## Clearances (minimum over the run)
 
 | between | min (mm) | threshold (mm) |
 |---|---|---|
-| instruments, nearest surfaces | 60.9 | 20 |
-| tip - tip (centres) | 68.9 | 28 |
-| shaft - shaft (surface) | 60.9 | 20 |
-| shaft - camera pole | 165.5 | 20 |
-| shaft - camera | 55.8 | 20 |
-| shaft - obstacle (pencil) | 83.0 | 20 |
+| instruments, nearest surfaces | 48.1 | 20 |
+| tip - tip (centres) | 56.1 | 28 |
+| shaft - shaft (surface) | 48.1 | 7 |
+| shaft - camera pole | 113.1 | 7 |
+| shaft - camera | 32.4 | 7 |
+| shaft - obstacle (pencil) | 105.1 | 7 |
 
 Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes):
 
 | keep-out | right (knife) tip | left (gripper) tip |
 |---|---|---|
-| camera pole | 260.8 | 284.6 |
-| camera | 317.9 | 337.8 |
-| plate | 94.2 | 94.6 |
-| plate sponge | 87.0 | 97.4 |
-| depth limit | 127.8 | 107.1 |
+| camera pole | 133.9 | 124.0 |
+| camera | 201.3 | 190.9 |
+| plate | 109.1 | 113.0 |
+| depth limit | 99.1 | 103.0 |
 
 ## Monitor and supervisor events
 
@@ -47,7 +44,7 @@ Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED box
 - Supervisor transitions: 0
 - Monitor failures: 0
 - SCOTS filter changed 0.0 % of the nominal commands.
-- ServoJ commands streamed: 1484; late control ticks: 0.
-- Controller replies read: -; rejected commands: -.
+- ServoJ commands streamed: 3652; late control ticks: 0.
+- Controller replies read: {'right': 1826, 'left': 1826}; rejected commands: {'right': 0, 'left': 0}.
 
 Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.

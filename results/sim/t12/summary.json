@@ -1,0 +1,180 @@
+{
+ "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
+ "task_time_s": 173.94,
+ "plan_duration_s": 48.6,
+ "time_scale": 3.6,
+ "executed_duration_s": 177.98,
+ "final_error_to_plan_end_mm": {
+  "right": 1.1,
+  "left": 1.4
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 0.8,
+  "left": 1.4
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 4.0,
+  "left": 3.7
+ },
+ "min_tip_tip_mm": 45.5,
+ "tip_tip_threshold_mm": 28.0,
+ "min_tool_gap_mm": 23.5,
+ "tool_gap_threshold_mm": 20.0,
+ "min_shaft_shaft_mm": 19.0,
+ "min_shaft_pole_mm": 110.1,
+ "min_shaft_camera_mm": 17.7,
+ "min_housing_mm": 46.9,
+ "min_housing_pair": "right housing-camera",
+ "min_shaft_obstacle_mm": 19.7,
+ "shaft_threshold_mm": 7.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "camera pole": 122.7,
+   "camera": 197.4,
+   "plate": 27.9,
+   "depth limit": 17.9
+  },
+  "left": {
+   "camera pole": 124.0,
+   "camera": 197.7,
+   "plate": 23.7,
+   "depth limit": 13.7
+  }
+ },
+ "modes": [
+  "NOMINAL"
+ ],
+ "supervisor_events": [],
+ "monitor_failures": {},
+ "filter_modified_fraction": 0.0,
+ "servoj_commands_streamed": 17800,
+ "controller_replies": {
+  "right": 8900,
+  "left": 8900
+ },
+ "controller_rejections": {
+  "right": 0,
+  "left": 0
+ },
+ "late_ticks": 0,
+ "no_rig": false,
+ "task": "t12",
+ "controllers": "right cache (pfaces); left cache (pfaces)",
+ "plan": "planned (sequence (t12_swap forward, t12_work forward, t12_swap back; certified by plan.check))",
+ "reach_margin": null,
+ "coop": {
+  "duration_s": 48.6,
+  "both_moving_s": 10.1,
+  "leader_s": {
+   "right": 4.3,
+   "left": 4.3
+  },
+  "leaders_elected": [
+   "right",
+   "left",
+   "right"
+  ],
+  "events": [
+   {
+    "t": 0.0,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 55.7,
+     "left": 103.2
+    },
+    "margin_mm": 27.4,
+    "leg": "t12_swap (forward)"
+   },
+   {
+    "t": 0.0,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     394.0,
+     212.0,
+     165.0
+    ],
+    "leg": "t12_swap (forward)"
+   },
+   {
+    "t": 1.9,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     395.0,
+     172.0,
+     165.0
+    ],
+    "leg": "t12_swap (forward)"
+   },
+   {
+    "t": 2.3,
+    "event": "release",
+    "leader": "right",
+    "leg": "t12_swap (forward)"
+   },
+   {
+    "t": 3.0,
+    "event": "elect",
+    "leader": "left",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 0.0,
+     "left": 110.3
+    },
+    "margin_mm": 9.0,
+    "leg": "t12_swap (forward)"
+   },
+   {
+    "t": 3.0,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     291.0,
+     213.0,
+     165.0
+    ],
+    "leg": "t12_swap (forward)"
+   },
+   {
+    "t": 7.3,
+    "event": "release",
+    "leader": "left",
+    "leg": "t12_swap (forward)"
+   },
+   {
+    "t": 0.0,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 55.7,
+     "left": 103.2
+    },
+    "margin_mm": 16.9,
+    "leg": "t12_swap (back)"
+   },
+   {
+    "t": 0.0,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     335.0,
+     117.0,
+     165.0
+    ],
+    "leg": "t12_swap (back)"
+   },
+   {
+    "t": 2.0,
+    "event": "release",
+    "leader": "right",
+    "leg": "t12_swap (back)"
+   }
+  ],
+  "route": "sequence"
+ }
+}
