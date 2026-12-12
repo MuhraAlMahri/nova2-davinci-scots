@@ -655,13 +655,13 @@ tasks:
     side_cut:
       entry: top
       cut_z: 79.0               # 3 mm below the sponge top
-      y_start: 126.1            # the knife enters here: 13 mm inside the back edge (139.1)
-      low_entry_z: 86.0         # it comes down behind the sponge and slides forward 4 mm above the top to y_start (no room straight down beside the gripper)
+      y_start: 128.1            # the knife enters here: 11 mm inside the back edge (139.1)
+      low_entry_z: 84.0         # it comes down behind the sponge and slides forward 2 mm above the top to y_start (at 86 / y 126 the leaned blade was 0.8 mm inside the tool margin) (no room straight down beside the gripper)
       y_out: 149.1
       hover_z: 152.0
       transfer_speed: 15.0
       passes:
-        - {x: 350.0, y_in: 149.1}   # 6.8 mm inside the gripper-side edge (356.8); pulled out through the back edge to 10 mm behind it
+        - {x: 352.0, y_in: 149.1}   # 4.8 mm inside the gripper-side edge (356.8); pulled out through the back edge to 10 mm behind it
       grip:
         when: press
         press: [310.0, 106.0, 75.0]     # the front corner on the knife's side (2 mm from both edges): the furthest spot from the cut
@@ -671,7 +671,7 @@ tasks:
         open_pct: 0.0
         after_knife: true               # the gripper comes across only once the knife stands above its line
         expose:                         # at the end the gripper goes to the cut line, opens its jaws and presses down
-          point: [350.0, 132.0, 76.0]
+          point: [352.0, 132.0, 76.0]
           open_pct: 100.0
           hold_s: 2.0
     goal_tolerance: 10.0
