@@ -725,10 +725,11 @@ tasks:
         when: after             # user 2026-12-12: "add the gripper that holds the cut sponge layer and lifts that layer to show
                                 # that dissection succeeded": it presses while the knife slices (as before), then grips the cut strip
         press: [350.0, 121.6, 79.0]       # 2026-12-11: at the right side (6.8 mm inside the right edge 356.8): 34 mm from the knife's cut on the small sponge
-        approach: [311.8, 142.1, 92.0]    # above, just behind the back end of the cut strip (x 307.8..315.8), jaws fully open
-        point: [311.8, 139.1, 81.0]       # the jaws (they open front-back) straddle the strip's back end (back edge y 139.1); close
+        approach: [311.8, 139.1, 92.0]    # above the back end of the cut strip (x 307.8..315.8), jaws fully open
+        point: [311.8, 136.1, 78.0]       # the jaws (they open front-back) straddle the strip's back end; 2026-12-12 (real run: it took only a
+                                          # small part and the strip slipped out): 3 mm further in and 3 mm lower (was [311.8, 139.1, 81])
         open_pct: 100.0
-        peel: [[311.8, 139.1, 94.0], [311.8, 131.1, 106.0]]   # lift the strip 25 mm up and forward (it stays attached along x 315.8)
+        peel: [[311.8, 136.1, 94.0], [311.8, 128.1, 106.0]]   # lift the strip 28 mm up and forward (it stays attached along x 315.8)
         show_s: 2.0                       # held up for 2 s, then the jaws open and let it go
     goal_tolerance: 10.0
     plan:
