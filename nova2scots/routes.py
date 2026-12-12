@@ -213,7 +213,17 @@ def side_cut_routes(cfg, task, start):
         # T12 (user 2026-12-12): the gripper presses the sponge (jaws closed) while the knife cuts from the top; once
         # the knife is out it lifts off and both go home (T3 without the peel)
         press = np.asarray(g.press, float)
-        knife += _top_cuts(sc, passes, z, hz, last_sync="sliced")
+        if sc.get("low_entry_z") is not None:
+            # T12 crossed cut (2026-12-12): straight down beside the pressing gripper there is no room at mid-height, so
+            # the knife comes down BEHIND the sponge (y_out), slides forward just above the top (low_entry_z) to
+            # y_start, enters there and is pulled back out to y_in; it waits above y_out until the gripper holds
+            x, ys, y_in, ze = float(passes[0]["x"]), float(sc.y_start), float(passes[0]["y_in"]), float(sc.low_entry_z)
+            knife = [W([x, sc.y_out, hz], TRANSFER, sync="held"), W([x, sc.y_out, ze], SPONGE, straight=True),
+                     W([x, ys, ze], SPONGE, straight=True), W([x, ys, z], 1.0, straight=True, contact=True),
+                     W([x, y_in, z], SPONGE, straight=True, contact=True, sync="sliced"),
+                     W([x, y_in, hz], SPONGE, straight=True)]
+        else:
+            knife += _top_cuts(sc, passes, z, hz, last_sync="sliced")
         knife += [W(start["right"], TRANSFER)]
         grip = [W([*press[:2], hz], TRANSFER, jaw=0.0), W(press, float(g.get("press_step", SPONGE)), straight=True, contact=True),
                 W(press, contact=True, sync="held"), W(press, contact=True, sync="sliced"),
