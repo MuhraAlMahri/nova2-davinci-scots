@@ -565,6 +565,8 @@ tasks:
       schedule_pause_dev: 24.0
 
   t12_swap:                     # T12's own crossing leg (2026-12-12): swap_around with goals the leaned tools reach; the tips end CROSSED
+    tip_touch_offset: {right: [2.8, 8.2, -2.9]}    # (real - model) knife tip, world mm: ONE touch 2026-12-12 with the knife in this task's wrist
+                                # pose on the back gripper-side top corner (356.8, 139.1, 82): model tip (354.0, 130.9, 84.9)
                                 # (knife on the gripper's side, gripper on the knife's side). Below: swap_around's comment (T1.2, 2026-11-16): the same swap, but the tips pass AROUND each other at the same height
                                 # (plan.orbit_paths, clockwise seen from above): the knife passes BEHIND the gripper (pole
                                 # side), the gripper in front. The knife can NOT pass in front with the held orientations:
@@ -599,6 +601,8 @@ tasks:
       schedule_pause_dev: 24.0
 
   t12:                         # T12 (user 2026-12-12: "both the knife and gripper cross, similar to T11"): the tips change sides
+    tip_touch_offset: {right: [2.8, 8.2, -2.9]}    # (real - model) knife tip, world mm: ONE touch 2026-12-12 with the knife in this task's wrist
+                                # pose on the back gripper-side top corner (356.8, 139.1, 82): model tip (354.0, 130.9, 84.9)
                                 # (swap_around), T11's supported cut on the line furthest toward the gripper that the camera and the
                                 # tool spacing allow (t12_work), then the swap back
     start_right: [264.8, 175.6, 165.0]
@@ -633,6 +637,8 @@ tasks:
       schedule_pause_dev: 24.0
 
   t12_work:                    # T12's cut leg, 2026-12-12 (evening). User: "the purpose of the task is to have the knife and gripper
+    tip_touch_offset: {right: [2.8, 8.2, -2.9]}    # (real - model) knife tip, world mm: ONE touch 2026-12-12 with the knife in this task's wrist
+                                # pose on the back gripper-side top corner (356.8, 139.1, 82): model tip (354.0, 130.9, 84.9)
                                 # cross, like the gripper supports the knife cut in a cross state"; "keep the knife blade at a
                                 # slanted angle" (answered: leaned along the cut). CROSSED supported cut: the knife reaches over to
                                 # the gripper's side, the gripper reaches over and presses the front corner on the knife's side.
@@ -693,12 +699,11 @@ tasks:
       schedule_pause_dev: 24.0
 
   t5:                          # T5 (2026-11-19): SIDE CUT, "two surgeons next to each other": the gripper grips the
-    instrument_e: {right: 16.6}  # 2026-12-12 touch measurement at this bent wrist pose (knife tip on the sponge's two knife-side top
-                                # corners, arm dragged by hand after --start-only): the model tip (e 26.6) stood 9.9 and 10.3 mm beyond
-                                # the real tip along the blade's own axis (world x +9.7 / +10.6; across it the two touches scatter
-                                # +-4 mm). Real T5 before this: the blade passed ~5 mm OUTSIDE the sponge (model: 8 mm inside).
-                                # The wrist read-back was silent during the touches (pose assumed = the held one).
-                                # sponge's FRONT face on the right; the knife slices the left part toward the front
+    tip_touch_offset: {right: [-10.2, 0.0, 0.0]}   # (real - model) knife tip, world mm. 2026-12-12 touches with the knife in this bent
+                                # wrist pose (after --start-only, arm dragged by hand; wrist read-back silent, pose assumed held): on the
+                                # sponge's back / front knife-side top corners the model tip stood (+9.7, -3.7, +3.4) and (+10.6, +4.9,
+                                # -1.0) from the corner: x consistent, y / z scatter. The gripper on a corner read within 4 mm, so the
+                                # sponge is where the config says. Real T5 before: the blade passed ~5 mm OUTSIDE the sponge.
     start_right: [264.8, 175.6, 165.0]
     goal_right: [264.8, 175.6, 165.0]
     start_left: [354.8, 200.6, 165.0]
@@ -743,14 +748,11 @@ tasks:
       schedule_pause_dev: 24.0
 
   t13:                         # T13 (user 2026-12-12): "in t5 the knife penetrate the sponge even further a bit and from back to
-    instrument_e: {right: 16.6}  # 2026-12-12 touch measurement at this bent wrist pose (knife tip on the sponge's two knife-side top
-                                # corners, arm dragged by hand after --start-only): the model tip (e 26.6) stood 9.9 and 10.3 mm beyond
-                                # the real tip along the blade's own axis (world x +9.7 / +10.6; across it the two touches scatter
-                                # +-4 mm). Real T5 before this: the blade passed ~5 mm OUTSIDE the sponge (model: 8 mm inside).
-                                # The wrist read-back was silent during the touches (pose assumed = the held one).
-                                # front; keep t5 saved". T5 with the flat blade DEEPER under the top layer (tip 15 mm inside
-                                # the knife-side edge, T5: 8) and ONE stroke from behind the sponge to in front of it; then the
-                                # gripper lifts the freed strip as in T5.
+    tip_touch_offset: {right: [-10.2, 0.0, 0.0]}   # (real - model) knife tip, world mm. 2026-12-12 touches with the knife in this bent
+                                # wrist pose (after --start-only, arm dragged by hand; wrist read-back silent, pose assumed held): on the
+                                # sponge's back / front knife-side top corners the model tip stood (+9.7, -3.7, +3.4) and (+10.6, +4.9,
+                                # -1.0) from the corner: x consistent, y / z scatter. The gripper on a corner read within 4 mm, so the
+                                # sponge is where the config says. Real T5 before: the blade passed ~5 mm OUTSIDE the sponge.
     start_right: [264.8, 175.6, 165.0]
     goal_right: [264.8, 175.6, 165.0]
     start_left: [354.8, 200.6, 165.0]

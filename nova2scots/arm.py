@@ -48,7 +48,15 @@ class Arm:
         self.R_tip = self.R_flange @ self.T_straight[:3, :3]
 
     def T_tcp(self, theta=None):
-        return ins.flange_to_tip(self.name, self.geo, self.theta_held if theta is None else theta)
+        T = ins.flange_to_tip(self.name, self.geo, self.theta_held if theta is None else theta)
+        # 2026-12-12: arms.<arm>.tip_touch_offset = (real tip - model tip) in the WORLD (mm), measured by touching known
+        # points with the instrument held as in the task (set per task: tasks.<t>.tip_touch_offset, config.for_task).
+        # The tool orientation is held, so it is a constant shift of the tip in the flange frame.
+        off = self.cfg.arms[self.name].get("tip_touch_offset")
+        if off is not None:
+            T = T.copy()
+            T[:3, 3] += (self.R_yaw @ self.R_flange).T @ np.asarray(off, float)
+        return T
 
     def tip_base(self, q, theta=None):
         """Tip position in the robot's own base frame (what its controller sees)."""
@@ -115,7 +123,7 @@ def reach_keepouts(cfg, arm):
     box = world_in_arm(cfg, arm).workspace
     key = json.dumps([box.lo.tolist(), box.hi.tolist(), cfg.arms[arm].start_joints_deg, dict(cfg.instrument),
                       cfg.arms[arm].instrument_e, dict(r), base_pose(cfg, arm).round(6).tolist(),
-                      cfg.arms[arm].get("tool_tilt_deg")],
+                      cfg.arms[arm].get("tool_tilt_deg"), cfg.arms[arm].get("tip_touch_offset")],
                      sort_keys=True, default=str)
     digest = hashlib.sha1(key.encode()).hexdigest()[:12]
     cache = ROOT / "results" / "cache" / f"reach_{arm}_{digest}.json"     # one file per input set
