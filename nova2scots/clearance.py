@@ -45,7 +45,7 @@ def segment_box(p, q, box, n=400):
     return float(np.max([0.0, box.distance(pts).min()]))
 
 
-def clearances(cfg, tips, shafts):
+def clearances(cfg, tips, shafts, housing_R=None):
     r = cfg.instrument.shaft_radius
     pole = cfg.task.camera_pole
     pole_seg = (np.array([*pole.center_xy, pole.z[0]]), np.array([*pole.center_xy, pole.z[1]]))
@@ -61,4 +61,7 @@ def clearances(cfg, tips, shafts):
         out["shaft_obstacle"] = {a: min([segment_closest(*shafts[a], *o["seg"])[0] - r - o["radius"] for o in obs]
                                         + [segment_box(*shafts[a], b) - r for b in plat])
                                  for a in shafts}
+    from . import housing                                  # 2026-12-12: the instrument housings (nova2scots/housing.py)
+    hd = housing.distances(cfg, shafts, housing_R) if len(shafts) == 2 else []
+    out["housing"] = {name: d for name, d in hd}
     return out

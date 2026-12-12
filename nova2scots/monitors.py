@@ -105,10 +105,13 @@ def tip_separation(p_right_world, p_left_world, cfg, u_right=None, u_left=None):
                    f"closing {c:.0f} mm/s" if c > 0 else "")
 
 
-def shafts(shaft_right, shaft_left, cfg, u_right=None, u_left=None):
+def shafts(shaft_right, shaft_left, cfg, u_right=None, u_left=None, housing_R=None):
     """4. Surface distance between the two shafts and from each shaft to the camera pole and camera (world).
     The tool orientation is held, so a shaft translates with its tip velocity; the threshold of each
-    pair grows by the braking distance at that pair's closing speed."""
+    pair grows by the braking distance at that pair's closing speed.
+    2026-12-12: the instrument HOUSINGS too (nova2scots/housing.py): each housing box to the pole, the camera, the
+    plate, the obstacles, the other shaft and the other housing, with the same limit. housing_R = {arm: world
+    rotation of frame {1}} when the tool orientation is not the task's held one (default: the held orientation)."""
     m, t = cfg.monitors, cfg.task.camera_pole
     r = cfg.instrument.shaft_radius
     cam = camera_box(cfg)
@@ -129,9 +132,15 @@ def shafts(shaft_right, shaft_left, cfg, u_right=None, u_left=None):
         for o in obstacles(cfg):                                  # T9: upright rods (the pencil)
             d, c1, c2 = segment_closest(*shaft, *o["seg"])
             cases.append((f"{side} shaft-{o['name']}", d - r - o["radius"], braking(closing_speed(c1, c2, u, zero), cfg)))
+    from . import housing
+    for name, d in housing.distances(cfg, {"right": shaft_right, "left": shaft_left}, housing_R):
+        u_rel = (float(np.max(np.abs(ur))) + float(np.max(np.abs(ul)))) if ("shaft" in name.split("-")[1] or name == "housing-housing") \
+            else float(np.max(np.abs(ur if name.startswith("right") else ul)))
+        cases.append((name, d, braking(u_rel, cfg)))
     which, d, extra = min(cases, key=lambda c: c[1] - c[2])
     threshold = m.shaft_min_distance + prediction_margin(cfg) + extra
-    return _result("shafts", not d >= threshold, d, threshold, Response.HOLD, which.split()[-1] if " " in which else which)
+    return _result("shafts", not d >= threshold, d, threshold, Response.HOLD,
+                   which if "housing" in which else (which.split()[-1] if " " in which else which))
 
 
 def freshness(now, teleop_stamp, tick_duration, cfg):

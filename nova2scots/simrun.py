@@ -433,6 +433,14 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
             if min(low.values()) < WRIST_CLEAR_Z:
                 raise RuntimeError(f"the tips are too low to bend the wrists (z {low} mm < {WRIST_CLEAR_Z:g}: the tip moves up "
                                    "to ~35 mm): move the arms up first (nova2 Go to start)")
+            # 2026-12-12: before the wrists turn, check the turn itself with the arms where they stand (the blade must
+            # not swing into the pole / camera / other instrument). Rehearsal: the fake wrist is already at the held
+            # pose, so the turn is checked from a straight wrist (as nova2 leaves it)
+            th_to = {a: np.radians(held[a]) for a in ARMS}
+            th_from = {a: (np.asarray(st[a][3], float) if robot == "hardware" else np.zeros(3)) for a in ARMS}
+            why = hardware.wrist_turn_problem(cfg, {a: np.asarray(st[a][1], float) for a in ARMS}, th_from, th_to)
+            if why:
+                raise RuntimeError(why)
             if robot == "hardware":
                 from .instrument_cmd import verify_held
                 for a in ARMS:
@@ -496,9 +504,15 @@ def evaluate(cfg, plan, result, task_name="swap"):
     dist = getattr(result, "disturbance", None)          # T4: the rig is at its moved place from the resume on
     t_moved = dist.t_resume if dist is not None else None
     cfg_at = (lambda k: dist.cfg if t_moved is not None and t[k] >= t_moved else cfg)
+    from . import housing
+    housing_min = (np.inf, "")
     for k in range(n):
         sh = {a: tuple(s + base[a] for s in arms[a].shaft(q[a][k], theta[a][k])) for a in ARMS}
-        c = clearances(cfg_at(k), {a: tips[a][k] for a in ARMS}, sh)
+        c = clearances(cfg_at(k), {a: tips[a][k] for a in ARMS}, sh, {a: housing.frame_R(arms[a], q[a][k]) for a in ARMS})
+        series.setdefault("housing", []).append(min(c["housing"].values()))
+        hk = min(c["housing"], key=c["housing"].get)
+        if c["housing"][hk] <= housing_min[0]:
+            housing_min = (c["housing"][hk], hk)
         series["tip_tip"].append(c["tip_tip"])
         series["shaft_shaft"].append(c["shaft_shaft"])
         series["shaft_pole"].append(min(c["shaft_pole"].values()))
@@ -508,7 +522,7 @@ def evaluate(cfg, plan, result, task_name="swap"):
         for a in ARMS:
             for name, d in c["keepout"][a].items():
                 series["keepout"][a][name].append(d)
-    for key in ("tip_tip", "shaft_shaft", "shaft_pole", "shaft_camera", "shaft_obstacle"):
+    for key in ("tip_tip", "shaft_shaft", "shaft_pole", "shaft_camera", "shaft_obstacle", "housing"):
         if key in series:
             series[key] = np.array(series[key])
     from . import tools                                       # the two instruments' real shapes, surface to surface
@@ -566,6 +580,7 @@ def evaluate(cfg, plan, result, task_name="swap"):
         "min_shaft_shaft_mm": round(float(series["shaft_shaft"].min()), 1),
         "min_shaft_pole_mm": round(float(series["shaft_pole"].min()), 1),
         "min_shaft_camera_mm": round(float(series["shaft_camera"].min()), 1),
+        "min_housing_mm": round(float(housing_min[0]), 1), "min_housing_pair": housing_min[1],
         **({"min_shaft_obstacle_mm": round(float(series["shaft_obstacle"].min()), 1)} if "shaft_obstacle" in series else {}),
         "shaft_threshold_mm": cfg.monitors.shaft_min_distance,
         "min_keepout_margin_mm": {a: {k: round(v, 1) for k, v in keep_min[a].items()} for a in ARMS},

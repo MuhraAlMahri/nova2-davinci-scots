@@ -75,6 +75,7 @@ def summary_md(cfg, s, info, out, write=True):
              f"| shaft - shaft (surface) | {s['min_shaft_shaft_mm']} | {s['shaft_threshold_mm']:g} |",
              f"| shaft - camera pole | {s['min_shaft_pole_mm']} | {s['shaft_threshold_mm']:g} |",
              f"| shaft - camera | {s['min_shaft_camera_mm']} | {s['shaft_threshold_mm']:g} |",
+             f"| instrument housing, nearest ({s.get('min_housing_pair', '')}) | {s.get('min_housing_mm', 'n/a')} | {s['shaft_threshold_mm']:g} |",
              ] + ([f"| shaft - obstacle (pencil) | {s['min_shaft_obstacle_mm']} | {s['shaft_threshold_mm']:g} |"]
                   if "min_shaft_obstacle_mm" in s else []) + ["",
              "Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes):", "",

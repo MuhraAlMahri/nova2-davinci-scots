@@ -56,7 +56,8 @@ def _points(arm, q, theta):
 def pose_metrics(cfg, arms, q, theta):
     """Every clearance the path check looks at (mm; larger = safer), one entry per keep-out and per pair."""
     tips, shafts = _world(cfg, arms, q, theta)
-    c = clearances(cfg, tips, shafts)
+    from . import housing
+    c = clearances(cfg, tips, shafts, {a: housing.frame_R(arm, q[a]) for a, arm in arms.items()})
     sp = cfg.task.sponge
     m = {}
     for a in arms:
@@ -69,6 +70,8 @@ def pose_metrics(cfg, arms, q, theta):
     for key in ("shaft_pole", "shaft_camera", "shaft_obstacle"):
         for a, d in c.get(key, {}).items():
             m[f"{a} shaft to the {key.split('_')[1]}"] = d
+    for name, d in c.get("housing", {}).items():           # 2026-12-12: the instrument housings (limit: as the shafts)
+        m[name.replace("-", " to the ") if name != "housing-housing" else name] = d
     return m
 
 
@@ -99,6 +102,27 @@ def check_pose(cfg, arms, q, theta, start=None):
         need = min(lim, base - 0.5)
         if not d >= need:
             return f"{name} {d:.1f} mm (limit {lim:g} mm" + (f", start {base:.1f} mm)" if base < lim else ")")
+    return None
+
+
+def wrist_turn_problem(cfg, q, theta_from, theta_to, n=12):
+    """None if the instruments' wrists can turn from theta_from to theta_to (rad per arm) with the ARMS standing still at
+    q, else the reason (user 2026-12-12). The task's held wrist is commanded before the arms move: with the arms at
+    nova2's teleop start pose T5's / T12's wrist put the knife blade at the camera pole, and nothing checked it. Checked
+    at n poses along the turn with the slow moves' limits (a clearance already under its limit may not shrink)."""
+    arms = {a: Arm(cfg, a) for a in q}
+    f = {a: np.asarray(theta_from[a], float) for a in q}
+    t = {a: np.asarray(theta_to[a], float) for a in q}
+    start = pose_metrics(cfg, arms, q, f)
+    problem = start_problem(start)
+    if problem:
+        return problem
+    for k in range(1, n + 1):
+        why = check_pose(cfg, arms, q, {a: f[a] + (t[a] - f[a]) * k / n for a in q}, start)
+        if why:
+            return (f"turning the wrists to this task's held pose HERE would bring {why}, {100 * k // n} % of the way "
+                    "through the turn. Nothing was moved. Bring the arms to the home pose first, with the wrists as they "
+                    "are (.venv/bin/python scripts/go_home.py), then start the task again")
     return None
 
 
