@@ -144,7 +144,21 @@ def side_cut_routes(cfg, task, start):
             hold_b.support = True
             grip += [hold_b]
         grip += [W(grip_pt, contact=True, sync="out")] if (lift_out and not back_cut) else []
-        grip += [W(approach, SPONGE, straight=True), W(start["left"], TRANSFER)]
+        grip += [W(approach, SPONGE, straight=True)]
+        ex = g.get("expose")
+        if ex:
+            # T12 (user 2026-12-12: "at the end make the gripper go to the cut line, then open the gripper and press
+            # down to expose the cut line"): once the knife is home (sync "knife_gone": no such tag on the knife, so it
+            # waits until the knife is done) the gripper goes above the cut line, opens its jaws (they open ACROSS the
+            # line: the task's gripper roll), presses them down either side of the cut, holds, lifts and closes
+            pt = np.asarray(ex.point, float)
+            above = [pt[0], pt[1], approach[2]]
+            ejaw, hold_n = float(ex.get("open_pct", 100.0)), int(round(float(ex.get("hold_s", 2.0)) * 10))
+            grip += [W(approach, sync="knife_gone"), W(above, TRANSFER), W(above, jaw=ejaw, dwell=CLOSE),
+                     W(pt, float(ex.get("press_step", 1.0)), straight=True, contact=True),
+                     W(pt, dwell=hold_n, contact=True), W(above, SPONGE, straight=True), W(above, jaw=0.0, dwell=CLOSE)]
+            info["route"] += ", then the open jaws press on the cut line"
+        grip += [W(start["left"], TRANSFER)]
         return {"right": (start["right"], knife, 0.0), "left": (start["left"], grip, 0.0)}, info
     if g.when == "hold":
         # the gripper comes in, closes and holds; the knife slices (pass by pass) once it holds; the gripper lets

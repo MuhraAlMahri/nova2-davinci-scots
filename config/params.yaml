@@ -485,7 +485,7 @@ tasks:
     goal_left: [354.8, 200.6, 165.0]
     wrist:                      # held for the whole of T12 (both swaps too)
       right: [76.4, -29.9, 23.7]
-      left: [0.0, 0.0, 0.0]
+      left: [90.0, 0.0, 0.0]             # jaws open across the cut line (t12_work's last step)
     mode: sequence
     legs:
       - {task: swap_around, direction: forward}
@@ -524,7 +524,7 @@ tasks:
     coop: {route: side_cut, tip_buffer: 9.0, shaft_buffer: 7.0, trigger: 5.0, blade: true, support: true, support_wait: true, support_margin: 1.5, support_look: 1.0, support_nav: 1.0, support_inset: 4.0, support_press_speed: 10.0, support_edge: [2.0, 2.0, 2.0, 2.0]}   # T11's, with the holds allowed to 2 mm from every edge (the room is at the gripper-side edge)
     wrist:
       right: [76.4, -29.9, 23.7]         # T3's: blade VERTICAL, in the y-z plane (user 2026-12-12: a cut, not a dissection), tip straight down
-      left: [0.0, 0.0, 0.0]              # straight: presses the sponge down from above (jaws closed)
+      left: [90.0, 0.0, 0.0]             # straight, ROLLED 90 deg: the jaws open ACROSS the cut line (x) for the last step; pressing with closed jaws is unchanged
     side_cut:
       cut_z: 79.0               # the black / white boundary
       y_out: 149.1              # 10 mm behind the back edge (139.1)
@@ -541,6 +541,10 @@ tasks:
         point: [350.0, 121.6, 75.0]     # first press at the gripper side, 30 mm from the cut line
         retreat_step: 3.0
         open_pct: 0.0
+        expose:                         # user 2026-12-12: at the end the gripper goes to the cut line, opens its jaws and presses down
+          point: [318.0, 121.6, 76.0]   # on the cut line at mid-length; the open jaws land either side of it (about 3 mm and 5 mm), 2-7 mm into the sponge
+          open_pct: 100.0
+          hold_s: 2.0
     goal_tolerance: 10.0
     plan:
       leader: right
