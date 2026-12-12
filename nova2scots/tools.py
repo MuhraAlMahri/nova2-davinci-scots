@@ -44,6 +44,9 @@ def bodies(cfg):
 
 
 def threshold(cfg):
+    e = cfg["monitors"].get("tool_tip_error")     # 2026-12-12 (user): a task's own tip allowance per tool for the tool-to-tool
+    if e is not None:                             # distance (tasks.<t>.tool_tip_error; T12: 3 mm each -> 10 mm), after touch
+        return float(cfg["monitors"]["tool_separation_R"]) + 2.0 * float(e)      # measurements of both tips in the task's pose
     return float(cfg["monitors"]["tool_separation_R"]) + tip_error(cfg, "right") + tip_error(cfg, "left")
 
 

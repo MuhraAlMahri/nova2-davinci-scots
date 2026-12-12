@@ -221,10 +221,19 @@ def side_cut_routes(cfg, task, start):
             # (entry_y: it comes down further behind, where the tools are further apart, and slides forward SLOWLY: at
             # 40 mm/s the descent at y_out closed on the gripper at 16-24 mm/s and tripped the tool-spacing monitor)
             ey = float(sc.get("entry_y", sc.y_out))
-            knife = [W([x, ey, hz], TRANSFER, sync="held"), W([x, ey, ze], SPONGE, straight=True),
-                     W([x, ys, ze], 1.0 if "entry_y" in sc else SPONGE, straight=True), W([x, ys, z], 1.0, straight=True, contact=True),
-                     W([x, y_in, z], SPONGE, straight=True, contact=True, sync="sliced"),
-                     W([x, y_in, hz], SPONGE, straight=True)]
+            if sc.get("push"):
+                # (push: the knife goes down to the cut height BEHIND the sponge (y_out), cuts forward through the back edge
+                # to y_in, comes back out the same way and lifts behind the sponge; the gripper holds until it is out)
+                knife = [W([x, ey, hz], TRANSFER, sync="held"), W([x, ey, ze], SPONGE, straight=True),
+                         W([x, sc.y_out, ze], 1.0, straight=True), W([x, sc.y_out, z], 1.0, straight=True),
+                         W([x, y_in, z], 1.0, straight=True, contact=True),      # (slow: it closes on the gripper's shaft)
+                         W([x, sc.y_out, z], SPONGE, straight=True, contact=True, sync="sliced"),
+                         W([x, sc.y_out, hz], SPONGE, straight=True)]
+            else:
+                knife = [W([x, ey, hz], TRANSFER, sync="held"), W([x, ey, ze], SPONGE, straight=True),
+                         W([x, ys, ze], 1.0 if "entry_y" in sc else SPONGE, straight=True), W([x, ys, z], 1.0, straight=True, contact=True),
+                         W([x, y_in, z], SPONGE, straight=True, contact=True, sync="sliced"),
+                         W([x, y_in, hz], SPONGE, straight=True)]
         else:
             knife += _top_cuts(sc, passes, z, hz, last_sync="sliced")
         knife += [W(start["right"], TRANSFER)]

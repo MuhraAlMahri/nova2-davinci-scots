@@ -653,7 +653,7 @@ tasks:
     start_left: [295.0, 116.6, 165.0]     # = t12_swap goal_left
     goal_left: [295.0, 116.6, 165.0]
     mode: coop
-    coop: {route: side_cut, tip_buffer: 2.0, shaft_buffer: 7.0, trigger: 5.0, blade: true}   # tip_buffer 4 (others 9): the crossed tools stand 24-32 mm apart; the knife only moves away from the gripper in the sponge
+    coop: {route: side_cut, tip_buffer: 3.5, shaft_buffer: 4.5, trigger: 5.0, blade: true}   # tip_buffer 4 (others 9): the crossed tools stand 24-32 mm apart; the knife only moves away from the gripper in the sponge
     tool_tilt: {right: [10.0, 35.0, 0.0]}
     wrist:
       right: [-111.0, -9.5, -29.8]       # blade in the y-z plane, leaned 40 deg: tip toward the front, handle toward the back, edge down
@@ -666,11 +666,13 @@ tasks:
       y_start: 126.1            # the knife enters here: 11 mm inside the back edge (139.1)
       low_entry_z: 84.0         # it comes down behind the sponge and slides forward 2 mm above the top to y_start (at 86 / y 126 the leaned blade was 0.8 mm inside the tool margin) (no room straight down beside the gripper)
       y_out: 149.1
+      push: true
       entry_y: 165.0            # the knife comes down 26 mm behind the sponge and slides forward slowly (full-speed rehearsal: the descent at 149 tripped the tool-spacing monitor)
       hover_z: 152.0
       transfer_speed: 15.0
       passes:
-        - {x: 352.0, y_in: 149.1}   # 4.8 mm inside the gripper-side edge (356.8); pulled out through the back edge to 10 mm behind it
+        - {x: 352.0, y_in: 123.1}   # PUSH cut (the 20 mm tool distance kept: a 10 mm rule, tried 2026-12-12, gains only 2 mm): slowly from behind the back edge forward to y 123 = 16 mm of the 35 mm line; further on the two CROSSING SHAFTS come under 7 mm + the run-time margin (12 mm apart at y 119, 5 mm at y 111); was:
+        #- {x: 352.0, y_in: 149.1}   # 4.8 mm inside the gripper-side edge (356.8); pulled out through the back edge to 10 mm behind it
       grip:
         when: press
         press: [310.0, 108.0, 75.0]     # the front corner on the knife's side (2 mm from both edges): the furthest spot from the cut
