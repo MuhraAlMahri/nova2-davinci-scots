@@ -362,6 +362,8 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
     return SimpleNamespace(log=rt.log, transitions=rt.transitions(), sent=getattr(base, "sent", []), scale=scale,
                            t_plan=t, robot=robot, late_ticks=late, wall_s=time.monotonic() - t_wall,
                            ref={a: plan_used[a] for a in ARMS}, plan_s=np.array(plan_s), faults=faults, error=error,
+                           jaw={a: (np.asarray(plan_used[f"{a}_node_t"], float) * scale, np.asarray(plan_used[f"{a}_jaw"], float))
+                                for a in ARMS if f"{a}_jaw" in plan_used},
                            disturbance=disturbance, stuck_at=progress["stuck"],
                            truth=truth, final_modes={a: rt.arms[a].supervisor.mode.value for a in ARMS},
                            rejected=getattr(base, "rejected", {}), replies=getattr(base, "replies", {}), no_rig=no_rig)
@@ -584,5 +586,6 @@ def evaluate(cfg, plan, result, task_name="swap"):
                                   "events": [{"t": round(float(tt), 2), "event": e, "plan_clock_s": round(float(ps), 2)}
                                              for tt, e, ps in dist.events],
                                   "hold_s": (round(float(dist.t_resume - dist.t_hold), 2) if dist.t_resume else None)}
-    return summary, series, {"tips": tips, "q": q, "theta": theta, "ref": ref,
+    jaw = {a: np.interp(s_plan, *jt) for a, jt in getattr(result, "jaw", {}).items()}    # planned jaw opening (%) per sample
+    return summary, series, {"tips": tips, "q": q, "theta": theta, "ref": ref, "jaw": jaw,
                              "mode": {a: [r["mode"] for r in rows[a]] for a in ARMS}}

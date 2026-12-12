@@ -129,6 +129,25 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
         vw = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps, size)
         put = lambda img: vw.write(img[:, :, ::-1])                       # noqa: E731
     plan_h = float(np.median(np.r_[traj["ref"]["right"][:, 2], traj["ref"]["left"][:, 2]]))
+    # close-up inset while a gripper's jaws are open (T12, user 2026-12-12: "include the gripper's spreading in the sim
+    # video"): the jaws are 10 mm long and partly in the sponge, so the main view does not show them. Seen along the
+    # cut line, sponge drawn see-through; shown from 3 s before the jaws open to 3 s after they close
+    inset = None
+    for a, j in traj.get("jaw", {}).items():
+        if np.any(j > 1.0):
+            op = np.flatnonzero(j > 1.0)
+            IW, IH = 440, 330
+            m = scene.model
+            sid = [g for g in range(m.ngeom) if (m.geom(g).name or "").startswith("sponge_") and m.geom(g).name != "sponge_zone"]
+            inset = {"arm": a, "t0": t[op[0]] - 3.0, "t1": t[op[-1]] + 3.0, "r": Renderer(scene, IW, IH), "sid": sid,
+                     "size": (IW, IH)}
+            tk = cfg.tasks.get(task_name, {})
+            sc_cut = next((x.get("side_cut") for x in [tk] + [cfg.tasks.get(leg["task"], {}) for leg in tk.get("legs", [])]
+                           if x.get("side_cut")), None)
+            sp = cfg.task.sponge
+            inset["cut"] = ([([float(ps["x"]), sp.center_xy[1] - sp.size_xy[1] / 2, sp.top_z + 0.3],
+                              [float(ps["x"]), sp.center_xy[1] + sp.size_xy[1] / 2, sp.top_z + 0.3], (1.0, 0.15, 0.1, 1.0))
+                             for ps in sc_cut.passes] if sc_cut else [])
     start = time.monotonic()
     for i, tt in enumerate(frames):
         k = int(min(np.searchsorted(t, tt), len(t) - 1))
@@ -136,6 +155,8 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
         sc, rr = (after["scene"], r2) if moved else (scene, r)
         for a in ARMS:
             sc.set_arm(a, traj["q"][a][k], traj["theta"][a][k])
+            if a in traj.get("jaw", {}):
+                sc.set_jaw(a, traj["jaw"][a][k])
         sc.forward()
         paths, goals, boxes = overlay_geoms(after["cfg"] if moved else cfg, after["controllers"] if moved else controllers,
                                             traj, k, plan_h, task_name)
@@ -154,6 +175,17 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
         elif faults:
             labels.insert(1, "fault windows: " + ", ".join(f"{f.t0:g}-{f.t1:g} s" for f in faults) + " (shaded in the plots)")
         img = rr.render(view, overlays={"keepout_wire"}, paths=paths, spheres=goals, boxes=boxes, labels=labels)
+        if inset is not None and not moved and inset["t0"] <= tt <= inset["t1"]:
+            m, sid = scene.model, inset["sid"]
+            keep = m.geom_rgba[sid].copy()
+            m.geom_rgba[sid, 3] = 0.3
+            tip = np.asarray(scene.tip(inset["arm"]), float)
+            jimg = inset["r"].render((tuple(tip + [0.0, 0.0, 4.0]), 0.075, 90.0, -28.0), segments=inset["cut"], tips=False)
+            m.geom_rgba[sid] = keep
+            cv2.putText(jimg, f"close-up along the cut line (red): jaws {traj['jaw'][inset['arm']][k]:3.0f} % open", (8, 20),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.45, (20, 20, 20), 1, cv2.LINE_AA)
+            cv2.rectangle(jimg, (0, 0), (inset["size"][0] - 1, inset["size"][1] - 1), (30, 30, 30), 2)
+            img[H - inset["size"][1] - 10:H - 10, 10:10 + inset["size"][0]] = jimg
         side = panel.copy()
         x = int(round(x_of(tt)))
         for y0, y1 in spans:
@@ -244,6 +276,8 @@ def play_interactive(cfg, scene, traj, series, controllers, speed=1.0):
                     return
                 for a in ARMS:
                     scene.set_arm(a, traj["q"][a][k], traj["theta"][a][k])
+                    if a in traj.get("jaw", {}):
+                        scene.set_jaw(a, traj["jaw"][a][k])
                 scene.forward()
                 paths, goals, boxes = overlay_geoms(cfg, controllers, traj, k, plan_h)
                 with v.lock():

@@ -117,6 +117,8 @@ class Scene:
                          for i in range(1, 7)] for a in ARMS}
         self.wadr = {a: [m.jnt_qposadr[mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, f"{a}_{n}")]
                          for n in ("roll", "pitch", "yaw")] for a in ARMS}
+        self.jadr = {a: [m.jnt_qposadr[j] for j in (mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_JOINT, f"{a}_jaw{n}")
+                                                    for n in "AB") if j >= 0] for a in ARMS}
         self.site = {a: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_SITE, f"{a}_tip") for a in ARMS}
         self.flange_body = {a: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, f"{a}_Link6") for a in ARMS}
         self.inst_body = {a: mujoco.mj_name2id(m, mujoco.mjtObj.mjOBJ_BODY, f"{a}_inst1") for a in ARMS}
@@ -165,9 +167,12 @@ class Scene:
                          f'group="0" contype="0" conaffinity="0"/>'       # (seen on the arm 2026-11-27); red = sharp
                          f'<geom type="box" pos="0 -0.0035 {e / 2:.6f}" size="0.0009 0.0009 {e / 2:.6f}" rgba="0.95 0.1 0.1 1" '
                          f'group="0" contype="0" conaffinity="0"/>')
-        else:                                                        # two closed jaws along z4
-            tip_geoms = "".join(f'<geom type="box" pos="{s * 0.0012:.6f} 0 {e / 2:.6f}" size="0.0011 0.0022 {e / 2:.6f}" '
-                                f'rgba="{COLORS["gripper"]}" group="0" contype="0" conaffinity="0"/>' for s in (-1, 1))
+        else:                                 # two jaws along z4, each on its own hinge about the yaw axis (set_jaw opens them)
+            tip_geoms = (f'<geom type="sphere" size="0.0016" rgba="{COLORS["gripper"]}" group="0" contype="0" '
+                         f'conaffinity="0"/>') + "".join(     # (the hinge pin). Drawing only: nothing is checked on the jaws
+                f'<body name="{arm}_jaw{n}"><joint name="{arm}_jaw{n}" type="hinge" axis="0 1 0" limited="false"/>'
+                f'<geom type="box" pos="{s * 0.0012:.6f} 0 {e / 2:.6f}" size="0.0011 0.0022 {e / 2:.6f}" '
+                f'rgba="{COLORS["gripper"]}" group="0" contype="0" conaffinity="0"/></body>' for n, s in (("A", -1), ("B", 1)))
         return f'''
 <body name="{arm}_inst1" pos="{_fmt(T[:3, 3] * MM)}" quat="{_fmt(_quat(T[:3, :3]))}">
   <geom name="{arm}_housing" type="box" pos="0 0 {(hz[0] + hz[1]) / 2 * MM:.6f}" size="{hs[0] / 2 * MM:.6f} {hs[1] / 2 * MM:.6f} {(hz[1] - hz[0]) / 2 * MM:.6f}" rgba="{COLORS["housing"]}" group="0" contype="0" conaffinity="0"/>
@@ -295,6 +300,13 @@ class Scene:
     def set_arm(self, arm, q_deg, theta_rad=(0.0, 0.0, 0.0)):
         self.data.qpos[self.qadr[arm]] = np.radians(np.asarray(q_deg, float))
         self.data.qpos[self.wadr[arm]] = np.asarray(theta_rad, float)
+
+    def set_jaw(self, arm, open_pct, full_deg=30.0):
+        """Draw the jaws open_pct open (100 = each jaw full_deg from the tool axis: an estimate, the real opening
+        angle is not measured). No effect on an instrument without jaws (the knife)."""
+        if len(self.jadr[arm]) == 2:
+            a = np.radians(full_deg) * float(np.clip(open_pct, 0.0, 100.0)) / 100.0
+            self.data.qpos[self.jadr[arm]] = [-a, a]
 
     def forward(self):
         mujoco.mj_kinematics(self.model, self.data)

@@ -45,6 +45,12 @@ class Renderer:
         self.wire = geometry.build_world(scene.cfg, scene.overlay_arm).avoid
 
     def _camera(self, view):
+        if isinstance(view, tuple):                     # (lookat world mm, distance m, azimuth deg, elevation deg)
+            lookat, dist, az, el = view
+            self.cam.type = mujoco.mjtCamera.mjCAMERA_FREE
+            self.cam.lookat[:] = np.asarray(lookat, float) * MM
+            self.cam.distance, self.cam.azimuth, self.cam.elevation = dist, az, el
+            return self.cam
         if isinstance(view, str) and view in VIEWS:
             lookat, dist, az, el = VIEWS[view]
             # 2026-12-11: the views follow the sponge (they were set up for its 2026-11-25 place, centre VIEW_SPONGE)
