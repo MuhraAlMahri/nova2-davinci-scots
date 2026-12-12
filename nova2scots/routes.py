@@ -190,6 +190,8 @@ def side_cut_routes(cfg, task, start):
                 W(grip_pt, jaw=0.0, dwell=CLOSE, contact=True)]
         grip += [W(w, SPONGE, straight=True, contact=True) for w in g.get("peel", [])]
         last = grip[-1].p
+        if g.get("show_s"):                                   # T5 (user 2026-12-12): hold the lifted layer up to show it
+            grip += [W(last, dwell=int(round(float(g.show_s) * 10)), contact=True)]
         grip += [W(last, jaw=open_pct, dwell=CLOSE), W([*approach[:2], last[2]], SPONGE, straight=True),
                  W([*approach[:2], hz], SPONGE, straight=True)]
         grip += [W(w, TRANSFER, jaw=0.0) for w in g.get("home_via", [])]      # T12: the way home over a proven corridor
