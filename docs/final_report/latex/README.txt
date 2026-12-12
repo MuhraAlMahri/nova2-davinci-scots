@@ -5,7 +5,7 @@ Upload this zip in Overleaf: New Project > Upload Project. Main file: main.tex. 
 Files
   main.tex    the paper (IEEEtran conference class, which Overleaf provides)
   refs.bib    the references (BibTeX, IEEEtran style)
-  fig/        the five figures
+  fig/        the six figures (tracking_dec12.png: the 12 December addendum)
 
 To fill in before submitting (marked in the source or noted here)
   - authors: full names (the \author block in main.tex has first names only)

@@ -352,11 +352,61 @@ T11 cut leg & reach $\cap$ safety & 41.4 & 122.9 & 27.0 \\
 \subsection{What the results support}
 They support three claims. First, on these tasks and at these speeds the executed motions stayed above the 20\mm{} limits on the real arms in every run, including the failed one (smallest gap 23.6\mm{} there, 28.9\mm{} in the final set); the failure was a task failure caught by the safety layer, not a safety violation. Second, both runtime layers are needed: each alone prevents a breach in the tested fault, with a margin of a few millimetres, and together they keep tens of millimetres. Third, a property that matters physically must be enforced at run time and not only in the plan, as the support rule showed. They do not support a claim of formal safety of the physical system: the certificate holds for the model, the 8\mms{} execution-error assumption is exceeded in a few percent of ticks, and the number of real runs per task is small.
 
+\section{Follow-up on the load-cell set-up (12 December)}
+After the final set the rig changed: a smaller sponge ($49 \times 35$\mm, top at 82\mm) now lies on the load cell under the camera. This section reports one day of work on that set-up. It is an addendum; the sections above are unchanged.
+
+\subsection{Tasks and changes}
+Five tasks were run on the real arms: T1 and T2 as before; \textbf{T5} extended so that after the horizontal slice the gripper takes the cut strip at its back end and lifts it; \textbf{T13}, a single horizontal pass from the back edge to the front; and \textbf{T12}, a crossed supported cut, in which the knife reaches over to the gripper's side, the gripper presses the front corner on the knife's side, the blade (leaned 40$^\circ$ along the cut) cuts forward from the edge nearest the camera pole, and the gripper then presses its open jaws on the cut line.
+
+Three additions to the system were needed.
+\begin{itemize}
+\item \textbf{Instrument housings.} The housing of each instrument (a $60 \times 70$\mm{} box above the shaft) is now part of the shaft distance used by the planner, the plan check and the run-time monitor, against the pole, the camera, the plate, the other shaft and the other housing. In this configuration the shaft and housing limit is 7\mm{} and the tool-surface limit 20\mm, each plus the prediction and braking terms at run time.
+\item \textbf{Wrist turn check.} Before the instrument wrists turn to a task's held pose, that turn is checked in the model with the arms standing still. A task with a bent knife wrist is refused from a pose where the turning blade would come too close to the pole.
+\item \textbf{Measured tip offset per task.} A task can carry the measured difference between the real and the modelled tip for the wrist pose it holds; the arm model, the controllers, the plan and the monitors use it.
+\end{itemize}
+
+\subsection{Tip error with a bent wrist}
+The first real T5 runs completed with every monitor clear and did not cut: the blade passed about 5\mm{} outside the sponge where the model placed it 8\mm{} inside. Touching two known corners of the sponge with the knife held in the T5 wrist pose put the modelled tip 9.7 and 10.6\mm{} beyond the real one along the blade's axis; across the blade the two touches differed by a few millimetres. The gripper, touched on a corner, agreed with the model within 4\mm, so the sponge position was not the cause. With a 10.2\mm{} offset in the model the blade entered the sponge. One touch in the T12 wrist pose gave a different offset, $(2.8, 8.2, -2.9)$\mm. The error therefore depends on the wrist pose, and in one pose it exceeds the 8\mm{} tip allowance behind the 20\mm{} limit. In T5 it pointed away from the gripper. The offsets rest on one or two hand touches each, taken while the wrist read-back was silent.
+
+\subsection{Limit of the crossed cut}
+On the 35\mm{} long sponge the crossed cut cannot run from edge to edge. With the gripper on the front corner the tool surfaces reach the 20\mm{} limit, with its run-time terms, once the knife is about 16\mm{} into the sponge. Lowering that limit to 10\mm{} was tried in the plan and gained 2\mm: the two crossing shafts are then the limit (12\mm{} apart with the knife 20\mm{} into the sponge, 5\mm{} at 28\mm). Moving the gripper behind the knife does not help either, because the leaned blade and its wrist cover that side; the best pair of press points found leaves 9.7\mm{} between the tools. The final T12 therefore cuts 16\mm{} with the 20\mm{} limit kept.
+
+\subsection{Real runs}
+Table~\ref{tab:dec12} lists the last run of four of the tasks. All completed, with no late control tick and no rejected command. T12 had one hold of 0.5\,s for both arms from the predictive shaft monitor, as the shafts pass 17\mm{} under the camera during the crossing, and one 0.1\,s slow-down of the gripper arm near the end. The same hold appeared in the rehearsal on the fake controllers. Whether the blade separated the material was judged by eye and not measured; cut quality is not part of these results.
+
+\begin{table*}[t]
+\caption{Real-arm runs on the load-cell set-up, 12 Dec 2026, 40\mms{} tip cap. Gap = nearest surfaces of the two instruments (limit 20\mm). Shafts and camera: nearest shaft surfaces, and shaft to camera (limit 7\mm). Tracking error over the whole run.}
+\label{tab:dec12}
+\centering
+\footnotesize
+\begin{tabular}{@{}llrrrrrrrrr@{}}
+\toprule
+Run & Task & Time & Plan & Min gap & Min shafts & Shaft to & Holds / & Filter & Worst error (mm) & Mean error (mm) \\
+ & & (s) & (s) & (mm) & (mm) & camera (mm) & retracts & changed & knife / gripper & knife / gripper \\
+\midrule
+22:34 & T1 swap $\times 4$ & 33.9 & 33.8 & 43.1 & 43.1 & 30.1 & 0 / 0 & 0.0\,\% & 5.5 / 5.6 & 2.8 / 3.1 \\
+22:36 & T2 probe & 33.6 & 33.5 & 74.7 & 74.7 & 18.4 & 0 / 0 & 3.8\,\% & 6.5 / 5.2 & 3.3 / 2.2 \\
+22:39 & T5 slice and lift & 29.5 & 29.6 & 34.0 & 34.0 & 36.6 & 0 / 0 & 0.2\,\% & 7.6 / 5.2 & 2.6 / 2.9 \\
+22:41 & T12 crossed cut & 53.0 & 52.8 & 27.5 & 18.5 & 17.1 & 1 / 0 & 0.1\,\% & 8.0 / 5.3 & 1.9 / 2.6 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Tracking error and its jitter}
+Fig.~\ref{fig:dec12} shows the tracking error of both tips in these four runs and its fast part, the error minus its own 0.5\,s moving average. The error is mostly lag: it stays on plateaus of 2 to 5\mm{} while an arm moves. The worst value is 8.0\mm{} and the means are 1.9 to 3.3\mm. The fast part has a root mean square of 0.17 to 0.29\mm{} and peaks of 1.1 to 2.2\mm{} where an arm starts or stops; the largest change within one 20\,ms tick is below 1\mm. One earlier run of the day, an older version of T13, reached 10.8\mm{} for about a second during a fast move.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.86\textwidth]{tracking_dec12.png}
+\caption{Real arms, 12 Dec, the four runs of Table~\ref{tab:dec12}. Left: tracking error of the knife and gripper tips (measured minus reference), with a line at 9\mm. Right: its jitter, the error minus its own 0.5\,s moving average.}
+\label{fig:dec12}
+\end{figure*}
+
 \section{Limitations}
 \begin{itemize}
-\item \textbf{Model.} The abstraction covers the tool tip with a fixed tool angle. Shaft-shaft distance, wrist motion and the moves between the home pose and the task start are outside it and rely on monitors or on a model check.
+\item \textbf{Model.} The abstraction covers the tool tip with a fixed tool angle. Shaft-shaft distance, wrist motion and the moves between the home pose and the task start are outside it and rely on monitors or on a model check. The instrument housings are checked since 12 December; the arm links are not.
 \item \textbf{Execution error.} The bound is violated briefly at command steps; a shorter look-ahead (0.10\,s) and a gain of 3 to 4\,s$^{-1}$ are identified but not yet tested on the arms.
-\item \textbf{Calibration.} The gripper's tip height is off by several millimetres and the sponge position is measured by touch; the sponge moved after the final runs and the scene has to be re-measured.
+\item \textbf{Calibration.} The gripper's tip height is off by several millimetres and the sponge position is measured by touch; the sponge moved after the final runs and the scene has to be re-measured. On 12 December the knife tip with a bent wrist was found about 10\mm{} from its model, more than the 8\mm{} allowance; it is now corrected per task from one or two hand touches, which is not a calibration of the wrist.
 \item \textbf{Planner.} The joint choice is greedy over one step with heuristics for making way; it is not complete, and its hand-over in T11 depends on reserves of 1 to 1.5\mm.
 \item \textbf{Evidence.} One to a few real runs per task; the baseline comparison is in simulation, on simplified tasks, with an earlier version of our planner; the ablation of the runtime layers is in simulation.
 \item \textbf{Architecture.} The monitors share a process with the follower. An independent watchdog and the camera-based sponge-drift monitor are not connected. Force is not used for the cut.
