@@ -53,9 +53,13 @@ def for_task(cfg, task_name):
     w = cfg.tasks[task_name].get("wrist")
     obs = cfg.tasks[task_name].get("obstacles")          # T9: obstacles that exist only for this task
     tilt = cfg.tasks[task_name].get("tool_tilt")         # T11: this task's own tool lean per arm ([rx, ry, rz] or auto)
-    if not w and not obs and not tilt:
+    e = cfg.tasks[task_name].get("instrument_e")         # 2026-12-12: this task's own yaw-to-tip length per arm (mm): the knife
+    #                                                      tip measured by touch at the task's bent wrist pose (T5 / T13)
+    if not w and not obs and not tilt and not e:
         return cfg
     c = copy.deepcopy(cfg)
+    for arm, mm in (e or {}).items():
+        c.arms[arm].instrument_e = float(mm)
     for arm, deg in (w or {}).items():
         c.arms[arm].held_wrist_deg = [float(v) for v in deg]
     if obs:

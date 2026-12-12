@@ -692,6 +692,11 @@ tasks:
       schedule_pause_dev: 24.0
 
   t5:                          # T5 (2026-11-19): SIDE CUT, "two surgeons next to each other": the gripper grips the
+    instrument_e: {right: 16.6}  # 2026-12-12 touch measurement at this bent wrist pose (knife tip on the sponge's two knife-side top
+                                # corners, arm dragged by hand after --start-only): the model tip (e 26.6) stood 9.9 and 10.3 mm beyond
+                                # the real tip along the blade's own axis (world x +9.7 / +10.6; across it the two touches scatter
+                                # +-4 mm). Real T5 before this: the blade passed ~5 mm OUTSIDE the sponge (model: 8 mm inside).
+                                # The wrist read-back was silent during the touches (pose assumed = the held one).
                                 # sponge's FRONT face on the right; the knife slices the left part toward the front
     start_right: [264.8, 175.6, 165.0]
     goal_right: [264.8, 175.6, 165.0]
@@ -737,6 +742,11 @@ tasks:
       schedule_pause_dev: 24.0
 
   t13:                         # T13 (user 2026-12-12): "in t5 the knife penetrate the sponge even further a bit and from back to
+    instrument_e: {right: 16.6}  # 2026-12-12 touch measurement at this bent wrist pose (knife tip on the sponge's two knife-side top
+                                # corners, arm dragged by hand after --start-only): the model tip (e 26.6) stood 9.9 and 10.3 mm beyond
+                                # the real tip along the blade's own axis (world x +9.7 / +10.6; across it the two touches scatter
+                                # +-4 mm). Real T5 before this: the blade passed ~5 mm OUTSIDE the sponge (model: 8 mm inside).
+                                # The wrist read-back was silent during the touches (pose assumed = the held one).
                                 # front; keep t5 saved". T5 with the flat blade DEEPER under the top layer (tip 15 mm inside
                                 # the knife-side edge, T5: 8) and ONE stroke from behind the sponge to in front of it; then the
                                 # gripper lifts the freed strip as in T5.
