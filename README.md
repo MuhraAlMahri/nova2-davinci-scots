@@ -33,18 +33,17 @@ camera. Red: path of the knife tip. Blue: path of the gripper tip.
 **Real arms.** The final run of each task at 30 mm/s (40 mm/s tip cap), sponge on the load cells.
 `scripts/run_table.py` prints this table from the logs.
 
-| task | time (s) | plan (s) | tool gap (mm) | shafts (mm) | camera (mm) | safety holds | worst error (mm) | mean error (mm) | unsupported cutting ticks |
-|---|---|---|---|---|---|---|---|---|---|
-| T1 swap ×4 | 33.9 | 33.8 | 43.1 | 43.1 | 30.1 | 0 | 5.5 / 5.6 | 2.8 / 3.1 | – |
-| T2 probe | 33.6 | 33.5 | 74.7 | 74.7 | 18.4 | 0 | 6.5 / 5.2 | 3.3 / 2.2 | – |
-| T5 dissect | 29.5 | 29.6 | 34.0 | 34.0 | 36.6 | 0 | 7.6 / 5.2 | 2.6 / 2.9 | 0 of 117 |
-| T12 supported cut | 53.0 | 52.8 | 27.5 | 18.5 | 17.1 | 1 | 8.0 / 5.3 | 1.9 / 2.6 | 0 of 111 |
-| limit | | | 20 | 7 | 7 | | | | |
+| task | time (s) | plan (s) | tool gap (mm) | shafts (mm) | camera (mm) | safety holds | worst error (mm) | mean error (mm) |
+|---|---|---|---|---|---|---|---|---|
+| T1 swap ×4 | 33.9 | 33.8 | 43.1 | 43.1 | 30.1 | 0 | 5.5 / 5.6 | 2.8 / 3.1 |
+| T2 probe | 33.6 | 33.5 | 74.7 | 74.7 | 18.4 | 0 | 6.5 / 5.2 | 3.3 / 2.2 |
+| T5 dissect | 29.5 | 29.6 | 34.0 | 34.0 | 36.6 | 0 | 7.6 / 5.2 | 2.6 / 2.9 |
+| T12 supported cut | 53.0 | 52.8 | 27.5 | 18.5 | 17.1 | 1 | 8.0 / 5.3 | 1.9 / 2.6 |
+| limit | | | 20 | 7 | 7 | | | |
 
 Tool gap: nearest surfaces of the two tools. Shafts: nearest surfaces of the two shafts. Camera: a shaft to the
 camera. The 7 mm limit also holds for the instrument housings, which stayed at least 28.6 mm from everything. Errors:
-distance of a tip from its plan point over the whole run, knife / gripper. Unsupported: 20 ms ticks with the knife
-moving in the sponge and the gripper tip off it. No run had a retract, a late control tick or a rejected command. The
+distance of a tip from its plan point over the whole run, knife / gripper. No run had a retract, a late control tick or a rejected command. The
 hold in T12 lasts 0.5 s, when the shafts pass 17 mm under the camera, and the task goes on.
 
 **Baselines in simulation.** The same four tasks planned with SCOTS, PMAF and ScheduleStream in one benchmark.

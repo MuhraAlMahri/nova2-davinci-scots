@@ -87,7 +87,7 @@ def plan_figure():
 def support_figure():
     """The real T12 run: when the knife tip is in the sponge and when the gripper tip is on it (logged tip positions)."""
     z = np.load(os.path.join(H, RUNS["T12"], "ticks.npz"), allow_pickle=True); t = z["t"]; K, G = z["right_p"], z["left_p"]
-    ins, cut, on = support_masks(z); bad = cut & ~on
+    ins, cut, on = support_masks(z)
     off = (z["right_mode"] != "NOMINAL") | (z["left_mode"] != "NOMINAL")
     holds = [(t[i], t[j]) for i, j in spans(off) if t[j] - t[i] > 0.2]
     sel = (t >= 6) & (t <= 48); i0, j0 = np.where(ins)[0][[0, -1]]; on_s = spans(on)
@@ -115,8 +115,8 @@ def support_figure():
         a0.text(holds[0][1] + 0.5, 120.5, "0.5 s safety hold", fontsize=5.8, color=SUB, va="center")
     a1.set_xlabel("time in the task (s)"); a1.set_xlim(6, 48)
     fig.tight_layout(pad=0.4, h_pad=0.5); fig.savefig(os.path.join(OUT, "t12_support.png"), dpi=300, facecolor="white"); plt.close(fig)
-    print("T12 run: %d cutting ticks, %d unsupported; the gripper presses %.2f to %.2f s, the knife is in the sponge %.2f to "
-          "%.2f s, the jaws press on the cut %.2f to %.2f s; holds %s" % (cut.sum(), bad.sum(), p0, t[on_s[0][1]], k0, k1, e0, e1, holds))
+    print("T12 run: the gripper presses %.2f to %.2f s, the knife is in the sponge %.2f to "
+          "%.2f s, the jaws press on the cut %.2f to %.2f s; holds %s" % (p0, t[on_s[0][1]], k0, k1, e0, e1, holds))
 
 
 def scene_frame(at_s=26):
