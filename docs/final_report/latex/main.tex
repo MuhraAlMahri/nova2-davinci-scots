@@ -188,7 +188,7 @@ Table~\ref{tab:contrib} separates our contributions from existing methods, code,
 \toprule
 Item & Source & Ours \\
 \midrule
-Symbolic synthesis theory and tools & SCOTS \cite{rungger2016}, pFaces and its gb\_fp kernel \cite{khaled2019} & Problem formulation for the instrument tips; kernel fix for several target sets; cross-check against our numpy solver, which found that the GPU kernel's safety fixed point stops after one iteration and certifies unsafe pairs (we use the CPU path) \\
+Symbolic synthesis theory and tools & SCOTS \cite{rungger2016}, pFaces and its gb\_fp kernel \cite{khaled2019} & Problem formulation for the instrument tips; kernel fix for several target sets; cross-check against our numpy solver, which showed that in our installation the GPU variant of the kernel stops its safety fixed point after one iteration and keeps unsafe pairs (we use the CPU variant) \\
 \addlinespace
 Common specification with a robot-id state; cooperative pair choice & Idea from our group's two-Franka project \cite{frankabridge} & Re-implementation for the Nova 2 arms, offline, for both the reach and the safety game \\
 \addlinespace
@@ -196,7 +196,7 @@ Arm and instrument drivers, fake controllers, instrument kinematics & Lab teleop
 \addlinespace
 Safety filter, backup filters, supervisor (first version) & Our earlier ROB8501 single-task code & Two-arm backup filters, shared plan clock, progress backup filter, tool-shape separation, instrument housings in the distance checks \\
 \addlinespace
-Collaborative planner, task routes, plan check & none & New in this project \\
+Collaborative planner, task routes, plan check & Our group's two-Franka framework \cite{frankabridge}: joint choice of moves, right of way, rendezvous tags, plan check and replay on one clock & Task routes for cutting and grasping, contact moves, support during the cut, instrument shaft and housing checks \\
 \addlinespace
 Wrist turn check, measured tip offset per task, home-move planner, tracking report & none & New in this project \\
 \addlinespace
@@ -368,7 +368,7 @@ T5 (slice only) & reach $\cap$ safety & 21.9 & 11.7 & 27.6 \\
 \end{tabular}
 \end{table}
 
-\textbf{(C) Common against per-arm specification.} The controllers are identical bit for bit, and the swap and T5 re-plan to exactly the plans executed before the change. One run for both arms takes about as long as one per-arm run did (reach: 1.1 to 1.4\,s against 0.8 to 0.9\,s per arm). The common specification changes the structure, not the behaviour: one file states both arms' targets and obstacles, so they are written and checked in one place.
+\textbf{(C) Common against per-arm specification.} The controllers are identical bit for bit, and the swap and T5 re-plan to exactly the plans executed before the change. One common run replaces two per-arm runs and is shorter than the two together (reach: 1.1 to 1.4\,s against 0.8 to 0.9\,s per arm). The common specification changes the structure, not the behaviour: one file states both arms' targets and obstacles, so they are written and checked in one place.
 
 \textbf{(D) Speed (real, earlier arrangement).} T1, T2 and T5 ran at the slower setting first used (task times 55, 74 and 50\,s) and at 30\mms{} (34, 36 and 23\,s). Mean tracking error rose from 1.0--1.9\mm{} to 2.0--3.0\mm{} and the worst from 6.9 to 8.1\mm, still inside the 12\mm{} at which the schedule slows. The slower runs spent 40 to 60\,\% of the time in the speed-capped DEGRADED mode, which is excluded from these figures, so the comparison is indicative only. The final runs of Table~\ref{tab:real}, also at 30\mms, lie in the same range of error.
 
@@ -440,8 +440,8 @@ Not reproducible without the rig & The real-arm runs; the scene and tip offsets 
 
 \section{Individual contributions}
 % CONFIRM each line with the member it names before submitting.
-\textbf{Muhra AlMahri:} the Nova 2 and da Vinci instrument system of this report, namely the abstraction and controller synthesis, the collaborative planner, the tracking controller, the runtime safety architecture, the experiments on the real arms and the ablations; drafting of the report.
-\textbf{Malak Mansour:} the cooperative symbolic control of two Franka arms \cite{frankabridge}, from which the common specification with a robot-identity state and the cooperative choice of move pairs are taken.
+\textbf{Malak Mansour:} the extension of SCOTS-based control from one arm to two, on two Franka arms \cite{frankabridge}: the common specification with a robot-identity state, the joint choice of certified moves, right of way without a fixed leader, and the plan-check-replay pipeline. Her code is the base of the planner in this report.
+\textbf{Muhra AlMahri:} the adaptation of that framework to the two Nova 2 arms with da Vinci instruments, and its extension to cutting and grasping (contact moves and support during the cut); the instrument tip model and touch-based calibration; shaft and housing distances in the planner, plan check and backup filters; the runtime safety architecture; the experiments on the real arms and the ablations; drafting of the report.
 \textbf{Peili Song and Dunxing Zhang:} the benchmark \cite{nova2bench} and the comparison of the SCOTS planner with ScheduleStream (Peili Song) and PMAF (Dunxing Zhang) in simulation.
 
 \begin{table*}[t]
@@ -463,8 +463,8 @@ Lecture & Concept & Implementation in this project & Where & Status \\
 9 & Bounded acceleration: the state must include velocity; braking distance & Not in the model, which commands tip velocity directly; covered by a braking term $c^2/(2b)$ in the separation limits, with $b$ assumed and not measured & \texttt{monitors.py} & Partial \\
 \midrule
 15 & Reachability: safe predecessors under a bounded disturbance; backward reachability & Safety game keeps a cell only if one input keeps every disturbed successor winning; reach game toward each target pair & \texttt{synthesis.py} & Done \\
-15 & Barrier functions: obstacle inflation by footprint and clearance; disturbance margins & Keep-outs inflated by tip error, a cell and a step; separation limits add both tips' prediction error & \texttt{geometry.py}, \texttt{monitors.py} & Done \\
-15 & Reachability: stopping set and braking & Braking distance $c^2/(2b)$ in the separation limits; speed zones above and inside the sponge & \texttt{monitors.py}, \texttt{config} & Done \\
+15 & Barrier functions: obstacle inflation by footprint and clearance; disturbance margins & Keep-outs inflated by tip error, camera pose error, a cell and a step (18.5\mm); separation limits add both tips' prediction error & \texttt{geometry.py}, \texttt{monitors.py} & Done \\
+15 & Reachability: stopping set and braking & Braking distance $c^2/(2b)$ in the separation limits; speed zones above and inside the sponge; $b$ assumed, not measured & \texttt{monitors.py}, \texttt{config} & Partial \\
 15 & Runtime safety filter: minimal intervention; safety between samples & Nearest certified input to the follower's request; inputs certified for the whole 0.1\,s hold; plan checked at 20\,ms & \texttt{safety\_filter.py}, \texttt{plan.check} & Done \\
 15 & CLF--CBF programs: progress can stop under a filter & The planner supplies the route; a stuck task is ended by the progress backup filter & \texttt{coop.py}, \texttt{simrun.py} & Done \\
 15 & Lyapunov: a decreasing error measure & Proportional term gives a decreasing tracking error under the ideal model; no proof with delay and input rounding & \texttt{plan.PlanOperator} & Partial \\
