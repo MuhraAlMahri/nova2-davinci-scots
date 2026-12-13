@@ -18,7 +18,7 @@
 \newcolumntype{R}{>{\raggedleft\arraybackslash}X}
 % ---- fill these in before submitting ----
 \newcommand{\repourl}{\url{https://github.com/MuhraAlMahri/nova2-davinci-scots}}
-\newcommand{\codeversion}{\textbf{[commit hash or tag]}}
+\newcommand{\codeversion}{tag \texttt{v1.1-final}}
 \newcommand{\videourl}{\textbf{[video link]}}
 % ------------------------------------------
 \newcommand{\mm}{\,mm}
@@ -35,7 +35,7 @@ Robotics Program, MBZUAI, December 2026}}
 \maketitle
 
 \begin{abstract}
-Two Dobot Nova 2 arms carry da Vinci instruments, a knife and a gripper, and work on one $49 \times 35$\mm{} sponge that lies on a load-cell plate under a camera. The instruments' 40\,cm shafts cross within centimetres of each other and of the camera, so the problem is to plan and execute two-arm motions that complete a cutting task and never bring the arms into contact with each other or with the rig. We synthesize one symbolic controller per arm with SCOTS/pFaces from a single common specification that carries a robot-identity state, plan both arms jointly from the controllers' certified moves without a fixed leader, track the plan with a feed-forward and proportional follower on a shared clock, and wrap every command in a runtime architecture of a safety filter, eleven backup filters and a supervisor with hold and retract backups. On the real arms at 30\mms{} the system completed four tasks: a swap of sides, a probing task, a dissection in which the gripper lifts the cut strip, and a supported cut with the tools crossed. In the supported cut the knife was in the sponge only while the gripper pressed on it (0 of 111 cutting ticks unsupported). The tools came no closer than 27.5\mm{} against a 20\mm{} limit, and the shafts no closer than 17.1\mm{} to each other or to the rig against a 7\mm{} limit; tracking error was at most 8.0\mm{} and 1.9 to 3.3\mm{} on average. The first dissections ran to the end with every backup filter clear and did not cut, because the knife tip with a bent wrist stood 10\mm{} from its model; a tip offset measured by touch corrected it. Ablations in simulation, run on an earlier arrangement of the rig, show that under an injected unsafe command either the safety filter or the backup filters alone prevent a keep-out breach, and that removing both produces a 24\mm{} penetration.
+Two Dobot Nova 2 arms carry da Vinci instruments, a knife and a gripper, and work on one $49 \times 35$\mm{} sponge that lies on a load-cell plate under a camera. The instruments' 40\,cm shafts cross within centimetres of each other and of the camera, so the problem is to plan and execute two-arm motions that complete a cutting task and never bring the arms into contact with each other or with the rig. We synthesize one symbolic controller per arm with SCOTS/pFaces from a single common specification that carries a robot-identity state, plan both arms jointly from the controllers' certified moves without a fixed leader, track the plan with a feed-forward and proportional follower on a shared clock, and wrap every command in a runtime architecture of a safety filter, eleven backup filters and a supervisor with hold and retract backups. On the real arms at 30\mms{} the system completed four tasks: a swap of sides, a probing task, a dissection in which the gripper lifts the cut strip, and a supported cut with the tools crossed. In the supported cut the knife was in the sponge only while the gripper pressed on it (the knife never cut without support). The tools came no closer than 27.5\mm{} against a 20\mm{} limit, and the shafts no closer than 17.1\mm{} to each other or to the rig against a 7\mm{} limit; tracking error was at most 8.0\mm{} and 1.9 to 3.3\mm{} on average. The first dissections ran to the end with every backup filter clear and did not cut, because the knife tip with a bent wrist stood 10\mm{} from its model; a tip offset measured by touch corrected it. Ablations in simulation, run on an earlier arrangement of the rig, show that under an injected unsafe command either the safety filter or the backup filters alone prevent a keep-out breach, and that removing both produces a 24\mm{} penetration.
 \end{abstract}
 
 \section{Introduction and problem}
@@ -60,13 +60,20 @@ Our position is that the safety part should not rest on tuned margins alone. Eac
 
 \textbf{Safety filters and runtime assurance.} Control barrier functions filter a nominal input through a quadratic program that keeps a safe set invariant \cite{ames2017}; predictive safety filters do the same with a model-predictive backup \cite{wabersich2021}; backup barrier functions and online verification make the fallback explicit \cite{chen2021,agrawal2024}; sampled-data analyses account for the interval between decisions \cite{breeden2022}. Runtime assurance in the Simplex tradition switches from a performance controller to a verified backup when a monitor fires \cite{slagel2024,sha2001}, and ModelPlex derives monitors from the verified model \cite{mitsch2016}. Our filter plays the role of a barrier-function filter, but its admissible set is the winning set of the symbolic game, so robustness to the modelled tracking error is part of the synthesis instead of a tuning parameter.
 
-\textbf{Multi-arm planning.} Sampling- and schedule-based planners produce fast two-arm motions and are our baselines: ScheduleStream \cite{garrett2025} and PMAF \cite{laha2024}, both as packaged in our group's benchmark \cite{nova2bench}. They do not come with a certificate for the executed inputs. Reactive multi-robot schemes give each robot right of way by rule; we adopt a cooperative variant developed earlier in our group for two Franka arms \cite{frankabridge}, in which both robots choose a joint pair of certified moves.
+\textbf{Multi-arm planning.} Sampling- and schedule-based planners produce fast two-arm motions and are our baselines: ScheduleStream \cite{garrett2025} and PMAF \cite{laha2024}, both as packaged in our group's benchmark.\footnote{\url{https://github.com/Lordcamlot/Motion_Planning_4surgical}} They do not come with a certificate for the executed inputs. Reactive multi-robot schemes give each robot right of way by rule; we adopt a cooperative variant developed earlier in our group for two Franka arms,\footnote{\url{https://github.com/Malak-Mansour/dual_franka_bridge_latest}} in which both robots choose a joint pair of certified moves.
 
-\textbf{Surgical platform.} The instruments and their cable-driven wrists follow the da Vinci Research Kit lineage \cite{kazanzides2014}; the Nova 2 arm and instrument drivers come from our lab's teleoperation stack \cite{teleop}.
+\textbf{Surgical platform.} The instruments and their cable-driven wrists follow the da Vinci Research Kit lineage \cite{kazanzides2014}; the Nova 2 arm and instrument drivers come from our lab's teleoperation stack.
 
 \section{Problem setting}
 \subsection{Hardware}
-Two Dobot Nova 2 six-axis arms face a table. Each carries a da Vinci instrument with a roll-pitch-yaw wrist driven over CAN: a knife glued into the jaws on the right arm, a gripper on the left. A control PC streams joint targets (ServoJ) to each arm's controller over TCP at 50\,Hz and reads joint feedback every 8\,ms; the wrist angles are read back at 10\,Hz. The sponge ($49 \times 35$\mm, its top 82\mm{} above the table) lies on a load-cell plate, under a camera that a pole behind the plate carries. Neither the load cells nor the camera are read in this work; to the arms they are obstacles.
+Two Dobot Nova 2 six-axis arms face a table. Each carries a da Vinci instrument with a roll-pitch-yaw wrist driven over CAN: a knife glued into the jaws on the right arm, a gripper on the left. A control PC streams joint targets (ServoJ) to each arm's controller over TCP at 50\,Hz and reads joint feedback every 8\,ms; the wrist angles are read back at 10\,Hz. The sponge ($49 \times 35$\mm, its top 82\mm{} above the table) lies on a load-cell plate, under a camera that a pole behind the plate carries. Neither the load cells nor the camera are read in this work; to the arms they are obstacles. Fig.~\ref{fig:realsetup} shows the set-up.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{real_setup.jpg}
+\caption{The real set-up. (a) The two Nova 2 arms with their da Vinci instruments, the camera on its pole, and the sponge on the load-cell plate. (b) and (c) The supported cut of T12 on the real arms, from the side and from above: the tools cross over the sponge while the gripper presses on it and the knife cuts.}
+\label{fig:realsetup}
+\end{figure*}
 
 \subsection{Tasks}
 All tasks start and end at a pair of tip positions 165\mm{} above the table, 83\mm{} above the sponge. The evaluation uses four (Fig.~\ref{fig:tasks}).
@@ -135,7 +142,7 @@ x_{k+1} = x_k + \delta u_k + \delta w_k, \quad \delta = 0.1\,\mathrm{s}, \quad |
 on a 2.5\mm{} grid ($77 \times 76 \times 67 = 392{,}084$ cells per arm) with 343 inputs ($-30$ to 30\mms{} in 10\mms{} steps per axis). The disturbance bound covers the execution error between the commanded and the achieved tip velocity; the command delay is handled outside the abstraction by evaluating everything at the delay-predicted tip. Keep-outs are inflated by the tip error, the camera pose error, one cell and one step: $8 + 5 + 2.5 + 3 = 18.5$\mm, so the computed tip is kept at least 18.5\mm{} from every obstacle box, and the real tip, within its errors, outside it.
 
 \subsection{One common specification, two controllers}
-Following the two-Franka design \cite{frankabridge}, both arms are described in one specification file with a fourth, constant state, the robot identity: $x = [p_x, p_y, p_z, \mathrm{id}]$, $\mathrm{id}_{k+1} = \mathrm{id}_k$. Positions are written in each arm's local grid frame so the two arms share one grid. Each arm's keep-outs, speed zones and target are boxes conditioned on its id. pFaces solves the game once and each arm's controller is its id slice of the result. Two games are solved this way.
+Following the two-Franka design, both arms are described in one specification file with a fourth, constant state, the robot identity: $x = [p_x, p_y, p_z, \mathrm{id}]$, $\mathrm{id}_{k+1} = \mathrm{id}_k$. Positions are written in each arm's local grid frame so the two arms share one grid. Each arm's keep-outs, speed zones and target are boxes conditioned on its id. pFaces solves the game once and each arm's controller is its id slice of the result. Two games are solved this way.
 \begin{itemize}
 \item \textbf{Safety game} (disturbance on): a cell-input pair is kept only if every successor under the disturbance stays inside the winning set. In T1 and T2, 353,543 of the 392,084 cells are winning for the knife arm and 297,001 for the gripper arm. T5 and T12 hold other wrist poses and tool angles, which changes the reachable region, and have their own sets (333,648 to 356,531 cells for the knife arm, 297,001 to 302,373 for the gripper arm). One run for both arms takes 0.8\,s.
 \item \textbf{Reach game} (nominal): for the current pair of targets, the inputs that bring a cell into the reach winning set. One run per target pair takes 1.1 to 1.4\,s. A reach move is used only if it is also in the safety controller.
@@ -165,7 +172,7 @@ u = r\, v_{\mathrm{ref}}(s+\tau) + K \bigl( p_{\mathrm{ref}}(s+\tau) - p \bigr),
 Both arms read one plan clock $s$ whose rate $r$ falls linearly from 1 to 0 as the combined deviation of the two tips from their plan points grows from 12 to 24\mm, and is 0 while either arm is in a hold or retract. The space-time separation of the plan therefore survives a lagging arm, and so does the order of T12: when the gripper is held, the knife's plan stands still with it. The command passes the safety filter, is low-passed with a 0.1\,s time constant, constrained to stay within 4\mms{} of the certified grid input, and is converted to joint targets. These 4\mms{} are half of the 8\mms{} disturbance bound and are charged to it, so the commanded velocity stays inside what the certificate covers.
 
 \subsection{Safety architecture (Lectures 15 and 16)}
-Lecture 15 gives five tools for safe motion: Lyapunov functions, reachability, control barrier functions, CLF--CBF programs and runtime safety filters \cite{rob8501}. We use three of them directly. The safety game is the safe-predecessor iteration of the reachability part: a cell is kept only if one input keeps every disturbed successor in the set, and the fixed point is the winning set. The keep-outs are inflated by the tool footprint and the error bounds, as the barrier-function obstacle geometry prescribes. The runtime filter is the minimal-intervention filter of the last part, with the symbolic winning set in place of a barrier constraint; because every input is certified for the whole 0.1\,s hold, it also covers the motion between samples. Lecture 16 asks five questions about the execution loop that makes such a certificate hold on a robot. Our answers:
+Lecture 15 gives five tools for safe motion: Lyapunov functions, reachability, control barrier functions, CLF--CBF programs and runtime safety filters. We use three of them directly. The safety game is the safe-predecessor iteration of the reachability part: a cell is kept only if one input keeps every disturbed successor in the set, and the fixed point is the winning set. The keep-outs are inflated by the tool footprint and the error bounds, as the barrier-function obstacle geometry prescribes. The runtime filter is the minimal-intervention filter of the last part, with the symbolic winning set in place of a barrier constraint; because every input is certified for the whole 0.1\,s hold, it also covers the motion between samples. Lecture 16 asks five questions about the execution loop that makes such a certificate hold on a robot. Our answers:
 \begin{itemize}
 \item \textbf{Architecture: who may send a command?} There is one command path. A real run is refused while another program is connected to an arm's motion port, and needs a typed confirmation. The filter and the supervisor sit on that path.
 \item \textbf{Fallback.} The supervisor moves between NOMINAL, DEGRADED (10\mms{} cap), HOLD, RETRACT (upward, certified inputs only) and RECOVERY (0.5\,s with every backup filter clear, then a new command). The backup filters and the safety filter act on the delay-predicted tip $\hat{p} = p + \tau u$, and the separation checks add the prediction error of both tips and the braking distance $c^2/(2b)$ at the closing speed $c$, with $b = 100$\,mm/s$^2$, so a stop issued now still ends outside the limit.
@@ -190,17 +197,17 @@ Item & Source & Ours \\
 \midrule
 Symbolic synthesis theory and tools & SCOTS \cite{rungger2016}, pFaces and its gb\_fp kernel \cite{khaled2019} & Problem formulation for the instrument tips; kernel fix for several target sets; cross-check against our numpy solver, which showed that in our installation the GPU variant of the kernel stops its safety fixed point after one iteration and keeps unsafe pairs (we use the CPU variant) \\
 \addlinespace
-Common specification with a robot-id state; cooperative pair choice & Idea from our group's two-Franka project \cite{frankabridge} & Re-implementation for the Nova 2 arms, offline, for both the reach and the safety game \\
+Common specification with a robot-id state; cooperative pair choice & Idea from our group's two-Franka project & Re-implementation for the Nova 2 arms, offline, for both the reach and the safety game \\
 \addlinespace
-Arm and instrument drivers, fake controllers, instrument kinematics & Lab teleoperation stack and its fork \cite{teleop} & Tip model with measured wrist angles; touch-based calibration tools \\
+Arm and instrument drivers, fake controllers, instrument kinematics & Lab teleoperation stack and its fork & Tip model with measured wrist angles; touch-based calibration tools \\
 \addlinespace
 Safety filter, backup filters, supervisor (first version) & Our earlier ROB8501 single-task code & Two-arm backup filters, shared plan clock, progress backup filter, tool-shape separation, instrument housings in the distance checks \\
 \addlinespace
-Collaborative planner, task routes, plan check & Our group's two-Franka framework \cite{frankabridge}: joint choice of moves, right of way, rendezvous tags, plan check and replay on one clock & Task routes for cutting and grasping, contact moves, support during the cut, instrument shaft and housing checks \\
+Collaborative planner, task routes, plan check & Our group's two-Franka framework: joint choice of moves, right of way, rendezvous tags, plan check and replay on one clock & Task routes for cutting and grasping, contact moves, support during the cut, instrument shaft and housing checks \\
 \addlinespace
 Wrist turn check, measured tip offset per task, home-move planner, tracking report & none & New in this project \\
 \addlinespace
-Baseline planners & ScheduleStream \cite{garrett2025}, PMAF \cite{laha2024}, run in our benchmark \cite{nova2bench} & Common scene, audit and runtime for all methods \\
+Baseline planners & ScheduleStream \cite{garrett2025}, PMAF \cite{laha2024}, run in our benchmark & Common scene, audit and runtime for all methods \\
 \addlinespace
 Models and datasets & Nova 2 URDF (Dobot); no learned model, no external dataset & All evaluation data are our own run logs \\
 \bottomrule
@@ -217,7 +224,7 @@ Models and datasets & Nova 2 URDF (Dobot); no learned model, no external dataset
 \item \emph{Interventions:} number of safety holds and retracts, share of the filter's decisions that changed the command.
 \item \emph{Tracking error:} distance of a tip from its plan point, every 20\,ms over the whole run; worst and mean.
 \item \emph{Jitter:} standard deviation of the tip speed measured over $\pm 40$\,ms around its own 0.2\,s mean, while moving; and the fast part of the tracking error, the error minus its own 0.5\,s moving average.
-\item \emph{Unsupported cutting (T5, T12):} control ticks in which the knife tip moves inside the sponge while the gripper tip is not on the sponge, from the logged tip positions and the sponge model.
+\item \emph{Cutting without support (T5, T12):} the time the knife tip moves inside the sponge while the gripper tip is not on the sponge, out of all the time the knife cuts. It is counted from the logged tip positions, one 20\,ms control tick at a time, against the sponge model.
 \end{itemize}
 
 \textbf{Baselines.} (i) ScheduleStream \cite{garrett2025} and PMAF \cite{laha2024} in our benchmark, in simulation, on the four tasks at three difficulty levels with ten seeds each, with the same scene, audit and runtime for all methods. These runs were not complete when this version was written, and Table~\ref{tab:bench} is left open for them. (ii) Our own earlier planner with a fixed leader and scripted timing, against the collaborative planner, in rehearsal.
@@ -232,7 +239,7 @@ These four runs are the last of 23 real runs of the four tasks on this set-up, w
 
 
 \begin{table*}[t]
-\caption{Real-arm runs, the final run of each task, 30\mms{} per axis and 40\mms{} tip cap. Coll.\ = collisions, contacts between the instruments or with the camera, pole or plate. Tool gap = nearest surfaces of the two tools (limit 20\mm). Shafts = nearest surfaces of the two shafts; Camera and Plate = a shaft to the camera and to the load-cell plate (limit 7\mm{} for the three). Filter = share of the filter's decisions that changed the command. Errors are tracking errors over the whole run, knife / gripper. Unsupported = control ticks with the knife moving in the sponge and the gripper tip off it, out of all cutting ticks. Success = the run finished with no collision and no retract.}
+\caption{Real-arm runs, the final run of each task, 30\mms{} per axis and 40\mms{} tip cap. Coll.\ = collisions, contacts between the instruments or with the camera, pole or plate. Tool gap = nearest surfaces of the two tools (limit 20\mm). Shafts = nearest surfaces of the two shafts; Camera and Plate = a shaft to the camera and to the load-cell plate (limit 7\mm{} for the three). Filter = share of the filter's decisions that changed the command. Errors are tracking errors over the whole run, knife / gripper. Unsupported = time the knife moved in the sponge while the gripper tip was off it, out of the total cutting time. Success = the run finished with no collision and no retract.}
 \label{tab:real}
 \centering
 \footnotesize
@@ -240,12 +247,12 @@ These four runs are the last of 23 real runs of the four tasks on this set-up, w
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrrrrrl@{}}
 \toprule
 Task & Time & Plan & Coll. & Tool gap & Shafts & Camera & Plate & Holds / & Filter & Worst error & Mean error & Unsupported & Success \\
- & (s) & (s) & & (mm) & (mm) & (mm) & (mm) & retracts & & (mm) & (mm) & ticks & \\
+ & (s) & (s) & & (mm) & (mm) & (mm) & (mm) & retracts & & (mm) & (mm) & cut (s) & \\
 \midrule
 T1 swap $\times 4$ & 33.9 & 33.8 & 0 & 43.1 & 43.1 & 30.1 & 102.8 & 0 / 0 & 0.0\,\% & 5.5 / 5.6 & 2.8 / 3.1 & -- & yes \\
 T2 probe & 33.6 & 33.5 & 0 & 74.7 & 74.7 & 18.4 & 17.4 & 0 / 0 & 3.8\,\% & 6.5 / 5.2 & 3.3 / 2.2 & -- & yes \\
-T5 dissect & 29.5 & 29.6 & 0 & 34.0 & 34.0 & 36.6 & 20.4 & 0 / 0 & 0.2\,\% & 7.6 / 5.2 & 2.6 / 2.9 & 0 of 117 & yes \\
-T12 supported cut & 53.0 & 52.8 & 0 & 27.5 & 18.5 & 17.1 & 18.8 & 1 / 0 & 0.1\,\% & 8.0 / 5.3 & 1.9 / 2.6 & 0 of 111 & yes \\
+T5 dissect & 29.5 & 29.6 & 0 & 34.0 & 34.0 & 36.6 & 20.4 & 0 / 0 & 0.2\,\% & 7.6 / 5.2 & 2.6 / 2.9 & 0 of 2.3 & yes \\
+T12 supported cut & 53.0 & 52.8 & 0 & 27.5 & 18.5 & 17.1 & 18.8 & 1 / 0 & 0.1\,\% & 8.0 / 5.3 & 1.9 / 2.6 & 0 of 2.2 & yes \\
 \bottomrule
 \end{tabular*}
 
@@ -254,7 +261,7 @@ T12 supported cut & 53.0 & 52.8 & 0 & 27.5 & 18.5 & 17.1 & 18.8 & 1 / 0 & 0.1\,\
 \end{table*}
 
 \subsection{Support in the cut of T12}
-Fig.~\ref{fig:support} shows the knife tip's position along the cut and the gripper tip's height in the final run of T12. The gripper tip was on the sponge from 19.1 to 27.9\,s and the knife tip in it from 25.1 to 27.3\,s. The gripper had pressed for 6.1\,s when the knife entered and let go 0.6\,s after the knife was out, so none of the 111 cutting ticks was unsupported; in T5 none of 117 was. From 39.5 to 42.3\,s the gripper pressed its open jaws on the cut. The order comes from the plan and its clock: the knife's entry is tagged to follow the press, and a hold of either arm stops the plan for both. These figures are computed from the logged tip positions and the sponge model. Contact itself was not measured.
+Fig.~\ref{fig:support} shows the knife tip's position along the cut and the gripper tip's height in the final run of T12. The gripper tip was on the sponge from 19.1 to 27.9\,s and the knife tip in it from 25.1 to 27.3\,s. The gripper had pressed for 6.1\,s when the knife entered and let go 0.6\,s after the knife was out, so the knife never cut without support: 0 of its 2.2\,s in the sponge, counted every 20\,ms control tick; in T5, 0 of 2.3\,s. From 39.5 to 42.3\,s the gripper pressed its open jaws on the cut. The order comes from the plan and its clock: the knife's entry is tagged to follow the press, and a hold of either arm stops the plan for both. These figures are computed from the logged tip positions and the sponge model. Contact itself was not measured.
 
 \begin{figure}[t]
 \centering
@@ -441,9 +448,9 @@ Not reproducible without the rig & The real-arm runs; the scene and tip offsets 
 
 \section{Individual contributions}
 % CONFIRM each line with the member it names before submitting.
-\textbf{Malak Mansour:} the extension of SCOTS-based control from one arm to two, on two Franka arms \cite{frankabridge}: the common specification with a robot-identity state, the joint choice of certified moves, right of way without a fixed leader, and the plan-check-replay pipeline. Her code is the base of the planner in this report.
+\textbf{Malak Mansour:} the extension of SCOTS-based control from one arm to two, on two Franka arms: the common specification with a robot-identity state, the joint choice of certified moves, right of way without a fixed leader, and the plan-check-replay pipeline. Her code is the base of the planner in this report.
 \textbf{Muhra AlMahri:} the adaptation of that framework to the two Nova 2 arms with da Vinci instruments, and its extension to cutting and grasping (contact moves and support during the cut); the instrument tip model and touch-based calibration; shaft and housing distances in the planner, plan check and backup filters; the runtime safety architecture; the experiments on the real arms and the ablations; drafting of the report.
-\textbf{Peili Song and Dunxing Zhang:} the benchmark \cite{nova2bench} and the comparison of the SCOTS planner with ScheduleStream (Peili Song) and PMAF (Dunxing Zhang) in simulation.
+\textbf{Peili Song and Dunxing Zhang:} the benchmark and the comparison of the SCOTS planner with ScheduleStream (Peili Song) and PMAF (Dunxing Zhang) in simulation.
 
 \begin{table*}[t]
 \caption{Course concept coverage. Lecture numbers refer to the course slides. Status: Done = implemented and used in the reported runs; Partial = used with the stated gap; Built = implemented, not exercised by the four tasks; Advisory = computed on request, does not command the arms; Open = not implemented; Not used = outside the approach.}
