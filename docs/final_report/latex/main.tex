@@ -132,7 +132,7 @@ The state of one arm is its tool-tip position $x$ in its base frame, computed fr
 \begin{equation}
 x_{k+1} = x_k + \delta u_k + \delta w_k, \quad \delta = 0.1\,\mathrm{s}, \quad |w| \le 8\,\mathrm{mm/s}\ \text{per axis},
 \end{equation}
-on a 2.5\mm{} grid ($77 \times 76 \times 67 = 392{,}084$ cells per arm) with 343 inputs ($-30$ to 30\mms{} in 10\mms{} steps per axis). The disturbance bound covers the execution error between the commanded and the achieved tip velocity; the command delay is handled outside the abstraction by evaluating everything at the delay-predicted tip. Keep-outs are inflated by the tip error, one cell and one step.
+on a 2.5\mm{} grid ($77 \times 76 \times 67 = 392{,}084$ cells per arm) with 343 inputs ($-30$ to 30\mms{} in 10\mms{} steps per axis). The disturbance bound covers the execution error between the commanded and the achieved tip velocity; the command delay is handled outside the abstraction by evaluating everything at the delay-predicted tip. Keep-outs are inflated by the tip error, the camera pose error, one cell and one step: $8 + 5 + 2.5 + 3 = 18.5$\mm, so the computed tip is kept at least 18.5\mm{} from every obstacle box, and the real tip, within its errors, outside it.
 
 \subsection{One common specification, two controllers}
 Following the two-Franka design \cite{frankabridge}, both arms are described in one specification file with a fourth, constant state, the robot identity: $x = [p_x, p_y, p_z, \mathrm{id}]$, $\mathrm{id}_{k+1} = \mathrm{id}_k$. Positions are written in each arm's local grid frame so the two arms share one grid. Each arm's keep-outs, speed zones and target are boxes conditioned on its id. pFaces solves the game once and each arm's controller is its id slice of the result. Two games are solved this way.
@@ -267,12 +267,12 @@ Fig.~\ref{fig:tracking} shows commanded and measured tip speed and the tracking 
 
 The error is mostly lag: it stays on plateaus of 2 to 5\mm{} while an arm moves. Two systematic effects explain most of it. The tips run 2 to 4\mm{} ahead of the plan point, because the follower aims 0.2\,s ahead while the measured response delay is 0.10\,s. And a tip at rest can stand up to 2.5\mm{} per axis from its target, because a smaller error asks for less than half an input step and rounds to zero. The fast part of the error has a root mean square of 0.17 to 0.29\mm{} and peaks of 1.1 to 2.2\mm{} where an arm starts or stops; the largest change within one 20\,ms tick is below 1\mm.
 
-Speed jitter is $\pm 1.9$ to $\pm 2.6$\mms{} while moving. The mismatch between commanded and measured velocity is 1.5 to 2.5\mms{} per axis (root mean square); it exceeds the 8\mms{} assumed by the certificate in 1.8 to 5.5\,\% of the ticks, at the instants a command steps by 10\mms{} or more.
+Speed jitter is $\pm 1.9$ to $\pm 2.6$\mms{} while moving. The tip speed can exceed 30\mms{} because the limit holds per axis; the robot I/O scales the tip speed down to 40\mms, and the command is compared after that cap, as the arm received it. The mismatch between commanded and measured velocity is 1.5 to 2.4\mms{} per axis (root mean square); it exceeds the 8\mms{} assumed by the certificate in 1.8 to 5.1\,\% of the ticks, at the instants a command steps by 10\mms{} or more.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{tracking.png}
-\caption{Real arms, the four runs of Table~\ref{tab:real}. Left and middle: commanded (dark) and measured tip speed of the knife and the gripper; the measured speed is the tip position differenced over $\pm 40$\,ms, so its wiggle is the jitter. Right: tracking error of both tips; the dot marks the worst moment in normal tracking and the grey band is the safety hold of T12.}
+\caption{Real arms, the four runs of Table~\ref{tab:real}. Left and middle: commanded tip speed after the 40\mms{} tip cap (dark) and measured tip speed of the knife and the gripper; the measured speed is the tip position differenced over $\pm 40$\,ms, so its wiggle is the jitter. Right: tracking error of both tips; the dot marks the worst moment in normal tracking and the grey band is the safety hold of T12.}
 \label{fig:tracking}
 \end{figure*}
 
