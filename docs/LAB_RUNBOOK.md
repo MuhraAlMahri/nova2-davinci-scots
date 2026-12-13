@@ -323,7 +323,7 @@ cd ~/DOBOT/nova2-davinci-scots
 
 | status line | meaning |
 |---|---|
-| `right: NOMINAL ... wrist [0.0, 0.0, 0.0] deg (xx ms)` for both arms | everything read and every monitor fine |
+| `right: NOMINAL ... wrist [0.0, 0.0, 0.0] deg (xx ms)` for both arms | everything read and every backup filter fine |
 | `FAIL robot_status` | that arm is not enabled, or has an alarm: fix it in `nova2` |
 | `FAIL wrist_age` | no or stale wrist read-back, or no calibration message: is that arm's `*_gripper_node` running (step 8)? Was this terminal opened fresh (same DDS settings)? |
 | `FAIL wrist` | that wrist is more than 3° from straight while it should be straight: re-check the instrument (step 4) |
@@ -336,7 +336,7 @@ cd ~/DOBOT/nova2-davinci-scots
   the node and it recovers.
 
 **Results:** `results/live/<date-time>/`:
-- `summary.md`: transitions, monitor failures, packets;
+- `summary.md`: transitions, backup-filter failures, packets;
 - `log.csv`: every tick;
 - `would_send.txt`: the ServoJ commands it would have sent, all marked **NOT SENT**.
 
@@ -402,8 +402,7 @@ The first real motion happens with nothing on the table that could be damaged.
    It asks you to type `RIG REMOVED`, then the usual phrase.
 
 **What `--no-rig` changes, for this run only:**
-- **Off:** the rig's sensor checks, i.e. the load-cell force and the camera / sponge-drift check.
-- **Still on:** every keep-out, so the arms keep clear of where the rig was, and every other monitor.
+- **Still on:** every keep-out, so the arms keep clear of where the rig was, and every backup filter.
 - **Labelled:** the summary says clearly that it was a no-rig run, and the results go to
   `results/hardware/swap_first_run_no_rig_<time>/`.
 
@@ -455,7 +454,7 @@ pose with `nova2` → Go to start.
    after the other), along a path checked against the rig and the other arm. It stops on any feedback, alarm or
    connection problem.
 4. **The swap**, streamed at 50 Hz through the full safety runtime:
-   - the SCOTS filter and every monitor, including the live wrist read-back and the robot status;
+   - the SCOTS filter and every backup filter, including the live wrist read-back and the robot status;
    - the predictive two-arm gate;
    - the tip-speed cap (10 mm/s; 5 mm/s on the first run);
    - about 46 s (the first run about 1.5 min).
@@ -466,7 +465,7 @@ pose with `nova2` → Go to start.
 - **Hardware e-stop:** the safety person, any time.
 - **`Ctrl+C`** in the terminal: streaming stops, and `ResetRobot()` stops the motion. The arms hold. This also
   works during the move to the start.
-- **A monitor HOLD:** the arms stop and hold, then recover when the cause clears.
+- **A backup-filter HOLD:** the arms stop and hold, then recover when the cause clears.
 
 **After each run:** arms back with `nova2` → Go to start, then send the `results/hardware/...` folder.
 

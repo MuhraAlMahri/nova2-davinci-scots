@@ -5,7 +5,7 @@
 Two Dobot Nova 2 arms carry da Vinci instruments, a knife (right arm) and a gripper (left arm), and work on one
 sponge. Every commanded tip velocity comes from a symbolic controller synthesized by SCOTS / pFaces from one common
 specification of both arms. The arms are planned together without a fixed leader, and a runtime layer (safety
-filter, monitors, supervisor) sits between every command and the arms.
+filter, backup filters, supervisor) sits between every command and the arms.
 
 ROB8501 Motion Planning and Control, Group 1, final submission.
 
@@ -69,7 +69,7 @@ The results are pending.
 
 | path | content |
 |---|---|
-| `config/params.yaml` | the one configuration file: scene, arms, grid, speeds, monitors, tasks |
+| `config/params.yaml` | the one configuration file: scene, arms, grid, speeds, backup filters, tasks |
 | `nova2scots/` | the system (see the table below) |
 | `pfaces/gb_fp/` | the pFaces kernel used for synthesis (MIT, with our fix for several target sets) |
 | `scripts/` | entry points: run a task, results table, tracking plots, calibration tools |
@@ -88,7 +88,7 @@ The results are pending.
 | `synthesis.py`, `controller.py` | the common specification of both arms (robot-id state), pFaces and numpy synthesis, the controllers |
 | `coop.py`, `routes.py`, `probe.py`, `lean.py` | collaborative planner, task routes, tool lean |
 | `plan.py` | planning entry point, whole-plan check, plan follower |
-| `simrun.py`, `runtime.py`, `safety_filter.py`, `monitors.py`, `supervisor.py` | execution loop, plan clock, filter, monitors, supervisor |
+| `simrun.py`, `runtime.py`, `safety_filter.py`, `monitors.py`, `supervisor.py` | execution loop, plan clock, safety filter, backup filters, supervisor |
 | `robot_io.py`, `hardware.py`, `live.py`, `instrument_cmd.py` | Nova 2 command path, home moves, feedback readers, instrument wrists |
 | `arm.py`, `instrument.py`, `tools.py`, `housing.py`, `geometry.py`, `clearance.py` | kinematics, tool shapes, instrument housings, keep-outs, clearances |
 | `faults.py`, `fake.py`, `fake_wrist.py`, `sim.py` | fault injection, fake controllers and wrists, simulated arms |
@@ -181,7 +181,7 @@ connected to an arm's motion port.
 ## 8. Experiment logs
 
 `results/hardware/<task>_demo<legs>_<time stamp>/` holds, for every real run: `summary.md` / `summary.json`
-(metrics, supervisor transitions, monitor failures), `ticks.npz` (every 20 ms tick: positions, references, commands,
+(metrics, supervisor transitions, backup-filter failures), `ticks.npz` (every 20 ms tick: positions, references, commands,
 modes), `servoj_commands.txt` (every command sent), `clearances.png`, `tracking.png`, `video.mp4` (replay in the scene
 model). The runs used in the report are listed in `scripts/run_table.py`.
 
