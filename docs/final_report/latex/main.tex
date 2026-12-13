@@ -228,23 +228,24 @@ Models and datasets & Nova 2 URDF (Dobot); no learned model, no external dataset
 \subsection{Real arms}
 Table~\ref{tab:real} lists the final run of each task. All four completed, with no late control tick and no rejected command. The tools came no closer than 27.5\mm, and the shafts and housings no closer than 17.1\mm{} to each other, the camera or the plate. T12 had one hold of 0.5\,s for both arms from the predictive shaft backup filter, as the shafts pass 17\mm{} under the camera during the crossing, and one 0.1\,s slow-down of the gripper arm near the end, from the prediction-residual backup filter. The filter changed 3.8\,\% of its decisions in T2 and at most 0.2\,\% in the other tasks.
 
-These four runs are the last of 23 real runs of the four tasks on this set-up, which include the development runs of T5 and T12 (Section~\ref{sec:failures}). All 23 completed and none had a retract. Over all of them the smallest recorded distances were 25.9\mm{} between the tools and 16.9\mm{} for the shafts and housings. Whether the blade separated the material was judged by eye and not measured; cut quality is not part of these results.
+These four runs are the last of 23 real runs of the four tasks on this set-up, which include the development runs of T5 and T12 (Section~\ref{sec:failures}). All 23 completed and none had a retract or a contact. Over all of them the smallest recorded distances were 25.9\mm{} between the tools and 16.9\mm{} for the shafts and housings. Whether the blade separated the material was judged by eye and not measured; cut quality is not part of these results.
+
 
 \begin{table*}[t]
-\caption{Real-arm runs, the final run of each task, 30\mms{} per axis and 40\mms{} tip cap. Tool gap = nearest surfaces of the two tools (limit 20\mm). Shafts = nearest surfaces of the two shafts; Camera and Plate = a shaft to the camera and to the load-cell plate (limit 7\mm{} for the three). Filter = share of the filter's decisions that changed the command. Errors are tracking errors over the whole run, knife / gripper. Unsupported = control ticks with the knife moving in the sponge and the gripper tip off it, out of all cutting ticks.}
+\caption{Real-arm runs, the final run of each task, 30\mms{} per axis and 40\mms{} tip cap. Coll.\ = collisions, contacts between the instruments or with the camera, pole or plate. Tool gap = nearest surfaces of the two tools (limit 20\mm). Shafts = nearest surfaces of the two shafts; Camera and Plate = a shaft to the camera and to the load-cell plate (limit 7\mm{} for the three). Filter = share of the filter's decisions that changed the command. Errors are tracking errors over the whole run, knife / gripper. Unsupported = control ticks with the knife moving in the sponge and the gripper tip off it, out of all cutting ticks. Success = the run finished with no collision and no retract.}
 \label{tab:real}
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3.5pt}
-\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrrrr@{}}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrrrrrrrrrrrrl@{}}
 \toprule
-Task & Time & Plan & Tool gap & Shafts & Camera & Plate & Holds / & Filter & Worst error & Mean error & Unsupported \\
- & (s) & (s) & (mm) & (mm) & (mm) & (mm) & retracts & & (mm) & (mm) & ticks \\
+Task & Time & Plan & Coll. & Tool gap & Shafts & Camera & Plate & Holds / & Filter & Worst error & Mean error & Unsupported & Success \\
+ & (s) & (s) & & (mm) & (mm) & (mm) & (mm) & retracts & & (mm) & (mm) & ticks & \\
 \midrule
-T1 swap $\times 4$ & 33.9 & 33.8 & 43.1 & 43.1 & 30.1 & 102.8 & 0 / 0 & 0.0\,\% & 5.5 / 5.6 & 2.8 / 3.1 & -- \\
-T2 probe & 33.6 & 33.5 & 74.7 & 74.7 & 18.4 & 17.4 & 0 / 0 & 3.8\,\% & 6.5 / 5.2 & 3.3 / 2.2 & -- \\
-T5 dissect & 29.5 & 29.6 & 34.0 & 34.0 & 36.6 & 20.4 & 0 / 0 & 0.2\,\% & 7.6 / 5.2 & 2.6 / 2.9 & 0 of 117 \\
-T12 supported cut & 53.0 & 52.8 & 27.5 & 18.5 & 17.1 & 18.8 & 1 / 0 & 0.1\,\% & 8.0 / 5.3 & 1.9 / 2.6 & 0 of 111 \\
+T1 swap $\times 4$ & 33.9 & 33.8 & 0 & 43.1 & 43.1 & 30.1 & 102.8 & 0 / 0 & 0.0\,\% & 5.5 / 5.6 & 2.8 / 3.1 & -- & yes \\
+T2 probe & 33.6 & 33.5 & 0 & 74.7 & 74.7 & 18.4 & 17.4 & 0 / 0 & 3.8\,\% & 6.5 / 5.2 & 3.3 / 2.2 & -- & yes \\
+T5 dissect & 29.5 & 29.6 & 0 & 34.0 & 34.0 & 36.6 & 20.4 & 0 / 0 & 0.2\,\% & 7.6 / 5.2 & 2.6 / 2.9 & 0 of 117 & yes \\
+T12 supported cut & 53.0 & 52.8 & 0 & 27.5 & 18.5 & 17.1 & 18.8 & 1 / 0 & 0.1\,\% & 8.0 / 5.3 & 1.9 / 2.6 & 0 of 111 & yes \\
 \bottomrule
 \end{tabular*}
 
