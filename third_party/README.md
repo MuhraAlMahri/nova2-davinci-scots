@@ -1,7 +1,7 @@
 # Third-party files
 
 These files are not ours. They are included so that the repository runs as cloned (decision of the group for the
-course submission, 2026-12-11). Neither upstream carries a licence: all rights stay with their authors, and the files
+course submission). Neither upstream carries a licence: all rights stay with their authors, and the files
 must not be redistributed beyond this submission without asking them.
 
 | folder | what | source | author |

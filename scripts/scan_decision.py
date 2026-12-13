@@ -3,7 +3,7 @@
 ROB8501 Lecture 17 on our rig: should we touch-scan the sponge before cutting? (nova2scots/belief.py)
 
     .venv/bin/python scripts/scan_decision.py               # the current belief (results/sponge_belief.json)
-    .venv/bin/python scripts/scan_decision.py --what-if     # also: tape-measured only, after a T4 slide, after a scan
+    .venv/bin/python scripts/scan_decision.py --what-if     # also: tape-measured only, after a slide by hand, after a scan
     .venv/bin/python scripts/scan_decision.py --moved       # record: the sponge was handled / replaced (unknown move)
 """
 import argparse
@@ -28,8 +28,8 @@ def main():
     print(f"belief: sponge centre / top at {[round(v, 1) for v in b.mean]} mm, sigma {[round(v, 2) for v in b.sigma]} mm")
     print(describe(b.decide(cfg, "side cut")))
     if args.what_if:
-        cases = [("tape measure only (19 Nov)", SpongeBelief(b.mean, [10.0, 10.0, 3.0])),
-                 ("after a T4 slide (8 mm by hand)", SpongeBelief(b.mean, b.sigma).predict((8, 0, 0), cfg.belief.sigma_move)),
+        cases = [("tape measure only", SpongeBelief(b.mean, [10.0, 10.0, 3.0])),
+                 ("after a slide by hand (8 mm)", SpongeBelief(b.mean, b.sigma).predict((8, 0, 0), cfg.belief.sigma_move)),
                  ("after both arms' corner touches", SpongeBelief(b.mean, [10.0, 10.0, 3.0])
                   .correct([0, 0, 0], cfg.belief.sigma_touch).correct([0, 0, 0], cfg.belief.sigma_touch))]
         for name, bb in cases:

@@ -1,4 +1,4 @@
-# Live I/O dry run (2026-11-10 20:47)
+# Live I/O dry run
 
 - Robots: fake (right 127.0.0.2, left 127.0.0.3); nominal command: hold; 18 s.
 - NOTHING was sent to the robots or instruments by the live I/O: the motion port was never opened; its dashboard use is limited to the read-only queries RobotMode() and GetErrorID() (code allows only RobotMode(), GetErrorID(), GetAngle(), GetPose()). With --robots fake the TEST HARNESS (not the live I/O) sent EnableRobot() to the FAKE controllers.

@@ -15,6 +15,11 @@ from switching the controllers on to switching them off. Do the steps in order a
 >   - The first real motion is always without the rig (`--first-run --no-rig`), then `--first-run` with the rig, then
 >     the normal run.
 > - **Two people for any arm motion** (step 0).
+>
+> **Which rig.** Steps 1 to 11b are the commissioning procedure. They were written for the first rig, a frame plate
+> around the sponge, and the steps that name the frame (1, 6, 7b, 11.0) describe that rig. The frame has since been
+> removed: the sponge now stands on the load-cell plate under the camera, and its place is measured by touch
+> (`scripts/record_scene.sh`). The four tasks of the report are run as in step 11c.
 
 ---
 
@@ -61,7 +66,7 @@ both command the arm at once. The instruments likewise take one gripper node per
    ```
    The `ps` and `ss` lines must show **nothing**, except your own `*_gripper_node`s after step 8. If another user's
    programs show up, they stop them; never kill another user's processes yourself.
-3. **Another user's teleop stack (e.g. Omar's).** On 2026-11-11 this PC ran a full teleop session of another user:
+3. **Another user's teleop stack (e.g. Omar's).** A full teleop session of another user on this PC consists of:
    - both command servers (holding the motion ports);
    - both teleop bridges;
    - the console and pedal publishers;
@@ -161,8 +166,8 @@ here gives clearly different numbers, write them down too.
 
 ## 6. Confirm the layout (1 minute, no motion)
 
-Stand at the **front of the table (operator side), facing the robots**. The config now assumes (2026-11-11) the
-following; tick each that holds:
+Stand at the **front of the table (operator side), facing the robots**. The config assumes the following; tick
+each that holds:
 
 - [ ] The **knife** is on my **LEFT**, the gripper on my right.
 - [ ] The frame is 15 cm from my **right** table edge (gripper side), 17 cm from the front.
@@ -189,7 +194,7 @@ ros2 run nova2_slave_control tool_calibration --arm right     # then --arm left
 ```
 
 Follow the fork's wizard (`docs/calibration.md`, "Guided tool calibration"):
-- **Right arm: pivot the KNIFE tip.** The October calibration was taken on the jaw tip, about 20 mm away, so it fails
+- **Right arm: pivot the KNIFE tip.** The earlier calibration was taken on the jaw tip, about 20 mm away, so it fails
   the check.
 - **Left arm:** pivot the closed gripper jaws.
 - Pivot 6-10 times in a dent or a corner, tilting at least 30° in different directions. Then save, and do the live
@@ -242,7 +247,7 @@ fork's `base_registration` (`docs/calibration.md`).
 
 `.venv/bin/python scripts/show_tbd.py` lists them. The ones to measure at the rig:
 
-- [ ] camera unit size and pole height (camera underside 43 cm, ruler 2026-11-13; the rest estimated from a photo);
+- [ ] camera unit size and pole height (camera underside 43 cm by ruler; the rest estimated from a photo);
 - [ ] sponge layers: orange / yellow thickness (now 10 / 10 mm, a guess);
 - [ ] instrument box length along the shaft, and its cross-section;
 - [ ] frame plate rim width (plate around the open window).
@@ -422,9 +427,9 @@ cd ~/DOBOT/nova2-davinci-scots
 
 `--first-run` takes the same checked swap and raises it by up to **50 mm**, in the air above the rig. The raised plan
 gets its own safety controllers and **the full plan check again**. If the full 50 mm fails a check (for example the
-arm's reach limit), it steps down 10 mm at a time and **says which lift it uses**. With the 2026-11-12 swap targets
-(chosen for reach margin), the ruler-measured rig (2026-11-13) and the estimated bases, **+40 mm** passes (the
-full +50 mm fails its re-check), so the first run uses +40 mm. After the registration (7b) the run
+arm's reach limit), it steps down 10 mm at a time and **says which lift it uses**. With the swap targets chosen for
+reach margin, the ruler-measured rig and the estimated bases, **+40 mm** passes (the full +50 mm fails its
+re-check), so the first run uses +40 mm. After the registration (7b) the run
 summary reports the lift again ("Reach margin"); if it drops below +30 mm, run `scripts/propose_targets.py`
 (step 7d). The tip speed is capped at **5 mm/s** (half), so the swap takes about 1.5 minutes.
 
@@ -465,6 +470,28 @@ pose with `nova2` → Go to start.
 
 **After each run:** arms back with `nova2` → Go to start, then send the `results/hardware/...` folder.
 
+### 11c. The four tasks (only after 11b went as expected)
+
+```bash
+bash scripts/record_scene.sh                    # read only: re-measure the sponge and the plate by touch
+bash scripts/run_all_real.sh                    # T1 swap x4, T2 probe, T5 dissect, T12 supported cut
+bash scripts/run_all_real.sh t5 t12             # only these (task names: swap probe t5 t12)
+```
+
+**What differs from 11b:**
+- **Instrument nodes in `wrist_mode full`** (their default), not locked: every task turns the wrists to the pose it
+  holds. Start `ros2 run davinci_instrument_control right_gripper_node` and `left_gripper_node`, one per terminal.
+- **Start pose:** arms enabled in `nova2` with the tips at least 8 cm above the table, then `nova2` **closed**. Every
+  task moves from the home pose to its start (`--goto-start`) and back home when it has finished (`--home-after`).
+- **Speed:** up to 30 mm/s per axis, with a 40 mm/s cap on the tip speed.
+- **Sponge:** the tasks are planned on the sponge position in `config/params.yaml`. `record_scene.sh` only records
+  the touches (`results/touch_check/<time>/`). If they differ from the configuration, put the sponge back in its
+  place or update the configuration; the tasks are then planned again.
+- Each task asks for the typed phrase. `Ctrl+C` or a failure stops the sequence, and the remaining tasks are not run.
+
+**Results:** `results/hardware/<task>_demo<legs>_<time>/` per run. `scripts/run_table.py <run folders>` prints their
+table and `scripts/tracking_report.py swap probe t5 t12` plots the tracking of the latest run of each task.
+
 ## 12. Shutdown
 
 1. `Ctrl+C` any running `run_live.py` / `run_sim.py --hardware` (the arms stop and hold).
@@ -486,7 +513,7 @@ pose with `nova2` → Go to start.
 | `nova2` says another account's programs are running | that user must close their `nova2` / teleop first |
 | `instrument not connected` | instrument boards powered? CAN cable plugged in? `ros2 run davinci_instrument_control instrument_check --up` |
 | `run_live.py`: `no valid feedback` | `ping` both arms (step 2); are the arms powered and on the robot network? |
-| `run_live.py`: `wrist_age` never clears | see the table in step 9; `ros2 topic list | grep instrument` must show both arms |
+| `run_live.py`: `wrist_age` never clears | see the table in step 9; `ros2 topic list \| grep instrument` must show both arms |
 | `run_live.py`: `something is already listening on 127.0.0.2` | only with `--robots fake`: `pkill -f nova2_slave_control.fake_robot` |
 
 ---

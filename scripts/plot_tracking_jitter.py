@@ -3,6 +3,7 @@
 
     .venv/bin/python scripts/plot_tracking_jitter.py                      # the latest real run of every task run today
     .venv/bin/python scripts/plot_tracking_jitter.py t5_demo1_... t12_demo1_...
+    .venv/bin/python scripts/plot_tracking_jitter.py --out fig.png t5_demo1_... t12_demo1_...
 
 Left: tracking error |measured tip - reference tip| over time. Right: its jitter = the error minus its own 0.5 s moving
 average (the slow lag removed), with the RMS and the largest tick-to-tick change (20 ms ticks) in the legend.
@@ -20,6 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HW = ROOT / "results" / "hardware"
 COL = {"right": "#1f6fb5", "left": "#d4622a"}
 NAME = {"right": "knife", "left": "gripper"}
+TASK = {"swap": "T1 swap ×4", "probe": "T2 probe", "t5": "T5", "t12": "T12"}
 SAFETY, MAX_ERR, WIN = 20.0, 9.0, 0.5
 
 
@@ -34,7 +36,10 @@ def latest_per_task():
 
 
 def main():
-    dirs = [HW / a for a in sys.argv[1:]] or latest_per_task()
+    args, out = sys.argv[1:], None
+    if "--out" in args:                                            # where to save the figure (default: results/analysis)
+        i = args.index("--out"); out = Path(args[i + 1]); del args[i:i + 2]
+    dirs = [HW / a for a in args] or latest_per_task()
     fig, axes = plt.subplots(len(dirs), 2, figsize=(13, 2.9 * len(dirs) + 0.9), squeeze=False)
     for row, d in zip(axes, dirs):
         z = np.load(d / "ticks.npz")
@@ -54,7 +59,8 @@ def main():
         row[0].text(t[-1], MAX_ERR + 0.25, f"{MAX_ERR:g} mm", ha="right", va="bottom", fontsize=8, color="#555555")
         row[0].set_ylim(0, 12)
         row[0].set_ylabel("tracking error (mm)")
-        row[0].set_title(f"{d.name}: tracking error", loc="left", fontsize=10)
+        task = d.name.split("_demo")[0]
+        row[0].set_title(f"{TASK.get(task, task)}: tracking error", loc="left", fontsize=10)
         row[1].axhline(0, color="#999999", lw=0.6)
         row[1].set_ylim(-3, 3)
         row[1].set_ylabel("jitter (mm)")
@@ -68,7 +74,7 @@ def main():
     fig.suptitle(f"Real runs: tip tracking error and its jitter (tool-to-tool safety distance {SAFETY:g} mm; "
                  f"|measured tip - reference tip|, {1000 * dt:.0f} ms ticks)", x=0.01, ha="left", fontsize=11)
     fig.tight_layout(rect=(0, 0, 1, 0.97))
-    out = ROOT / "results" / "analysis" / "tracking_jitter.png"
+    out = out or ROOT / "results" / "analysis" / "tracking_jitter.png"
     out.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(out, dpi=130)
     print(out)

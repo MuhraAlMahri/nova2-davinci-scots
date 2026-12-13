@@ -3,7 +3,7 @@ import sys, json, copy, time, numpy as np
 sys.path.insert(0, ".")
 from nova2scots import config, synthesis, coop, plan as planning
 rows = []
-for name in ("swap", "probe", "t5", "t11_work"):
+for name in ("swap", "probe", "t5"):
     cfg = config.for_task(config.load(), name)
     ctrls = {a: synthesis.load_or_synthesize(cfg, a, log=lambda *a, **k: None)[0] for a in ("right", "left")}
     for reach in (True, False):

@@ -3,9 +3,10 @@
 
 Takes the LATEST run of each named task in results/hardware (or explicit run folders), prints the numbers and saves one
 figure. Read-only on the runs; safe to use while nothing is moving.
-    .venv/bin/python scripts/tracking_report.py                    # swap probe t5 t11
-    .venv/bin/python scripts/tracking_report.py t10 t11
-    .venv/bin/python scripts/tracking_report.py results/hardware/t11_demo1_20261201-110000
+    .venv/bin/python scripts/tracking_report.py                    # swap probe t5 t12
+    .venv/bin/python scripts/tracking_report.py t5 t12
+    .venv/bin/python scripts/tracking_report.py results/hardware/<run folder>
+    .venv/bin/python scripts/tracking_report.py --out fig.png swap probe t5 t12     # save the figure there
 """
 import glob, os, sys, time
 import numpy as np
@@ -15,15 +16,14 @@ import matplotlib.pyplot as plt
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 H = os.path.join(ROOT, "results", "hardware")
-NAME = {"swap": "T1 swap ×4", "t1_2": "T1.2", "probe": "T2 probe", "cut": "T3", "t4": "T4", "t5": "T5", "t6": "T6", "t7": "T7",
-        "t8": "T8", "t9": "T9", "t10": "T10", "t11": "T11"}
+NAME = {"swap": "T1 swap ×4", "probe": "T2 probe", "t5": "T5", "t12": "T12"}      # any other run is labelled by its task name
 ARM = {"right": ("knife", "#257de0"), "left": ("gripper", "#f47230")}
 INK, SUB, GRID, CMD = "#191919", "#666666", "#e6e6e6", "#444444"
 
 
 def pick(args):
     runs = []
-    for a in args or ["swap", "probe", "t5", "t11"]:
+    for a in args or ["swap", "probe", "t5", "t12"]:
         if os.path.isdir(a):
             d = os.path.normpath(a)
         else:
@@ -45,7 +45,10 @@ def shade(ax, t, off):
 
 
 def main():
-    runs = pick(sys.argv[1:])
+    args, out = sys.argv[1:], None
+    if "--out" in args:                                            # where to save the figure (default: results/hardware)
+        i = args.index("--out"); out = args[i + 1]; del args[i:i + 2]
+    runs = pick(args)
     if not runs:
         sys.exit("nothing to report")
     plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 9, "axes.edgecolor": "#bbbbbb", "axes.linewidth": 0.8,
@@ -102,13 +105,13 @@ def main():
         for s_ in ("top", "right"): ax.spines[s_].set_visible(False)
     for ax in axs[-1]: ax.set_xlabel("time in the task (s)")
     stamp = max(os.path.basename(d).rsplit("_", 1)[1] for _, d in runs)
-    fig.suptitle(f"Real arms, runs up to {stamp}: commanded vs measured tip speed, and tracking error", x=0.008, ha="left",
+    fig.suptitle("Real arms: commanded vs measured tip speed, and tracking error", x=0.008, ha="left",
                  fontsize=13, fontweight="bold")
     fig.text(0.008, 1 - 0.55 / fig.get_figheight(), "Measured speed = tip position differenced over ±40 ms, so its wiggle is the jitter. "
              "Tracking error = distance of the tip from its planned point; the dot marks the worst moment in normal tracking. "
              "Grey = a safety hold or retract (not counted).", fontsize=9, color=SUB)
     fig.tight_layout(rect=(0, 0, 1, 1 - 0.65 / fig.get_figheight()))
-    out = os.path.join(H, f"tracking_report_{stamp}.png"); fig.savefig(out, dpi=130, facecolor="white")
+    out = out or os.path.join(H, f"tracking_report_{stamp}.png"); fig.savefig(out, dpi=130, facecolor="white")
     print("runs:"); [print("  ", os.path.relpath(d, ROOT)) for _, d in runs]
     print("(tracking error and mismatch are counted in normal tracking only; 'incl. holds' also counts safety holds and retracts)")
     print("%-12s %-8s | tracking error mm: worst (at s)  mean  95%%  incl. holds  %%time held | jitter mm/s: typ worst | mismatch mm/s: typ worst  %%>8 | delay s" % ("task", "arm"))

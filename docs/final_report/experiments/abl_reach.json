@@ -97,42 +97,5 @@
   "stats": null,
   "elections": 0,
   "cut_ends": []
- },
- {
-  "task": "t11_work",
-  "reach": true,
-  "ok": true,
-  "plan_s": 122.9,
-  "duration": 41.4,
-  "tips": 29.01423192638525,
-  "shafts": 27.037311494177196,
-  "keepout": 13.0,
-  "path_mm": 1361,
-  "ranking": "straight line to the target",
-  "stats": {
-   "from_reach_controller": 915,
-   "from_safety_only": 60
-  },
-  "elections": 6,
-  "cut_ends": [
-   61.0
-  ]
- },
- {
-  "task": "t11_work",
-  "reach": false,
-  "ok": true,
-  "plan_s": 91.8,
-  "duration": 41.2,
-  "tips": 29.431435803890928,
-  "shafts": 27.037311494177516,
-  "keepout": 13.0,
-  "path_mm": 1305,
-  "ranking": "straight line to the target",
-  "stats": null,
-  "elections": 5,
-  "cut_ends": [
-   61.0
-  ]
  }
 ]
