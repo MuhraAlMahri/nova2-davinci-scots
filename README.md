@@ -2,10 +2,9 @@
 
 Certified collaborative motion for two surgical instrument arms. Two Dobot Nova 2 arms carry da Vinci instruments, a
 knife (right arm) and a gripper (left arm), and work on one sponge. Every commanded tip velocity comes from a symbolic
-controller synthesized by SCOTS / pFaces; both arms are planned together without a fixed leader; a runtime safety
-layer (filter, 13 monitors, supervisor with hold and retract backups) wraps every command.
+controller synthesized by SCOTS / pFaces; both arms are planned together without a fixed leader.
 
-ROB8501 Motion Planning and Control, Group 1, final submission. **Submitted code version: tag `v1.0-final`.**
+ROB8501 Motion Planning and Control, Group 1, final submission. 
 
 - Report: [`docs/final_report/final_report.pdf`](docs/final_report/final_report.pdf) (LaTeX source in `docs/final_report/latex/`)
 - Safety design mapped to the lectures: [`docs/SAFETY_LECTURES.md`](docs/SAFETY_LECTURES.md)
@@ -84,17 +83,10 @@ Tasks (`--task`):
 | name | task |
 |---|---|
 | `swap` | T1: the two tips swap sides (`--demo 4`: four times) |
-| `t1_2` | T1.2: swap at one height, around each other |
 | `probe` | T2: the knife probes four points on the sponge |
-| `cut` | T3: side cut, then the gripper peels the cut layer |
-| `t4` | T4: swap while the sponge is moved by hand (hold, new controllers, resume) |
-| `t5`, `t6`, `t8` | press beside the cut and slice; press and saw; grip and slice |
-| `t9` | swap and side cut around a pencil obstacle |
-| `t10` | swap, side cut with an unscripted regrasp, swap back |
-| `t11` | T10 with the rule that the knife never moves in the sponge unless the gripper presses |
+| `dissect` | T5: press beside the cut and slice; press and saw; grip and slice |
+| `supported cut` | T12: knife and gripper swap sides, the knife cuts the sponge with the gripper pressing down to hold the sponge |
 
-T1, T2, T5, T10 and T11 are the tasks evaluated in the report. The others plan and pass the plan check with the
-submitted code; they were last run on the arms with earlier versions.
 
 ## 4. Reproduce the reported results
 
@@ -139,8 +131,7 @@ model). The runs used in the report are listed in `scripts/run_table.py`.
 
 | item | status |
 |---|---|
-| Code of the complete system, at a tagged version | yes: tag `v1.0-final` |
-| Dependencies listed with versions | yes: `requirements.txt`, `requirements.lock.txt` |
+| Dependencies | yes: `requirements.txt`, `requirements.lock.txt` |
 | Configuration files | yes: `config/params.yaml` (single file; every parameter with its unit and origin) |
 | Models and data | no learned model and no external dataset; scene and kinematic models are in `config/` and `nova2scots/`; the URDF and meshes are in `third_party/` |
 | Third-party code identified | yes: `third_party/README.md`, `pfaces/`, and the credits below |
@@ -158,15 +149,10 @@ model). The runs used in the report are listed in `scripts/run_table.py`.
 
 ## 8. Credits and licences
 
-| source | author | what is used |
-|---|---|---|
-| SCOTS; pFaces and the `gb_fp` kernel | M. Rungger, M. Zamani; M. Khaled, M. Zamani | symbolic synthesis (kernel MIT, in `pfaces/`; the pFaces binary is not included) |
-| `dual_franka_bridge_latest` | Malak Mansour | the common specification with a robot-id state and the cooperative pair choice (idea; re-implemented here) |
-| `nova2-dual-arm-teleop` and its fork | Omar Abdelshafi Mohamed; Gia Khuyen | Nova 2 kinematics (`nova2scots/vendor/`), fake controllers (`third_party/`), instrument nodes (used on the arms, not included) |
-| Forward kinematics of the instruments (PDF) | Omar Abdelshafi Mohamed | `docs/instrument_kinematics.pdf`, implemented in `nova2scots/instrument.py` |
+| source | what is used |
+|---|---|
+| SCOTS; pFaces and the `gb_fp` kernel | symbolic synthesis (kernel MIT, in `pfaces/`; the pFaces binary is not included) |
+| `nova2-dual-arm-teleop` | Nova 2 kinematics (`nova2scots/vendor/`), fake controllers (`third_party/`), instrument nodes (used on the arms, not included) |
 | Nova 2 URDF and meshes | Dobot | `third_party/nova2_description/` |
-| `rob8501_safe_teleop` | this group | first version of the filter, monitors and supervisor |
-| `nova2_bench` | this group | the baseline comparison |
 
-The third-party files carry no licence of their own; all rights stay with their authors. This repository is private
-and is shared for the course submission only.
+The third-party files carry no licence of their own; all rights stay with their authors. 
