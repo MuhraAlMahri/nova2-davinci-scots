@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parent.parent
 HW = ROOT / "results" / "hardware"
 COL = {"right": "#1f6fb5", "left": "#d4622a"}
 NAME = {"right": "knife", "left": "gripper"}
-TASK = {"swap": "T1 swap ×4", "probe": "T2 probe", "t5": "T5", "t12": "T12"}
+TASK = {"swap": "T1 swap ×4", "probe": "T2 probe", "t5": "T3", "t12": "T4"}
 SAFETY, MAX_ERR, WIN = 20.0, 9.0, 0.5
 
 

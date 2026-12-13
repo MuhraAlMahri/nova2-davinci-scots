@@ -25,8 +25,11 @@ camera. Red: path of the knife tip. Blue: path of the gripper tip.
 |---|---|---|
 | `swap` | T1 swap | the two tips swap sides (`--demo 4`: four times) |
 | `probe` | T2 probe | the knife probes four points on the sponge, 9 mm deep |
-| `t5` | T5 dissect | the gripper presses, the knife slices beside it, the gripper lifts the cut strip |
-| `t12` | T12 supported cut | the tips swap sides, the knife cuts with the tools crossed while the gripper presses the sponge down, the tips swap back |
+| `t5` | T3 dissect | the gripper presses, the knife slices beside it, the gripper lifts the cut strip |
+| `t12` | T4 supported cut | the tips swap sides, the knife cuts with the tools crossed while the gripper presses the sponge down, the tips swap back |
+
+T3 and T4 keep their internal names `t5` and `t12` in the code, the configuration and the run logs
+(`results/hardware/t5_*`, `t12_*`).
 
 ## 2. Results
 
@@ -37,14 +40,14 @@ camera. Red: path of the knife tip. Blue: path of the gripper tip.
 |---|---|---|---|---|---|---|---|---|
 | T1 swap ×4 | 33.9 | 33.8 | 43.1 | 43.1 | 30.1 | 0 | 5.5 / 5.6 | 2.8 / 3.1 |
 | T2 probe | 33.6 | 33.5 | 74.7 | 74.7 | 18.4 | 0 | 6.5 / 5.2 | 3.3 / 2.2 |
-| T5 dissect | 29.5 | 29.6 | 34.0 | 34.0 | 36.6 | 0 | 7.6 / 5.2 | 2.6 / 2.9 |
-| T12 supported cut | 53.0 | 52.8 | 27.5 | 18.5 | 17.1 | 1 | 8.0 / 5.3 | 1.9 / 2.6 |
+| T3 dissect | 29.5 | 29.6 | 34.0 | 34.0 | 36.6 | 0 | 7.6 / 5.2 | 2.6 / 2.9 |
+| T4 supported cut | 53.0 | 52.8 | 27.5 | 18.5 | 17.1 | 1 | 8.0 / 5.3 | 1.9 / 2.6 |
 | limit | | | 20 | 7 | 7 | | | |
 
 Tool gap: nearest surfaces of the two tools. Shafts: nearest surfaces of the two shafts. Camera: a shaft to the
 camera. The 7 mm limit also holds for the instrument housings, which stayed at least 28.6 mm from everything. Errors:
 distance of a tip from its plan point over the whole run, knife / gripper. No run had a retract, a late control tick or a rejected command. The
-hold in T12 lasts 0.5 s, when the shafts pass 17 mm under the camera, and the task goes on.
+hold in T4 lasts 0.5 s, when the shafts pass 17 mm under the camera, and the task goes on.
 
 **Demo videos (real arms).** Side and top views of each task on the real set-up, in [`docs/videos/`](docs/videos/):
 
@@ -52,8 +55,8 @@ hold in T12 lasts 0.5 s, when the shafts pass 17 mm under the camera, and the ta
 |---|---|---|
 | T1 swap ×4 | [T1_swap_side.mp4](docs/videos/T1_swap_side.mp4) | [T1_swap_top.mp4](docs/videos/T1_swap_top.mp4) |
 | T2 probe | [T2_probe_side.mp4](docs/videos/T2_probe_side.mp4) | [T2_probe_top.mp4](docs/videos/T2_probe_top.mp4) |
-| T5 dissect | [T5_dissect_side.mp4](docs/videos/T5_dissect_side.mp4) | [T5_dissect_top.mp4](docs/videos/T5_dissect_top.mp4) |
-| T12 supported cut | [T12_supported_cut_side.mp4](docs/videos/T12_supported_cut_side.mp4) | [T12_supported_cut_top.mp4](docs/videos/T12_supported_cut_top.mp4) |
+| T3 dissect | [T3_dissect_side.mp4](docs/videos/T3_dissect_side.mp4) | [T3_dissect_top.mp4](docs/videos/T3_dissect_top.mp4) |
+| T4 supported cut | [T4_supported_cut_side.mp4](docs/videos/T4_supported_cut_side.mp4) | [T4_supported_cut_top.mp4](docs/videos/T4_supported_cut_top.mp4) |
 
 **Baselines in simulation.** The same four tasks planned with SCOTS, PMAF and ScheduleStream in one benchmark.
 The results are pending.
@@ -66,10 +69,10 @@ The results are pending.
 | T2 probe | SCOTS | | |
 | | PMAF | | |
 | | ScheduleStream | | |
-| T5 dissect | SCOTS | | |
+| T3 dissect | SCOTS | | |
 | | PMAF | | |
 | | ScheduleStream | | |
-| T12 supported cut | SCOTS | | |
+| T4 supported cut | SCOTS | | |
 | | PMAF | | |
 | | ScheduleStream | | |
 
@@ -123,11 +126,11 @@ The versions used for the reported results are in `requirements.lock.txt`.
 (<https://github.com/parallall/pFaces>). Without it the code falls back to the numpy implementation of the same
 safety game, and the planner takes its moves from the safety controllers alone.
 
-**What is cached.** `results/cache/plan/` holds the plans of T2 and T5 that ran on the arms and the forward leg of
+**What is cached.** `results/cache/plan/` holds the plans of T2 and T3 that ran on the arms and the forward leg of
 T1's swap. They are used as they are, with or without pFaces; the return leg of the swap is planned when a run is put
-together. The controllers of the current scene and the plan of T12 are not in the repository (`results/cache/` is
+together. The controllers of the current scene and the plan of T4 are not in the repository (`results/cache/` is
 git-ignored and they were never added), so they are computed when a task is first run: one to two minutes per task
-with numpy. A plan made without pFaces can differ from the one that ran on the arms (T12: 53.4 s against 52.8 s in
+with numpy. A plan made without pFaces can differ from the one that ran on the arms (T4: 53.4 s against 52.8 s in
 our check).
 
 **Not needed for simulation:** ROS 2, the arms, the instruments. They are needed only for the real arms
@@ -154,14 +157,14 @@ Replace `t12` by `swap`, `probe` or `t5` for the other tasks (`swap --demo 4` fo
 | report item | how to reproduce | source data |
 |---|---|---|
 | Table III, real-arm runs | `.venv/bin/python scripts/run_table.py` | `results/hardware/<run>/ticks.npz`, `summary.json` |
-| Fig. 1 and 4 to 7 (replay frame, T12 plan, T12 support, tracking, jitter) | `.venv/bin/python docs/final_report/make_figures.py` | the four runs listed in `scripts/run_table.py`; `results/plan_preview/t12_work.npz` |
+| Fig. 1 and 4 to 7 (replay frame, T4 plan, T4 support, tracking, jitter) | `.venv/bin/python docs/final_report/make_figures.py` | the four runs listed in `scripts/run_table.py`; `results/plan_preview/t12_work.npz` |
 | Fig. 6 or Fig. 7 alone, for any runs | `.venv/bin/python scripts/tracking_report.py swap probe t5 t12`, `.venv/bin/python scripts/plot_tracking_jitter.py <run folders>` | `results/hardware/<run>/ticks.npz` |
 | Fig. 2, the tasks in the simulator | `.venv/bin/python scripts/run_sim.py --task <task> --demo <legs> --robot sim --no-viewer`, then one frame of each video | the command writes `results/sim/<task>_demo<legs>/video.mp4` |
 | Table V, runtime layers under faults | `.venv/bin/python docs/final_report/experiments/abl_layers.py out.json` | `docs/final_report/experiments/abl_layers.json` |
 | Table VI, planner with and without the reach controller (needs pFaces) | `.venv/bin/python docs/final_report/experiments/abl_reach.py out.json` | `docs/final_report/experiments/abl_reach.json` |
 | Fault injection (five scenarios) | `.venv/bin/python scripts/run_sim.py --task swap --inject all --no-viewer` | `results/sim/faults/`, `results/sim/fault_table.md` |
 | Table IV, baseline planners | pending; the benchmark itself is a separate repository | `github.com/Lordcamlot/Motion_Planning_4surgical` |
-| the plans that ran on the arms (T2, T5, the forward leg of T1) | `.venv/bin/python scripts/run_sim.py --task <task> --robot sim --no-viewer` prints "cache" and the plan's checks | `results/cache/plan/` |
+| the plans that ran on the arms (T2, T3, the forward leg of T1) | `.venv/bin/python scripts/run_sim.py --task <task> --robot sim --no-viewer` prints "cache" and the plan's checks | `results/cache/plan/` |
 | the report PDF | upload `docs/final_report/final_report_overleaf.zip` to Overleaf, or compile `docs/final_report/latex/main.tex` | |
 
 The stored outputs of the two ablation scripts come from an earlier arrangement of the rig (a larger sponge lying on
@@ -180,7 +183,7 @@ Follow `docs/LAB_RUNBOOK.md`. In short: both arms enabled and nova2 closed, both
 
 ```bash
 bash scripts/record_scene.sh                             # read only: re-measure the sponge and the plate by touch
-bash scripts/run_all_real.sh                             # T1, T2, T5, T12; each task asks for the typed confirmation
+bash scripts/run_all_real.sh                             # T1, T2, T3, T4; each task asks for the typed confirmation
 .venv/bin/python scripts/tracking_report.py              # tracking plots of the latest run of each task
 ```
 

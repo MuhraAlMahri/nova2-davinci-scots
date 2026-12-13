@@ -21,7 +21,7 @@ import matplotlib.pyplot as plt
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 H = os.path.join(ROOT, "results", "hardware")
-NAME = {"swap": "T1 swap ×4", "probe": "T2 probe", "t5": "T5", "t12": "T12"}      # any other run is labelled by its task name
+NAME = {"swap": "T1 swap ×4", "probe": "T2 probe", "t5": "T3", "t12": "T4"}      # any other run is labelled by its task name
 ARM = {"right": ("knife", "#257de0"), "left": ("gripper", "#f47230")}
 INK, SUB, GRID, CMD = "#191919", "#666666", "#e6e6e6", "#444444"
 CAP = 40.0                                                         # mm/s, safety.demo.speed_cap of the real runs

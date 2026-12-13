@@ -14,7 +14,7 @@ import numpy as np
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 REPORT_RUNS = ["swap_demo4_20261212-223413", "probe_demo1_20261212-223642", "t5_demo1_20261212-223914",
-               "t12_demo1_20261212-224107"]                # T1, T2, T5, T12: the last run of each task
+               "t12_demo1_20261212-224107"]                # T1, T2, T3, T4: the last run of each task
 
 
 def row(d):

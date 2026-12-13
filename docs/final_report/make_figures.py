@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Figures of the final report, made from the real-arm run logs in results/hardware and the T12 plan (read only).
+"""Figures of the final report, made from the real-arm run logs in results/hardware and the T4 plan (read only).
 
     .venv/bin/python docs/final_report/make_figures.py
 
-Writes into docs/final_report/latex/fig: frame_t12.jpg (replay frame of the real T12 run), t12_plan.png (T12's cut leg
-from above), t12_support.png (the real T12 run: knife in the sponge against gripper on the sponge), tracking.png and
+Writes into docs/final_report/latex/fig: frame_t12.jpg (replay frame of the real T4 run), t12_plan.png (T4's cut leg
+from above), t12_support.png (the real T4 run: knife in the sponge against gripper on the sponge), tracking.png and
 tracking_jitter.png (scripts/tracking_report.py and scripts/plot_tracking_jitter.py on the four runs of the report).
 Not made here: pipeline.png (a drawing) and tasks_sim.jpg (four replay frames of simulator runs of the tasks,
 scripts/run_sim.py --task <task> --robot sim)."""
@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..", "..")
 H, OUT = os.path.join(ROOT, "results", "hardware"), os.path.join(HERE, "latex", "fig")
 RUNS = {"T1": "swap_demo4_20261212-223413", "T2": "probe_demo1_20261212-223642",       # the runs of the report's table
-        "T5": "t5_demo1_20261212-223914", "T12": "t12_demo1_20261212-224107"}          # (scripts/run_table.py)
+        "T3": "t5_demo1_20261212-223914", "T4": "t12_demo1_20261212-224107"}          # (scripts/run_table.py)
 X0, X1, Y0, Y1, TOP = 307.8, 356.8, 104.1, 139.1, 82.0                                 # the sponge model in those runs (mm)
 KN, GR, INK, SUB, GRID = "#257de0", "#f47230", "#191919", "#666666", "#e6e6e6"
 plt.rcParams.update({"font.family": "DejaVu Sans", "font.size": 7, "axes.edgecolor": "#bbbbbb", "axes.linewidth": 0.7,
@@ -49,7 +49,7 @@ def shaft(ax, tip, d, col, w=8.0, length=80.0):
 
 
 def plan_figure():
-    """T12's cut leg from above: the plan that ran (results/plan_preview/t12_work.npz) on the sponge."""
+    """T4's cut leg from above: the plan that ran (results/plan_preview/t12_work.npz) on the sponge."""
     z = np.load(os.path.join(ROOT, "results", "plan_preview", "t12_work.npz"))
     K, G = z["knife"], z["gripper"]
     fig, ax = plt.subplots(figsize=(3.5, 2.86))
@@ -85,8 +85,8 @@ def plan_figure():
 
 
 def support_figure():
-    """The real T12 run: when the knife tip is in the sponge and when the gripper tip is on it (logged tip positions)."""
-    z = np.load(os.path.join(H, RUNS["T12"], "ticks.npz"), allow_pickle=True); t = z["t"]; K, G = z["right_p"], z["left_p"]
+    """The real T4 run: when the knife tip is in the sponge and when the gripper tip is on it (logged tip positions)."""
+    z = np.load(os.path.join(H, RUNS["T4"], "ticks.npz"), allow_pickle=True); t = z["t"]; K, G = z["right_p"], z["left_p"]
     ins, cut, on = support_masks(z)
     off = (z["right_mode"] != "NOMINAL") | (z["left_mode"] != "NOMINAL")
     holds = [(t[i], t[j]) for i, j in spans(off) if t[j] - t[i] > 0.2]
@@ -115,17 +115,17 @@ def support_figure():
         a0.text(holds[0][1] + 0.5, 120.5, "0.5 s safety hold", fontsize=5.8, color=SUB, va="center")
     a1.set_xlabel("time in the task (s)"); a1.set_xlim(6, 48)
     fig.tight_layout(pad=0.4, h_pad=0.5); fig.savefig(os.path.join(OUT, "t12_support.png"), dpi=300, facecolor="white"); plt.close(fig)
-    print("T12 run: the gripper presses %.2f to %.2f s, the knife is in the sponge %.2f to "
+    print("T4 run: the gripper presses %.2f to %.2f s, the knife is in the sponge %.2f to "
           "%.2f s, the jaws press on the cut %.2f to %.2f s; holds %s" % (p0, t[on_s[0][1]], k0, k1, e0, e1, holds))
 
 
 def scene_frame(at_s=26):
-    """One frame of the replay of the real T12 run in the scene model (the run's video.mp4), with the knife in the cut."""
+    """One frame of the replay of the real T4 run in the scene model (the run's video.mp4), with the knife in the cut."""
     exe = shutil.which("ffmpeg")
     if exe is None:
         import imageio_ffmpeg
         exe = imageio_ffmpeg.get_ffmpeg_exe()
-    subprocess.run([exe, "-loglevel", "error", "-y", "-ss", str(at_s), "-i", os.path.join(H, RUNS["T12"], "video.mp4"),
+    subprocess.run([exe, "-loglevel", "error", "-y", "-ss", str(at_s), "-i", os.path.join(H, RUNS["T4"], "video.mp4"),
                     "-frames:v", "1", "-q:v", "2", os.path.join(OUT, "frame_t12.jpg")], check=True)
 
 

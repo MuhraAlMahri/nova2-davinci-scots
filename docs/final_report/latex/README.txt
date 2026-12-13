@@ -9,7 +9,7 @@ Files
   fig/        the seven figures
 
 To fill in before submitting
-  - Table IV (baseline planners in simulation) is empty on purpose. When the benchmark runs of T1, T2, T5 and T12
+  - Table IV (baseline planners in simulation) is empty on purpose. When the benchmark runs of T1, T2, T3 and T4
     are in, fill the "Finished" and "Time" cells and rewrite the places that say the comparison is pending:
     the caption of Table IV, "Baselines" in Section VI, "Against other planners (sim)" in Section VII-F, the last
     sentence of "What the results support", the "Evidence" item of the Limitations, and the last sentence of the
@@ -24,7 +24,7 @@ To fill in before submitting
 
 What the paper covers
   - One set-up: the 49 x 35 mm sponge on the load-cell plate under the camera.
-  - Four tasks: T1 swap, T2 probe, T5 dissect, T12 supported cut.
+  - Four tasks: T1 swap, T2 probe, T3 dissect, T4 supported cut.
   - Table III is the final real run of each task. scripts/run_table.py in the repository prints it from the logs.
   - Figures 1 and 4 to 7 come from those runs (docs/final_report/make_figures.py in the repository). Figure 2 shows
     the four tasks in the simulator on the final scene; Figure 3 is a drawing.

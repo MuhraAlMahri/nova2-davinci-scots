@@ -5,11 +5,11 @@
 #       ros2 run davinci_instrument_control right_gripper_node     (and left_gripper_node; full is their default)
 #   - every task starts from the home pose (--goto-start) and returns there when it finished (--home-after);
 #   - arms enabled in nova2, tips >= 8 cm above the table, then nova2 CLOSED; two people, one at the e-stop.
-# Usage:  bash scripts/run_all_real.sh            # T1 swap x4, T2 probe, T5 dissect, T12 supported cut
+# Usage:  bash scripts/run_all_real.sh            # T1 swap x4, T2 probe, T3 dissect, T4 supported cut
 #         bash scripts/run_all_real.sh t5 t12     # only these (task names: swap probe t5 t12)
 set -u
 cd "$(dirname "$0")/.."
-declare -A LABEL=([swap]="T1 swap x4" [probe]="T2 probe" [t5]="T5 dissect" [t12]="T12 supported cut")
+declare -A LABEL=([swap]="T1 swap x4" [probe]="T2 probe" [t5]="T3 dissect" [t12]="T4 supported cut")
 declare -A LEGS=([swap]=4)
 tasks=("$@")
 [ ${#tasks[@]} -eq 0 ] && tasks=(swap probe t5 t12)

@@ -473,7 +473,7 @@ pose with `nova2` → Go to start.
 
 ```bash
 bash scripts/record_scene.sh                    # read only: re-measure the sponge and the plate by touch
-bash scripts/run_all_real.sh                    # T1 swap x4, T2 probe, T5 dissect, T12 supported cut
+bash scripts/run_all_real.sh                    # T1 swap x4, T2 probe, T3 dissect, T4 supported cut
 bash scripts/run_all_real.sh t5 t12             # only these (task names: swap probe t5 t12)
 ```
 

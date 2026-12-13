@@ -32,7 +32,7 @@ the evidence for it, the backup filter that watches it at runtime, and what happ
 
 | Assumption | Value | Evidence | Backup filter at runtime | If it fails |
 |---|---|---|---|---|
-| Tip position error | ≤ 8 mm per tip (CAD; 3 mm once measured) | PDF kinematics; with straight wrists the two arms' corner touches agree within 3–5 mm. With the knife wrist bent for T5 the modelled tip stood 9.7 and 10.6 mm from the real one, so each task with a bent wrist carries a measured offset (`tip_touch_offset`) | — (static) | Inflation and the 20 mm tool limit are too small: touch a known corner in the wrist pose of the task (`touch_check.py`) and set the offset or raise `tip_error` |
+| Tip position error | ≤ 8 mm per tip (CAD; 3 mm once measured) | PDF kinematics; with straight wrists the two arms' corner touches agree within 3–5 mm. With the knife wrist bent for T3 the modelled tip stood 9.7 and 10.6 mm from the real one, so each task with a bent wrist carries a measured offset (`tip_touch_offset`) | — (static) | Inflation and the 20 mm tool limit are too small: touch a known corner in the wrist pose of the task (`touch_check.py`) and set the offset or raise `tip_error` |
 | Tip height error at the sponge | knife ≤ 4 mm, gripper ≤ 7.5 mm | touch checks on the sponge top with each instrument | — | The depth limit may be crossed: redo the touch check |
 | Execution error per step | ‖w‖ ≤ 8 mm/s | the fake controllers and the real runs track within 1–5 mm | `residual` > 6 mm → DEGRADED | The certificate no longer covers the motion: slow down (DEGRADED) |
 | Command delay | τ ≤ 0.2 s | 50 Hz stream, measured reply times | `freshness` (deadline 15 ms) → HOLD | The stopping budget is too small: hold |
@@ -99,7 +99,7 @@ return. It never changes what the safety layer allows.
   independent watchdog process that sends a stop on a missing heartbeat would close this gap.
 - **Leaving the operating domain (slide 52).** The camera is not read, so the operator has to signal a moved
   sponge.
-- **Support in the cut of T12.** The knife enters the sponge only after the gripper presses because the plan orders
+- **Support in the cut of T4.** The knife enters the sponge only after the gripper presses because the plan orders
   it so (rendezvous tags) and a hold of either arm stops the shared plan clock for both. No backup filter checks at run
   time that the gripper is on the sponge, and contact is not sensed.
 - **Backup filters cannot establish everything (slide 48).** The ledger values (tip error, w_max, b) come from finite
