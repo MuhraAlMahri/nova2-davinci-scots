@@ -46,6 +46,15 @@ camera. The 7 mm limit also holds for the instrument housings, which stayed at l
 distance of a tip from its plan point over the whole run, knife / gripper. No run had a retract, a late control tick or a rejected command. The
 hold in T12 lasts 0.5 s, when the shafts pass 17 mm under the camera, and the task goes on.
 
+**Demo videos (real arms).** Side and top views of each task on the real set-up, in [`docs/videos/`](docs/videos/):
+
+| task | side | top |
+|---|---|---|
+| T1 swap ×4 | [T1_swap_side.mp4](docs/videos/T1_swap_side.mp4) | [T1_swap_top.mp4](docs/videos/T1_swap_top.mp4) |
+| T2 probe | [T2_probe_side.mp4](docs/videos/T2_probe_side.mp4) | [T2_probe_top.mp4](docs/videos/T2_probe_top.mp4) |
+| T5 dissect | [T5_dissect_side.mp4](docs/videos/T5_dissect_side.mp4) | [T5_dissect_top.mp4](docs/videos/T5_dissect_top.mp4) |
+| T12 supported cut | [T12_supported_cut_side.mp4](docs/videos/T12_supported_cut_side.mp4) | [T12_supported_cut_top.mp4](docs/videos/T12_supported_cut_top.mp4) |
+
 **Baselines in simulation.** The same four tasks planned with SCOTS, PMAF and ScheduleStream in one benchmark.
 The results are pending.
 
@@ -75,6 +84,7 @@ The results are pending.
 | `tests/` | `pytest` suite |
 | `third_party/` | Nova 2 URDF and meshes, fake Nova 2 controllers (not ours, see `third_party/README.md`) |
 | `results/hardware/` | **experiment logs of every real-arm run** (summary, 20 ms tick log, commands, plots, video) |
+| `docs/videos/` | demo videos of the four tasks on the real arms, side and top views |
 | `results/sim/` | simulation outputs, fault-injection results |
 | `results/cache/` | cached plans and controllers; an entry that matches the current configuration is used instead of computing it again |
 | `simulations/` | archives of an earlier benchmark comparison (SCOTS, ScheduleStream, PMAF); the comparison on the four tasks above is pending |
