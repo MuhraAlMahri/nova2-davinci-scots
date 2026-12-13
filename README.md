@@ -90,12 +90,10 @@ Tasks (`--task`):
 
 ## 4. Reproduce the reported results
 
-Every number in the report comes from a log in this repository or from a command below.
-
 | report item | how to reproduce | source data |
 |---|---|---|
 | Table 3, real-arm runs | `.venv/bin/python scripts/run_table.py` | `results/hardware/<run>/ticks.npz`, `summary.json` |
-| Fig. 4, tracking and jitter | `.venv/bin/python scripts/tracking_report.py swap probe t5 t11` | the four runs of 1 Dec 14:27 to 14:33 |
+| Fig. 4, tracking and jitter | `.venv/bin/python scripts/tracking_report.py swap probe t5 t12` | the four tasks |
 | Fig. 1, 3, 5 | `.venv/bin/python docs/final_report/make_figures.py` | `results/hardware/t11_demo1_20261201-*` |
 | Table 5, runtime layers under faults | `.venv/bin/python docs/final_report/experiments/abl_layers.py out.json` | `docs/final_report/experiments/abl_layers.json` |
 | Table 6, planner with and without the reach controller (needs pFaces) | `.venv/bin/python docs/final_report/experiments/abl_reach.py out.json` | `docs/final_report/experiments/abl_reach.json` |
@@ -109,11 +107,11 @@ Tests: `.venv/bin/python -m pytest -q` (see `tests/README.md` for what each file
 ## 5. Run on the real arms
 
 Follow `docs/LAB_RUNBOOK.md`. In short: both arms enabled and nova2 closed, both instrument nodes running in
-`wrist_mode full`, two people, one at the e-stop.
+`wrist_mode full`.
 
 ```bash
-bash scripts/run_all_real.sh swap probe t5 t10 t11      # each task asks for the typed confirmation
-.venv/bin/python scripts/tracking_report.py swap probe t5 t10 t11
+bash scripts/run_all_real.sh swap probe t5 t10 t12      # each task asks for the typed confirmation
+.venv/bin/python scripts/tracking_report.py swap probe t5 t10 t12
 bash scripts/record_scene.sh                             # read only: re-measure the sponge and the plate by touch
 ```
 
