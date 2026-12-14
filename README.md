@@ -61,32 +61,27 @@ hold in T4 lasts 0.5 s, when the shafts pass 17 mm under the camera, and the tas
 **Baselines in simulation.** The same four tasks planned with SCOTS, PMAF and ScheduleStream in one benchmark, with
 one scene, one audit and one runtime, at three levels with 10 seeds per level (report Table IV). In T1, T3 and T4 the
 arms start 90 / 80 / 70 mm apart (T1 and T4 also shift the starts in y at L2); in T2 the knife probes 2 / 3 / 4 points.
+Finished: the normal run finished and all five fault runs passed the end check. Time: the seed-0 run at each level.
 
-- **With runtime filter:** the normal run finished and all five fault runs passed the end check, with the safety
-  filter and the supervisor's backup filters active (they act in every replay, for every method).
-- **Without filter:** the same, and the plan also passes the SCOTS check before execution (grid audit in T1, strict
-  input check in T2 to T4), so the run is safe by its plan alone. This count does not credit a planner for safety
-  that the runtime layers provide.
-- **Time:** the seed-0 run at each level. "no plan": ScheduleStream found no plan.
+| task | method | time L0 / L1 / L2 (s) | finished |
+|---|---|---|---|
+| T1 swap | **SCOTS** | 10.12 / 9.42 / 7.74 | **30/30** |
+| | PMAF | 4.76 / 4.70 / 5.40 | 28/30 |
+| | ScheduleStream | 5.24 / 4.94 / 4.86 | 24/30 |
+| T2 probe | **SCOTS** | 17.72 / 25.30 / 33.42 | **30/30** |
+| | PMAF | 13.82 / 18.62 / 22.18 | 30/30 |
+| | ScheduleStream | 12.50 / 16.38 / 19.94 | 29/30 |
+| T3 dissect | **SCOTS** | 31.32 / 30.06 / 30.08 | **30/30** |
+| | PMAF | 28.52 / 27.92 / 28.56 | 30/30 |
+| | ScheduleStream | 29.22 / 28.48 / 28.54 | 30/30 |
+| T4 supported cut | **SCOTS** | 53.18 / 52.76 / 55.36 | **30/30** |
+| | PMAF | 31.62 / 31.46 / 31.58 | 30/30 |
+| | ScheduleStream | 34.84 / 34.52 / no plan | 29/30 |
+| **all tasks** | **SCOTS** | | **120/120** |
+| | PMAF | | 118/120 |
+| | ScheduleStream | | 112/120 |
 
-| task | method | time L0 / L1 / L2 (s) | without filter: certified plan | with runtime filter |
-|---|---|---|---|---|
-| T1 swap | **SCOTS** | 10.12 / 9.42 / 7.74 | **30/30** | **30/30** |
-| | PMAF | 4.76 / 4.70 / 5.40 | 28/30 | 28/30 |
-| | ScheduleStream | 5.24 / 4.94 / 4.86 | 24/30 | 24/30 |
-| T2 probe | **SCOTS** | 17.72 / 25.30 / 33.42 | **30/30** | **30/30** |
-| | PMAF | 13.82 / 18.62 / 22.18 | 0/30 | 30/30 |
-| | ScheduleStream | 12.50 / 16.38 / 19.94 | 0/30 | 29/30 |
-| T3 dissect | **SCOTS** | 31.32 / 30.06 / 30.08 | **30/30** | **30/30** |
-| | PMAF | 28.52 / 27.92 / 28.56 | 0/30 | 30/30 |
-| | ScheduleStream | 29.22 / 28.48 / 28.54 | 0/30 | 30/30 |
-| T4 supported cut | **SCOTS** | 53.18 / 52.76 / 55.36 | **30/30** | **30/30** |
-| | PMAF | 31.62 / 31.46 / 31.58 | 0/30 | 30/30 |
-| | ScheduleStream | 34.84 / 34.52 / no plan | 0/30 | 29/30 |
-| **all tasks** | **SCOTS** | | **120/120** | **120/120** |
-| | PMAF | | 28/120 | 118/120 |
-| | ScheduleStream | | 24/120 | 112/120 |
-
+At L2, where the arms start closest, ScheduleStream finished 4 of 10 T1 runs and 9 of 10 T4 runs; SCOTS finished all.
 No method breached the geometry limits in any replay. The trial ledgers are in the benchmark repository
 (`nova2_bench/results/paired_transfers_v2_dec14/cases.csv` for SCOTS and ScheduleStream,
 `nova2_bench/results/pmaf_paired_dec14/cases.csv` for PMAF, branch `pmaf-paired-dec14` of
