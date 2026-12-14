@@ -299,41 +299,45 @@ On the 35\mm{} long sponge the cut of T4 cannot run from edge to edge. With the 
 \subsection{Baselines}
 \textbf{Against other planners (sim).} Table~\ref{tab:bench} compares the four tasks planned with our method, PMAF and ScheduleStream in one benchmark, with one scene, one audit and one runtime. Each task is run at three levels with ten seeds per level. In T1, T3 and T4 the arms start 90, 80 and 70\mm{} apart; in T2 the knife probes two, three and four points. A run counts as finished when its normal run finishes and all five fault runs pass the end check.
 
-SCOTS finished all 120 runs, PMAF 118 and ScheduleStream 112. PMAF missed two T1 runs, in which one tip was still moving faster than the 1\mms{} rest limit at the end of a fault run. ScheduleStream found no plan for four T1 runs and one T4 run, all at L2, and failed the end check in two further T1 runs and one T2 run. The gap is largest at L2, where the arms start closest: there ScheduleStream finished 4 of 10 T1 runs and 9 of 10 T4 runs, while SCOTS finished all of them. No method breached the geometry limits in any replay. The baselines are faster: in the seed-0 runs both took less time on every task, up to half the time of SCOTS in T1 and about 20\,s less in T4. SCOTS trades task time for completion, finishing every run at every level with a plan that is certified before execution.
+SCOTS finished all 120 runs, PMAF 118 and ScheduleStream 112. PMAF missed two T1 runs, in which one tip was still moving faster than the 1\mms{} rest limit at the end of a fault run. ScheduleStream found no plan for four T1 runs and one T4 run, all at L2, and failed the end check in two further T1 runs and one T2 run. The gap is largest at L2, where the arms start closest: there ScheduleStream finished 4 of 10 T1 runs and 9 of 10 T4 runs, while SCOTS finished all of them. No method breached the geometry limits in any replay.
 
-\begin{table}[t]
-\caption{Benchmark in simulation, 10 seeds per level. L0 / L1 / L2: the arms start 90 / 80 / 70\,mm apart (T1, T3, T4; T1 and T4 also shift the starts in $y$ at L2) or the knife probes 2 / 3 / 4 points (T2). Finished: runs of 30 in which the normal run finished and all five fault runs passed the end check. Time: the seed-0 run. SCOTS is our method. --: ScheduleStream found no plan.}
+The margins differ most in T1. There SCOTS kept the tool surfaces at least 42.4\mm{} apart (median 45.5\mm), against 32.8\mm{} for PMAF and 32.0\mm{} for ScheduleStream, and the shafts at least 27.9\mm{} apart, against 13.6\mm{} for PMAF. In T2 to T4 the smallest distances of the three methods lie within 2.5\mm{} of each other. This follows from how the tasks are built. T1 is a free swap that each method plans from start to goal, so the planner alone decides how the arms pass each other. In T2 to T4 the work motions, probing, cutting, pressing and grasping, come from one shared SCOTS sequence, and the baselines plan only the free moves between them. Much of each run, including the close work at the sponge, is therefore the same for all methods, and T1 is the task that shows the difference between the planners. The runtime filter changed under 2\,\% of the SCOTS commands in every task, and fewer than for either baseline in T2 and T4.
+
+The baselines are faster: in the seed-0 runs both took less time on every task, up to half the time of SCOTS in T1 and about 20\,s less in T4. SCOTS trades task time for completion and, where the planner decides the motion, for larger margins, finishing every run at every level with a plan that is certified before execution.
+
+\begin{table*}[t]
+\caption{Benchmark in simulation, 10 seeds per level. L0 / L1 / L2: the arms start 90 / 80 / 70\,mm apart (T1, T3, T4; T1 and T4 also shift the starts in $y$ at L2) or the knife probes 2 / 3 / 4 points (T2). Finished: runs of 30 in which the normal run finished and all five fault runs passed the end check. Time: the seed-0 run. Gaps: smallest (and median) distance over the normal runs; limits 20\,mm between the tool surfaces, 7\,mm for shafts and housings. Filter edits: median share of commands the runtime filter changed. SCOTS is our method. --: ScheduleStream found no plan.}
 \label{tab:bench}
 \centering
 \footnotesize
-\setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}llcr@{}}
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llcrcrrr@{}}
 \toprule
-Task & Method & Time (s) & Finished \\
- & & L0 / L1 / L2 & \\
+Task & Method & Time (s) & Finished & Tool gap (mm) & Shaft gap & Housing gap & Filter \\
+ & & L0 / L1 / L2 & & min / median & min (mm) & min (mm) & edits \\
 \midrule
-T1 swap & \textbf{SCOTS} & 10.12 / 9.42 / 7.74 & \textbf{30/30} \\
- & PMAF & 4.76 / 4.70 / 5.40 & 28/30 \\
- & ScheduleStream & 5.24 / 4.94 / 4.86 & 24/30 \\
+T1 swap & \textbf{SCOTS} & 10.12 / 9.42 / 7.74 & \textbf{30/30} & 42.4 / 45.5 & 27.9 & 42.0 & 0.40\,\% \\
+ & PMAF & 4.76 / 4.70 / 5.40 & 28/30 & 32.8 / 36.7 & 13.6 & 42.5 & 0.90\,\% \\
+ & ScheduleStream & 5.24 / 4.94 / 4.86 & 24/30 & 32.0 / 35.6 & 27.6 & 43.1 & 0.00\,\% \\
 \midrule
-T2 probe & \textbf{SCOTS} & 17.72 / 25.30 / 33.42 & \textbf{30/30} \\
- & PMAF & 13.82 / 18.62 / 22.18 & 30/30 \\
- & ScheduleStream & 12.50 / 16.38 / 19.94 & 29/30 \\
+T2 probe & \textbf{SCOTS} & 17.72 / 25.30 / 33.42 & \textbf{30/30} & 66.2 / 70.6 & 16.7 & 27.9 & 1.65\,\% \\
+ & PMAF & 13.82 / 18.62 / 22.18 & 30/30 & 67.5 / 74.5 & 16.8 & 27.8 & 3.10\,\% \\
+ & ScheduleStream & 12.50 / 16.38 / 19.94 & 29/30 & 67.0 / 72.6 & 17.3 & 27.4 & 3.00\,\% \\
 \midrule
-T3 dissect & \textbf{SCOTS} & 31.32 / 30.06 / 30.08 & \textbf{30/30} \\
- & PMAF & 28.52 / 27.92 / 28.56 & 30/30 \\
- & ScheduleStream & 29.22 / 28.48 / 28.54 & 30/30 \\
+T3 dissect & \textbf{SCOTS} & 31.32 / 30.06 / 30.08 & \textbf{30/30} & 32.0 / 34.3 & 18.7 & 45.8 & 0.55\,\% \\
+ & PMAF & 28.52 / 27.92 / 28.56 & 30/30 & 30.5 / 34.4 & 18.3 & 47.9 & 0.30\,\% \\
+ & ScheduleStream & 29.22 / 28.48 / 28.54 & 30/30 & 31.9 / 34.2 & 18.9 & 45.4 & 0.60\,\% \\
 \midrule
-T4 supported cut & \textbf{SCOTS} & 53.18 / 52.76 / 55.36 & \textbf{30/30} \\
- & PMAF & 31.62 / 31.46 / 31.58 & 30/30 \\
- & ScheduleStream & 34.84 / 34.52 / -- & 29/30 \\
+T4 supported cut & \textbf{SCOTS} & 53.18 / 52.76 / 55.36 & \textbf{30/30} & 24.4 / 25.4 & 14.1 & 48.2 & 0.15\,\% \\
+ & PMAF & 31.62 / 31.46 / 31.58 & 30/30 & 24.2 / 26.0 & 14.3 & 48.0 & 0.40\,\% \\
+ & ScheduleStream & 34.84 / 34.52 / -- & 29/30 & 24.2 / 25.7 & 14.1 & 47.3 & 0.30\,\% \\
 \midrule
-All tasks & \textbf{SCOTS} & & \textbf{120/120} \\
- & PMAF & & 118/120 \\
- & ScheduleStream & & 112/120 \\
+All tasks & \textbf{SCOTS} & & \textbf{120/120} & & & & \\
+ & PMAF & & 118/120 & & & & \\
+ & ScheduleStream & & 112/120 & & & & \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 \textbf{Against our own fixed-leader planner (rehearsal, earlier arrangement).} T1, T2 and T3 completed with both planners. The collaborative planner raised the smallest shaft distance in T1 from 31.3 to 42.6\mm{} and in T2 from 56.8 to 79.3\mm, and lowered it in T3 from 45.1 to 42.1\mm. It was slower in T1 (44.7 to 66.6\,s at the lower speed cap then in use) and in T3 (67.5 to 70.9\,s), and faster in T2 (77.6 to 74.3\,s). An arm that makes way travels further than one that is scheduled around, which is what the swap pays for its larger distance.
 

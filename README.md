@@ -61,30 +61,38 @@ hold in T4 lasts 0.5 s, when the shafts pass 17 mm under the camera, and the tas
 **Baselines in simulation.** The same four tasks planned with SCOTS, PMAF and ScheduleStream in one benchmark, with
 one scene, one audit and one runtime, at three levels with 10 seeds per level (report Table IV). In T1, T3 and T4 the
 arms start 90 / 80 / 70 mm apart (T1 and T4 also shift the starts in y at L2); in T2 the knife probes 2 / 3 / 4 points.
-Finished: the normal run finished and all five fault runs passed the end check. Time: the seed-0 run at each level.
 
-| task | method | time L0 / L1 / L2 (s) | finished |
-|---|---|---|---|
-| T1 swap | **SCOTS** | 10.12 / 9.42 / 7.74 | **30/30** |
-| | PMAF | 4.76 / 4.70 / 5.40 | 28/30 |
-| | ScheduleStream | 5.24 / 4.94 / 4.86 | 24/30 |
-| T2 probe | **SCOTS** | 17.72 / 25.30 / 33.42 | **30/30** |
-| | PMAF | 13.82 / 18.62 / 22.18 | 30/30 |
-| | ScheduleStream | 12.50 / 16.38 / 19.94 | 29/30 |
-| T3 dissect | **SCOTS** | 31.32 / 30.06 / 30.08 | **30/30** |
-| | PMAF | 28.52 / 27.92 / 28.56 | 30/30 |
-| | ScheduleStream | 29.22 / 28.48 / 28.54 | 30/30 |
-| T4 supported cut | **SCOTS** | 53.18 / 52.76 / 55.36 | **30/30** |
-| | PMAF | 31.62 / 31.46 / 31.58 | 30/30 |
-| | ScheduleStream | 34.84 / 34.52 / no plan | 29/30 |
-| **all tasks** | **SCOTS** | | **120/120** |
-| | PMAF | | 118/120 |
-| | ScheduleStream | | 112/120 |
+- **Finished:** the normal run finished and all five fault runs passed the end check.
+- **Time:** the seed-0 run at each level. "no plan": ScheduleStream found no plan.
+- **Gaps:** smallest (and median) distance over the normal runs; limits 20 mm between the tool surfaces, 7 mm for
+  shafts and housings.
+- **Filter edits:** median share of commands the runtime filter changed.
 
-At L2, where the arms start closest, ScheduleStream finished 4 of 10 T1 runs and 9 of 10 T4 runs; SCOTS finished all.
-No method breached the geometry limits in any replay. The trial ledgers are in the benchmark repository
-(`nova2_bench/results/paired_transfers_v2_dec14/cases.csv` for SCOTS and ScheduleStream,
-`nova2_bench/results/pmaf_paired_dec14/cases.csv` for PMAF, branch `pmaf-paired-dec14` of
+| task | method | time L0 / L1 / L2 (s) | finished | tool gap min / median (mm) | shaft gap min (mm) | housing gap min (mm) | filter edits |
+|---|---|---|---|---|---|---|---|
+| T1 swap | **SCOTS** | 10.12 / 9.42 / 7.74 | **30/30** | 42.4 / 45.5 | 27.9 | 42.0 | 0.40 % |
+| | PMAF | 4.76 / 4.70 / 5.40 | 28/30 | 32.8 / 36.7 | 13.6 | 42.5 | 0.90 % |
+| | ScheduleStream | 5.24 / 4.94 / 4.86 | 24/30 | 32.0 / 35.6 | 27.6 | 43.1 | 0.00 % |
+| T2 probe | **SCOTS** | 17.72 / 25.30 / 33.42 | **30/30** | 66.2 / 70.6 | 16.7 | 27.9 | 1.65 % |
+| | PMAF | 13.82 / 18.62 / 22.18 | 30/30 | 67.5 / 74.5 | 16.8 | 27.8 | 3.10 % |
+| | ScheduleStream | 12.50 / 16.38 / 19.94 | 29/30 | 67.0 / 72.6 | 17.3 | 27.4 | 3.00 % |
+| T3 dissect | **SCOTS** | 31.32 / 30.06 / 30.08 | **30/30** | 32.0 / 34.3 | 18.7 | 45.8 | 0.55 % |
+| | PMAF | 28.52 / 27.92 / 28.56 | 30/30 | 30.5 / 34.4 | 18.3 | 47.9 | 0.30 % |
+| | ScheduleStream | 29.22 / 28.48 / 28.54 | 30/30 | 31.9 / 34.2 | 18.9 | 45.4 | 0.60 % |
+| T4 supported cut | **SCOTS** | 53.18 / 52.76 / 55.36 | **30/30** | 24.4 / 25.4 | 14.1 | 48.2 | 0.15 % |
+| | PMAF | 31.62 / 31.46 / 31.58 | 30/30 | 24.2 / 26.0 | 14.3 | 48.0 | 0.40 % |
+| | ScheduleStream | 34.84 / 34.52 / no plan | 29/30 | 24.2 / 25.7 | 14.1 | 47.3 | 0.30 % |
+| **all tasks** | **SCOTS** | | **120/120** | | | | |
+| | PMAF | | 118/120 | | | | |
+| | ScheduleStream | | 112/120 | | | | |
+
+SCOTS is the only method that finished every run; at L2, where the arms start closest, ScheduleStream finished 4 of 10
+T1 runs and 9 of 10 T4 runs. The margins differ most in T1, a free swap that each method plans from start to goal. In
+T2 to T4 the work motions (probing, cutting, pressing, grasping) come from one shared SCOTS sequence and the baselines
+plan only the free moves between them, so their smallest distances lie within 2.5 mm of each other. The baselines are
+faster on every task. No method breached the geometry limits in any replay. The trial ledgers are in the benchmark
+repository (`nova2_bench/results/paired_transfers_v2_dec14/` for SCOTS and ScheduleStream,
+`nova2_bench/results/pmaf_paired_dec14/` for PMAF, branch `pmaf-paired-dec14` of
 [Motion_Planning_4surgical](https://github.com/Lordcamlot/Motion_Planning_4surgical/tree/13765500d3ba3359696c54605bd41a6905f96fe8/nova2_bench/results)).
 
 ## 3. What is in the repository
