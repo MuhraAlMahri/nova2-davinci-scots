@@ -58,23 +58,39 @@ hold in T4 lasts 0.5 s, when the shafts pass 17 mm under the camera, and the tas
 | T3 dissect | [T3_dissect_side.mp4](docs/videos/T3_dissect_side.mp4) | [T3_dissect_top.mp4](docs/videos/T3_dissect_top.mp4) |
 | T4 supported cut | [T4_supported_cut_side.mp4](docs/videos/T4_supported_cut_side.mp4) | [T4_supported_cut_top.mp4](docs/videos/T4_supported_cut_top.mp4) |
 
-**Baselines in simulation.** The same four tasks planned with SCOTS, PMAF and ScheduleStream in one benchmark.
-The results are pending.
+**Baselines in simulation.** The same four tasks planned with SCOTS, PMAF and ScheduleStream in one benchmark, with
+one scene, one audit and one runtime, at three levels with 10 seeds per level (report Table IV). In T1, T3 and T4 the
+arms start 90 / 80 / 70 mm apart (T1 and T4 also shift the starts in y at L2); in T2 the knife probes 2 / 3 / 4 points.
 
-| task | method | finished | time (s) |
-|---|---|---|---|
-| T1 swap | SCOTS | | |
-| | PMAF | | |
-| | ScheduleStream | | |
-| T2 probe | SCOTS | | |
-| | PMAF | | |
-| | ScheduleStream | | |
-| T3 dissect | SCOTS | | |
-| | PMAF | | |
-| | ScheduleStream | | |
-| T4 supported cut | SCOTS | | |
-| | PMAF | | |
-| | ScheduleStream | | |
+- **With runtime filter:** the normal run finished and all five fault runs passed the end check, with the safety
+  filter and the supervisor's backup filters active (they act in every replay, for every method).
+- **Without filter:** the same, and the plan also passes the SCOTS check before execution (grid audit in T1, strict
+  input check in T2 to T4), so the run is safe by its plan alone. This count does not credit a planner for safety
+  that the runtime layers provide.
+- **Time:** the seed-0 run at each level. "no plan": ScheduleStream found no plan.
+
+| task | method | time L0 / L1 / L2 (s) | without filter: certified plan | with runtime filter |
+|---|---|---|---|---|
+| T1 swap | **SCOTS** | 10.12 / 9.42 / 7.74 | **30/30** | **30/30** |
+| | PMAF | 4.76 / 4.70 / 5.40 | 28/30 | 28/30 |
+| | ScheduleStream | 5.24 / 4.94 / 4.86 | 24/30 | 24/30 |
+| T2 probe | **SCOTS** | 17.72 / 25.30 / 33.42 | **30/30** | **30/30** |
+| | PMAF | 13.82 / 18.62 / 22.18 | 0/30 | 30/30 |
+| | ScheduleStream | 12.50 / 16.38 / 19.94 | 0/30 | 29/30 |
+| T3 dissect | **SCOTS** | 31.32 / 30.06 / 30.08 | **30/30** | **30/30** |
+| | PMAF | 28.52 / 27.92 / 28.56 | 0/30 | 30/30 |
+| | ScheduleStream | 29.22 / 28.48 / 28.54 | 0/30 | 30/30 |
+| T4 supported cut | **SCOTS** | 53.18 / 52.76 / 55.36 | **30/30** | **30/30** |
+| | PMAF | 31.62 / 31.46 / 31.58 | 0/30 | 30/30 |
+| | ScheduleStream | 34.84 / 34.52 / no plan | 0/30 | 29/30 |
+| **all tasks** | **SCOTS** | | **120/120** | **120/120** |
+| | PMAF | | 28/120 | 118/120 |
+| | ScheduleStream | | 24/120 | 112/120 |
+
+No method breached the geometry limits in any replay. The trial ledgers are in the benchmark repository
+(`nova2_bench/results/paired_transfers_v2_dec14/cases.csv` for SCOTS and ScheduleStream,
+`nova2_bench/results/pmaf_paired_dec14/cases.csv` for PMAF, branch `pmaf-paired-dec14` of
+[Motion_Planning_4surgical](https://github.com/Lordcamlot/Motion_Planning_4surgical/tree/13765500d3ba3359696c54605bd41a6905f96fe8/nova2_bench/results)).
 
 ## 3. What is in the repository
 
@@ -90,7 +106,7 @@ The results are pending.
 | `docs/videos/` | demo videos of the four tasks on the real arms, side and top views |
 | `results/sim/` | simulation outputs, fault-injection results |
 | `results/cache/` | cached plans and controllers; an entry that matches the current configuration is used instead of computing it again |
-| `simulations/` | archives of an earlier benchmark comparison (SCOTS, ScheduleStream, PMAF); the comparison on the four tasks above is pending |
+| `simulations/` | archives of an earlier benchmark comparison (SCOTS, ScheduleStream, PMAF); the comparison on the four tasks above is in the benchmark repository |
 | `docs/final_report/` | the report (PDF, LaTeX source, Overleaf zip), the figure script and the ablation experiments |
 
 ![The pipeline](docs/final_report/latex/fig/pipeline.png)
@@ -163,7 +179,7 @@ Replace `t12` by `swap`, `probe` or `t5` for the other tasks (`swap --demo 4` fo
 | Table V, runtime layers under faults | `.venv/bin/python docs/final_report/experiments/abl_layers.py out.json` | `docs/final_report/experiments/abl_layers.json` |
 | Table VI, planner with and without the reach controller (needs pFaces) | `.venv/bin/python docs/final_report/experiments/abl_reach.py out.json` | `docs/final_report/experiments/abl_reach.json` |
 | Fault injection (five scenarios) | `.venv/bin/python scripts/run_sim.py --task swap --inject all --no-viewer` | `results/sim/faults/`, `results/sim/fault_table.md` |
-| Table IV, baseline planners | pending; the benchmark itself is a separate repository | `github.com/Lordcamlot/Motion_Planning_4surgical` |
+| Table IV, baseline planners | run in the benchmark repository, see its `nova2_bench/docs/PAIRED_TRANSFERS.md` | `github.com/Lordcamlot/Motion_Planning_4surgical`, branch `pmaf-paired-dec14`: the two `cases.csv` ledgers named in Section 2 |
 | the plans that ran on the arms (T2, T3, the forward leg of T1) | `.venv/bin/python scripts/run_sim.py --task <task> --robot sim --no-viewer` prints "cache" and the plan's checks | `results/cache/plan/` |
 | the report PDF | upload `docs/final_report/final_report_overleaf.zip` to Overleaf, or compile `docs/final_report/latex/main.tex` | |
 
@@ -210,7 +226,7 @@ model). The runs used in the report are listed in `scripts/run_table.py`.
 | Commands to reproduce each reported table and figure | Section 6 |
 | Raw experiment logs | yes: `results/hardware/` (real arms), `results/sim/` (simulation) |
 | Evaluation metrics defined | report Section VI; computed in `scripts/run_table.py`, `scripts/tracking_report.py`, `nova2scots/simrun.py` |
-| Baselines | pending for the four tasks; the benchmark code is in a separate repository (Section 6) |
+| Baselines | ScheduleStream and PMAF on the four tasks in simulation (Section 2, report Table IV); the benchmark code and ledgers are in a separate repository (Section 6) |
 | Ablations | scripts and outputs in `docs/final_report/experiments/` (outputs from the earlier arrangement, see Section 6) |
 | Randomness | the system is deterministic: no random seeds are used in planning or control |
 | Runs without special hardware | yes: simulated arms and fake controllers; pFaces optional |

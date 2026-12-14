@@ -226,7 +226,7 @@ Models and datasets & Nova 2 URDF (Dobot); no learned model, no external dataset
 \item \emph{Jitter:} standard deviation of the tip speed measured over $\pm 40$\,ms around its own 0.2\,s mean, while moving; and the fast part of the tracking error, the error minus its own 0.5\,s moving average.
 \end{itemize}
 
-\textbf{Baselines.} (i) ScheduleStream \cite{garrett2025} and PMAF \cite{laha2024} in our benchmark, in simulation, on the four tasks at three difficulty levels with ten seeds each, with the same scene, audit and runtime for all methods. These runs were not complete when this version was written, and Table~\ref{tab:bench} is left open for them. (ii) Our own earlier planner with a fixed leader and scripted timing, against the collaborative planner, in rehearsal.
+\textbf{Baselines.} (i) ScheduleStream \cite{garrett2025} and PMAF \cite{laha2024} in our benchmark, in simulation, on the four tasks at three difficulty levels with ten seeds each, with the same scene, audit and runtime for all methods. Each method is counted with the runtime filter and without it: a run counts without the filter only if its plan also passes our check before execution, so that its safety does not rest on the runtime layers. (ii) Our own earlier planner with a fixed leader and scripted timing, against the collaborative planner, in rehearsal.
 
 \textbf{Ablations.} (A) the runtime layers, by disabling the filter, the supervisor, or both, under five injected faults; (B) the reach controller in the planner; (C) the common against per-arm specifications; (D) the speed limit. The ablations and baseline (ii) were run on an earlier arrangement of the same rig, with a larger sponge ($100 \times 70$\mm) lying on the table in front of the plate and T3 ending after the slice. They compare variants of the system under equal conditions; their absolute numbers do not carry over to Table~\ref{tab:real}.
 
@@ -297,35 +297,41 @@ The first real runs of T3 on this set-up completed with every backup filter clea
 On the 35\mm{} long sponge the cut of T4 cannot run from edge to edge. With the gripper on the front corner the tool surfaces reach the 20\mm{} limit, with its run-time terms, once the knife is about 16\mm{} into the sponge. Lowering that limit to 10\mm{} was tried in the plan and gained 2\mm: the two crossing shafts are then the limit (12\mm{} apart with the knife 20\mm{} into the sponge, 5\mm{} at 28\mm). Moving the gripper behind the knife does not help either, because the leaned blade and its wrist cover that side; the best pair of press points found leaves 9.7\mm{} between the tools. The final T4 therefore cuts 16\mm{} with the 20\mm{} limit kept. The cut is planned at 10\mms, a third of what the speed zone allows, because the knife moves toward the gripper's shaft on that stretch.
 
 \subsection{Baselines}
-\textbf{Against other planners (sim).} Table~\ref{tab:bench} gives the layout of the comparison: the four tasks planned with our method, PMAF and ScheduleStream in one benchmark, with one audit and one runtime, at three difficulty levels in which the arms work closer together, ten seeds per level. Its entries are pending, and we make no claim about the comparison here.
+\textbf{Against other planners (sim).} Table~\ref{tab:bench} compares the four tasks planned with our method, PMAF and ScheduleStream in one benchmark, with one scene, one audit and one runtime. Each task is run at three levels with ten seeds per level. In T1, T3 and T4 the arms start 90, 80 and 70\mm{} apart; in T2 the knife probes two, three and four points. We count each run in two ways. With the runtime filter, a run counts when its normal run finishes and all five fault runs pass the end check; the safety filter and the supervisor with its backup filters act in every replay, for every method. Without the filter, a run counts only if, in addition, its plan passes our check before execution (the grid audit in T1, the strict check of the input sequence in T2 to T4), so that it is safe by its plan alone. This second count does not credit a plan for safety that the runtime layers provide, which makes the comparison fairer to a planner that comes without them.
 
-\begin{table}[t]
-\caption{Benchmark in simulation: runs finished of 30 (3 levels $\times$ 10 seeds) and one example task time per level (L0 / L1 / L2). Entries pending.}
+With the runtime filter, SCOTS finished all 120 runs, PMAF 118 and ScheduleStream 112. PMAF missed two T1 runs, in which one tip was still moving faster than the 1\mms{} rest limit at the end of a fault run. ScheduleStream found no plan for four T1 runs and one T4 run, all at L2, and failed the end check in two further T1 runs and one T2 run. Without the filter, the counts are 120 for SCOTS, 28 for PMAF and 24 for ScheduleStream: the baselines' plans pass our check only in the swap of T1, and in T2 to T4 none does, so their safety there rests on the runtime layers. No method breached the geometry limits in any replay. In the seed-0 runs both baselines took less time on every task, up to half the time of SCOTS in T1 and about 20\,s less in T4. The baselines are faster when they find a plan; SCOTS finished every run, and each of its plans was certified before execution.
+
+\begin{table*}[t]
+\caption{Benchmark in simulation, 10 seeds per level. L0 / L1 / L2: the arms start 90 / 80 / 70\,mm apart (T1, T3, T4; T1 and T4 also shift the starts in $y$ at L2) or the knife probes 2 / 3 / 4 points (T2). With runtime filter: runs of 30 in which the normal run finished and all five fault runs passed the end check, with the safety filter and supervisor active. Without filter: the same, and the plan also passes our check before execution (grid audit in T1, strict input check in T2 to T4). Time: the seed-0 run. SCOTS is our method. --: ScheduleStream found no plan.}
 \label{tab:bench}
 \centering
 \footnotesize
-\begin{tabular}{@{}llp{0.14\columnwidth}p{0.24\columnwidth}@{}}
+\begin{tabular}{@{}llccc@{}}
 \toprule
-Task & Method & Finished & Time (s) \\
+Task & Method & Time (s), L0 / L1 / L2 & Without filter: certified plan & With runtime filter \\
 \midrule
-T1 swap & SCOTS (ours) & & \\
- & PMAF & & \\
- & ScheduleStream & & \\
+T1 swap & \textbf{SCOTS} & 10.12 / 9.42 / 7.74 & \textbf{30/30} & \textbf{30/30} \\
+ & PMAF & 4.76 / 4.70 / 5.40 & 28/30 & 28/30 \\
+ & ScheduleStream & 5.24 / 4.94 / 4.86 & 24/30 & 24/30 \\
 \midrule
-T2 probe & SCOTS (ours) & & \\
- & PMAF & & \\
- & ScheduleStream & & \\
+T2 probe & \textbf{SCOTS} & 17.72 / 25.30 / 33.42 & \textbf{30/30} & \textbf{30/30} \\
+ & PMAF & 13.82 / 18.62 / 22.18 & 0/30 & 30/30 \\
+ & ScheduleStream & 12.50 / 16.38 / 19.94 & 0/30 & 29/30 \\
 \midrule
-T3 dissect & SCOTS (ours) & & \\
- & PMAF & & \\
- & ScheduleStream & & \\
+T3 dissect & \textbf{SCOTS} & 31.32 / 30.06 / 30.08 & \textbf{30/30} & \textbf{30/30} \\
+ & PMAF & 28.52 / 27.92 / 28.56 & 0/30 & 30/30 \\
+ & ScheduleStream & 29.22 / 28.48 / 28.54 & 0/30 & 30/30 \\
 \midrule
-T4 supported cut & SCOTS (ours) & & \\
- & PMAF & & \\
- & ScheduleStream & & \\
+T4 supported cut & \textbf{SCOTS} & 53.18 / 52.76 / 55.36 & \textbf{30/30} & \textbf{30/30} \\
+ & PMAF & 31.62 / 31.46 / 31.58 & 0/30 & 30/30 \\
+ & ScheduleStream & 34.84 / 34.52 / -- & 0/30 & 29/30 \\
+\midrule
+All tasks & \textbf{SCOTS} & & \textbf{120/120} & \textbf{120/120} \\
+ & PMAF & & 28/120 & 118/120 \\
+ & ScheduleStream & & 24/120 & 112/120 \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 \textbf{Against our own fixed-leader planner (rehearsal, earlier arrangement).} T1, T2 and T3 completed with both planners. The collaborative planner raised the smallest shaft distance in T1 from 31.3 to 42.6\mm{} and in T2 from 56.8 to 79.3\mm, and lowered it in T3 from 45.1 to 42.1\mm. It was slower in T1 (44.7 to 66.6\,s at the lower speed cap then in use) and in T3 (67.5 to 70.9\,s), and faster in T2 (77.6 to 74.3\,s). An arm that makes way travels further than one that is scheduled around, which is what the swap pays for its larger distance.
 
