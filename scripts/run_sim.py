@@ -29,6 +29,16 @@ from nova2scots import config, fake, faults as fl, plan as planning, simrun, syn
 from nova2scots.mjscene import ARMS, Scene  # noqa: E402
 
 
+def rcm_lines(s):
+    """Task setup rcm: the shaft's sideways offset at each pivot (from the joints), against the specification."""
+    r = s.get("rcm")
+    if not r:
+        return []
+    m = r["max_lateral_mm"]
+    return [f"- Shaft offset sideways at the pivot (rcm): right {m.get('right', '-')} mm, left {m.get('left', '-')} mm "
+            f"at most (specification <= {r['limit_mm']:g} mm).", ""]
+
+
 def reach_lines(info):
     m = info.get("reach_margin")
     if not m:
@@ -67,7 +77,7 @@ def summary_md(cfg, s, info, out, write=True):
              f"ends inside the {s['goal_tolerance_mm']:g} mm goal box).",
              f"- Max deviation from the schedule: right {s['max_deviation_from_plan_mm']['right']} mm, left "
              f"{s['max_deviation_from_plan_mm']['left']} mm.", "",
-             ] + reach_lines(info) + coop_lines(info) + [
+             ] + rcm_lines(s) + reach_lines(info) + coop_lines(info) + [
              "## Clearances (minimum over the run)", "",
              "| between | min (mm) | threshold (mm) |", "|---|---|---|",
              f"| instruments, nearest surfaces | {s.get('min_tool_gap_mm')} | {s.get('tool_gap_threshold_mm', 0):g} |",
@@ -273,7 +283,8 @@ def real_arm_run(cfg, args, p, ctrls, info, t_all):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--task", choices=sorted(config.load().tasks), default="swap")
+    ap.add_argument("--task", default="swap", help="a task of config/params.yaml (or of --setup)")
+    ap.add_argument("--setup", help="a task setup laid over config/params.yaml, e.g. task_setups/rcm/params_rcm.yaml")
     ap.add_argument("--robot", choices=("fake", "sim"), default="fake",
                     help="fake: fake Nova 2 controllers in real time (default); sim: simulated tip plants")
     ap.add_argument("--backend", choices=("auto", "pfaces", "numpy"), default="auto", help="synthesis backend")
@@ -319,7 +330,10 @@ def main():
         if not (args.hardware or args.rehearse):
             raise SystemExit("--start-only needs --hardware or --rehearse")
         args.goto_start, args.home_after = True, False       # (it goes there and stays there)
-    cfg = config.for_task(config.load(), args.task)            # held wrists for a task that sets them (T8)
+    base_cfg = config.load_setup(args.setup) if args.setup else config.load()
+    if args.task not in base_cfg.tasks:
+        raise SystemExit(f"unknown task {args.task!r}; tasks: {', '.join(sorted(base_cfg.tasks))}")
+    cfg = config.for_task(base_cfg, args.task)                 # held wrists for a task that sets them (T8)
     t_all = time.monotonic()
     for a in ARMS:
         if cfg.arms[a].get("held_wrist_deg"):

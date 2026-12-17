@@ -44,6 +44,20 @@ def load(path=CONFIG_PATH):
         return _wrap(yaml.safe_load(stream))
 
 
+def merge(base, overlay):
+    """base with overlay's values put in, recursively (dicts merge, everything else is replaced)."""
+    out = dict(base)
+    for k, v in (overlay or {}).items():
+        out[k] = merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def load_setup(overlay_path, base_path=CONFIG_PATH):
+    """A task setup (task_setups/<name>/*.yaml): config/params.yaml with the setup's values put in."""
+    with open(base_path, encoding="utf-8") as a, open(overlay_path, encoding="utf-8") as b:
+        return _wrap(merge(yaml.safe_load(a), yaml.safe_load(b)))
+
+
 def for_task(cfg, task_name):
     """The config for running `task_name`: a task with a `wrist` section (T8 side cut) holds each instrument wrist at
     those (roll, pitch, yaw) deg for the whole task (arms.<arm>.held_wrist_deg: the arm model, the safety controllers,

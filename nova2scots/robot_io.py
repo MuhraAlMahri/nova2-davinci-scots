@@ -72,16 +72,27 @@ class SimRobot:
         self.extra_disturbance = {a: np.zeros(3) for a in start_tips}   # fault injection: external push (mm/s)
         self.p_ref = {a: np.array(p, float) for a, p in start_tips.items()}   # what a position-controlled arm tracks
         self.lead = lead_limit(cfg)
+        # rcm: the shaft's TRUE sideways offset at the pivot. It moves with the commanded correction plus a random
+        # tracking error |w_i| <= rcm.sim.w (mm/s), the model of the lateral specification; the joints follow it
+        r = cfg.get("rcm") or {}
+        self.l = {a: np.zeros(2) for a in start_tips}
+        self.l_cmd = {a: np.zeros(2) for a in start_tips}                    # the commanded offset (what is streamed)
+        self.l_w = float((r.get("sim") or {}).get("w", 0.0)) if r.get("enabled") else 0.0
+        self.l_rng = np.random.default_rng(seed + 100)
 
     def state(self):
         out = {}
         for a, plant in self.plants.items():
-            q = self.arms[a].ik(plant.p, self.q[a])
+            q = self.arms[a].ik(plant.p, self.q[a], lateral=self.l[a])
             self.q[a] = q if q is not None else self.q[a]
             out[a] = (plant.p.copy(), self.q[a], self.t, self.theta[a].copy())
         return out
 
-    def command(self, arm, u, dt):
+    def command(self, arm, u, dt, pivot_v=None):
+        if self.arms[arm].pivot is not None and u is not None:        # rcm: the pivot moves only while streaming
+            v = np.zeros(2) if pivot_v is None else np.asarray(pivot_v, float)
+            self.l_cmd[arm] = self.l_cmd[arm] + v * dt
+            self.l[arm] = self.l[arm] + (v + self.l_rng.uniform(-self.l_w, self.l_w, 2)) * dt
         u = np.zeros(3) if u is None else np.asarray(u, float)
         plant = self.plants[arm]
         self.p_ref[arm] = clamp_reference(self.p_ref[arm] + u * dt, plant.p, self.lead)
@@ -107,11 +118,11 @@ class DryRunRobot(SimRobot):
         self.q_ref = dict(self.q)
         self.sent = []            # (t, arm, command string)
 
-    def command(self, arm, u, dt):
-        super().command(arm, u, dt)                          # updates the (clamped) reference
+    def command(self, arm, u, dt, pivot_v=None):
+        super().command(arm, u, dt, pivot_v)                 # updates the (clamped) reference
         if u is None:
             return                                           # hold: nothing is streamed
-        q = self.arms[arm].ik(self.p_ref[arm], self.q_ref[arm])
+        q = self.arms[arm].ik(self.p_ref[arm], self.q_ref[arm], lateral=self.l_cmd[arm])
         if q is None:
             raise RuntimeError(f"{arm}: no IK for the reference tip {self.p_ref[arm].round(1)}")
         self.q_ref[arm] = q
@@ -180,6 +191,7 @@ class HardwareRobot:
         self.cfg, self.cap = cfg, float(cfg.safety.hardware_speed_cap)
         self.lead = lead_limit(cfg)
         self.arms = {a: Arm(cfg, a) for a in arms}
+        self.l_cmd = {a: np.zeros(2) for a in arms}        # rcm: commanded sideways offset of the pivot (streamed)
         self.ip = {a: (cfg.arms[a].ip if hardware else self.FAKE_IPS[a]) for a in arms}
         self.require_marker = bool(hardware)                # the fake controllers write no marker
         self.wrist = wrist
@@ -337,7 +349,7 @@ class HardwareRobot:
             out[a] = (self.arms[a].tip(np.array(self.q[a]), th), np.array(self.q[a]), self.stamp[a], th)
         return out
 
-    def command(self, arm, u, dt):
+    def command(self, arm, u, dt, pivot_v=None):
         if self.motion_lost[arm]:
             raise ConnectionError(f"{arm}: the controller closed the motion connection")
         if u is None:
@@ -349,7 +361,9 @@ class HardwareRobot:
         th = self.theta(arm)
         p_meas = self.arms[arm].tip(np.array(self.q[arm]), th)
         self.p_ref[arm] = clamp_reference(self.p_ref[arm] + u * dt, p_meas, self.lead)
-        q = self.arms[arm].ik(self.p_ref[arm], self.q_ref[arm], th)
+        if self.arms[arm].pivot is not None and pivot_v is not None:     # rcm: the certified sideways correction
+            self.l_cmd[arm] = self.l_cmd[arm] + np.asarray(pivot_v, float) * dt
+        q = self.arms[arm].ik(self.p_ref[arm], self.q_ref[arm], th, lateral=self.l_cmd[arm])
         if q is None:
             self.stop()
             raise RuntimeError(f"{arm}: no IK for the reference tip")

@@ -526,7 +526,7 @@ def evaluate(cfg, plan, result, task_name="swap"):
         if key in series:
             series[key] = np.array(series[key])
     from . import tools                                       # the two instruments' real shapes, surface to surface
-    tool_gap = tools.gap_many(cfg, tips["right"] - tips["left"])
+    tool_gap = tools.gap_pairs(cfg, tips["right"], tips["left"])
     series["tool_gap"] = tool_gap
     tools_th = tools.threshold(cfg)
     for a in ARMS:
@@ -594,6 +594,12 @@ def evaluate(cfg, plan, result, task_name="swap"):
         "late_ticks": result.late_ticks,
         "no_rig": bool(getattr(result, "no_rig", False)),
     }
+    if any(arms[a].pivot is not None for a in ARMS):        # rcm: the shaft's sideways offset at the pivot, from the joints
+        lat = {a: np.array([np.linalg.norm(arms[a].pivot.lateral(qq)) for qq in q[a]]) for a in ARMS}
+        series["rcm_lateral"] = lat
+        summary["rcm"] = {"max_lateral_mm": {a: round(float(lat[a].max()), 3) for a in ARMS},
+                          "limit_mm": float(cfg.rcm.lateral_max) - float(cfg.rcm.get("allowance", 0.0)),
+                          "pivot_world_mm": {a: list(cfg.rcm.arms[a].port) for a in ARMS}}
     if getattr(result, "stuck_at", None) is not None:
         summary["stuck"] = {"t": round(float(result.stuck_at), 2), "ended": "both arms retracted and held; task ended"}
     if dist is not None:

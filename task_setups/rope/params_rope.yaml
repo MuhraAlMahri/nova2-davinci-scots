@@ -1,0 +1,47 @@
+# Task setup: a rope in a clear silicone box. The gripper takes hold of one end of the rope.
+# Put over config/params.yaml by config.load_setup("task_setups/rope/params_rope.yaml"); everything not set here is unchanged.
+#
+# The box stands where the sponge stands, on the load-cell plate. A black rope runs along x at the box's mid-height,
+# and both of its ends point straight up out of the open top. The gripper holds the end on its own side.
+# Every size is a PLACEHOLDER (none was measured): replace them with the real box and rope.
+
+task:
+  rope_box:
+    center_xy: [332.3, 121.6]     # WORLD mm, the sponge's centre (task.sponge.center_xy)
+    size_xy: [49.0, 35.0]         # PLACEHOLDER: the sponge's footprint
+    z: [41.0, 82.0]               # PLACEHOLDER: bottom on the load-cell plate (the sponge's bottom), top = the sponge top
+    wall: 2.0                     # PLACEHOLDER, mm
+    # The bottom and the four walls are tip keep-outs and shaft obstacles, like the plate (geometry.rope_box_walls).
+    rope:
+      radius: 1.5                 # PLACEHOLDER: a 3 mm rope
+      inset: 9.0                  # PLACEHOLDER: each end 9 mm in from the end wall
+      end_above: 30.0             # PLACEHOLDER: each end sticks out 30 mm above the box top (z 112). The keep-outs are
+                                  # inflated by 18.5 mm (the tip-error budget), so the tip may not go below z 100.5 over
+                                  # the box: the end must stick out further than that for the jaws to reach it
+      bend: 4.0                   # mm, the rounded corners of the rope (drawing only)
+
+tasks:
+  rope_grasp:                     # the gripper comes over the rope's gripper-side end with its jaws open, goes straight
+                                  # down around it, closes its jaws and holds; the knife stays where it is
+    start_right: [264.8, 175.6, 165.0]    # the main tasks' start poses (tasks.probe)
+    goal_right: [264.8, 175.6, 165.0]
+    start_left: [354.8, 200.6, 165.0]
+    goal_left: [347.8, 121.6, 106.0]      # = grasp.point: the task ends with the gripper holding the rope
+    mode: coop
+    coop: {route: grasp}
+    wrist:
+      left: [0.0, 0.0, 0.0]       # straight: the jaws open front-back, across the upright rope end
+    grasp:
+      arm: left
+      point: [347.8, 121.6, 106.0]   # jaw tips 6 mm below the top of the rope end (x: the box's gripper-side end, 24.5 - 9
+                                     # mm from its centre; y: the rope's line; z: 112 - 6)
+      hover_z: 140.0              # above the point before going down (jaws opening on the way)
+      open_pct: 100.0             # jaws fully open (as in T3's grip)
+      hold_s: 2.0                 # held, jaws closed, before the task ends (as T3's show_s)
+    goal_tolerance: 10.0
+    plan: {u_max: 30.0}
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0

@@ -1,0 +1,79 @@
+# Task setup: remote centre of motion (RCM), for minimally invasive surgery.
+# Put over config/params.yaml by config.load_setup("task_setups/rcm/params_rcm.yaml"); everything not set here is unchanged.
+#
+# Each instrument has ONE fixed pivot point in space: its insertion point in the body (the port). The tool may slide in
+# and out through it and turn about it. It may not move sideways there: the SCOTS specification (nova2scots/rcm.py)
+# keeps the shaft's sideways translation at the pivot within lateral_max.
+
+rcm:
+  enabled: true
+  lateral_max: 5.0                # mm, largest sideways translation of the shaft at the pivot (the specification)
+  allowance: 0.0                  # mm, taken off lateral_max: error of the measured shaft line and the port
+                                  # (0 = the model is exact)
+  lateral:                        # the shaft's sideways offset l at the pivot (2 states per arm)
+    eta: 0.25                     # mm, cell
+    u_max: 10.0                   # mm/s, largest sideways correction per axis
+    eta_u: 2.5                    # mm/s, input step
+    w_max: 8.0                    # mm/s, the arm's tracking error at the pivot, per axis (as model.w_max at the tip)
+    gain: 5.0                     # 1/s, nominal correction back to the pivot (v = -gain l), then the certified input nearest
+  arms:
+    right:                        # knife
+      port: [294.9, 151.0, 124.3] # WORLD mm, the fixed pivot point. PLACEHOLDER: a point on the knife's shaft, 60 mm
+                                  # above a tip position 5 mm into the sponge. Replace with the real insertion point
+    left:                         # gripper
+      port: [380.4, 129.2, 126.5] # PLACEHOLDER, the same for the gripper
+  sim:
+    w: 4.0                        # mm/s per axis: the simulated arm's random tracking error at the pivot (below the 8 of
+                                  # the specification), so the lateral filter has something to correct in simulation
+
+filter:
+  hysteresis: false               # the filter's anti-chatter preference (config/params.yaml filter.hysteresis) is off here.
+                                  # The pivoting tool's certified region is narrow (the reach keep-outs), and with the
+                                  # preference on, an axis blocked once stayed blocked for 10 mm: the knife held at
+                                  # 18 mm from its schedule and never reached the sponge. It is not part of the
+                                  # guarantee (only certified inputs are chosen either way).
+
+tasks:
+  # Each tool, through its own pivot, comes down onto the sponge and goes back up while the other waits (with these pivot
+  # points the two tools' certified regions over the sponge overlap, so they probe one after the other).
+  # Points: cells certified for the pivoting tool; each straight descent stays in certified cells and keeps the tools
+  # about 40 mm apart.
+  rcm_knife:                      # leg: the knife probes the sponge's left side; the gripper waits
+    start_right: [300.0, 50.0, 95.0]      # knife waiting pose
+    goal_right: [311.0, 112.0, 84.0]      # 2 mm above the sponge top
+    start_left: [350.0, 50.0, 95.0]      # gripper waiting pose
+    goal_left: [350.0, 50.0, 95.0]
+    mode: coop
+    coop: {reach: true, tip_buffer: 9.0, shaft_buffer: 4.5}   # the buffers of the cutting task T3
+    goal_tolerance: 10.0
+    plan: {u_max: 30.0}
+    execute: &rcm_execute
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+  rcm_gripper:                    # leg: the gripper probes the sponge's right side; the knife waits
+    start_right: [300.0, 50.0, 95.0]
+    goal_right: [300.0, 50.0, 95.0]
+    start_left: [350.0, 50.0, 95.0]
+    goal_left: [339.0, 112.0, 84.0]       # 2 mm above the sponge top
+    mode: coop
+    coop: {reach: true, tip_buffer: 9.0, shaft_buffer: 4.5}
+    goal_tolerance: 10.0
+    plan: {u_max: 30.0}
+    execute: *rcm_execute
+  rcm_probe:                      # the task: knife down and up, then gripper down and up
+    start_right: [300.0, 50.0, 95.0]
+    goal_right: [300.0, 50.0, 95.0]
+    start_left: [350.0, 50.0, 95.0]
+    goal_left: [350.0, 50.0, 95.0]
+    mode: sequence
+    legs:
+      - {task: rcm_knife, direction: forward}
+      - {task: rcm_knife, direction: back}
+      - {task: rcm_gripper, direction: forward}
+      - {task: rcm_gripper, direction: back}
+    pause_s: 1.0
+    goal_tolerance: 10.0
+    plan: {u_max: 30.0}
+    execute: *rcm_execute

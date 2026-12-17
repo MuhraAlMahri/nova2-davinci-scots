@@ -20,6 +20,9 @@ value, its threshold and the response the supervisor must take when it fails.
    12 wrist_age      live instruments: wrist read-back older than timing.wrist_max_age -> HOLD
    13 progress       (simrun) no plan-clock progress for monitors.stuck_max_s, task unfinished -> BACKUP, then the task
                      ends with both arms retracted and holding (ROB8501 L16 slide 38)
+   14 rcm_lateral    (task_setups/rcm) the shaft's sideways offset at the pivot, measured from the joints and predicted
+                     over the delay, outside the lateral controller's certified domain or beyond rcm.lateral_max
+                     -> HOLD (the arm stops; nothing moves the shaft sideways any further)
 
 Copied from rob8501_safe_teleop/safe_teleop/monitors.py (this group, 2026-11); adapted: per-arm tip errors, shaft radius from the instrument config, the camera body as a shaft obstacle, the wrist-straight monitor (8), feedback age (9) and schedule
 deviation (10) for two-arm plans (Block 4).
@@ -195,6 +198,20 @@ def schedule(p_meas, p_ref, cfg):
     lim = cfg.monitors.schedule_max_dev
     bad = not e <= lim
     return _result("schedule", bad, e, lim, Response.DEGRADED, "behind / off the plan" if bad else "")
+
+
+def rcm_lateral(l_hat, cfg, lateral=None, domain=None):
+    """14. Shaft offset at the pivot (mm, 2D, delay-predicted). Fails when |l| exceeds the limit or (given the lateral
+    controller and its domain) l is in no certified cell."""
+    lim = float(cfg.rcm.lateral_max) - float(cfg.rcm.get("allowance", 0.0))
+    n = float(np.linalg.norm(l_hat))
+    certified = True
+    if lateral is not None and domain is not None:
+        c = lateral.cell(l_hat)
+        certified = c is not None and bool(domain[c])
+    bad = not (n <= lim and certified)
+    return _result("rcm_lateral", bad, n, lim, Response.HOLD,
+                   ("" if not bad else ("beyond the limit" if not n <= lim else "outside the certified offsets")))
 
 
 class Predictor:

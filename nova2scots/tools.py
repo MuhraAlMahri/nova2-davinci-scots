@@ -79,4 +79,43 @@ def gap_many(cfg, D):
 
 
 def gap(cfg, p_right, p_left):
-    return float(gap_many(cfg, np.asarray(p_right, float) - np.asarray(p_left, float))[0])
+    return float(gap_pairs(cfg, p_right, p_left)[0])
+
+
+def gap_pairs(cfg, P_right, P_left):
+    """Surface distance between the two instruments for tip positions P_right[i], P_left[i] (world mm; either may be
+    a single point). With a fixed tool orientation it depends only on the difference (gap_many). With a pivoting tool
+    (rcm, task_setups/rcm) each tool's orientation follows its tip: the straight-wrist chain is the segment from the
+    tip back along the shaft through the pivot point to the housing end."""
+    PR, PL = np.atleast_2d(np.asarray(P_right, float)), np.atleast_2d(np.asarray(P_left, float))
+    PR, PL = np.broadcast_arrays(PR, PL)
+    if not (cfg.get("rcm") or {}).get("enabled"):
+        return gap_many(cfg, PR - PL)
+    r = float(cfg["instrument"]["shaft_radius"])
+    seg = {}
+    for arm, P in (("right", PR), ("left", PL)):
+        port = np.asarray(cfg["rcm"]["arms"][arm]["port"], float)
+        d = P - port
+        d = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+        seg[arm] = (P - pivot_chain_length(cfg, arm) * d, P)          # (housing end, tip)
+    return _seg_seg_pairs(*seg["right"], *seg["left"]) - 2.0 * r
+
+
+def pivot_chain_length(cfg, arm):
+    """Tip to housing end along the shaft with the wrist straight (mm): shaft c + links d + e, minus the housing's
+    top along z1."""
+    g = ins.Geometry.from_config(cfg, arm)
+    return g.c + g.d + g.e - float(cfg["instrument"]["housing"]["z"][1])
+
+
+def _seg_seg_pairs(A0, A1, B0, B1, n=33):
+    """Distance between segments A0[i]-A1[i] and B0[i]-B1[i] (sampled along each, exact to the other)."""
+    t = np.linspace(0.0, 1.0, n)
+
+    def one_way(P0, P1, Q0, Q1):
+        P = P0[:, None, :] + (P1 - P0)[:, None, :] * t[None, :, None]
+        ab = Q1 - Q0
+        L = np.maximum(np.einsum("ij,ij->i", ab, ab), 1e-12)
+        s = np.clip(np.einsum("ikj,ij->ik", P - Q0[:, None, :], ab) / L[:, None], 0.0, 1.0)
+        return np.linalg.norm(P - (Q0[:, None, :] + s[..., None] * ab[:, None, :]), axis=2).min(axis=1)
+    return np.minimum(one_way(A0, A1, B0, B1), one_way(B0, B1, A0, A1))

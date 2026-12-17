@@ -31,6 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import rcm as rcm_mod
 from .config import ROOT, validate
 from .geometry import build_arm_world
 
@@ -57,6 +58,8 @@ class Problem:
         self.delta = float(cfg.timing.delta)
         self.w_max = float(cfg.model.w_max)
         lo, hi = self.world.workspace.lo.astype(float), self.world.workspace.hi.astype(float)
+        # remote centre of motion (rcm.py): the pivot of this arm (its reach keep-outs come from build_arm_world)
+        self.rcm = rcm_mod.for_arm(cfg, arm) if rcm_mod.enabled(cfg) else None
         self.lb = lo.astype(np.float32)
         self.eta = np.full(3, g.eta_x, np.float32)
         self.steps = grid_steps(lo, hi, g.eta_x)

@@ -102,12 +102,12 @@ class FaultyRobot:
                 self.frozen.pop(a, None)
         return s
 
-    def command(self, arm, u, dt):
+    def command(self, arm, u, dt, **kw):
         now = self.clock()
         k = next((f.value for f in self.faults if f.kind == "slow" and f.arm == arm and f.active(now)), None)
         if k is not None and u is not None:
             u = np.asarray(u, float) * k
-        return self.robot.command(arm, u, dt)
+        return self.robot.command(arm, u, dt, **kw)
 
 
 # ------------------------------------------------------------------------------------------------- assessment

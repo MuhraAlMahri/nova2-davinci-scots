@@ -37,6 +37,8 @@ MM = 1e-3
 GROUP = {"robot": 0, "rig": 1, "keepout": 3, "workspace": 4, "zones": 5}
 COLORS = {
     "robot": "0.82 0.84 0.90 1", "robot_dark": "0.25 0.27 0.30 1",
+    "pivot": "1.0 0.55 0.0 1", "pivot_disc": "1.0 0.55 0.0 0.35",     # task_setups/rcm: the pivot point, its 5 mm disc
+    "clear_box": "0.75 0.88 0.95 0.28", "rope": "0.05 0.05 0.05 1",   # task_setups/rope: the silicone box, the rope
     "housing": "0.15 0.35 0.65 1", "shaft": "0.55 0.57 0.60 1", "wrist": "0.30 0.30 0.32 1",
     "knife": "0.85 0.86 0.90 1", "gripper": "0.20 0.20 0.22 1",
     "orange": "1.0 0.50 0.05 1", "yellow": "1.0 0.86 0.15 1",
@@ -209,13 +211,21 @@ class Scene:
         sp = t.sponge
         cx, cy = sp.center_xy
         hx, hy = sp.size_xy[0] / 2, sp.size_xy[1] / 2
-        for name, layer in sorted(sp.layers.items(), key=lambda kv: kv[1]["from"]):   # orange on top, yellow below
+        for name, layer in (sorted(sp.layers.items(), key=lambda kv: kv[1]["from"])     # orange on top, yellow below
+                            if not t.get("rope_box") else ()):           # task_setups/rope: the clear box stands there
             b = geometry.Box([cx - hx, cy - hy, sp.top_z - layer["to"]], [cx + hx, cy + hy, sp.top_z - layer["from"]])
             g.append(_box_geom(f"sponge_{name}", b, G, COLORS.get(name, "0.9 0.9 0.5 1")))
         for b in geometry.frame_boxes(cfg):
             g.append(_box_geom(b.name.replace(" ", "_"), b, G, COLORS["frame"]))
+        box_walls = {b.name for b in geometry.rope_box_walls(cfg)}
         for b in geometry.platform_boxes(cfg):                         # 2026-11-25: the load-cell plate behind the sponge
-            g.append(_box_geom("platform_" + b.name.replace(" ", "_"), b, G, COLORS["frame"]))
+            g.append(_box_geom("platform_" + b.name.replace(" ", "_"), b, G,
+                               COLORS["clear_box"] if b.name in box_walls else COLORS["frame"]))
+        rope = geometry.rope_points(cfg)                               # task_setups/rope: the black rope in the box
+        for k in range(len(rope) - 1):
+            g.append(f'<geom name="rope{k}" type="capsule" fromto="{_fmt(rope[k] * MM)} {_fmt(rope[k + 1] * MM)}" '
+                     f'size="{float(t.rope_box.rope.radius) * MM:.6f}" rgba="{COLORS["rope"]}" material="matte" '
+                     f'group="{G}" contype="0" conaffinity="0"/>')
         lc = t.load_cells
         for b in geometry.load_cell_boxes(cfg, exposed=False):        # housing (lower part) + bar (top 10 mm)
             n = b.name.replace(" ", "_")
@@ -259,6 +269,16 @@ class Scene:
         g.append(_box_geom("workspace", w.workspace, GROUP["workspace"], COLORS["workspace"]))
         g.append(_box_geom("slow_zone", w.zones[1].true_box, GROUP["zones"], COLORS["slow"]))
         g.append(_box_geom("sponge_zone", w.zones[0].true_box, GROUP["zones"], COLORS["sponge_zone"]))
+        if (self.cfg.get("rcm") or {}).get("enabled"):            # task_setups/rcm: each pivot point and its 5 mm disc
+            from .arm import Arm
+            r = float(self.cfg.rcm.lateral_max)
+            for a in ARMS:
+                c = np.asarray(self.cfg.rcm.arms[a].port, float) * MM
+                d0 = Arm(self.cfg, a).pivot.d0                     # (the planning frame is world-aligned)
+                g.append(f'<geom name="pivot_{a}" type="sphere" pos="{_fmt(c)}" size="{1.5 * MM:.5f}" '
+                         f'rgba="{COLORS["pivot"]}" group="{GROUP["zones"]}" contype="0" conaffinity="0"/>')
+                g.append(f'<geom name="pivot_disc_{a}" type="cylinder" pos="{_fmt(c)}" size="{r * MM:.5f} {0.3 * MM:.5f}" '
+                         f'zaxis="{_fmt(d0)}" rgba="{COLORS["pivot_disc"]}" group="{GROUP["zones"]}" contype="0" conaffinity="0"/>')
         return "\n".join(g)
 
     def _mjcf(self, desc):

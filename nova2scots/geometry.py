@@ -164,7 +164,37 @@ def platform_boxes(cfg):
     p = cfg.task.get("platform")
     if not p or not p.get("present", False):
         return []
-    return [Box(b["lo"], b["hi"], str(b.get("name") or f"platform {i + 1}")) for i, b in enumerate(p["boxes"])]
+    return [Box(b["lo"], b["hi"], str(b.get("name") or f"platform {i + 1}")) for i, b in enumerate(p["boxes"])] \
+        + rope_box_walls(cfg)
+
+
+def rope_box_walls(cfg):
+    """Task setup rope (task_setups/rope): the clear box's bottom and four walls, [] without task.rope_box. Each is a
+    tip keep-out and a shaft obstacle, like the plate (platform_boxes adds them). The box is open at the top."""
+    rb = cfg.task.get("rope_box")
+    if not rb:
+        return []
+    (cx, cy), (L, W), (z0, z1), t = rb["center_xy"], rb["size_xy"], rb["z"], float(rb["wall"])
+    x0, x1, y0, y1 = cx - L / 2, cx + L / 2, cy - W / 2, cy + W / 2
+    return [Box([x0, y0, z0], [x1, y1, z0 + t], "box bottom"),
+            Box([x0, y0, z0], [x1, y0 + t, z1], "box wall front"),
+            Box([x0, y1 - t, z0], [x1, y1, z1], "box wall back"),
+            Box([x0, y0, z0], [x0 + t, y1, z1], "box wall knife side"),
+            Box([x1 - t, y0, z0], [x1, y1, z1], "box wall gripper side")]
+
+
+def rope_points(cfg):
+    """The rope's centre line (world mm): up from the knife-side end, along x at mid-height, up to the gripper-side
+    end. [] without task.rope_box."""
+    rb = cfg.task.get("rope_box")
+    if not rb:
+        return []
+    r = rb["rope"]
+    (cx, cy), (L, _), (z0, z1) = rb["center_xy"], rb["size_xy"], rb["z"]
+    xa, xb = cx - L / 2 + float(r["inset"]), cx + L / 2 - float(r["inset"])
+    mid, top, b = (z0 + z1) / 2, z1 + float(r["end_above"]), float(r["bend"])
+    return [np.array(v, float) for v in ((xa, cy, top), (xa, cy, mid + b), (xa + b, cy, mid), (xb - b, cy, mid),
+                                         (xb, cy, mid + b), (xb, cy, top))]
 
 
 def frame_inner(cfg):
@@ -275,7 +305,13 @@ def build_arm_world(cfg, arm):
     not apply to them). From rob8501 safe_teleop/geometry.py."""
     from .arm import reach_keepouts
     world = build_world(cfg, arm)
-    reach, frac = reach_keepouts(cfg, arm)
+    if (cfg.get("rcm") or {}).get("enabled"):            # the tool pivots: the reach of the pivoting tool (rcm.py)
+        from .arm import Arm
+        off = arm_offset(cfg, arm)
+        reach, frac = Arm(cfg, arm).pivot.reach_boxes(cfg, world.workspace.shift(off))
+        reach = [b.shift(-off) for b in reach]                                      # back to the world frame
+    else:
+        reach, frac = reach_keepouts(cfg, arm)
     grow = cfg.grid.eta_x + cfg.speed_zones.free * cfg.timing.delta
     world.keepouts = world.keepouts + reach
     world.avoid = world.avoid + [b.inflate(grow, b.name) for b in reach]

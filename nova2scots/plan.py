@@ -142,7 +142,7 @@ def check(cfg, paths, controllers):
     t, ref = reference(paths)
     out = {"duration_s": float(t[-1])}
     from . import tools                     # 2026-11-30: surface distance of the two instruments' real shapes
-    sep = tools.gap_many(cfg, ref["right"] - ref["left"])
+    sep = tools.gap_pairs(cfg, ref["right"], ref["left"])
     sep_th = tools.threshold(cfg)
     out["min_tip_separation"], out["tip_separation_threshold"] = float(sep.min()), sep_th
     joints, shafts, ik_fail = {}, {}, 0
@@ -159,6 +159,12 @@ def check(cfg, paths, controllers):
         joints[arm] = np.array(qs)
         shafts[arm] = [tuple(s - off for s in a.shaft(qq)) for qq in qs]
     out["ik_failures"] = ik_fail
+    rcm_ok = True
+    if (cfg.get("rcm") or {}).get("enabled"):           # the tool pivots: the shaft's sideways offset at the pivot along
+        lim = float(cfg.rcm.lateral_max) - float(cfg.rcm.get("allowance", 0.0))      # the whole plan (joints, FK)
+        lat = {a: float(max(np.linalg.norm(Arm(cfg, a).pivot.lateral(q)) for q in joints[a])) for a in joints}
+        out["rcm_max_lateral_mm"], out["rcm_lateral_limit_mm"] = {a: round(v, 4) for a, v in lat.items()}, lim
+        rcm_ok = max(lat.values()) <= lim
     shaft = np.array([mon.shafts(shafts["right"][k], shafts["left"][k], cfg).value for k in range(len(t))])
     out["min_shaft_distance"], out["shaft_threshold"] = float(shaft.min()), cfg.monitors.shaft_min_distance
     lo = np.array([lim[0] for lim in kin.JOINT_LIMITS_DEG])
@@ -180,7 +186,7 @@ def check(cfg, paths, controllers):
                     uncertified += 1
     out["min_keepout_margin"], out["uncertified_substeps"], out["substeps"] = float(margin), uncertified, steps
     out["ok"] = bool(sep.min() >= sep_th and shaft.min() >= cfg.monitors.shaft_min_distance and margin > 0
-                     and ik_fail == 0 and out["joint_limit_margin_deg"] > 5.0 and uncertified == 0)
+                     and ik_fail == 0 and out["joint_limit_margin_deg"] > 5.0 and uncertified == 0 and rcm_ok)
     return out, t, ref, joints
 
 

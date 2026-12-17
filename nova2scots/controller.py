@@ -80,6 +80,10 @@ def config_hash(cfg):
     keys = ("instrument", "arms", "robots", "tip_error", "task", "errors", "model", "grid", "speed_zones", "reach")
     blob = {k: cfg[k] for k in keys}
     blob["timing"] = {k: cfg.timing[k] for k in ("delta", "tau")}      # the runtime-only timing values do not matter
+    if cfg.get("rcm"):                                               # task setups with a remote centre of motion
+        from .rcm import REACH_VERSION
+        blob["rcm"] = cfg["rcm"]
+        blob["rcm_reach_version"] = REACH_VERSION                    # how the pivoting tool's reach is swept (code)
     blob["geometry_version"] = GEOMETRY_VERSION                      # how the config becomes keep-outs (code)
     blob = json.dumps(blob, sort_keys=True, default=str)
     return hashlib.sha1(blob.encode()).hexdigest()[:16]

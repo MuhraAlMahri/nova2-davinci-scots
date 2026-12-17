@@ -46,6 +46,13 @@ class Arm:
         self.theta_held = np.radians(np.asarray(cfg.arms[name].get("held_wrist_deg") or STRAIGHT, float))
         self.T_straight = ins.flange_to_tip(name, self.geo)
         self.R_tip = self.R_flange @ self.T_straight[:3, :3]
+        # remote centre of motion (task_setups/rcm, nova2scots/rcm.py): the tool PIVOTS about a fixed point instead of
+        # holding its orientation; ik() then puts the shaft through port + lateral_cmd (the commanded sideways offset)
+        self.pivot = None
+        self.lateral_cmd = np.zeros(2)
+        if (cfg.get("rcm") or {}).get("enabled"):
+            from . import rcm
+            self.pivot = rcm.pivot_for(cfg, self)
 
     def T_tcp(self, theta=None):
         T = ins.flange_to_tip(self.name, self.geo, self.theta_held if theta is None else theta)
@@ -75,8 +82,14 @@ class Arm:
         housing_end = (T1 @ [0.0, 0.0, I.housing.z[1], 1.0])[:3]
         return self.R_yaw @ (F @ self.T_tcp(theta))[:3, 3], self.R_yaw @ housing_end
 
-    def ik(self, p_tip, seed, theta=None):
-        """Joints putting the tip at p_tip with the held flange orientation (wrist at theta), or None."""
+    def ik(self, p_tip, seed, theta=None, lateral=None):
+        """Joints putting the tip at p_tip with the held flange orientation (wrist at theta), or None. With a pivot
+        (rcm): the tool turned so the shaft passes through the pivot point + lateral (default lateral_cmd)."""
+        if self.pivot is not None:
+            if seed is self.q_start or np.array_equal(seed, self.q_start):     # no nearby solution given: start from
+                near = self.pivot.seed_near(p_tip)                             # the nearest pose of the reach sweep
+                seed = seed if near is None else near
+            return self.pivot.ik(p_tip, seed, self.lateral_cmd if lateral is None else lateral)
         T = np.eye(4)
         T_tcp = self.T_tcp(theta)
         T[:3, :3], T[:3, 3] = self.R_flange @ T_tcp[:3, :3], self.R_yaw.T @ np.asarray(p_tip, float)

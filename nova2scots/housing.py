@@ -41,6 +41,18 @@ def held_R(cfg):
     return _CACHE[key]
 
 
+def pivot_R(cfg, shafts):
+    """{arm: world rotation of frame {1}} for pivoting tools (rcm): the held rotation turned by the smallest rotation
+    that takes its shaft axis z1 to the shaft's direction (housing end -> tip), as the pivot IK does."""
+    from .rcm import _rot_between
+    out = {}
+    for arm, (tip, end) in shafts.items():
+        Rh = held_R(cfg)[arm]
+        d = np.asarray(tip, float) - np.asarray(end, float)
+        out[arm] = _rot_between(Rh[:, 2], d / np.linalg.norm(d)) @ Rh
+    return out
+
+
 def frame_R(arm_obj, q):
     from .vendor import kinematics as kin
     return arm_obj.R_yaw @ kin.flange_pose(q)[:3, :3] @ ins.T01(arm_obj.name, arm_obj.geo)[:3, :3]
@@ -77,6 +89,8 @@ def _pts_seg(P, a, b):
 def distances(cfg, shafts, R=None):
     """[(name, surface distance)] for both arms; shafts = {arm: (tip, housing end)} in the world frame."""
     from .geometry import camera_box, obstacles, platform_boxes
+    if R is None and (cfg.get("rcm") or {}).get("enabled"):
+        R = pivot_R(cfg, shafts)                 # the tool pivots: frame {1} turned with each shaft (no roll)
     R = held_R(cfg) if R is None else R
     r = float(cfg["instrument"]["shaft_radius"])
     pole = cfg.task.camera_pole

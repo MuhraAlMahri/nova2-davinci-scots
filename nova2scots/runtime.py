@@ -40,6 +40,8 @@ class ArmState:
         self.supervisor = Supervisor(cfg, name)
         self.u = None
         self.u_sent = None                                         # the smoothed velocity last streamed
+        self.v = None                                              # rcm: certified sideways velocity of the pivot
+        self.l = np.zeros(2)                                       # rcm: measured shaft offset at the pivot
         self.next_decision = 0.0
         self.p_pred = None
         self.results = {}
@@ -81,6 +83,14 @@ class Runtime:
         self.cfg, self.robot = cfg, robot
         self.teleop, self.camera, self.force = teleop, camera, force
         self.arms = {a: ArmState(cfg, a, c) for a, c in controllers.items()}
+        # remote centre of motion (task_setups/rcm): the lateral controller (shaft offset at the pivot <= 5 mm), shared
+        # by both arms (the same specification under each robot id)
+        self.lateral = None
+        if any(a.arm.pivot is not None for a in self.arms.values()):
+            from .rcm import Lateral
+            self.lateral = Lateral(cfg)
+            self.lateral_allowed, self.lateral_domain, _ = self.lateral.synthesize()
+            self.lateral_gain = float(cfg.rcm.lateral.get("gain", 5.0))
         self.dt = 1.0 / cfg.timing.stream_hz
         self.delta = cfg.timing.delta
         top = cfg.task.sponge.top_z
@@ -140,6 +150,11 @@ class Runtime:
             fresh = mon.freshness(now, sample.stamp if sample else None, tick_duration, cfg)
             results = shared + list(a.results.values()) + [fresh, mon.wrist(theta, cfg, a.arm.theta_held),
                                                             mon.feedback(self.robot.now() - states[name][2], cfg)]
+            l_hat = None
+            if a.arm.pivot is not None:                  # rcm: shaft offset at the pivot, from the joints, delay-predicted
+                a.l = a.arm.pivot.lateral(q)
+                l_hat = a.l + cfg.timing.tau * (a.v if a.v is not None else 0.0)
+                results.append(mon.rcm_lateral(l_hat, cfg, self.lateral, self.lateral_domain))
             if sample is not None and getattr(sample, "ref", None) is not None:
                 results.append(mon.schedule(p_meas, sample.ref, cfg))
             health = getattr(self.robot, "health_monitors", None)        # live I/O: robot status, wrist read-back age
@@ -194,6 +209,9 @@ class Runtime:
                     a.u = None
                 if decision:
                     a.next_decision = now + self.delta
+            if l_hat is not None and (decision or changed):  # rcm: the sideways correction, certified, held for delta
+                a.v = (self.lateral.filter(self.lateral_allowed, l_hat, -self.lateral_gain * l_hat)
+                       if a.u is not None else None)
             pending.append((name, a, d, decision, sample, p_meas, p_hat, results))
         if len(self.arms) == 2:
             # Predictive gate: check the two-arm monitors WITH the commands about to be sent. Without it
@@ -213,7 +231,10 @@ class Runtime:
             states_name = states[name]
             if decision:
                 a.p_pred = p_hat + self.delta * (a.u if a.u is not None else 0.0)
-            self.robot.command(name, self.smoothed(a), self.dt)
+            if a.arm.pivot is not None:
+                self.robot.command(name, self.smoothed(a), self.dt, pivot_v=a.v if a.u is not None else None)
+            else:
+                self.robot.command(name, self.smoothed(a), self.dt)
             a.predictor.record(now, a.u if a.u is not None else np.zeros(3), self.dt)
             failed = [r.name for r in results if not r.ok]
             self.log.append(dict(t=now, arm=name, mode=d.mode.value, p=p_meas.copy(), p_hat=p_hat.copy(),
@@ -224,6 +245,8 @@ class Runtime:
                                  decision=decision, n_safe=a.filter.n_safe if a.filter is not None else 0,
                                  failed=",".join(failed), force=f if f is not None else np.nan,
                                  compute_s=self.last_tick,
+                                 **({"l": a.l.copy(), "v": (a.v.copy() if a.v is not None else np.full(2, np.nan))}
+                                    if a.arm.pivot is not None else {}),
                                  **{f"m_{r.name}": r.value for r in results}))
         self.robot.advance(self.dt)
         self.last_tick = time.perf_counter() - t_start

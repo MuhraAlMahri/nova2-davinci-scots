@@ -280,7 +280,7 @@ class CoopPlanner:
         g, k = self.sup["arm"], OTHER[self.sup["arm"]]
         vg, vk = self.shaft_v[g], self.shaft_v[k]
         K = np.array(samples)
-        tip = tools.gap_many(self.cfg, (K - spot) if k == "right" else (spot - K)) - self.tip_th - self.c.tip_buffer
+        tip = tools.gap_pairs(self.cfg, *((K, spot) if k == "right" else (spot, K))) - self.tip_th - self.c.tip_buffer
         sh = _seg_seg_many(K, K + vk, spot, spot + vg) - 2 * self.r_shaft - self.shaft_th - self.c.shaft_buffer
         ok = (tip >= extra) & (sh >= extra)
         if full:
@@ -382,7 +382,7 @@ class CoopPlanner:
 
         def pair(X):                                                # the pair's margins at gripper points X
             X = np.atleast_2d(X)
-            tip = tools.gap_many(self.cfg, (K - X) if k == "right" else (X - K)) - self.tip_th - self.c.tip_buffer
+            tip = tools.gap_pairs(self.cfg, *((K, X) if k == "right" else (X, K))) - self.tip_th - self.c.tip_buffer
             sh = _seg_seg_many(X, X + vg, K, K + vk) - 2 * self.r_shaft - self.shaft_th - self.c.shaft_buffer
             return np.minimum(tip, sh)
         m = np.where(cert, pair(G), -np.inf).reshape(shape)
@@ -654,7 +654,7 @@ class CoopPlanner:
         buffers and half a sampled cell's diagonal)."""
         F, o = self.fields[a], OTHER[a]
         pad = F.h * np.sqrt(3) / 2
-        tip_ok = tools.gap_many(self.cfg, (F.x - p[o]) if a == "right" else (p[o] - F.x)) >= self.tip_th + self.c.tip_buffer + pad
+        tip_ok = tools.gap_pairs(self.cfg, *((F.x, p[o]) if a == "right" else (p[o], F.x))) >= self.tip_th + self.c.tip_buffer + pad
         v = self.shaft_v[a]
         sh = _seg_seg_many(F.x, F.x + v, *s[o]) - 2 * self.r_shaft
         free = tip_ok & (sh >= self.shaft_th + self.c.shaft_buffer + pad)

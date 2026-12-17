@@ -31,6 +31,8 @@ def build_routes(cfg, task, controllers):
         return side_cut_routes(cfg, task, start)
     if kind == "probe":
         return probe_routes(cfg, task, start, controllers)
+    if kind == "grasp":
+        return grasp_routes(cfg, task, start)
     raise ValueError(f"unknown coop route {kind!r}")
 
 
@@ -296,3 +298,18 @@ def probe_routes(cfg, task, start, controllers):
     grip.append(W(start["left"], TRANSFER))
     return {"right": (start["right"], knife, 0.0), "left": (start["left"], grip, 0.0)}, \
         {"route": "probe", "probe_points": pts}
+
+
+def grasp_routes(cfg, task, start):
+    """Task setup rope (task_setups/rope): one arm comes over a point with its jaws open, goes straight down onto it,
+    closes its jaws and holds; the other arm stays where it is."""
+    g = task.grasp
+    arm = str(g.get("arm", "left"))
+    point = np.asarray(g.point, float)
+    above = [point[0], point[1], float(g.hover_z)]
+    path = [W(above, TRANSFER, jaw=float(g.open_pct)), W(point, SPONGE, straight=True),
+            W(point, jaw=0.0, dwell=CLOSE, contact=True),
+            W(point, dwell=int(round(float(g.get("hold_s", 0.0)) * 10)), contact=True)]
+    other = next(a for a in ARMS if a != arm)
+    routes = {arm: (start[arm], path, 0.0), other: (start[other], [W(start[other], TRANSFER)], 0.0)}
+    return routes, {"route": "grasp", "arm": arm, "point": point.tolist()}
