@@ -70,8 +70,9 @@ def test_pairs_ok_looks_up_u_right_minus_u_left(coarse):
     U = coarse.inputs().astype(float)
     rng = np.random.default_rng(1)
     cells = rng.choice(np.flatnonzero(dom), 20, replace=False)
-    ur = np.array([[10.0, 0.0, -10.0], [0.0, 0.0, 0.0], [30.0, -30.0, 30.0]])
-    ul = np.array([[0.0, 0.0, 0.0], [-10.0, 10.0, 0.0], [-30.0, 30.0, -30.0]])
+    e, m = float(coarse.ueta[0]), float(coarse.uub[0]) / 2.0           # each arm's grid step and largest input
+    ur = np.array([[e, 0.0, -e], [0.0, 0.0, 0.0], [m, -m, m]])
+    ul = np.array([[0.0, 0.0, 0.0], [-e, e, 0.0], [-m, m, -m]])
     for c in cells:
         d = coarse.centers()[c].astype(float) + 0.3                         # anywhere in the cell
         ok = C.pairs_ok(d, ur, ul)

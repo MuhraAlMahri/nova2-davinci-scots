@@ -86,7 +86,7 @@ def test_two_cuts_one_each_side_front_to_back(cfg, route):
         assert a[0] == b[0] and a[1] < start[1] and b[1] > far[1]         # along the tube, past both its ends
         assert a[2] == b[2] < cfg.task.tube.z - rad                       # under the tube's bottom
     kn = r["right"][1]
-    assert all(w.step == 3.0 for w in kn)                                 # 30 mm/s
+    assert all(w.step == 1.0 for w in kn)                                 # 10 mm/s (user 2026-12-23; was 30)
     assert all(w.straight for w in kn[1::2])                              # each cut a straight line
 
 

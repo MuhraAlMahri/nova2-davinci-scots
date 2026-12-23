@@ -24,3 +24,25 @@ the robot model, the command delay (3.2 mm) and the braking distance at the plan
 for the arm drifting off its planned path from the camera, pole, plate and obstacles (`coop.stop_clear`,
 `coop.drift_obstacles`; twice the drift between the tools, `coop.drift_tools`, is off: it leaves the tube unplannable).
 The shared geometry and physics are in `nova2scots/clearance.py`.
+
+## Speed: 10 mm/s max (2026-12-23)
+
+Every tip speed is at most 10 mm/s (was 30): the planner's moves, the hardware cap, the moves home and every leg.
+SCOTS certifies inputs on a 5 mm/s grid (0, ±5, ±10 per axis; `grid.eta_u 5`, `grid.u_max 10`). With it:
+
+- `model.w_max` 4 mm/s (was 8; TBD, measure on the real arms at 10 mm/s), `filter.smoothing.max_dev` 2 mm/s.
+- Reach controllers off (`coop.reach: false`): a 0.1 s step moves ≤ 1 mm, inside its 2.5 mm cell, so no reach
+  controller certifies progress; the planner ranks the safety controllers' certified moves.
+- The relative (tool-to-tool) SCOTS controller uses only relative inputs both arms can make under the 3D cap
+  (`relative.feasible_inputs`, 185 of 729; numpy fixed point, the pFaces spec has no input mask).
+- tube_cut: the gripper leaves its hold once SCOTS stops the knife, or before it would lose its last escape move under
+  the cap.
+
+| Task | Plan / run at 30 mm/s | Plan / run at 10 mm/s | Uncertified | Safety stops |
+|---|---|---|---|---|
+| rope_cut | 8.8 / 7.2 s | 27.5 / 26.1 s | 0 | 0 |
+| tube_cut | 40.4 / 39.1 s | 99.5 / 98.4 s | 0 | 0 (gripper ~1 s behind its schedule, DEGRADED) |
+| wax_layers | 135.5 / 135.5 s | 401.7 / 403.0 s | 0 | 0 (knife ~3.5 s behind, DEGRADED) |
+| rcm_probe | 13.8 / 13.2 s | 32.8 / 32.5 s | 0 | 0 |
+
+The schedule lags: the plan moves at the cap, so an arm that drifts behind has no speed left to catch up.
