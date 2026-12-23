@@ -14,7 +14,7 @@ rcm:
     eta: 0.25                     # mm, cell
     u_max: 10.0                   # mm/s, largest sideways correction per axis
     eta_u: 2.5                    # mm/s, input step
-    w_max: 8.0                    # mm/s, the arm's tracking error at the pivot, per axis (as model.w_max at the tip)
+    w_max: 4.0                    # mm/s, the arm's tracking error at the pivot, per axis (as model.w_max at the tip; 2026-12-23: 4, was 8)
     gain: 5.0                     # 1/s, nominal correction back to the pivot (v = -gain l), then the certified input nearest
   arms:
     right:                        # knife

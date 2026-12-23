@@ -187,7 +187,9 @@ timing:
   feedback_max_age: 0.05        # s, robot state feedback older than this -> hold (Nova 2 / fake: every 8 ms)
   camera_max_age: 0.5           # s, depth frame older than this -> degraded (no camera in the simulation)
 model:
-  w_max: 8.0                    # mm/s, tracking error bound # TBD
+  w_max: 4.0                    # mm/s, tracking error bound # TBD: MEASURE on the real arms at 10 mm/s (user 2026-12-23:
+                                # 4 with the 10 mm/s cap; was 8 at 30 mm/s: at 10 mm/s the relative controller certified
+                                # no hold near the 20 mm gap, 16 mm/s relative drift vs 20 mm/s relative authority)
   b_decel: 100.0                # mm/s^2, deceleration after a stop command # TBD
 sim:                            # the SIMULATED arms (--robot sim) only; the certificate keeps timing.tau and model.b_decel
   tau: 0.06                     # s, command-to-motion delay MEASURED on the real arms (runs of 2026-12-01: after a 30 mm/s
