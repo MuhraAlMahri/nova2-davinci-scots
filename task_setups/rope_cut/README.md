@@ -33,8 +33,9 @@ Every value is a **placeholder**: nothing was measured.
 | Gripper | (348, 82, 140), jaws open | (348, 122, 130): the rope end's top, jaw tips 2 mm below it; jaws close (1 s) | (317, 122, 196): 66 mm up and 31 mm back along the cut, holds 1 s |
 | Knife | (265, 176, 165) | (344, 122, 76): where the rope enters the silicone on the gripper's side | (321, 122, 76): straight along the rope to its other end |
 
-Both set off at once: the knife for its target 1 while the gripper goes to grasp the rope. Each goes on to its
-target 2 as soon as it is done at target 1, at 30 mm/s; they need not arrive together. (Before 2026-12-22 the knife
+Both set off at once: the knife for its target 1 while the gripper goes to grasp the rope. The knife goes on to its
+target 2 as soon as it is at target 1. The gripper holds the rope at its target 1 and pulls (target 2) only once the
+knife has reached its target 1, so the cut has started (2026-12-23, user; one order rule, no point added). 30 mm/s. (Before 2026-12-22 the knife
 waited at its start until the gripper held the rope, and the two met at target 1.)
 
 The targets are 4 mm in from each upright rope end (the rope's radius plus one 2.5 mm cell). Each arm's moves come
@@ -104,7 +105,8 @@ To reproduce:
 - **Run (2026-12-22):** 5.6 s, no monitor failures, NOMINAL only. Instruments ≥ 35.3 mm apart. With the planner's
   own clearances (stopping room + 4 mm drift room from the camera and obstacles): the same 6.6 s plan, run 6.3 s, no
   monitor failures. After the planner's 2026-12-23 changes (moves ranked by where the arm would stop): plan 7.1 s,
-  run 5.5 s, no monitor failures.
+  run 5.5 s, no monitor failures. With the pull after the cut starts (2026-12-23): plan 8.8 s, run 7.2 s, no monitor
+  failures; the knife at its target 1 at t 4.42 s, the gripper starts pulling at 4.54 s.
 - **Pivot** (earlier run): largest sideways offset 1.79 mm (knife), 1.40 mm (gripper), against 5 mm.
 - **Clearances** (earlier run): instruments ≥ 29.9 mm (threshold 20). Knife tip ≥ 13 mm above the depth limit.
 - **Rope ends** (earlier run): the executed knife tip stayed ≥ 2.73 mm from either upright end's axis, so ≥ 1.2 mm from the rope.

@@ -115,8 +115,11 @@ Without the two way-back points per strip (up off the far side, back around the 
 the knife went straight to its next slice's start and waited there for "clean", right where the nozzle has to come
 back to the front of that strip, and the two met head-on. Now (`coop.py`):
 
-- **No waiting spot: SCOTS and the right of way decide** (`coop.elect_on_conflict: true`, 2026-12-23). When a
-  conflict is predicted (not only once stuck), the arm closest to its goal goes first and the other makes way. Before,
+- **No waiting spot: SCOTS and the right of way decide** (`coop.elect_on_conflict: true`, 2026-12-23). When the
+  planner's certified moves cannot keep the limits (20 mm tool gap etc. + its stopping budget; no extra trigger
+  distance, no straight-line look-ahead), not only once stuck, the arm closest to its goal goes first and the other
+  makes way. (A first version also used the 15 mm trigger and the 1.5 s straight-line guess, whose fixed-direction
+  shafts ignore the RCM pivot: false conflicts sent the nozzle 27 mm off its strip 2 and 3 sweeps, 116.5 s plan.) Before,
   the right of way came only after 3 s stuck: the knife and nozzle met head-on at strip 2 and jammed. (A first try,
   a waiting spot the planner computed, was taken out: the user's rule is SCOTS + the right of way.)
 - **Each margin is judged on its own in the pair check:** a pair may not make one margin (shafts, tips, the tools'
@@ -134,11 +137,11 @@ back to the front of that strip, and the two met head-on. Now (`coop.py`):
 
 ## Results (sim, pFaces, 2026-12-23, `knife_back: planner`, `elect_on_conflict`)
 
-- Plan 116.5 s (153.8 s with the way-back points), 0 of 2,330 sub-steps uncertified, 0 steps of either tool in the
-  uncut wax; tips ≥ 26.2 mm, shafts ≥ 25.0 mm, keep-outs ≥ 13.7 mm. Right of way: knife 5.4 s, nozzle 20.8 s. Both
-  arms moving 107.8 s.
-- Run 116.6 s. Instruments ≥ 28.4 mm apart (limit 20), housing to camera ≥ 28.4 (limit 10). **0 monitor failures**
-  (the backup never stopped the arms).
+- Plan 135.5 s (153.8 s with the way-back points), 0 of 2,710 sub-steps uncertified, 0 steps of either tool in the
+  uncut wax; tips ≥ 26.8 mm, shafts ≥ 22.3 mm, keep-outs ≥ 10.0 mm. Right of way: knife 0.9 s, nozzle 2.4 s.
+- Every nozzle sweep straight: ≤ 1.1 mm off its strip line (`scratch_rcm/self_sufficient/sweep_straight.py`).
+- Run 135.5 s. Instruments ≥ 27.6 mm apart (limit 20). One tool-gap hold of one tick at t 25.6 s (both arms; the
+  sim's drift between the tools, see `coop.drift_tools`).
 
 ### Before, with the planner's waiting spot (2026-12-23, replaced)
 

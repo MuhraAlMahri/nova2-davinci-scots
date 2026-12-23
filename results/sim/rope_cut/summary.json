@@ -1,30 +1,30 @@
 {
  "robot": "simulated tip plants (dry run)",
- "task_time_s": 5.48,
- "plan_duration_s": 7.1,
+ "task_time_s": 7.22,
+ "plan_duration_s": 8.8,
  "time_scale": 1.0,
- "executed_duration_s": 10.12,
+ "executed_duration_s": 11.82,
  "final_error_to_plan_end_mm": {
-  "right": 1.2,
-  "left": 1.8
+  "right": 1.7,
+  "left": 0.4
  },
  "final_error_to_task_goal_mm": {
-  "right": 1.5,
-  "left": 1.8
+  "right": 1.9,
+  "left": 0.2
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 3.7,
-  "left": 3.2
+  "right": 6.4,
+  "left": 3.6
  },
- "min_tip_tip_mm": 45.0,
+ "min_tip_tip_mm": 43.0,
  "tip_tip_threshold_mm": 28.0,
- "min_tool_gap_mm": 37.0,
+ "min_tool_gap_mm": 32.8,
  "tool_gap_threshold_mm": 20.0,
- "min_shaft_shaft_mm": 37.0,
+ "min_shaft_shaft_mm": 32.9,
  "min_shaft_pole_mm": 143.4,
  "min_shaft_camera_mm": 70.0,
- "min_housing_mm": 63.6,
+ "min_housing_mm": 62.8,
  "min_housing_pair": "right housing-camera",
  "min_shaft_obstacle_mm": 20.1,
  "shaft_threshold_mm": 7.0,
@@ -38,9 +38,9 @@
   },
   "left": {
    "camera pole": 211.2,
-   "camera": 199.7,
-   "plate": 77.2,
-   "depth limit": 66.2
+   "camera": 199.6,
+   "plate": 76.8,
+   "depth limit": 65.8
   }
  },
  "modes": [
@@ -48,8 +48,8 @@
  ],
  "supervisor_events": [],
  "monitor_failures": {},
- "filter_modified_fraction": 0.103,
- "servoj_commands_streamed": 1014,
+ "filter_modified_fraction": 0.08,
+ "servoj_commands_streamed": 1184,
  "controller_replies": {},
  "controller_rejections": {},
  "late_ticks": 0,
@@ -79,10 +79,10 @@
  "reach_margin": null,
  "coop": {
   "events": [],
-  "steps": 71,
-  "duration_s": 7.1,
+  "steps": 88,
+  "duration_s": 8.8,
   "left_tool": "gripper",
-  "both_moving_s": 4.9,
+  "both_moving_s": 3.2,
   "both_held_s": 0.0,
   "leader_s": {
    "right": 0.0,
@@ -96,7 +96,7 @@
   },
   "elect_on_conflict": false,
   "relative": {
-   "pairs_certified": 3169,
+   "pairs_certified": 2122,
    "pairs_refused": 0,
    "gap_min": 20.0,
    "eta": 2.5,
