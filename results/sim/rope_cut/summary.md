@@ -1,14 +1,14 @@
-# Simulation: task rope_cut (2026-12-23 14:34)
+# Simulation: task rope_cut (2026-12-23 14:41)
 
 - Robot: simulated tip plants (dry run); nothing was sent to a real arm.
-- Controllers: right cache (pfaces); left cache (pfaces); plan: planned (coop (pairs chosen by the relative SCOTS controller, right of way only when stuck; certified by plan.check)).
+- Controllers: right cache (pfaces); left cache (pfaces); plan: planned (coop (pairs chosen by the relative SCOTS controller, right of way when stuck or a conflict is predicted; certified by plan.check)).
 - **Task time: 7.22 s** (both tips settled within 4.3 mm of the plan's end); plan 8.8 s, run x1.0 slower under the 30 mm/s hardware tip-speed cap.
 - Final error to the plan end: right 1.7 mm, left 0.4 mm (to the task goal: right 1.9 / left 0.2 mm; the plan ends inside the 10 mm goal box).
 - Max deviation from the schedule: right 6.4 mm, left 3.6 mm.
 
 - Shaft offset sideways at the pivot (rcm): right 1.48 mm, left 1.369 mm at most (specification <= 5 mm).
 
-## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way only when stuck)
+## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way when stuck or a conflict is predicted)
 
 - Plan 8.8 s, both arms moving 3.2 s; right of way held: knife (right) 0.0 s, gripper (left) 0.0 s.
 - Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 20.0 mm apart; 2.5 mm cells; 2880419 of 3093048 cells certified; pfaces, pFaces = numpy: True): 2122 pairs certified, 0 refused.

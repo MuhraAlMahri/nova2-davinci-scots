@@ -75,7 +75,7 @@
  },
  "task": "tube_cut",
  "controllers": "right cache (pfaces); left cache (pfaces)",
- "plan": "planned (coop (pairs chosen by the relative SCOTS controller, right of way only when stuck; certified by plan.check))",
+ "plan": "planned (coop (pairs chosen by the relative SCOTS controller, right of way when stuck or a conflict is predicted; certified by plan.check))",
  "reach_margin": null,
  "coop": {
   "events": [],
@@ -90,11 +90,11 @@
   },
   "leaders_elected": [],
   "reach": {
-   "from_reach_controller": 411,
+   "from_reach_controller": 822,
    "from_safety_only": 0,
-   "safety_to_go_around": 273
+   "safety_to_go_around": 546
   },
-  "elect_on_conflict": false,
+  "elect_on_conflict": true,
   "relative": {
    "pairs_certified": 14147,
    "pairs_refused": 23,
