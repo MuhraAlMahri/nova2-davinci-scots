@@ -18,7 +18,7 @@ import numpy as np
 from .coop import TargetPoint as W
 
 ARMS = ("right", "left")
-TRANSFER, SPONGE = 3.0, 3.0         # mm per 0.1 s step = 30 mm/s per axis, in the air AND in the sponge (user 2026-11-30;
+TRANSFER, SPONGE = 1.0, 1.0         # mm per 0.1 s step = 10 mm/s per axis (user 2026-12-23: 10 mm/s max; was 3.0 = 30), in the air AND in the sponge (user 2026-11-30;
                                     # was 2.0, 1.0 = 20 and 10 mm/s). The safety controllers' speed zones are 30 too
 CLOSE = 10                      # steps (1 s) to close / open the jaws
 

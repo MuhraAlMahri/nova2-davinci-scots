@@ -197,21 +197,21 @@ sim:                            # the SIMULATED arms (--robot sim) only; the cer
                                 # schedule monitor slows the run; the real arms track within 2-3 mm
 grid:
   eta_x: 2.5                    # mm, state cell size (2.5 since 2026-11-16: the knife probes into the sponge; was 5)
-  eta_u: 10.0                   # mm/s, input step
-  u_max: 30.0                   # mm/s, largest input per axis
+  eta_u: 5.0                    # mm/s, input step (user 2026-12-23: 10 mm/s max: 0, +-5, +-10 per axis; was 10)
+  u_max: 10.0                   # mm/s, largest input per axis (user 2026-12-23: 10 mm/s max; was 30)
 speed_zones:
-  free: 30.0                    # mm/s
-  slow: 30.0                    # mm/s, slow zone above the sponge (user 2026-11-30: everything at 30 mm/s; was 20)
-  sponge: 30.0                  # mm/s, inside the sponge (user 2026-11-30: everything at 30 mm/s, cutting too; was 10)
+  free: 10.0                    # mm/s (user 2026-12-23: 10 mm/s max; was 30)
+  slow: 10.0                    # mm/s, slow zone above the sponge (user 2026-11-30: everything at 30 mm/s; was 20)
+  sponge: 10.0                  # mm/s, inside the sponge (user 2026-11-30: everything at 30 mm/s, cutting too; was 10)
   degraded_cap: 10.0            # mm/s, supervisor DEGRADED mode cap (runtime, not in SCOTS)
   backup_retract: 10.0          # mm/s, backup retract speed along +z
 
 safety:
   dry_run: true                 # hard default; real arms need --hardware and a typed confirmation (later block)
-  hardware_speed_cap: 30.0      # mm/s, cap on the TIP SPEED (3D) in the robot I/O (real AND fake controllers). User 2026-12-20:
+  hardware_speed_cap: 10.0      # mm/s (user 2026-12-23: 10 mm/s max; was 30), cap on the TIP SPEED (3D) in the robot I/O (real AND fake controllers). User 2026-12-20:
                                 # 30 (was 10). The runtime filter takes only certified inputs at most this fast (3D), so
                                 # none is slowed down after the certificate (Runtime norm_cap)
-  goto_tip_speed: 30.0          # mm/s at the tips and shaft ends for the moves home <-> plan start (user 2026-12-01: both arms
+  goto_tip_speed: 10.0          # mm/s (user 2026-12-23: 10 mm/s max; was 30) at the tips and shaft ends for the moves home <-> plan start (user 2026-12-01: both arms
                                 # together at the fast speed; never above hardware_speed_cap of the run). Before: 5 deg/s per
   goto_joint_deg_s: 15.0        # joint was the limit (about 15-25 mm/s at the tips), one arm after the other
   goto_together: false          # user 2026-12-01, after the real run: "make the gripper and knife go and come back separately
@@ -288,13 +288,14 @@ viewer:
 
 # ------------------------------------------------------------------ collaborative planning (nova2scots/coop.py)
 coop_defaults:                  # every task (user 2026-11-25: "everything collaborative, a fixed leader / follower was a
-  reach: true                 # user 2026-11-30: every move from the arm's pFaces REACH controller (its target + keep-outs in the spec file), as on the Frankas; and each also certified by its safety controller
+  reach: false                # (user 2026-12-23: 10 mm/s max: a 0.1 s step moves <= 1 mm, inside its 2.5 mm cell, so no reach controller can
+                              # certify progress; the planner ranks the SAFETY controllers' certified moves) user 2026-11-30: every move from the arm's pFaces REACH controller (its target + keep-outs in the spec file), as on the Frankas; and each also certified by its safety controller
                                 # mistake"): both arms choose their steps JOINTLY every 0.1 s; right of way is ELECTED
                                 # (closest to its target) on a conflict, the other arm makes way; tasks.<task>.coop overrides
-  u_max: 30.0                 # mm/s per axis (inputs of each arm's own safety controller); user 2026-11-30: 30 (was 20)
+  u_max: 10.0                 # mm/s per axis (user 2026-12-23: 10 mm/s max; was 30) (inputs of each arm's own safety controller); user 2026-11-30: 30 (was 20)
   du_max: 10.0                # mm/s per axis per 0.1 s step: acceleration <= 100 mm/s^2 (= b_decel), trackable plans
   u_dwell: 1                  # steps an input is kept before it may change (with du_max: <= 50 mm/s^2 on average)
-  speed_3d_max: 30.0          # mm/s tip speed: the plan runs at its own speed under the 36 mm/s demo cap (x 1.2 headroom)
+  speed_3d_max: 10.0          # mm/s tip speed (user 2026-12-23: 10 mm/s max; was 30): the plan runs at its own speed under the 36 mm/s demo cap (x 1.2 headroom)
   candidates: 8               # best inputs per arm toward its target (+ hold), Franka BRIDGE_CANDIDATES_PER_ARM 7
   rel_candidates: 40          # with pairs: scots (the relative SCOTS controller picks the pair): inputs offered per arm
   pair_tests: 81              # joint pairs tested per step, cheapest first

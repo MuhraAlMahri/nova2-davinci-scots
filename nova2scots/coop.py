@@ -1286,7 +1286,7 @@ class CoopPlanner:
                 if L < 1e-6 or not st:
                     continue
                 e = (x1 - x0) / L
-                U = np.array([e * s for s in (10.0, 20.0, 30.0)])
+                U = np.array([e * s for s in float(self.c.u_max) * np.array([1.0, 2.0, 3.0]) / 3.0])   # (10, 20, 30 at 30)
                 for t in np.linspace(0.0, 1.0, max(1, int(L // 2.0)) + 1):
                     q = x0 + (x1 - x0) * t
                     d = p[k] - q if k == "right" else q - p[k]

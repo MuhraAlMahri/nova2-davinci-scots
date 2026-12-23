@@ -56,7 +56,7 @@ tasks:
                                           # to its backup point (from beside the start it crossed the knife's way in)
     goal_left: [294.0, 130.0, 155.0]      # = grasp.lift_to
     mode: coop
-    coop: {route: tube_cut, reach: true, pairs: scots, tip_buffer: 0.0, shaft_buffer: 4.5}
+    coop: {route: tube_cut, reach: false, pairs: scots, tip_buffer: 0.0, shaft_buffer: 4.5}
                                   # pairs: SCOTS (the relative controller) certifies each pair of moves, the tools >= 20
                                   # mm apart. The gripper leaves a hold for the next once that one is clear of the knife
                                   # and the rest of its cut by the runtime tip-gap monitor's threshold at 30 mm/s (20 +
@@ -92,9 +92,9 @@ tasks:
         - [286.0, 152.0, 76.0]      # mm in front of the start to 2 mm past the far end (the knife moves toward -y only
         - [302.0, 46.0, 76.0]       # from y >= 46, and is certified to y 155: at y 44 / 45 and 154 it stalled). Cut B, +x.
         - [302.0, 152.0, 76.0]      # (Cut B back to front stalled: see routes.tube_cut_routes)
-      step: 3.0                     # mm per 0.1 s (30 mm/s) for the cuts
+      step: 1.0                     # mm per 0.1 s (10 mm/s since 2026-12-23, was 30) for the cuts
     goal_tolerance: 10.0
-    plan: {u_max: 30.0}
+    plan: {u_max: 10.0}
     execute:
       gain: 2.0
       lookahead: true

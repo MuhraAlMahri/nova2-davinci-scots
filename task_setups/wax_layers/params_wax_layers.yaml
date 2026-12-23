@@ -63,7 +63,7 @@ tasks:
     start_left: [420.0, 100.0, 125.0]     # the nozzle's start and end: beside the wax, on its own side (clear of the
     goal_left: [420.0, 100.0, 125.0]      # knife coming down in front of the last strip, at x 373)
     mode: coop
-    coop: {route: wax_layers, reach: true, pairs: scots, tip_buffer: 0.0, shaft_buffer: 4.5, max_s: 900.0, elect_on_conflict: true}   # tip_buffer 0: the tools 20 mm apart (agreed; was 9); pairs: SCOTS certifies
+    coop: {route: wax_layers, reach: false, pairs: scots, tip_buffer: 0.0, shaft_buffer: 4.5, max_s: 900.0, elect_on_conflict: true}   # tip_buffer 0: the tools 20 mm apart (agreed; was 9); pairs: SCOTS certifies
                                   # each pair of moves (nova2scots/relative.py); right of way (closest to its goal first) when
                                   # stuck or a conflict is predicted (elect_on_conflict, 2026-12-23: without it the knife
                                   # and nozzle met head-on at strip 2 and jammed before the stall rule)
@@ -103,11 +103,11 @@ tasks:
       out: 6.0                    # mm: the blade starts and ends this far outside the wax (it is 7 mm wide)
       lift: 6.0                   # mm: the nozzle up out of its sweep
       over_z: 112.0               # the knife's height for its way back over the wax
-      cut_step: 3.0               # mm per 0.1 s (30 mm/s, user 2026-12-20: "make certified speed always 30") for the
+      cut_step: 1.0               # mm per 0.1 s (10 mm/s since 2026-12-23, was 30, user 2026-12-20: "make certified speed always 30") for the
                                   # slice (was 1.0 = 10 mm/s)
-      approach_step: 3.0          # mm per 0.1 s (30 mm/s) for the nozzle's way in from its wait to the strip (was 2.0:
+      approach_step: 1.0          # mm per 0.1 s (10 mm/s since 2026-12-23, was 30) for the nozzle's way in from its wait to the strip (was 2.0:
                                   # at 30 mm/s, with the blade at 10, the executed tip fell > 12 mm behind the plan)
-      sweep_step: 3.0             # mm per 0.1 s (30 mm/s, the blade's speed) for the nozzle along the strip, as close
+      sweep_step: 1.0             # mm per 0.1 s (10 mm/s since 2026-12-23, was 30, the blade's speed) for the nozzle along the strip, as close
                                   # behind the blade as SCOTS certifies (was 2.0 = 20 mm/s, twice the blade's 10)
       zigzag: 0.0                 # mm: no swing to the sides (with one it fell behind the blade)
       zigzag_pitch: 14.0          # mm: (with a swing: legs this long along the cut)
@@ -115,7 +115,7 @@ tasks:
       row_inset: 2.5              # mm: the sweep starts and ends this far inside the strip's front and far edges
       edge_in: 4.5                # mm: the sweep stays this far inside the rim
     goal_tolerance: 10.0
-    plan: {u_max: 30.0}
+    plan: {u_max: 10.0}
     execute:
       gain: 2.0
       lookahead: true

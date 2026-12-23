@@ -40,7 +40,7 @@ tasks:
     start_left: [347.8, 81.6, 140.0]      # in front of the rope end (certified with the pivot)
     goal_left: [316.8, 121.6, 196.0]      # = grasp.lift_to
     mode: coop
-    coop: {route: rope_cut, reach: true, pairs: scots, tip_buffer: 0.0, shaft_buffer: 4.5}   # pairs: SCOTS (the
+    coop: {route: rope_cut, reach: false, pairs: scots, tip_buffer: 0.0, shaft_buffer: 4.5}   # pairs: SCOTS (the
                                   # relative controller, nova2scots/relative.py) certifies each pair of moves: every
                                   # point of its safe cells keeps the instruments >= 20 mm apart (tools.threshold: 4 mm
                                   # real gap + both tip errors), under the disturbance. No extra buffer: the cut's
@@ -67,7 +67,7 @@ tasks:
         - [343.8, 121.6, 76.0]      # 1: where the rope enters the silicone on the gripper's side, 4 mm in from the
                                     #    rope end (radius 1.5 + one 2.5 mm cell): the blade stays off the upright end
         - [320.8, 121.6, 76.0]      # 2: the other end of the rope, 4 mm in from it
-      step: 3.0                     # mm per 0.1 s step (30 mm/s, user 2026-12-20: "make certified speed always 30") on
+      step: 1.0                     # mm per 0.1 s step (10 mm/s since 2026-12-23, was 30, user 2026-12-20: "make certified speed always 30") on
                                     # both knife legs. (Was 1.0 = 10 mm/s: at 30 mm/s, before straight_in, the plan came
                                     # 2 mm past target 1 (acceleration limit) and the tip 3.6 mm
       straight_in: true             # to 1 straight from where the knife waits: it enters the silicone between the rope
@@ -76,7 +76,7 @@ tasks:
                                     # keep-out)
       straight: true                # from 1 to 2 straight along the rope
     goal_tolerance: 10.0
-    plan: {u_max: 30.0}
+    plan: {u_max: 10.0}
     execute:
       gain: 2.0
       lookahead: true

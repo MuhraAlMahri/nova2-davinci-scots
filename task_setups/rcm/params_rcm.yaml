@@ -44,9 +44,9 @@ tasks:
     start_left: [350.0, 50.0, 95.0]      # gripper waiting pose
     goal_left: [350.0, 50.0, 95.0]
     mode: coop
-    coop: {reach: true, tip_buffer: 9.0, shaft_buffer: 4.5}   # the buffers of the cutting task T3
+    coop: {reach: false, tip_buffer: 9.0, shaft_buffer: 4.5}   # the buffers of the cutting task T3
     goal_tolerance: 10.0
-    plan: {u_max: 30.0}
+    plan: {u_max: 10.0}
     execute: &rcm_execute
       gain: 2.0
       lookahead: true
@@ -58,9 +58,9 @@ tasks:
     start_left: [350.0, 50.0, 95.0]
     goal_left: [339.0, 112.0, 84.0]       # 2 mm above the sponge top
     mode: coop
-    coop: {reach: true, tip_buffer: 9.0, shaft_buffer: 4.5}
+    coop: {reach: false, tip_buffer: 9.0, shaft_buffer: 4.5}
     goal_tolerance: 10.0
-    plan: {u_max: 30.0}
+    plan: {u_max: 10.0}
     execute: *rcm_execute
   rcm_probe:                      # the task: knife down and up, then gripper down and up
     start_right: [300.0, 50.0, 95.0]
@@ -75,5 +75,5 @@ tasks:
       - {task: rcm_gripper, direction: back}
     pause_s: 1.0
     goal_tolerance: 10.0
-    plan: {u_max: 30.0}
+    plan: {u_max: 10.0}
     execute: *rcm_execute
