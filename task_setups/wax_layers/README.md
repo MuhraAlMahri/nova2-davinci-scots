@@ -135,6 +135,17 @@ back to the front of that strip, and the two met head-on. Now (`coop.py`):
 
 `knife_back: around` (the two points) is still available.
 
+## Results with the plan at 7.5 mm/s (sim, 2026-12-24)
+
+The plan runs at 7.5 mm/s per axis, 8 in 3D (`coop_defaults.u_max`, `speed_3d_max`), under the 10 mm/s hardware cap, so
+playback has room to catch up when an arm drifts behind. SCOTS inputs on a 2.5 mm/s grid (`grid.eta_u 2.5`: 729 per arm).
+An arm uses up to the 10 mm/s cap only where SCOTS certifies nothing slower (escape moves next to the edge of the relative
+controller's winning set). The planner's stopping room is kept for 10 mm/s, the fastest a tip can run.
+
+- Plan 479.9 s, 0 of 9,598 sub-steps uncertified, 0 steps in the uncut wax; tips ≥ 22.6 mm, shafts ≥ 22.7 mm.
+- Run 481.7 s. Two short schedule lags (DEGRADED): knife 0.36 s at 15.6 s, nozzle 0.22 s at 144.8 s (was ~3.5 s).
+- Every nozzle sweep stays within 1.3 mm of its strip line.
+
 ## Results at 10 mm/s (sim, 2026-12-23)
 
 All tip speeds at most 10 mm/s (was 30), SCOTS inputs on a 5 mm/s grid, `model.w_max` 4 mm/s, reach controllers off (see `task_setups/README.md`, "Speed: 10 mm/s max"). The planner's own room shrinks with the speed: delay spread 1.6 mm (was 3.2), braking 0.5 mm at 10 mm/s (was 4.5 at 30), drift room 2 mm (was 4).

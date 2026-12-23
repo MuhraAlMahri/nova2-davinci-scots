@@ -88,7 +88,7 @@ def test_route(cfg):
 def test_both_second_legs_at_10_mm_s(cfg):
     """2026-12-23 (user): both arms at 10 mm/s (1 mm per 0.1 s step; was 30); they need not arrive together."""
     r, _ = routes.build_routes(cfg, cfg.tasks.rope_cut, None)
-    assert r["right"][1][1].step == r["left"][1][2].step == 1.0
+    assert r["right"][1][1].step == r["left"][1][2].step == 0.75          # 7.5 mm/s plan (user 2026-12-24)
 
 
 def test_gripper_target_2_is_higher_and_toward_the_knife(cfg):

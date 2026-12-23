@@ -25,6 +25,25 @@ for the arm drifting off its planned path from the camera, pole, plate and obsta
 `coop.drift_obstacles`; twice the drift between the tools, `coop.drift_tools`, is off: it leaves the tube unplannable).
 The shared geometry and physics are in `nova2scots/clearance.py`.
 
+## Plan at 7.5 mm/s under the 10 mm/s cap (2026-12-24)
+
+The plan runs below the cap so playback can catch up when an arm drifts behind (before, the plan ran at the cap and
+lagged): 7.5 mm/s per axis, 8 in 3D (`coop_defaults.u_max`, `speed_3d_max`); the cap stays 10 (`safety.hardware_speed_cap`).
+
+- SCOTS inputs on a 2.5 mm/s grid (`grid.eta_u 2.5`: 0, ±2.5 … ±10 per axis, 729 per arm; was 5, 125).
+- Where SCOTS certifies no pair at the plan's speed, an arm may use up to the cap (escape moves next to the edge of the
+  relative controller's winning set: one arm standing needs the other at 10 on one axis). The pair search then offers
+  ALL of each arm's certified moves, not only its best 40 (also when its best pick is "both stand" while one may go).
+- The relative controller is built at the cap (built at 8 in 3D it lost its box corners, then every cell).
+- The planner's stopping room is kept for 10 mm/s, the fastest a tip runs while catching up.
+
+| Task | Plan / run at 10 mm/s | Plan / run at 7.5 mm/s | Uncertified | Schedule lag (DEGRADED) |
+|---|---|---|---|---|
+| rope_cut | 27.5 / 26.1 s | 28.5 / 27.7 s | 0 | none |
+| tube_cut | 99.5 / 98.4 s | 111.5 / 110.2 s | 0 | 0.24 s (was ~1 s) |
+| wax_layers | 401.7 / 403.0 s | 479.9 / 481.7 s | 0 | 0.36 + 0.22 s (was ~3.5 s) |
+| rcm_probe | 32.8 / 32.5 s | 36.6 / 36.5 s | 0 | none |
+
 ## Speed: 10 mm/s max (2026-12-23)
 
 Every tip speed is at most 10 mm/s (was 30): the planner's moves, the hardware cap, the moves home and every leg.

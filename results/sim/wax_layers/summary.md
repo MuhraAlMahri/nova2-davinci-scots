@@ -1,98 +1,87 @@
-# Simulation: task wax_layers (2026-12-23 21:37)
+# Simulation: task wax_layers (2026-12-24 02:49)
 
 - Robot: simulated tip plants (dry run); nothing was sent to a real arm.
 - Controllers: right synthesized (pfaces); left cache (pfaces); plan: planned (coop (pairs chosen by the relative SCOTS controller, right of way when stuck or a conflict is predicted; certified by plan.check)).
-- **Task time: 402.96 s** (both tips settled within 2.2 mm of the plan's end); plan 401.7 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
-- Final error to the plan end: right 0.7 mm, left 1.3 mm (to the task goal: right 0.7 / left 1.3 mm; the plan ends inside the 10 mm goal box).
-- Max deviation from the schedule: right 14.0 mm, left 12.0 mm.
+- **Task time: 481.72 s** (both tips settled within 1.1 mm of the plan's end); plan 479.9 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
+- Final error to the plan end: right 0.5 mm, left 0.3 mm (to the task goal: right 0.5 / left 0.3 mm; the plan ends inside the 10 mm goal box).
+- Max deviation from the schedule: right 12.8 mm, left 12.3 mm.
 
-- Shaft offset sideways at the pivot (rcm): right 1.813 mm, left 1.823 mm at most (specification <= 5 mm).
+- Shaft offset sideways at the pivot (rcm): right 1.867 mm, left 1.979 mm at most (specification <= 5 mm).
 
 ## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way when stuck or a conflict is predicted)
 
-- Plan 401.7 s, both arms moving 319.8 s; right of way held: knife (right) 11.6 s, nozzle (left) 3.0 s.
-- Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 20.0 mm apart; 2.5 mm cells; 2743470 of 3093048 cells certified; numpy, pFaces = numpy: None): 1956357 pairs certified, 144712 refused.
+- Plan 479.9 s, both arms moving 389.2 s; right of way held: knife (right) 12.7 s, nozzle (left) 0.0 s.
+- Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 20.0 mm apart; 2.5 mm cells; 2743470 of 3093048 cells certified; numpy, pFaces = numpy: None): 6210925 pairs certified, 7170733 refused.
 
-- plan t 49.8 s: right of way to the **knife (right)** (stuck: closest to its goal)
-- plan t 49.9 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
-- plan t 50.9 s: knife (right) at its goal, roles released
-- plan t 85.3 s: right of way to the **knife (right)** (stuck: closest to its goal)
-- plan t 85.4 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
-- plan t 86.4 s: knife (right) at its goal, roles released
-- plan t 119.3 s: right of way to the **knife (right)** (stuck: closest to its goal)
-- plan t 119.4 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
-- plan t 121.7 s: knife (right) at its goal, roles released
-- plan t 178.1 s: right of way to the **knife (right)** (stuck: closest to its goal)
-- plan t 178.2 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
-- plan t 179.1 s: knife (right) at its goal, roles released
-- plan t 212.7 s: right of way to the **knife (right)** (stuck: closest to its goal)
-- plan t 212.8 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
-- plan t 213.7 s: knife (right) at its goal, roles released
-- plan t 246.3 s: right of way to the **knife (right)** (stuck: closest to its goal)
-- plan t 246.4 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
-- plan t 248.5 s: knife (right) at its goal, roles released
-- plan t 279.4 s: right of way to the **knife (right)** (stuck: closest to its goal)
-- plan t 279.5 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
-- plan t 279.7 s: knife (right) at its goal, roles released
-- plan t 307.5 s: right of way to the **knife (right)** (stuck: closest to its goal)
-- plan t 307.6 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
-- plan t 308.5 s: knife (right) at its goal, roles released
-- plan t 321.2 s: right of way to the **nozzle (left)** (stuck: closest to its goal)
-- plan t 321.3 s: knife (right) makes way toward [300, 200, 140] (back where it waits)
-- plan t 324.2 s: nozzle (left) at its goal, roles released
-- plan t 344.6 s: right of way to the **knife (right)** (stuck: closest to its goal)
-- plan t 344.7 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
-- plan t 345.7 s: knife (right) at its goal, roles released
-- plan t 380.1 s: right of way to the **knife (right)** (stuck: closest to its goal)
-- plan t 380.2 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
-- plan t 380.5 s: knife (right) at its goal, roles released
+- plan t 51.8 s: right of way to the **knife (right)** (stuck: closest to its goal)
+- plan t 51.9 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
+- plan t 53.1 s: knife (right) at its goal, roles released
+- plan t 95.7 s: right of way to the **knife (right)** (stuck: closest to its goal)
+- plan t 95.8 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
+- plan t 97.2 s: knife (right) at its goal, roles released
+- plan t 137.2 s: right of way to the **knife (right)** (stuck: closest to its goal)
+- plan t 137.3 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
+- plan t 139.8 s: knife (right) at its goal, roles released
+- plan t 174.1 s: right of way to the **knife (right)** (stuck: closest to its goal)
+- plan t 174.2 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
+- plan t 174.7 s: knife (right) at its goal, roles released
+- plan t 209.3 s: right of way to the **knife (right)** (stuck: closest to its goal)
+- plan t 209.4 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
+- plan t 210.5 s: knife (right) at its goal, roles released
+- plan t 251.6 s: right of way to the **knife (right)** (stuck: closest to its goal)
+- plan t 251.7 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
+- plan t 252.7 s: knife (right) at its goal, roles released
+- plan t 294.9 s: right of way to the **knife (right)** (stuck: closest to its goal)
+- plan t 295.0 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
+- plan t 295.5 s: knife (right) at its goal, roles released
+- plan t 328.9 s: right of way to the **knife (right)** (stuck: closest to its goal)
+- plan t 329.0 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
+- plan t 329.4 s: knife (right) at its goal, roles released
+- plan t 364.3 s: right of way to the **knife (right)** (stuck: closest to its goal)
+- plan t 364.4 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
+- plan t 365.8 s: knife (right) at its goal, roles released
+- plan t 409.0 s: right of way to the **knife (right)** (stuck: closest to its goal)
+- plan t 409.1 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
+- plan t 410.3 s: knife (right) at its goal, roles released
+- plan t 454.6 s: right of way to the **knife (right)** (stuck: closest to its goal)
+- plan t 454.7 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
+- plan t 455.1 s: knife (right) at its goal, roles released
 
 ## Clearances (minimum over the run)
 
 | between | min (mm) | threshold (mm) |
 |---|---|---|
-| instruments, nearest surfaces | 27.6 | 20 |
-| tip - tip (centres) | 40.6 | 28 |
-| shaft - shaft (surface) | 27.6 | 7 |
-| shaft - camera pole | 75.3 | 10 |
-| shaft - camera | 30.7 | 10 |
-| instrument housing, nearest (right housing-camera) | 26.2 | 10 |
-| shaft - obstacle (pencil) | 43.5 | 10 |
+| instruments, nearest surfaces | 27.3 | 20 |
+| tip - tip (centres) | 42.0 | 28 |
+| shaft - shaft (surface) | 27.2 | 7 |
+| shaft - camera pole | 78.0 | 10 |
+| shaft - camera | 35.2 | 10 |
+| instrument housing, nearest (right housing-camera) | 27.1 | 10 |
+| shaft - obstacle (pencil) | 41.9 | 10 |
 
 Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes; obstacles >= 10 mm, the depth limit > 0):
 
 | keep-out | right (knife) tip | left (nozzle) tip |
 |---|---|---|
-| camera pole | 129.6 | 171.0 |
-| camera | 223.4 | 259.6 |
-| plate | 47.5 | 48.6 |
-| wax stand | 23.5 | 24.6 |
-| depth limit | 37.5 | 38.6 |
+| camera pole | 132.0 | 170.4 |
+| camera | 222.8 | 264.5 |
+| plate | 45.9 | 47.9 |
+| wax stand | 21.9 | 23.9 |
+| depth limit | 35.9 | 37.9 |
 
 ## Monitor and supervisor events
 
 - Modes seen: DEGRADED, NOMINAL.
-- Supervisor transitions: 16:
-  - t = 13.16 s, right: NOMINAL -> DEGRADED (schedule (behind / off the plan))
-  - t = 13.24 s, right: DEGRADED -> NOMINAL (clear)
-  - t = 13.5 s, right: NOMINAL -> DEGRADED (schedule (behind / off the plan))
-  - t = 15.58 s, right: DEGRADED -> NOMINAL (clear)
-  - t = 15.72 s, right: NOMINAL -> DEGRADED (schedule (behind / off the plan))
-  - t = 15.94 s, right: DEGRADED -> NOMINAL (clear)
-  - t = 146.96 s, right: NOMINAL -> DEGRADED (schedule (behind / off the plan))
-  - t = 147.18 s, right: DEGRADED -> NOMINAL (clear)
-  - t = 147.44 s, right: NOMINAL -> DEGRADED (schedule (behind / off the plan))
-  - t = 147.96 s, right: DEGRADED -> NOMINAL (clear)
-  - t = 148.96 s, right: NOMINAL -> DEGRADED (schedule (behind / off the plan))
-  - t = 149.0 s, right: DEGRADED -> NOMINAL (clear)
-  - t = 149.66 s, right: NOMINAL -> DEGRADED (schedule (behind / off the plan))
-  - t = 149.96 s, right: DEGRADED -> NOMINAL (clear)
-  - t = 274.0 s, right: NOMINAL -> DEGRADED (schedule (behind / off the plan))
-  - t = 274.02 s, right: DEGRADED -> NOMINAL (clear)
-- Monitor failures: 1:
-  - right: schedule: first at t = 13.16 s, 174 ticks
-- SCOTS filter changed 11.2 % of the nominal commands.
-- ServoJ commands streamed: 40638; late control ticks: 0.
+- Supervisor transitions: 4:
+  - t = 15.64 s, right: NOMINAL -> DEGRADED (schedule (behind / off the plan))
+  - t = 16.0 s, right: DEGRADED -> NOMINAL (clear)
+  - t = 144.78 s, left: NOMINAL -> DEGRADED (schedule (behind / off the plan))
+  - t = 145.0 s, left: DEGRADED -> NOMINAL (clear)
+- Monitor failures: 2:
+  - right: schedule: first at t = 15.64 s, 18 ticks
+  - left: schedule: first at t = 144.78 s, 11 ticks
+- SCOTS filter changed 16.5 % of the nominal commands.
+- ServoJ commands streamed: 48334; late control ticks: 0.
 - Controller replies read: -; rejected commands: -.
 
 Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.

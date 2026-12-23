@@ -83,6 +83,18 @@ So the knife's housing passes the camera at ≥ 17.2 mm standing and ≥ 21.7 mm
 Twice the drift between the two tools (`coop.drift_tools`) is off: with 8 mm more between them the gripper finds
 no way past the knife (stuck at plan t 27.9 s, nothing streamed).
 
+## Results with the plan at 7.5 mm/s (2026-12-24, simulation)
+
+The plan runs at 7.5 mm/s per axis, 8 in 3D (`coop_defaults.u_max`, `speed_3d_max`), under the 10 mm/s hardware cap, so
+playback has room to catch up when an arm drifts behind. SCOTS inputs on a 2.5 mm/s grid (`grid.eta_u 2.5`: 729 per arm).
+An arm uses up to the 10 mm/s cap only where SCOTS certifies nothing slower (escape moves next to the edge of the relative
+controller's winning set). The planner's stopping room is kept for 10 mm/s, the fastest a tip can run.
+
+- Plan 111.5 s, 0 of 2,230 sub-steps uncertified; tips ≥ 26.3 mm, shafts ≥ 14.0 mm, keep-outs ≥ 9.6 mm.
+- Run 110.2 s. The gripper used the 10 mm/s cap for 1.2 s of 115 s (its escape past the knife); the knife stayed
+  under 8 mm/s. One 0.24 s schedule lag (DEGRADED) at 31 s, right at that escape (was ~1 s at 10 mm/s).
+- The straight ranking stalls next to the knife (as at 10 mm/s); the cost-to-go field ranking finishes.
+
 ## Results at 10 mm/s (2026-12-23, simulation)
 
 All tip speeds at most 10 mm/s (was 30), SCOTS inputs on a 5 mm/s grid, `model.w_max` 4 mm/s, reach controllers off (see `task_setups/README.md`, "Speed: 10 mm/s max"). The planner's own room shrinks with the speed: delay spread 1.6 mm (was 3.2), braking 0.5 mm at 10 mm/s (was 4.5 at 30), drift room 2 mm (was 4).
