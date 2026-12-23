@@ -1,55 +1,86 @@
 {
  "robot": "simulated tip plants (dry run)",
- "task_time_s": 39.12,
- "plan_duration_s": 40.4,
+ "task_time_s": 98.38,
+ "plan_duration_s": 99.5,
  "time_scale": 1.0,
- "executed_duration_s": 43.4,
+ "executed_duration_s": 102.84,
  "final_error_to_plan_end_mm": {
-  "right": 2.0,
-  "left": 2.1
+  "right": 0.7,
+  "left": 0.9
  },
  "final_error_to_task_goal_mm": {
-  "right": 2.0,
-  "left": 2.1
+  "right": 0.7,
+  "left": 0.9
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 5.7,
-  "left": 7.5
+  "right": 4.4,
+  "left": 12.4
  },
- "min_tip_tip_mm": 44.1,
+ "min_tip_tip_mm": 35.8,
  "tip_tip_threshold_mm": 28.0,
- "min_tool_gap_mm": 27.8,
+ "min_tool_gap_mm": 26.4,
  "tool_gap_threshold_mm": 20.0,
- "min_shaft_shaft_mm": 27.7,
- "min_shaft_pole_mm": 107.5,
+ "min_shaft_shaft_mm": 26.3,
+ "min_shaft_pole_mm": 104.7,
  "min_shaft_camera_mm": 41.8,
- "min_housing_mm": 19.7,
+ "min_housing_mm": 18.5,
  "min_housing_pair": "right housing-camera",
- "min_shaft_obstacle_mm": 19.6,
+ "min_shaft_obstacle_mm": 19.4,
  "shaft_threshold_mm": 7.0,
  "obstacle_threshold_mm": 10.0,
  "min_keepout_margin_mm": {
   "right": {
-   "camera pole": 180.4,
+   "camera pole": 181.5,
    "camera": 273.7,
-   "plate": 23.6,
-   "depth limit": 12.6
+   "plate": 23.4,
+   "depth limit": 12.4
   },
   "left": {
-   "camera pole": 183.3,
-   "camera": 227.7,
-   "plate": 31.6,
-   "depth limit": 20.6
+   "camera pole": 186.2,
+   "camera": 229.8,
+   "plate": 32.2,
+   "depth limit": 21.2
   }
  },
  "modes": [
+  "DEGRADED",
   "NOMINAL"
  ],
- "supervisor_events": [],
- "monitor_failures": {},
- "filter_modified_fraction": 0.063,
- "servoj_commands_streamed": 4342,
+ "supervisor_events": [
+  {
+   "t": 24.14,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "schedule (behind / off the plan)"
+  },
+  {
+   "t": 24.3,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 24.96,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "schedule (behind / off the plan)"
+  },
+  {
+   "t": 25.86,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  }
+ ],
+ "monitor_failures": {
+  "left: schedule": {
+   "first_t": 24.14,
+   "ticks": 53
+  }
+ },
+ "filter_modified_fraction": 0.111,
+ "servoj_commands_streamed": 10286,
  "controller_replies": {},
  "controller_rejections": {},
  "late_ticks": 0,
@@ -57,7 +88,7 @@
  "rcm": {
   "max_lateral_mm": {
    "right": 1.787,
-   "left": 1.637
+   "left": 1.785
   },
   "limit_mm": 5.0,
   "pivot_world_mm": {
@@ -79,31 +110,26 @@
  "reach_margin": null,
  "coop": {
   "events": [],
-  "steps": 404,
-  "duration_s": 40.4,
+  "steps": 995,
+  "duration_s": 99.5,
   "left_tool": "gripper",
-  "both_moving_s": 6.7,
-  "both_held_s": 0.0,
+  "both_moving_s": 19.4,
+  "both_held_s": 2.0,
   "leader_s": {
    "right": 0.0,
    "left": 0.0
   },
   "leaders_elected": [],
-  "reach": {
-   "from_reach_controller": 822,
-   "from_safety_only": 0,
-   "safety_to_go_around": 546
-  },
   "elect_on_conflict": true,
   "relative": {
-   "pairs_certified": 14147,
-   "pairs_refused": 23,
+   "pairs_certified": 160131,
+   "pairs_refused": 4399,
    "gap_min": 20.0,
    "eta": 2.5,
-   "domain_cells": 2849897,
+   "domain_cells": 2730016,
    "cells": 3093048,
-   "backend": "pfaces",
-   "pfaces_equals_numpy": true
+   "backend": "numpy",
+   "pfaces_equals_numpy": null
   },
   "route": "tube_cut",
   "arm": "left",
@@ -147,6 +173,6 @@
    ]
   ],
   "ranking": "cost-to-go fields (around the other arm)",
-  "first_try": "straight-line ranking: coop: stuck at t 10.4 s with no arm able to make way (both waiting or in contact; knife at [286.0, 100.0, 76.0], gripper at [297.0, 142.0, 84.0])"
+  "first_try": "straight-line ranking: coop: stuck at t 20.8 s with no arm able to make way (both waiting or in contact; knife at [286.0, 103.5, 76.0], gripper at [294.0, 146.0, 84.0])"
  }
 }
