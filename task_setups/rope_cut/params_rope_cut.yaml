@@ -67,7 +67,7 @@ tasks:
         - [343.8, 121.6, 76.0]      # 1: where the rope enters the silicone on the gripper's side, 4 mm in from the
                                     #    rope end (radius 1.5 + one 2.5 mm cell): the blade stays off the upright end
         - [320.8, 121.6, 76.0]      # 2: the other end of the rope, 4 mm in from it
-      step: 1.0                     # mm per 0.1 s step (10 mm/s since 2026-12-23, was 30, user 2026-12-20: "make certified speed always 30") on
+      step: 0.75                    # mm per 0.1 s step (7.5 mm/s since 2026-12-24, plan under the 10 cap; 10 mm/s 2026-12-23, was 30, user 2026-12-20: "make certified speed always 30") on
                                     # both knife legs. (Was 1.0 = 10 mm/s: at 30 mm/s, before straight_in, the plan came
                                     # 2 mm past target 1 (acceleration limit) and the tip 3.6 mm
       straight_in: true             # to 1 straight from where the knife waits: it enters the silicone between the rope

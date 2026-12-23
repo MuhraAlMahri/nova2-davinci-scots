@@ -92,7 +92,7 @@ tasks:
         - [286.0, 152.0, 76.0]      # mm in front of the start to 2 mm past the far end (the knife moves toward -y only
         - [302.0, 46.0, 76.0]       # from y >= 46, and is certified to y 155: at y 44 / 45 and 154 it stalled). Cut B, +x.
         - [302.0, 152.0, 76.0]      # (Cut B back to front stalled: see routes.tube_cut_routes)
-      step: 1.0                     # mm per 0.1 s (10 mm/s since 2026-12-23, was 30) for the cuts
+      step: 0.75                    # mm per 0.1 s (7.5 mm/s since 2026-12-24, plan under the 10 cap; 10 mm/s 2026-12-23, was 30) for the cuts
     goal_tolerance: 10.0
     plan: {u_max: 10.0}
     execute:

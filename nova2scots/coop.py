@@ -284,6 +284,9 @@ class CoopPlanner:
         # clear of the knife for a useful stretch of the cut ahead. If there is one the knife waits for that support,
         # else the knife cuts on alone and the gripper keeps looking (support_step, best_spot).
         self.step_mm = float(self.c.u_max) * self.dt         # mm per step at the planner's speed
+        # (2026-12-24) the stopping budget at the speed the tips can RUN at: the plan is under the hardware cap so
+        # playback can catch up, and while catching up a tip moves up to the cap
+        self.v_run = max(float(self.c.u_max), float(self.cfg.safety.hardware_speed_cap))
         # (the reach controllers are synthesized by pFaces; without it the moves come from the safety controllers alone,
         # ranked by distance to the target: report Table 6 compares the two)
         from .synthesis import pfaces_available
@@ -799,7 +802,7 @@ class CoopPlanner:
             # past the knife standing in cut B ran 22.8 mm from it, every step of it was refused and the two stalled.
             # (+ the pad: on the edge itself the pair check, on the tips predicted tau ahead at the real closing
             # speed, refused the steps; the arm's own cells and a blocked target are free / taken care of below)
-            need = max(self.tip_th + self.c.tip_buffer, self.tool_need(float(self.c.u_max))) + pad
+            need = max(self.tip_th + self.c.tip_buffer, self.tool_need(self.v_run)) + pad
         tip_ok = tools.gap_pairs(self.cfg, *((F.x, p[o]) if a == "right" else (p[o], F.x))) >= need
         v = self.shaft_v[a]
         sh = _seg_seg_many(F.x, F.x + v, *s[o]) - 2 * self.r_shaft
@@ -1224,7 +1227,7 @@ class CoopPlanner:
             if len(ent) < 2:
                 ent = ent * 2
             way = [x0 + (x1 - x0) * f for x0, x1 in zip(ent[:-1], ent[1:]) for f in np.linspace(0.0, 1.0, 9)]
-            need = self.tool_need(float(self.c.u_max))
+            need = self.tool_need(self.v_run)
             x = w.p - max(0.0, float(w.p @ t_) - float(u_entry)) * t_
             for _ in range(200):
                 if min(tools.gap(self.cfg, *((w, x) if a == "left" else (x, w))) for w in way) >= need:
@@ -1289,7 +1292,7 @@ class CoopPlanner:
         pts = pts or [p[k]]
         hc = getattr(self.c, "hold_clear", None)   # (default: the planner's tool limit + stopping budget at u_max, as
         need = (self.tip_th + float(hc) if hc is not None else      # for the trailing hold-back)
-                self.tool_need(float(self.c.u_max)))
+                self.tool_need(self.v_run))
         for x in pts:
             pr, pl = (x, nxt) if k == "right" else (nxt, x)
             if tools.gap(self.cfg, pr, pl) < need:
