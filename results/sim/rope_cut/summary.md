@@ -1,7 +1,7 @@
-# Simulation: task rope_cut (2026-12-24 01:30)
+# Simulation: task rope_cut (2026-12-24 02:13)
 
 - Robot: simulated tip plants (dry run); nothing was sent to a real arm.
-- Controllers: right synthesized (pfaces); left cache (pfaces); plan: planned (coop (pairs chosen by the relative SCOTS controller, right of way when stuck or a conflict is predicted; certified by plan.check)).
+- Controllers: right cache (pfaces); left cache (pfaces); plan: planned (coop (pairs chosen by the relative SCOTS controller, right of way when stuck or a conflict is predicted; certified by plan.check)).
 - **Task time: 27.74 s** (both tips settled within 1.1 mm of the plan's end); plan 28.5 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
 - Final error to the plan end: right 0.2 mm, left 0.4 mm (to the task goal: right 0.5 / left 0.5 mm; the plan ends inside the 10 mm goal box).
 - Max deviation from the schedule: right 3.4 mm, left 2.1 mm.

@@ -1,8 +1,6 @@
   left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
 1/5 safety controllers (SCOTS safety, both arms)
-  right: safety controller (pfaces, common specification of both arms; 392084 cells x 729 inputs) ...
-  left: safety controller (pfaces, common specification of both arms; 392084 cells x 729 inputs) ...
-  right: synthesized (pfaces), 151692 certified cells of 392084, pFaces = numpy: True
+  right: cache (pfaces), 151692 certified cells of 392084
   left: cache (pfaces), 116580 certified cells of 392084
 2/5 two-arm plan + checks
   relative (both arms): safety controller on d = right - left (3093048 cells x 4913 inputs, 5323 obstacle boxes, tools >= 20.0 mm apart) ...
@@ -17,10 +15,10 @@
     video  30.0 / 31.5 s
   video: 789 frames 1520x720 in 11 s -> /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/rope_cut/video.mp4
 
-# Simulation: task rope_cut (2026-12-24 01:30)
+# Simulation: task rope_cut (2026-12-24 02:13)
 
 - Robot: simulated tip plants (dry run); nothing was sent to a real arm.
-- Controllers: right synthesized (pfaces); left cache (pfaces); plan: planned (coop (pairs chosen by the relative SCOTS controller, right of way when stuck or a conflict is predicted; certified by plan.check)).
+- Controllers: right cache (pfaces); left cache (pfaces); plan: planned (coop (pairs chosen by the relative SCOTS controller, right of way when stuck or a conflict is predicted; certified by plan.check)).
 - **Task time: 27.74 s** (both tips settled within 1.1 mm of the plan's end); plan 28.5 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
 - Final error to the plan end: right 0.2 mm, left 0.4 mm (to the task goal: right 0.5 / left 0.5 mm; the plan ends inside the 10 mm goal box).
 - Max deviation from the schedule: right 3.4 mm, left 2.1 mm.
@@ -65,4 +63,4 @@ Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED box
 
 Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.
 
-(total 217 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/rope_cut
+(total 110 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/rope_cut

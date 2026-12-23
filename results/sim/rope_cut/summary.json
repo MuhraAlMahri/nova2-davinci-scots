@@ -74,7 +74,7 @@
   }
  },
  "task": "rope_cut",
- "controllers": "right synthesized (pfaces); left cache (pfaces)",
+ "controllers": "right cache (pfaces); left cache (pfaces)",
  "plan": "planned (coop (pairs chosen by the relative SCOTS controller, right of way when stuck or a conflict is predicted; certified by plan.check))",
  "reach_margin": null,
  "coop": {
