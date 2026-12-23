@@ -1,0 +1,17 @@
+  left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
+1/5 safety controllers (SCOTS safety, both arms)
+Traceback (most recent call last):
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 546, in <module>
+    main()
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 360, in main
+    ctrls[a], i = synthesis.load_or_synthesize(cfg, a, args.backend)
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/synthesis.py", line 236, in load_or_synthesize
+    problems = {a: Problem(cfg, a) for a in arms}
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/synthesis.py", line 236, in <dictcomp>
+    problems = {a: Problem(cfg, a) for a in arms}
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/synthesis.py", line 54, in __init__
+    validate(cfg)                                       # e.g. d_max too close to the sponge bottom
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/config.py", line 169, in validate
+    raise ValueError("invalid configuration:\n  " + "\n  ".join(problems))
+ValueError: invalid configuration:
+  filter.smoothing.max_dev 4.0 mm/s > w_max / 2 = 2: the streamed velocity must stay well inside the certificate's execution error
