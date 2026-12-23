@@ -13,7 +13,7 @@ Uk = np.asarray(P.ctrl["right"].safe_inputs(p["right"] + P.off["right"]), float)
 Ug = np.asarray(P.ctrl["left"].safe_inputs(p["left"] + P.off["left"]), float)
 ok = P.rel.pairs_ok(d, Uk, Ug)
 nk, ng = np.linalg.norm(Uk, axis=1), np.linalg.norm(Ug, axis=1)
-for cap in (9.0, 10.0):
+for cap in (9.0, 10.0, 1e9):
     m = ok & (nk[:, None] <= cap + 1e-9) & (ng[None, :] <= cap + 1e-9)
     print("cap", cap, "certified pairs", int(m.sum()))
     z = np.all(np.abs(Uk) < 1e-9, axis=1)

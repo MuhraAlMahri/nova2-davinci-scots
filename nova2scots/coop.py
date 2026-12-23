@@ -899,8 +899,15 @@ class CoopPlanner:
             else:
                 self.reach_stats[1] += 1
         u_cap = float(cap if cap is not None else (wp.step / self.dt if wp is not None else self.c.u_max))
+        v3 = float(self.c.speed_3d_max)
+        if getattr(self, "_wide", False):
+            # (2026-12-24, plan at 7.5 / 8 mm/s under the 10 mm/s cap) when no pair at the plan's speed is certified:
+            # up to the hardware cap. Next to the edge of the relative winning set one arm standing needs the other
+            # at 10 on one axis (7.5 moves 0.75 mm a step, under the 0.8 mm the two drifts can close): tube_cut, the
+            # knife in its cut, the gripper's escape. Rare steps; the playback catches up after them
+            u_cap = v3 = float(self.cfg.safety.hardware_speed_cap)
         safe = safe[np.all(np.abs(safe) <= u_cap + 1e-9, axis=1)
-                    & (np.linalg.norm(safe, axis=1) <= float(self.c.speed_3d_max) + 1e-9)]
+                    & (np.linalg.norm(safe, axis=1) <= v3 + 1e-9)]
         if from_reach and not len(safe):
             # 2026-12-22 (wax_layers, knife_back planner): the reach controller's moves all head straight for the
             # target; to a target diagonally ahead and below at full speed they were all faster than speed_3d_max
@@ -1488,9 +1495,8 @@ class CoopPlanner:
                     targets[fol] = clear_t          # (pairs: scots: until the leader is at its goal)
                     yield_ = fol
             # (2026-12-24, plan at 7.5 mm/s per axis) each arm offers its best rel_candidates moves toward its target;
-            # when no pair of those is certified, ALL of its SCOTS-certified moves (tube_cut: next to the edge of the
-            # relative controller's winning set only both arms moving apart at 10 mm/s together keep it, the knife
-            # backing 2.5 and the gripper 7.5 AWAY from its target: not among its best 40, both stood, stuck)
+            # when no pair of those is certified (or only both standing while one may go): ALL of its SCOTS-certified
+            # moves, up to the hardware cap (see candidates: _wide)
             for wide in ((False, True) if self.rel is not None else (False,)):
                 self._wide = wide
                 cand = {}
@@ -1569,8 +1575,9 @@ class CoopPlanner:
                         break
                     if widest is None or mn > widest[0]:
                         widest = (mn, cr, cl)
-                if chosen is not None:
-                    break
+                if chosen is not None and (wide or any(np.any(np.abs(chosen[a][0]) > 1e-9) for a in ARMS) or all(
+                        waiting[a] or (at[a] and R[a].dwelt < R[a].wp.dwell) for a in ARMS)):
+                    break       # (a pair that moves, or both meant to stand; "both stand" while one may go: all moves)
             self._wide = False
             if chosen is None:                                      # nobody may move safely: both hold
                 hold_ok = all(any(np.all(np.abs(x[0]) < 1e-9) for x in cand[a]) for a in ARMS)

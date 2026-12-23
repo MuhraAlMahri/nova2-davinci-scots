@@ -177,13 +177,9 @@ def feasible_inputs(cfg, V):
     (with a box of +-2 u_max the controller had certified cells only fast diagonals over the cap could keep)."""
     um, eu = float(cfg.grid.u_max), float(cfg.grid.eta_u)
     cap = float(cfg.safety.hardware_speed_cap)
-    # (2026-12-24, plan at 7.5 / 9 mm/s under the 10 mm/s cap) the relative controller is a PLANNING controller: its
-    # pairs are the plan's moves, so each arm's input is also within the plan's caps (coop_defaults u_max per axis,
-    # speed_3d_max in 3D). Built with the 10 mm/s cap it certified cells (tube_cut, gap 27.5 mm) only a 10 mm/s escape
-    # keeps, which the plan cannot take: both arms stuck
-    cd = cfg.get("coop_defaults") or {}
-    um = min(um, float(cd.get("u_max", um)))
-    cap = min(cap, float(cd.get("speed_3d_max", cap)))
+    # (2026-12-24) at the hardware cap, not the plan's (7.5 / 8): with 8 in 3D the box corners (tips separating at
+    # 10 per axis need (5, 5, 5) per arm) and then every cell were lost; the planner takes moves up to the cap only
+    # where nothing at its own speed is certified (coop: _wide)
     g = np.arange(-um, um + 1e-9, eu)
     U = np.array([(a, b, c) for a in g for b in g for c in g], float)
     U = U[np.linalg.norm(U, axis=1) <= cap + 1e-9]
@@ -307,7 +303,6 @@ class RelativeController:
 def _key(cfg, gap_min, eta):
     blob = json.dumps([5, gap_min, eta, cfg["task"]["workspace"], cfg["timing"]["delta"], cfg["model"]["w_max"],
                        cfg["safety"]["hardware_speed_cap"],
-                       (cfg.get("coop_defaults") or {}).get("u_max"), (cfg.get("coop_defaults") or {}).get("speed_3d_max"),
                        cfg["grid"]["u_max"], cfg["grid"]["eta_u"], cfg["arms"], cfg["instrument"], cfg["robots"],
                        cfg["monitors"].get("tool_separation_R"), cfg["monitors"].get("tool_tip_error"),
                        (cfg.get("rcm") or {}), cfg["errors"]], sort_keys=True, default=str)
