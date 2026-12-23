@@ -35,7 +35,7 @@ def test_swap_plan_passes_its_checks_and_reaches_the_goals(swap):
     c = p["report"]["checks"]
     assert c["ok"] and c["uncertified_substeps"] == 0
     for a in ARMS:
-        assert np.allclose(p[a][-1], cfg.tasks.swap[f"goal_{a}"], atol=0.5)       # (waypoints are whole millimetres)
+        assert np.allclose(p[a][-1], cfg.tasks.swap[f"goal_{a}"], atol=0.5)       # (target points are whole millimetres)
 
 
 def test_swap_is_collaborative(swap):

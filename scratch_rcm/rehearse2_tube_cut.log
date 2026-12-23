@@ -1,0 +1,23 @@
+  left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 149564 certified cells of 392084
+  left: cache (pfaces), 112536 certified cells of 392084
+2/5 two-arm plan + checks
+  cache: 43.7 s; tips >= 28.8 mm, shafts >= 16.7 mm, keep-outs >= 9.5 mm, 0 of 874 sub-steps uncertified
+3/5 REHEARSAL of the real-arm path (fake controllers, fake wrist)
+  [rehearsal] on the real arms this would be REFUSED: right: tip not verified on the robot (arms.right.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  [rehearsal] on the real arms this would be REFUSED: left: tip not verified on the robot (arms.left.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  plan: 43.7 s (x1.0 under the 30 mm/s cap); tips >= 29 mm, shafts >= 17 mm, keep-outs >= 9 mm; every input certified
+  the arms will first move slowly to the plan start (--goto-start)
+  STOP: hardware e-stop, or Ctrl+C here (the arms stop and hold)
+  [rehearsal] fake controllers enabled by the harness (on the lab arms: the operator, in nova2)
+  [rehearsal] on the real arms this would be REFUSED: right: tip not verified on the robot (arms.right.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  [rehearsal] on the real arms this would be REFUSED: left: tip not verified on the robot (arms.left.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  [rehearsal] instruments: the fake wrist publishes the held pose; on the real arms the wrists would be commanded there and verified first
+
+STOPPED (nothing more is sent; the arms hold): move to the plan start refused, no path is clear in the model:
+    cartesian path, right then left: no smooth, singularity-safe IK along the right tip line
+    cartesian path, left then right: no smooth, singularity-safe IK along the left tip line
+    joint path, right then left: moving the right arm: shaft-shaft 5.2 mm (limit 6 mm)
+    joint path, left then right: moving the right arm: right tip to depth limit 8.5 mm (limit 9 mm)
+    no staged joint-group order is clear either

@@ -129,16 +129,16 @@ def test_stale_feedback_is_judged_on_the_true_state(setup):
     assert np.allclose(series["tips"]["left"], true - __import__("nova2scots.geometry", fromlist=["x"]).arm_offset(cfg, "left"))
 
 
-def test_no_rig_switches_off_only_the_rig_checks(setup):
+def test_no_sponge_setup_switches_off_only_the_setup_checks(setup):
     cfg, ctrls, plan = setup
     normal = simrun.execute(cfg, plan, ctrls, robot="sim", log=lambda *a: None)
-    norig = simrun.execute(cfg, plan, ctrls, robot="sim", log=lambda *a: None, no_rig=True)
+    norig = simrun.execute(cfg, plan, ctrls, robot="sim", log=lambda *a: None, no_sponge_setup=True)
     keys = lambda r: {k for row in r.log for k in row if k.startswith("m_")}          # noqa: E731
     assert {"m_force", "m_camera"} <= keys(normal)
     assert not ({"m_force", "m_camera"} & keys(norig))
     assert keys(normal) - {"m_force", "m_camera"} == keys(norig)                       # everything else stays on
     s, _, _ = simrun.evaluate(cfg, plan, norig)
-    assert s["no_rig"] is True
+    assert s["no_sponge_setup"] is True
 
 
 def test_separation_retreat_applies_only_to_tip_proximity():

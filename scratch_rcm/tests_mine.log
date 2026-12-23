@@ -1,0 +1,70 @@
+.....F................F.........F....F...F..FFFFFF..........F........... [ 85%]
+F.xF........                                                             [100%]
+=================================== FAILURES ===================================
+E   AssertionError: {'schedule': {'t': 0.9, 'arm': 'right'}, 'shafts': {'t': 9.16, 'arm': 'right+left'}}
+    assert False
+     +  where False = any(<generator object test_the_right_monitor_fires.<locals>.<genexpr> at 0x74daca6f0cf0>)
+/home/roboticslab/DOBOT/nova2-davinci-scots/tests/test_faults.py:43: AssertionError: {'schedule': {'t': 0.9, 'arm': 'right'}, 'shafts': {'t': 9.16, 'arm': 'right+left'}}
+E   TypeError: 'NoneType' object is not iterable
+/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/vendor/kinematics.py:48: TypeError: 'NoneType' object is not iterable
+E   RuntimeError: right: no IK for the reference tip
+/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/robot_io.py:369: RuntimeError: right: no IK for the reference tip
+E   assert (None is not None)
+/home/roboticslab/DOBOT/nova2-davinci-scots/tests/test_hardware.py:282: assert (None is not None)
+E   assert False
+     +  where False = <function allclose at 0x74daca4bf7b0>([295.0, 185.0, 165.0], [305.0, 170.0, 165.0])
+     +    where <function allclose at 0x74daca4bf7b0> = np.allclose
+/home/roboticslab/DOBOT/nova2-davinci-scots/tests/test_hardware.py:348: assert False
+E   RuntimeError: coop: no plan; straight-line ranking: coop: stuck at t 17.1 s with no arm able to make way (both waiting or in contact; knife at [309.0, 137.0, 80.0], gripper at [332.0, 122.0, 79.0]) | fields ranking: coop: stuck at t 18.3 s with no arm able to make way (both waiting or in contact; knife at [309.0, 137.0, 80.0], gripper at [332.0, 122.0, 79.0])
+/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/coop.py:1155: RuntimeError: coop: no plan; straight-line ranking: coop: stuck at t 17.1 s with no arm able to make way (both waiting or in contact; knife at [309.0, 137.0, 80.0], gripper at [332.0, 122.0, 79.0]) | fields ranking: coop: stuck at t 18.3 s with no arm able to make way (both waiting or in contact; knife at [309.0, 137.0, 80.0], gripper at [332.0, 122.0, 79.0])
+E   assert (np.True_ and np.float64(101.0) == 101.1 ± 1.0e-04
+     +  where np.True_ = <built-in method any of numpy.ndarray object at 0x74da785b2850>()
+     +    where <built-in method any of numpy.ndarray object at 0x74da785b2850> = array([False, False, False, False, False, False, False, False, False,\n       False, False, False, False, False, False,...False, False, False, False, False, False, False,\n       False, False, False, False, False, False, False, False, False]).any
+      
+      comparison failed
+      Obtained: 101.0
+      Expected: 101.1 ± 1.0e-04)
+/home/roboticslab/DOBOT/nova2-davinci-scots/tests/test_hardware.py:418: assert (np.True_ and np.float64(101.0) == 101.1 ± 1.0e-04
+E   RuntimeError: coop: no plan; straight-line ranking: coop: not finished within 240 s (knife at waypoint 1/12 [312.0, 149.0, 81.0], gripper at 4/9 [332.0, 122.0, 79.0]) | fields ranking: coop: not finished within 240 s (knife at waypoint 1/12 [313.0, 150.0, 81.0], gripper at 4/9 [332.0, 122.0, 79.0])
+/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/coop.py:1155: RuntimeError: coop: no plan; straight-line ranking: coop: not finished within 240 s (knife at waypoint 1/12 [312.0, 149.0, 81.0], gripper at 4/9 [332.0, 122.0, 79.0]) | fields ranking: coop: not finished within 240 s (knife at waypoint 1/12 [313.0, 150.0, 81.0], gripper at 4/9 [332.0, 122.0, 79.0])
+E   RuntimeError: coop: no plan; straight-line ranking: coop: not finished within 240 s (knife at waypoint 1/6 [312.0, 149.0, 81.0], gripper at 4/9 [332.0, 122.0, 79.0]) | fields ranking: coop: not finished within 240 s (knife at waypoint 1/6 [313.0, 150.0, 81.0], gripper at 4/9 [332.0, 122.0, 79.0])
+/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/coop.py:1155: RuntimeError: coop: no plan; straight-line ranking: coop: not finished within 240 s (knife at waypoint 1/6 [312.0, 149.0, 81.0], gripper at 4/9 [332.0, 122.0, 79.0]) | fields ranking: coop: not finished within 240 s (knife at waypoint 1/6 [313.0, 150.0, 81.0], gripper at 4/9 [332.0, 122.0, 79.0])
+E   RuntimeError: coop: no plan; straight-line ranking: coop: not finished within 240 s (knife at waypoint 0/1 [305.0, 170.0, 165.0], gripper at 1/1 [267.0, 116.0, 165.0]) | fields ranking: coop: not finished within 240 s (knife at waypoint 1/1 [305.0, 173.0, 165.0], gripper at 0/1 [265.0, 117.0, 165.0])
+/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/coop.py:1155: RuntimeError: coop: no plan; straight-line ranking: coop: not finished within 240 s (knife at waypoint 0/1 [305.0, 170.0, 165.0], gripper at 1/1 [267.0, 116.0, 165.0]) | fields ranking: coop: not finished within 240 s (knife at waypoint 1/1 [305.0, 173.0, 165.0], gripper at 0/1 [265.0, 117.0, 165.0])
+E   assert np.float64(342.1) == 326.8 ± 3.3e-04
+      
+      comparison failed
+      Obtained: 342.1
+      Expected: 326.8 ± 3.3e-04
+/home/roboticslab/DOBOT/nova2-davinci-scots/tests/test_hardware.py:441: assert np.float64(342.1) == 326.8 ± 3.3e-04
+E   AssertionError: assert ([(4409.051092257, 'right', 'NO IK (would stop)')] and 'NOT SENT' in 'NO IK (would stop)')
+     +  where [(4409.051092257, 'right', 'NO IK (would stop)')] = <nova2scots.live.LiveRobot object at 0x74d9b06c6ce0>.sent
+/home/roboticslab/DOBOT/nova2-davinci-scots/tests/test_live.py:72: AssertionError: assert ([(4409.051092257, 'right', 'NO IK (would stop)')] and 'NOT SENT' in 'NO IK (would stop)')
+E   AssertionError: assert 'task.camera.size' in ['instrument.housing.size', 'instrument.housing.z', 'task.table.height', 'task.frame.rim', 'errors.camera_pose', 'timing.tau', ...]
+/home/roboticslab/DOBOT/nova2-davinci-scots/tests/test_scene.py:93: AssertionError: assert 'task.camera.size' in ['instrument.housing.size', 'instrument.housing.z', 'task.table.height', 'task.frame.rim', 'errors.camera_pose', 'timing.tau', ...]
+E   AssertionError: assert ([] == []
+      
+      Use -v to get more diff and 82.0 == 41.0)
+     +  where 82.0 = {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}}.top_z
+     +    where {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}} = {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0}.sponge
+     +      where {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0} = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}.task
+     +  and   41.0 = {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}}.thickness
+     +    where {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}} = {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0}.sponge
+     +      where {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0} = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}.task
+/home/roboticslab/DOBOT/nova2-davinci-scots/tests/test_scene.py:140: AssertionError: assert ([] == []
+=========================== short test summary info ============================
+FAILED tests/test_faults.py::test_the_right_monitor_fires[unsafe_command] - A...
+FAILED tests/test_hardware.py::test_base_yaw_is_applied_in_the_kinematics_only
+FAILED tests/test_hardware.py::test_tip_speed_cap_is_on_the_3d_speed - Runtim...
+FAILED tests/test_hardware.py::test_goto_from_the_parked_pose_uses_the_staged_fallback
+FAILED tests/test_hardware.py::test_t1_2_tips_pass_around_with_the_knife_behind
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[cut]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t5]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t6]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t8]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t9]
+FAILED tests/test_hardware.py::test_t9_pencil_is_a_keep_out_for_tips_and_shafts_only_in_t9
+FAILED tests/test_live.py::test_live_robot_on_fake_controllers_reads_only - A...
+FAILED tests/test_scene.py::test_tbd_entries_are_listed - AssertionError: ass...
+FAILED tests/test_scene.py::test_nothing_but_load_cells_above_the_plate - Ass...
+14 failed, 69 passed, 1 deselected, 1 xfailed in 1130.40s (0:18:50)

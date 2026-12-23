@@ -1,0 +1,29 @@
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 101726 certified cells of 392084
+  left: cache (pfaces), 80276 certified cells of 392084
+2/5 two-arm plan + checks
+  coop (wax_layers): SCOTS (relative controller of both arms) certifies and chooses each pair of moves; right of way only when stuck; right of way elected ['right', 'right', 'left', 'right', 'right', 'left', 'right']; 33.0 of 185.5 s with both arms moving
+  planned: 185.5 s; tips >= 34.7 mm, shafts >= 17.9 mm, keep-outs >= 8.0 mm, 0 of 3710 sub-steps uncertified
+3/5 execution through the safety runtime (simulated arms, dry run)
+  streaming to the simulated arms: plan 188.5 s
+4/5 video, plot, summary
+Traceback (most recent call last):
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scratch_rcm/run_sim_pivot_spheres.py", line 28, in <module>
+    runpy.run_path(sys.argv[0], run_name="__main__")
+  File "/usr/lib/python3.10/runpy.py", line 289, in run_path
+    return _run_module_code(code, init_globals, run_name,
+  File "/usr/lib/python3.10/runpy.py", line 96, in _run_module_code
+    _run_code(code, mod_globals, init_globals,
+  File "/usr/lib/python3.10/runpy.py", line 86, in _run_code
+    exec(code, run_globals)
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 541, in <module>
+    main()
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 527, in main
+    scene, traj, series = run_one(cfg, args, p, ctrls, robot, out, info, ())
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 149, in run_one
+    n, secs, size = playback.write_video(cfg, scene, traj, series, summary, ctrls, out / "video.mp4", faults=faults,
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/playback.py", line 171, in write_video
+    wax_geoms = [m.geom(f"wax_layer{j}").id for j in range(len(wax.layers))]
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/playback.py", line 171, in <listcomp>
+    wax_geoms = [m.geom(f"wax_layer{j}").id for j in range(len(wax.layers))]
+KeyError: "Invalid name 'wax_layer0'. Valid names: ['avoid_0', 'avoid_1', 'avoid_2', 'avoid_3', 'avoid_4', 'camera', 'camera_arm', 'camera_pole', 'floor', 'left_housing', 'left_shaft', 'left_stand', 'pivot_disc_left', 'pivot_disc_right', 'pivot_left', 'pivot_right', 'platform_plate', 'pole_plate', 'right_housing', 'right_shaft', 'right_stand', 'slow_zone', 'sponge_black', 'sponge_white', 'sponge_zone', 'table_leg0', 'table_leg1', 'table_leg2', 'table_leg3', 'table_top', 'wax_base', 'wax_layer0_0', 'wax_layer0_1', 'wax_layer1_0', 'wax_layer1_1', 'wax_layer2_0', 'wax_layer2_1', 'wax_stand', 'workspace']"

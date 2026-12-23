@@ -1,0 +1,5 @@
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 136514 certified cells of 392084
+  left: cache (pfaces), 242242 certified cells of 392084
+2/5 two-arm plan + checks
+no safe plan, nothing streamed: coop: no plan; straight-line ranking: coop: at t 33.9 s no certified move and no certified hold for the knife at [339.0, 179.0, 98.0] | fields ranking: coop: not finished within 900 s (knife at target point 16/25 [301.0, 113.0, 130.0], gripper at 16/25 [356.0, 52.0, 102.0])

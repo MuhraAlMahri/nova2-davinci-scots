@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Base registration by touching rig points with the instrument tips (Block 6). READ ONLY: it reads the arms' feedback
+Base registration by touching setup points with the instrument tips (Block 6). READ ONLY: it reads the arms' feedback
 (port 30004) and the wrist read-back, and never commands anything. The operator moves the arm by hand (nova2: Enable,
 Drag on).
 

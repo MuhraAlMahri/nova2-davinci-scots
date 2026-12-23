@@ -1,0 +1,6 @@
+  left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 149564 certified cells of 392084
+  left: cache (pfaces), 112536 certified cells of 392084
+2/5 two-arm plan + checks
+no safe plan, nothing streamed: coop: no plan; straight-line ranking: coop: stuck at t 52.5 s with no arm able to make way (both waiting or in contact; knife at [302.0, 87.0, 76.0], gripper at [327.0, 68.0, 90.0]) | fields ranking: coop: stuck at t 52.5 s with no arm able to make way (both waiting or in contact; knife at [302.0, 87.0, 76.0], gripper at [327.0, 68.0, 90.0])

@@ -1,0 +1,181 @@
+  left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 149564 certified cells of 392084
+  left: cache (pfaces), 112536 certified cells of 392084
+2/5 two-arm plan + checks
+  coop (tube_cut): SCOTS (relative controller of both arms) certifies and chooses each pair of moves; right of way only when stuck; right of way elected never; 0.0 of 64.8 s with both arms moving
+  planned: 64.8 s; tips >= 26.9 mm, shafts >= 13.6 mm, keep-outs >= 9.0 mm, 0 of 1296 sub-steps uncertified
+3/5 execution through the safety runtime (simulated arms, dry run)
+  streaming to the simulated arms: plan 67.8 s
+4/5 video, plot, summary
+    video  10.0 / 74.3 s
+    video  20.0 / 74.3 s
+    video  30.0 / 74.3 s
+    video  40.0 / 74.3 s
+    video  50.0 / 74.3 s
+    video  60.0 / 74.3 s
+    video  70.0 / 74.3 s
+  video: 1858 frames 1520x720 in 26 s -> /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/tube_cut/video.mp4
+
+# Simulation: task tube_cut (2026-12-21 23:48)
+
+- Robot: simulated tip plants (dry run); nothing was sent to a real arm.
+- Controllers: right cache (pfaces); left cache (pfaces); plan: planned (coop (pairs chosen by the relative SCOTS controller, right of way only when stuck; certified by plan.check)).
+- **Task time: 73.76 s** (both tips settled within 4.3 mm of the plan's end); plan 64.8 s, run x1.0 slower under the 30 mm/s hardware tip-speed cap.
+- Final error to the plan end: right 1.1 mm, left 1.1 mm (to the task goal: right 1.1 / left 1.1 mm; the plan ends inside the 10 mm goal box).
+- Max deviation from the schedule: right 17.1 mm, left 11.1 mm.
+
+- Shaft offset sideways at the pivot (rcm): right 1.668 mm, left 1.678 mm at most (specification <= 5 mm).
+
+## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way only when stuck)
+
+- Plan 64.8 s, both arms moving 0.0 s; right of way held: knife (right) 0.0 s, gripper (left) 0.0 s.
+- Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 20.0 mm apart; 2.5 mm cells; 2850893 of 3093048 cells certified; pfaces, pFaces = numpy: True): 5538 pairs certified, 18 refused.
+
+
+## Clearances (minimum over the run)
+
+| between | min (mm) | threshold (mm) |
+|---|---|---|
+| instruments, nearest surfaces | 26.3 | 20 |
+| tip - tip (centres) | 42.9 | 28 |
+| shaft - shaft (surface) | 26.1 | 7 |
+| shaft - camera pole | 91.9 | 10 |
+| shaft - camera | 37.4 | 10 |
+| instrument housing, nearest (right housing-camera) | 15.2 | 10 |
+| shaft - obstacle (pencil) | 20.0 | 10 |
+
+Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes; obstacles >= 10 mm, the depth limit > 0):
+
+| keep-out | right (knife) tip | left (gripper) tip |
+|---|---|---|
+| camera pole | 182.4 | 184.0 |
+| camera | 274.6 | 218.6 |
+| plate | 24.0 | 31.3 |
+| depth limit | 13.0 | 20.3 |
+
+## Monitor and supervisor events
+
+- Modes seen: BACKUP_HOLD, DEGRADED, NOMINAL, RECOVERY.
+- Supervisor transitions: 110:
+  - t = 12.08 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 12.6 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 12.62 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 12.98 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 13.5 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 13.52 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 15.12 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 15.64 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 15.66 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 15.72 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 16.26 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 16.28 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 16.32 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 16.84 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 16.86 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 17.34 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 17.86 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 17.88 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 17.92 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 18.44 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 18.46 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 18.52 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 19.04 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 19.06 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 19.12 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 19.64 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 19.66 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 19.72 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 20.24 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 20.26 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 20.32 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 20.84 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 20.86 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 20.92 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 21.44 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 21.46 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 21.52 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 22.04 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 22.06 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 22.12 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 22.64 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 22.66 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 22.72 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 23.24 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 23.26 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 23.3 s, right: NOMINAL -> DEGRADED (schedule (behind / off the plan))
+  - t = 24.68 s, right: DEGRADED -> NOMINAL (clear)
+  - t = 48.62 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 49.14 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 49.16 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 49.48 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 50.0 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 50.02 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 50.32 s, right: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 50.84 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 50.86 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 12.08 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 12.6 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 12.62 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 12.98 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 13.5 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 13.52 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 15.12 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 15.64 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 15.66 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 15.72 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 16.26 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 16.28 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 16.32 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 16.84 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 16.86 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 17.34 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 17.86 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 17.88 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 17.92 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 18.44 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 18.46 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 18.52 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 19.04 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 19.06 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 19.12 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 19.64 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 19.66 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 19.72 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 20.24 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 20.26 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 20.32 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 20.84 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 20.86 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 20.92 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 21.44 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 21.46 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 21.52 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 22.04 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 22.06 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 22.12 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 22.64 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 22.66 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 22.72 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 23.24 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 23.26 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 48.62 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 49.14 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 49.16 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 49.48 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 50.0 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 50.02 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 50.32 s, left: NOMINAL -> BACKUP_HOLD (shafts (right housing-camera))
+  - t = 50.84 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 50.86 s, left: RECOVERY -> NOMINAL (new operator command)
+- Monitor failures: 3:
+  - right: shafts: first at t = 12.08 s, 18 ticks
+  - right: schedule: first at t = 22.72 s, 70 ticks
+  - left: shafts: first at t = 12.08 s, 18 ticks
+- SCOTS filter changed 7.1 % of the nominal commands.
+- ServoJ commands streamed: 6430; late control ticks: 0.
+- Controller replies read: -; rejected commands: -.
+
+Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.
+
+(total 70 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/tube_cut

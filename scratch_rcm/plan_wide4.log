@@ -1,0 +1,12 @@
+  relative (both arms): safety controller on d = right - left (3093048 cells x 2197 inputs, 7851 obstacle boxes, tools >= 29.0 mm apart) ...
+  relative: 2769882 of 3093048 cells certified (pfaces, pFaces = numpy)
+Traceback (most recent call last):
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scratch_rcm/plan_only.py", line 19, in <module>
+    p = planning.load_or_make_plan(cfg, ctrls, task, "auto")
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/plan.py", line 244, in load_or_make_plan
+    paths, report = plan_task(cfg, task_name, backend, log)
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/plan.py", line 120, in plan_task
+    paths, rep = coop_paths(cfg, task, log)
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/coop.py", line 1256, in coop_paths
+    raise RuntimeError("coop: no plan; " + " | ".join(errors))
+RuntimeError: coop: no plan; straight-line ranking: coop: not finished within 900 s (knife at target point 18/73 [352.0, 147.0, 114.0], gripper at 35/139 [400.0, 60.0, 125.0]) | fields ranking: coop: not finished within 900 s (knife at target point 18/73 [344.0, 155.0, 118.0], gripper at 35/139 [400.0, 60.0, 125.0])

@@ -12,7 +12,7 @@ KNOWN shift (tasks.t4.disturbance.shift_xy, e.g. 8 mm to a tape mark):
                        plan continues as "the rest of the swap, then both tips move with the sponge by shift_xy".
 
 Everything for the moved scene is prepared BEFORE streaming (nothing is computed in the 50 Hz loop):
-moved_cfg() shifts the rig, the controllers are synthesized for it (cached per config), and moved_plan() checks the
+moved_cfg() shifts the setup, the controllers are synthesized for it (cached per config), and moved_plan() checks the
 WHOLE swap plus the shift tail against the moved scene with plan.check. Every suffix of a checked plan is checked too
 (each 0.1 s sub-step is checked on its own, both arms on the same clock), so resuming from wherever the arms stopped
 is covered. If the moved plan fails its checks, nothing is streamed.

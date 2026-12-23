@@ -68,7 +68,7 @@ def plot_panel(cfg, series, summary, width=PANEL_W, height=720, faults=(), modes
     ax.plot(t, series["shaft_camera"], color="#555", lw=1.2, label="shaft - camera")
     ax.plot(t, series["shaft_pole"], color="#999", lw=1.2, label="shaft - pole")
     ax.axhline(0.0, color="k", lw=0.8)
-    ax.set_title("to the rig (mm, real geometry)", fontsize=9)
+    ax.set_title("to the setup (mm, real geometry)", fontsize=9)
     ax.legend(fontsize=6.5, loc="upper right")
     ax = axes[2]
     for a, color in (("right", "#c62828"), ("left", "#1565c0")):
@@ -108,7 +108,7 @@ def plot_panel(cfg, series, summary, width=PANEL_W, height=720, faults=(), modes
 
 def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, view="task", log=print, faults=(),
                 after=None, task_name="swap"):
-    """after (T4): {"t": run time the rig is drawn moved from, "scene", "controllers", "cfg", "events": [(t, text)]}."""
+    """after (T4): {"t": run time the setup is drawn moved from, "scene", "controllers", "cfg", "events": [(t, text)]}."""
     import cv2
     fps = fps or cfg.viewer.fps
     W, H = cfg.viewer.width, cfg.viewer.height
@@ -148,6 +148,42 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
             inset["cut"] = ([([float(ps["x"]), sp.center_xy[1] - sp.size_xy[1] / 2, sp.top_z + 0.3],
                               [float(ps["x"]), sp.center_xy[1] + sp.size_xy[1] / 2, sp.top_z + 0.3], (1.0, 0.15, 0.1, 1.0))
                              for ps in sc_cut.passes] if sc_cut else [])
+    # task_setups/rope_cut: the rope drawn moving (nova2scots/rope_anim.py; a scripted picture, not physics): the fixed
+    # rope geoms are hidden and the rope is drawn each frame from the gripper's and the knife's tips
+    from .rope_anim import RopeAnimation
+    rope = RopeAnimation.for_config(cfg, task_name)
+    if rope is not None:
+        from .mjscene import COLORS
+        m = scene.model
+        rope_geoms = [g for g in range(m.ngeom) if (m.geom(g).name or "").startswith(("rope", "tube"))]
+        m.geom_rgba[rope_geoms, 3] = 0.0
+        rope_rgba = [float(v) for v in COLORS[getattr(rope, "color", "rope")].split()]
+        g_arm = str(cfg.tasks[task_name].grasp.get("arm", "left"))
+        k_arm = next(a for a in ARMS if a != g_arm)
+        g_jaw = np.asarray(traj.get("jaw", {}).get(g_arm, np.zeros(len(t))), float)
+        opened = np.maximum.accumulate(g_jaw > 50.0)              # the jaws opened over the rope once ...
+    # task_setups/wax_layers: the wax layers drawn changing (nova2scots/wax_anim.py; a scripted picture, not physics):
+    # each layer takes the cut colour once the knife has sliced under it and fades out as the nozzle sweeps it
+    from .wax_anim import WaxAnimation
+    wax = WaxAnimation.for_config(cfg, task_name)
+    if wax is not None:
+        m = scene.model
+        wax_geoms = [m.geom(g).id for g in wax.geoms]
+        wax_keep = m.geom_rgba[wax_geoms].copy()
+        wax_r = Renderer(scene, 440, 330)                         # close-up of the wax
+        wax_look = (float(wax.cx), float(wax.cy), float(np.mean(wax.layers[0])) - 4.0)
+    # task_setups/rcm (user 2026-12-22: "draw the rcm point in all the videos"): each arm's remote centre of motion (its
+    # skin port, rcm.arms.<arm>.port, world mm) as an orange point, drawn on top in every frame; the shafts pivot there
+    rc = cfg.get("rcm") or {}
+    # (7 mm: the shaft passes through its port, so a smaller point is hidden inside the 8.4 mm shaft)
+    rcm_pts = ([(np.asarray(rc["arms"][a]["port"], float), 7.0, (1.0, 0.55, 0.0, 1.0)) for a in ARMS
+                if a in (rc.get("arms") or {})] if rc.get("enabled") else [])
+    if rcm_pts and view == "task":      # the ports are far above the work: the camera takes in both planned paths and
+        from .render import VIEWS       # both ports (the task view's angles; the close-ups keep the detail)
+        pts = np.vstack([np.asarray(traj["ref"][a], float) for a in ARMS] + [p for p, _, _ in rcm_pts])
+        lo, hi = pts.min(0), pts.max(0)
+        span = float(np.linalg.norm(hi - lo))
+        view = (tuple((lo + hi) / 2), 1.7 * span / 1000.0 / 2.0 / np.tan(np.radians(22.5)), VIEWS["task"][2], VIEWS["task"][3])
     start = time.monotonic()
     for i, tt in enumerate(frames):
         k = int(min(np.searchsorted(t, tt), len(t) - 1))
@@ -174,7 +210,24 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
             labels.insert(1, "FAULT: " + "; ".join(active))
         elif faults:
             labels.insert(1, "fault windows: " + ", ".join(f"{f.t0:g}-{f.t1:g} s" for f in faults) + " (shaded in the plots)")
-        img = rr.render(view, overlays={"keepout_wire"}, paths=paths, spheres=goals, boxes=boxes, labels=labels)
+        if wax is not None and not moved:
+            for gid, c in zip(wax_geoms, wax.update(sc.tip(wax.knife), sc.tip(wax.vac))):
+                sc.model.geom_rgba[gid] = c
+        tubes = ()
+        if rope is not None and not moved:                        # ... and have closed on it since: held
+            held = bool(opened[k] and g_jaw[k] < 5.0)
+            tubes = [(rope.update(sc.tip(g_arm), sc.tip(k_arm), held), rope.radius, rope_rgba)]
+        if rcm_pts:
+            labels.append("orange points: the RCM points (each shaft pivots about its port)")
+        img = rr.render(view, overlays={"keepout_wire"}, paths=paths, spheres=goals + rcm_pts, boxes=boxes, labels=labels,
+                        tubes=tubes)
+        if wax is not None and not moved:
+            wimg = wax_r.render((wax_look, 0.075 + 0.0045 * wax.R, 230.0, -28.0), tips=False)
+            what = {1: "layers", 2: "half layers"}.get(len(wax.strips), "strips")
+            cv2.putText(wimg, f"wax close-up: {wax.n_cut}/{len(wax.pieces)} {what} cut, {wax.n_clean} cleaned", (8, 20),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.45, (20, 20, 20), 1, cv2.LINE_AA)
+            cv2.rectangle(wimg, (0, 0), (439, 329), (30, 30, 30), 2)
+            img[H - 340:H - 10, 10:450] = wimg
         if inset is not None and not moved and inset["t0"] <= tt <= inset["t1"]:
             m, sid = scene.model, inset["sid"]
             keep = m.geom_rgba[sid].copy()
@@ -199,6 +252,11 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
         proc.wait()
     else:
         vw.release()
+    if rope is not None:                                          # the fixed rope again for later views
+        scene.model.geom_rgba[rope_geoms, 3] = 1.0
+    if wax is not None:                                           # the whole wax again for later views
+        scene.model.geom_rgba[wax_geoms] = wax_keep
+        wax_r.close()
     r.close()
     if r2 is not None:
         r2.close()
@@ -225,7 +283,8 @@ def plot_tracking(cfg, series, path):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     colors = {"right": "#B4461F", "left": "#2F6DB5"}
-    names = {"right": "knife (right)", "left": "gripper (left)"}
+    names = {"right": "knife (right)",
+             "left": "nozzle (left)" if cfg.arms.left.get("instrument") == "suction" else "gripper (left)"}
     t = np.asarray(series["t"], float)
     fig, axes = plt.subplots(3, 1, figsize=(12, 7.5), sharex=True, gridspec_kw={"height_ratios": [1.4, 1, 1]})
     ax = axes[0]

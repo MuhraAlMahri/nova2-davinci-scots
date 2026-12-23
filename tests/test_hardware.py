@@ -27,7 +27,7 @@ def test_fit_recovers_a_rotated_shifted_base():
 
 
 def test_a_mirrored_rig_cannot_fit_and_the_pole_is_named():
-    """The detection logic, on a rig with an off-centre pole (the real pole stands centred since 2026-11-13, so a
+    """The detection logic, on a setup with an off-centre pole (the real pole stands centred since 2026-11-13, so a
     mirror image is not detectable there; the layout is confirmed by the front photos instead)."""
     cfg = copy.deepcopy(config.load())
     f = cfg.task.frame
@@ -188,7 +188,7 @@ def test_tip_speed_cap_is_on_the_3d_speed():
         robot = HardwareRobot(cfg, ["right", "left"], fake=True)
         try:
             before = robot.p_ref["right"].copy()
-            robot.command("right", np.array([10.0, 10.0, 10.0]), 0.02)        # 17.3 mm/s requested
+            robot.command("right", np.array([30.0, 30.0, 30.0]), 0.02)        # 52 mm/s requested (> the 30 cap)
             step = np.linalg.norm(robot.p_ref["right"] - before) / 0.02
             assert step == pytest.approx(float(cfg.safety.hardware_speed_cap), rel=1e-6)
         finally:
@@ -203,7 +203,7 @@ def test_plan_ends_at_the_goals_and_runs_under_the_cap():
     for a in ("right", "left"):
         assert np.allclose(p[a][-1], cfg.tasks.swap[f"goal_{a}"], atol=0.5)
     scale = simrun.time_scale(cfg, "swap", "fake", p)
-    assert simrun.plan_peak_speed(p) * 1.2 / scale <= float(cfg.safety.hardware_speed_cap) + 1e-9
+    assert simrun.plan_peak_speed(p) / scale <= float(cfg.safety.hardware_speed_cap) + 1e-9
 
 
 @pytest.mark.slow          # the lift search re-plans the swap at raised heights: about 15 minutes
@@ -245,9 +245,20 @@ def test_other_programs_on_the_arms_are_detected(monkeypatch):
 def test_slowing_certified_inputs_to_the_cap_stays_within_w_max():
     from nova2scots import simrun
     cfg = copy.deepcopy(config.load())
-    for cap, ok in ((10.0, True), (5.0, True), (3.0, False)):
+    for cap, ok in ((10.0, True), (5.0, True), (3.0, False), (30.0, False)):     # the I/O scaling inputs down
         cfg.safety.hardware_speed_cap = cap
-        assert (simrun.cap_deviation(cfg) <= cfg.model.w_max) is ok
+        assert (simrun.cap_deviation(cfg, norm_capped=False) <= cfg.model.w_max) is ok
+        assert simrun.cap_deviation(cfg) == 0.0              # the filter's norm_cap: no input is scaled (2026-12-20)
+
+
+def test_the_filter_takes_no_input_faster_than_the_cap():
+    from types import SimpleNamespace
+    from nova2scots.safety_filter import filter_command
+    v = (-30, -20, -10, 0, 10, 20, 30)
+    g = np.array([[x, y, z] for z in v for y in v for x in v], float)         # x fastest, as the controllers' grid
+    ctrl = SimpleNamespace(safe_inputs=lambda p: g, inputs=g)
+    r = filter_command(ctrl, np.zeros(3), [30.0, 30.0, 30.0], norm_cap=30.0)
+    assert np.linalg.norm(r.u) <= 30.0 + 1e-9 and np.linalg.norm(filter_command(ctrl, np.zeros(3), [30.0, 30.0, 30.0]).u) > 50
 
 
 def test_cad_tips_pass_the_gate_only_for_the_first_run():
@@ -416,7 +427,7 @@ def test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists(task):
     back = sp.center_xy[1] + sp.size_xy[1] / 2
     slicing = np.isclose(k[:, 2], sc.cut_z) & (k[:, 1] < back)
     assert slicing.any() and k[slicing, 1].min() == pytest.approx(min(q["y_in"] for q in sc.passes))
-    gripping = np.all(np.isclose(g, sc.grip.point, atol=0.5), axis=1)                # (waypoints are whole millimetres)
+    gripping = np.all(np.isclose(g, sc.grip.point, atol=0.5), axis=1)                # (target points are whole millimetres)
     assert gripping.any() and np.all(jaw[gripping & (jaw < 1e-9)] == 0.0)
     if sc.grip.when == "hold":
         assert np.all(gripping[slicing]) and np.all(jaw[slicing] == 0.0)            # held, jaws closed, while slicing

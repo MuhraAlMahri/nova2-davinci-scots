@@ -1,0 +1,173 @@
+rcm:
+  enabled: true
+  lateral_max: 5.0
+  allowance: 0.0
+  lateral:
+    eta: 0.25
+    u_max: 10.0
+    eta_u: 2.5
+    w_max: 8.0
+    gain: 5.0
+  arms:
+    right:
+      port:
+      - 227.5
+      - 224.6
+      - 243.8
+    left:
+      port:
+      - 403.0
+      - 134.3
+      - 188.4
+  sim:
+    w: 4.0
+filter:
+  hysteresis: false
+tasks:
+  rcm_knife:
+    start_right:
+    - 300.0
+    - 50.0
+    - 95.0
+    goal_right:
+    - 311.0
+    - 112.0
+    - 84.0
+    start_left:
+    - 350.0
+    - 50.0
+    - 95.0
+    goal_left:
+    - 350.0
+    - 50.0
+    - 95.0
+    mode: coop
+    coop:
+      reach: true
+      tip_buffer: 9.0
+      shaft_buffer: 4.5
+    goal_tolerance: 10.0
+    plan:
+      u_max: 30.0
+    execute: &id001
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+  rcm_gripper:
+    start_right:
+    - 300.0
+    - 50.0
+    - 95.0
+    goal_right:
+    - 300.0
+    - 50.0
+    - 95.0
+    start_left:
+    - 350.0
+    - 50.0
+    - 95.0
+    goal_left:
+    - 339.0
+    - 112.0
+    - 84.0
+    mode: coop
+    coop:
+      reach: true
+      tip_buffer: 9.0
+      shaft_buffer: 4.5
+    goal_tolerance: 10.0
+    plan:
+      u_max: 30.0
+    execute: *id001
+  rcm_probe:
+    start_right:
+    - 300.0
+    - 50.0
+    - 95.0
+    goal_right:
+    - 300.0
+    - 50.0
+    - 95.0
+    start_left:
+    - 350.0
+    - 50.0
+    - 95.0
+    goal_left:
+    - 350.0
+    - 50.0
+    - 95.0
+    mode: sequence
+    legs:
+    - task: rcm_knife
+      direction: forward
+    - task: rcm_knife
+      direction: back
+    - task: rcm_gripper
+      direction: forward
+    - task: rcm_gripper
+      direction: back
+    pause_s: 1.0
+    goal_tolerance: 10.0
+    plan:
+      u_max: 30.0
+    execute: *id001
+  rope_grasp:
+    start_right:
+    - 264.8
+    - 175.6
+    - 165.0
+    goal_right:
+    - 264.8
+    - 175.6
+    - 165.0
+    start_left:
+    - 347.8
+    - 81.6
+    - 140.0
+    goal_left:
+    - 347.8
+    - 121.6
+    - 106.0
+    mode: coop
+    coop:
+      route: grasp
+    wrist:
+      left:
+      - 0.0
+      - 0.0
+      - 0.0
+    grasp:
+      arm: left
+      point:
+      - 347.8
+      - 121.6
+      - 106.0
+      hover_z: 140.0
+      open_pct: 100.0
+      hold_s: 2.0
+    goal_tolerance: 10.0
+    plan:
+      u_max: 30.0
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0
+task:
+  rope_box:
+    center_xy:
+    - 332.3
+    - 121.6
+    size_xy:
+    - 49.0
+    - 35.0
+    z:
+    - 41.0
+    - 82.0
+    wall: 2.0
+    rope:
+      radius: 1.5
+      inset: 9.0
+      end_above: 30.0
+      bend: 4.0

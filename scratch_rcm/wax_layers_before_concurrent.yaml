@@ -1,0 +1,79 @@
+# Task setup: a small wax cylinder on a solid stand, removed layer by layer with a knife and a suction nozzle, with a
+# remote centre of motion (RCM). Put over config/params.yaml by
+# config.load_setup("task_setups/wax_layers/params_wax_layers.yaml"): first the rcm setup (include), then the values here.
+#
+# For each layer, top first: the knife slices horizontally under the layer, the whole width in one pass, its blade held
+# flat at one fixed orientation; then the suction nozzle sweeps the cut layer away; then the next layer. Each shaft
+# pivots about its port (the rcm setup's specification, |l| <= 5 mm); the knife's wrist turns with its shaft so the blade
+# keeps its orientation (rcm.arms.right.blade, nova2scots/rcm.py). Every size and both ports are PLACEHOLDERS.
+
+include: [../rcm/params_rcm.yaml]
+
+arms:
+  left:
+    instrument: suction           # the gripper replaced by a straight suction nozzle (drawing only: same link lengths)
+
+rcm:
+  arms:
+    right:                        # knife. PLACEHOLDER port
+      port: [280.0, 220.0, 180.0]
+      blade:                      # held blade, world axes: flat (its thin axis x4 up), pointing -y (away from the
+        x4: [0.0, 0.0, 1.0]       # knife's side), its sharp edge (-y4) facing +x: it cuts moving +x
+        z4: [0.0, -1.0, 0.0]
+        nominal: [332.0, 110.0, 100.0]   # where the tool-to-tool gap model takes the knife's chain (tools.bodies): the
+                                  # slice's middle
+    left:                         # nozzle: straight wrist. PLACEHOLDER port
+      port: [393.5, 134.3, 170.4]
+      nominal: [360.0, 50.0, 120.0]   # the relative SCOTS controller's chain (coop.pairs: scots): the shaft line
+                                # through the port with the tip where the nozzle waits while the knife cuts (the
+                                # tools' closest phase: exact there, on the safe side elsewhere)
+
+task:
+  wax:                            # PLACEHOLDER: a small wax cylinder on a solid stand. The wax is cut material (not a
+                                  # keep-out); the stand is a tip keep-out, grown sideways by the tip-error inflation
+                                  # (18.5 mm) and upward by the height error only (knife 9.5, nozzle 8.5 mm), as the
+                                  # load-cell bars: no slice lower than ~10 mm over the stand
+    center_xy: [332.3, 121.6]     # over the sponge's centre
+    radius: 11.0                  # 22 mm across: the knife's 26.6 mm blade spans it in one pass with 1 mm spare at the
+                                  # tip and 3.6 mm at the wrist
+    z: [88.0, 106.0]              # 18 mm tall, on the stand
+    layer: 2.0                    # mm per removed layer
+    layers: 3                     # removed from the top (slices at z 104, 102, 100); the bottom 12 mm stays on the
+                                  # stand: over the stand the knife has no certified step down below z 100 (the stand's
+                                  # top 88 + its 9.5 mm upward growth, to the next 2.5 mm cell, and the cell's robust
+                                  # margin). A 12 mm wax (top at 100) could not be sliced at all
+    stand: {half_xy: 13.0, z: [82.0, 88.0]}    # 26 x 26 mm, 6 mm tall, on the sponge's top
+
+tasks:
+  wax_layers:
+    start_right: [290.0, 140.0, 160.0]    # where the knife waits, on its own side: >= 52 mm (tool gap) from the nozzle's route
+    goal_right: [290.0, 140.0, 160.0]
+    start_left: [360.0, 50.0, 120.0]      # where the nozzle waits, in front of the wax: 39.5 mm (tool gap) from the knife's
+                                          # route, and certified straight lines to and from the wax
+    goal_left: [360.0, 50.0, 120.0]
+    mode: coop
+    coop: {route: wax_layers, reach: true, pairs: scots, tip_buffer: 9.0, shaft_buffer: 4.5}   # pairs: SCOTS certifies
+                                  # each pair of moves (nova2scots/relative.py); right of way only when stuck
+    layers:
+      knife: right
+      out: 6.0                    # mm: the blade's tip line starts and ends this far outside the wax (the blade is 7 mm
+                                  # wide along x)
+      lift: 10.0                  # mm: up out of the slice / over the wax before and after (20: the nozzle over
+                                  # the wax is certified only to z 120)
+      exit_z: 109.0               # the knife lifts straight up at the far side to this height (certified to 110 there),
+                                  # then goes back
+      slice_dy: -13.6             # mm: the blade's tip runs along y = 108 (cy - 13.6). The 26.6 mm blade covers the
+                                  # 22 mm wax (y 110.6-132.6) with its tip anywhere on y 106-110.6: 108 is the middle
+                                  # (the tip tracks the plan within ~2 mm); its wrist end is then at y 134.6
+      cut_step: 1.0               # mm per 0.1 s (10 mm/s) for the slice
+      sweep_step: 2.0             # mm per 0.1 s (20 mm/s) for the sweep
+      above_face: 2.0             # mm: the nozzle over the loose layer's top while sweeping
+      rows: [-7.5, -2.5, 2.5, 7.5]
+      edge_in: 3.0                # mm: each row ends this far inside the rim (the nozzle's radius covers the rest)
+    goal_tolerance: 10.0
+    plan: {u_max: 30.0}
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0

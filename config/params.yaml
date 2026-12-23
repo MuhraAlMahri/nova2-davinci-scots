@@ -208,7 +208,9 @@ speed_zones:
 
 safety:
   dry_run: true                 # hard default; real arms need --hardware and a typed confirmation (later block)
-  hardware_speed_cap: 10.0      # mm/s, cap on the TIP SPEED (3D) in the robot I/O (real AND fake controllers)
+  hardware_speed_cap: 30.0      # mm/s, cap on the TIP SPEED (3D) in the robot I/O (real AND fake controllers). User 2026-12-20:
+                                # 30 (was 10). The runtime filter takes only certified inputs at most this fast (3D), so
+                                # none is slowed down after the certificate (Runtime norm_cap)
   goto_tip_speed: 30.0          # mm/s at the tips and shaft ends for the moves home <-> plan start (user 2026-12-01: both arms
                                 # together at the fast speed; never above hardware_speed_cap of the run). Before: 5 deg/s per
   goto_joint_deg_s: 15.0        # joint was the limit (about 15-25 mm/s at the tips), one arm after the other
@@ -240,12 +242,21 @@ filter:                         # minimal-intervention filter (runtime, does not
     time_constant: 0.1          # s, first-order low-pass
     max_dev: 4.0                # mm/s per axis, <= w_max / 2 (checked)
 
+goto:                           # 2026-12-22 (user: "make it 6, and knife tip make it 9"): the slow, model-checked move
+  shaft_shaft_mm: 6.0           # home <-> plan start only (hardware.limit_of). The task plans and the
+  depth_limit_mm: 9.0           # runtime monitors keep 7 / 10.
+
 monitors:                       # (rob8501 values)
   force_max: 3.0                # N, load-cell force -> backup (no load cells in the simulation)
   force_release: 0.3            # N
   tip_separation_R: 30.0        # mm, R_sep: min tip-to-tip distance (plus both tip errors); since 2026-11-30 only for the slow move to the start
   tool_separation_R: 4.0        # mm, real gap between the nearest SURFACES of the two instruments (true chains: shaft, wrist link, blade / jaws; nova2scots/tools.py), plus both tip errors: 20 mm with the CAD tips (user 2026-11-30; was the 46 mm tip-to-tip bubble)
   shaft_min_distance: 7.0       # mm, shaft-shaft, shaft-pole and shaft-camera surface distance -> hold # user 2026-12-11: 7 (was 20) so the leaning shafts can pass over the plate at the new sponge position
+  obstacle_min_distance: 10.0   # mm (user 2026-12-20: "10mm between the tool and obstacles"), every task: each tip (SCOTS: the keep-outs
+                                # grow by it, config.derived), shaft and housing (monitors.shafts, the planner, the plan check) to every
+                                # obstacle (frame, load cells, plate, box walls, camera, pole, wax stand, task obstacles). Tool to tool
+                                # stays tools.threshold (tips) and shaft_min_distance (shaft-shaft, housing-shaft). Not the depth limit:
+                                # that is how deep a tool may cut (sponge.d_max), not an obstacle
   residual_max: 6.0             # mm, |measured - predicted tip motion| per delta -> degraded
   sponge_drift_max: 5.0         # mm
   recovery_dwell: 0.5           # s
@@ -285,6 +296,7 @@ coop_defaults:                  # every task (user 2026-11-25: "everything colla
   u_dwell: 1                  # steps an input is kept before it may change (with du_max: <= 50 mm/s^2 on average)
   speed_3d_max: 30.0          # mm/s tip speed: the plan runs at its own speed under the 36 mm/s demo cap (x 1.2 headroom)
   candidates: 8               # best inputs per arm toward its target (+ hold), Franka BRIDGE_CANDIDATES_PER_ARM 7
+  rel_candidates: 40          # with pairs: scots (the relative SCOTS controller picks the pair): inputs offered per arm
   pair_tests: 81              # joint pairs tested per step, cheapest first
   tip_buffer: 24.0            # mm over the plan check's tip-tip threshold (= the runtime's 24 mm schedule slack)
   shaft_buffer: 10.0          # mm over shaft_min_distance

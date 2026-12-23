@@ -33,6 +33,7 @@ from enum import IntEnum
 
 import numpy as np
 
+from . import clearance
 from .clearance import segment_box, segment_closest
 from .config import tip_error
 from .geometry import camera_box, obstacles, platform_boxes
@@ -75,23 +76,17 @@ def domain(ctrl, p_hat):
 
 
 def braking(closing_speed, cfg):
-    """Distance (mm) covered while braking from `closing_speed` at the measured deceleration b."""
-    c = max(0.0, float(closing_speed))
-    return c * c / (2.0 * cfg.model.b_decel)
+    """Distance (mm) covered while braking from `closing_speed` at the measured deceleration b (clearance.braking)."""
+    return clearance.braking(closing_speed, cfg)
 
 
 def prediction_margin(cfg):
-    """Both tips may deviate from their delay-predicted positions by up to w_max * tau (model p_dot = u + w)."""
-    return 2.0 * cfg.model.w_max * cfg.timing.tau
+    """Both tips may deviate from their delay-predicted positions by up to w_max * tau (clearance.delay_spread)."""
+    return clearance.delay_spread(cfg)
 
 
-def closing_speed(a, b, u_a, u_b):
-    """Speed (mm/s) at which points a and b approach each other under velocities u_a, u_b (0 if apart)."""
-    d = np.asarray(a, float) - np.asarray(b, float)
-    n = np.linalg.norm(d)
-    if n < 1e-9:
-        return 0.0
-    return max(0.0, -float(d @ (np.asarray(u_a, float) - np.asarray(u_b, float))) / n)
+closing_speed = clearance.closing_speed
+tool_pair = clearance.tool_pair
 
 
 def tip_separation(p_right_world, p_left_world, cfg, u_right=None, u_left=None):
@@ -114,32 +109,18 @@ def shafts(shaft_right, shaft_left, cfg, u_right=None, u_left=None, housing_R=No
     pair grows by the braking distance at that pair's closing speed.
     2026-12-12: the instrument HOUSINGS too (nova2scots/housing.py): each housing box to the pole, the camera, the
     plate, the obstacles, the other shaft and the other housing, with the same limit. housing_R = {arm: world
-    rotation of frame {1}} when the tool orientation is not the task's held one (default: the held orientation)."""
-    m, t = cfg.monitors, cfg.task.camera_pole
-    r = cfg.instrument.shaft_radius
-    cam = camera_box(cfg)
-    plat = platform_boxes(cfg)
-    zero = np.zeros(3)
-    ur = zero if u_right is None else np.asarray(u_right, float)
-    ul = zero if u_left is None else np.asarray(u_left, float)
-    pole = (np.array([*t.center_xy, t.z[0]]), np.array([*t.center_xy, t.z[1]]))
-    d, c1, c2 = segment_closest(*shaft_right, *shaft_left)
-    cases = [("shaft-shaft", d - 2 * r, braking(closing_speed(c1, c2, ur, ul), cfg))]
-    for name, shaft, u in (("right shaft-pole", shaft_right, ur), ("left shaft-pole", shaft_left, ul)):
-        d, c1, c2 = segment_closest(*shaft, *pole)
-        cases.append((name, d - r - t.radius, braking(closing_speed(c1, c2, u, zero), cfg)))
-        side = name.split()[0]
-        cases.append((f"{side} shaft-camera", segment_box(*shaft, cam) - r, braking(float(np.max(np.abs(u))), cfg)))
-        for b in plat:                                            # 2026-11-25: the load-cell plate behind the sponge
-            cases.append((f"{side} shaft-{b.name}", segment_box(*shaft, b) - r, braking(float(np.max(np.abs(u))), cfg)))
-        for o in obstacles(cfg):                                  # T9: upright rods (the pencil)
-            d, c1, c2 = segment_closest(*shaft, *o["seg"])
-            cases.append((f"{side} shaft-{o['name']}", d - r - o["radius"], braking(closing_speed(c1, c2, u, zero), cfg)))
-    from . import housing
-    for name, d in housing.distances(cfg, {"right": shaft_right, "left": shaft_left}, housing_R):
-        u_rel = (float(np.max(np.abs(ur))) + float(np.max(np.abs(ul)))) if ("shaft" in name.split("-")[1] or name == "housing-housing") \
-            else float(np.max(np.abs(ur if name.startswith("right") else ul)))
-        cases.append((name, d, braking(u_rel, cfg)))
+    rotation of frame {1}} when the tool orientation is not the task's held one (default: the held orientation).
+    2026-12-20: obstacles need monitors.obstacle_min_distance (10), the other instrument shaft_min_distance (7); the
+    value returned is the distance against shaft_min_distance (an obstacle's counts 3 mm less)."""
+    m = cfg.monitors
+    # 2026-12-22: the distance cases are clearance.shaft_cases (shared with the planner, which keeps its own limits)
+    cases = [(n, d, braking(c, cfg)) for n, d, c in
+             clearance.shaft_cases(cfg, shaft_right, shaft_left, u_right, u_left, housing_R)]
+    # user 2026-12-20: an obstacle (pole, camera, plate, box walls, task obstacles) needs obstacle_min_distance, the
+    # other tool shaft_min_distance; an obstacle case counts the difference less, so `value` is the distance measured
+    # against the one shaft limit (every caller compares it with shaft_min_distance)
+    more = max(0.0, float(m.get("obstacle_min_distance", 0.0)) - float(m.shaft_min_distance))
+    cases = [(n, d if tool_pair(n) else d - more, e) for n, d, e in cases]
     which, d, extra = min(cases, key=lambda c: c[1] - c[2])
     threshold = m.shaft_min_distance + prediction_margin(cfg) + extra
     return _result("shafts", not d >= threshold, d, threshold, Response.HOLD,

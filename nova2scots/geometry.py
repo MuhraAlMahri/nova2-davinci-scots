@@ -106,6 +106,7 @@ def build_world(cfg, arm="right"):
     keep.append(camera_box(cfg))
     keep += [o["box"] for o in obstacles(cfg)]             # T9: task obstacles (a pencil standing in the sponge)
     keep += platform_boxes(cfg)                            # 2026-11-25: the load-cell plate behind the sponge
+    stand = wax_stand(cfg)                                 # task_setups/wax_layers: the wax's solid stand
     depth_z = sp.top_z - sp.d_max
     if t.frame.get("present", True):
         inner = frame_inner(cfg)
@@ -115,15 +116,23 @@ def build_world(cfg, arm="right"):
                     "depth limit")                         # workspace (it also keeps the tips off the table)
     touch = (cfg.errors.get("depth_touch") or {}).get(arm) is not None
     lc_names = {b.name for b in load_cell_boxes(cfg)}
+    # 2026-12-20: the plate (and any platform box) wholly below the depth limit, as the load cells: the depth limit
+    # (certified with the same touch-measured height error) already keeps the tip above it; with the 10 mm obstacle
+    # distance on top of the full inflation (28.5 mm upward) the plate's keep-out came over the rope_cut's cut (z 76,
+    # 24 mm above the plate)
+    lc_names |= {b.name for b in platform_boxes(cfg) if b.hi[2] <= depth_z}
 
     def grow(b):
         # load cells, for an arm whose tip height at the sponge was measured by touch: sideways the full inflation,
         # vertically the touch-measured depth inflation (the same height error the depth limit uses; the bars lie
-        # under the sponge's edges, below the depth limit)
+        # under the sponge's edges, below the depth limit) + the obstacle distance
         if touch and b.name in lc_names:
-            return b.inflate([d.inflation, d.inflation, d.inflation_depth], b.name)
+            return b.inflate([d.inflation, d.inflation, d.inflation_up], b.name)
         return b.inflate(d.inflation, b.name)
     avoid = [grow(b) for b in keep] + [depth.inflate(d.inflation_depth, "depth limit")]
+    if stand is not None:                                  # sideways the full inflation, upward the height error only
+        keep.append(stand)
+        avoid.append(stand.inflate([d.inflation, d.inflation, d.inflation_up], stand.name))
     keep.append(depth)
     # zones: a cell centre inside the box gets the cap; laterally grown by half a cell plus one step at
     # the outer speed (the tip may sit anywhere in the cell and moves between samples)
@@ -172,7 +181,7 @@ def rope_box_walls(cfg):
     """Task setup rope (task_setups/rope): the clear box's bottom and four walls, [] without task.rope_box. Each is a
     tip keep-out and a shaft obstacle, like the plate (platform_boxes adds them). The box is open at the top."""
     rb = cfg.task.get("rope_box")
-    if not rb:
+    if not rb or rb.get("solid", False):       # solid: a silicone block (rope_block), cut like the sponge: no walls
         return []
     (cx, cy), (L, W), (z0, z1), t = rb["center_xy"], rb["size_xy"], rb["z"], float(rb["wall"])
     x0, x1, y0, y1 = cx - L / 2, cx + L / 2, cy - W / 2, cy + W / 2
@@ -183,11 +192,101 @@ def rope_box_walls(cfg):
             Box([x1 - t, y0, z0], [x1, y1, z1], "box wall gripper side")]
 
 
+def rope_block(cfg):
+    """Task setup rope_cut (task.rope_box.solid): the clear silicone block the rope is embedded in, or None. It is
+    cut material like the sponge (it stands where the sponge stands, with the sponge's footprint and height): NOT a
+    keep-out. The tips are kept off the rope by the depth limit (task.sponge.d_max, set to the rope's top)."""
+    rb = cfg.task.get("rope_box")
+    if not rb or not rb.get("solid", False):
+        return None
+    (cx, cy), (L, W), (z0, z1) = rb["center_xy"], rb["size_xy"], rb["z"]
+    return Box([cx - L / 2, cy - W / 2, z0], [cx + L / 2, cy + W / 2, z1], "silicone block")
+
+
+def wax_layers(cfg):
+    """Task setup wax_layers (task.wax): the layers that are REMOVED, TOP FIRST, as (z bottom, z top) in world mm; []
+    without task.wax. task.wax.layers of task.wax.layer mm each from the top (default: the whole height in that many
+    layers). The wax is cut material: not a keep-out (its stand is one: wax_stand)."""
+    w = cfg.task.get("wax")
+    if not w:
+        return []
+    z0, z1, n = float(w.z[0]), float(w.z[1]), int(w.layers)
+    t = float(w.get("layer", (z1 - z0) / n))
+    if n * t > z1 - z0 + 1e-9:
+        raise ValueError(f"task.wax: {n} layers of {t} mm do not fit in the {z1 - z0} mm wax")
+    return [(z1 - (i + 1) * t, z1 - i * t) for i in range(n)]
+
+
+def wax_strip_axis(cfg):
+    """The world axis (0 x, 1 y) the wax is split along into strips: the axis of task.wax.first_strip (default "-y")."""
+    first = str(((cfg.task.get("wax") or {}).get("first_strip")) or "-y")
+    if first not in ("-x", "+x", "-y", "+y"):
+        raise ValueError(f"task.wax.first_strip: '-x', '+x', '-y' or '+y', not {first!r}")
+    return 0 if first[1] == "x" else 1
+
+
+def wax_strips(cfg):
+    """Task setup wax_layers: the knife's passes per layer (task.wax.passes, default 1; user 2026-12-19: "wider
+    cylinder, several passes"): the wax split into that many equal strips along the axis of task.wax.first_strip
+    (wax_strip_axis), [(lo, hi)] in world mm along it, in the order the knife cuts them: from the side task.wax.first_strip
+    names ("-y": low y first, the default; user 2026-12-19: the blade's heel at the rim on the first pass, then further
+    in). One pass of the blade cuts one strip of a layer (its blade, centred on the strip and along the same axis, is
+    longer than the strip is wide)."""
+    w = cfg.task.get("wax")
+    if not w:
+        return []
+    ax = wax_strip_axis(cfg)
+    c, R, n = float(w.center_xy[ax]), float(w.radius), int(w.get("passes", 1))
+    out = [(c - R + k * 2 * R / n, c - R + (k + 1) * 2 * R / n) for k in range(n)]
+    return out[::-1] if str(w.get("first_strip", "-y"))[0] == "+" else out
+
+
+def wax_strip_outline(cfg, lo, hi, n=24, axis=1):
+    """The wax's outline between lo and hi along `axis` (the circle cut by the two lines): [(x, y)] counterclockwise."""
+    w = cfg.task.wax
+    (cx, cy), R = (float(v) for v in w.center_xy), float(w.radius)
+    if axis == 0:                                     # x strips: the y-strip outline of the wax mirrored about x = y
+        pts = wax_strip_outline(_wax_swapped(cfg), lo, hi, n, 1)
+        return [(y, x) for x, y in pts[::-1]]
+    a = np.arcsin(np.clip((np.array([lo, hi]) - cy) / R, -1.0, 1.0))
+    right = [(cx + R * np.cos(t), cy + R * np.sin(t)) for t in np.linspace(a[0], a[1], n)]
+    left = [(cx - R * np.cos(t), cy + R * np.sin(t)) for t in np.linspace(a[1], a[0], n)]
+    return right + left
+
+
+def _wax_swapped(cfg):
+    from types import SimpleNamespace
+    w = cfg.task.wax
+    return SimpleNamespace(task=SimpleNamespace(wax=SimpleNamespace(center_xy=[float(w.center_xy[1]), float(w.center_xy[0])],
+                                                                    radius=float(w.radius))))
+
+
+def wax_base(cfg):
+    """The wax left on its stand under the removed layers, (z bottom, z top), or None (all of it is removed)."""
+    w = cfg.task.get("wax")
+    lay = wax_layers(cfg)
+    if not lay or lay[-1][0] <= float(w.z[0]) + 1e-9:
+        return None
+    return float(w.z[0]), lay[-1][0]
+
+
+def wax_stand(cfg):
+    """The solid stand under the wax (task.wax.stand: half_xy, z [bottom, top]) as a Box, or None. A tip keep-out
+    (build_world): grown sideways by the full tip-error inflation and upward by the height error only, as the
+    load-cell bars (user 2026-12-18)."""
+    w = cfg.task.get("wax")
+    st = (w or {}).get("stand")
+    if not st:
+        return None
+    (cx, cy), h = (float(v) for v in w.center_xy), float(st.half_xy)
+    return Box([cx - h, cy - h, float(st.z[0])], [cx + h, cy + h, float(st.z[1])], "wax stand")
+
+
 def rope_points(cfg):
     """The rope's centre line (world mm): up from the knife-side end, along x at mid-height, up to the gripper-side
     end. [] without task.rope_box."""
     rb = cfg.task.get("rope_box")
-    if not rb:
+    if not rb or not rb.get("rope"):                       # (task_setups/tube_cut: the block without a rope)
         return []
     r = rb["rope"]
     (cx, cy), (L, _), (z0, z1) = rb["center_xy"], rb["size_xy"], rb["z"]
@@ -195,6 +294,17 @@ def rope_points(cfg):
     mid, top, b = (z0 + z1) / 2, z1 + float(r["end_above"]), float(r["bend"])
     return [np.array(v, float) for v in ((xa, cy, top), (xa, cy, mid + b), (xa + b, cy, mid), (xb - b, cy, mid),
                                          (xb, cy, mid + b), (xb, cy, top))]
+
+
+def tube_points(cfg):
+    """Task setup tube_cut (task.tube): the tube's centre line lying on the block's top, from its START (the end the
+    gripper holds first, task.tube.ends[0]) to its far end (world mm); [] without task.tube. Cut material, not a
+    keep-out (as the rope)."""
+    tb = cfg.task.get("tube")
+    if not tb:
+        return []
+    z = float(tb["z"])
+    return [np.array([float(e[0]), float(e[1]), z]) for e in tb["ends"]]
 
 
 def frame_inner(cfg):

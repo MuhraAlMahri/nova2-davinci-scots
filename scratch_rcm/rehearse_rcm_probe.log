@@ -1,0 +1,21 @@
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 53130 certified cells of 392084
+  left: cache (pfaces), 36720 certified cells of 392084
+2/5 two-arm plan + checks
+  cache: 14.4 s; tips >= 35.8 mm, shafts >= 21.7 mm, keep-outs >= 9.0 mm, 0 of 288 sub-steps uncertified
+3/5 REHEARSAL of the real-arm path (fake controllers, fake wrist)
+  [rehearsal] on the real arms this would be REFUSED: right: tip not verified on the robot (arms.right.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  [rehearsal] on the real arms this would be REFUSED: left: tip not verified on the robot (arms.left.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  plan: 14.4 s (x1.0 under the 30 mm/s cap); tips >= 36 mm, shafts >= 22 mm, keep-outs >= 9 mm; every input certified
+  the arms will first move slowly to the plan start (--goto-start)
+  STOP: hardware e-stop, or Ctrl+C here (the arms stop and hold)
+  [rehearsal] fake controllers enabled by the harness (on the lab arms: the operator, in nova2)
+  [rehearsal] on the real arms this would be REFUSED: right: tip not verified on the robot (arms.right.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  [rehearsal] on the real arms this would be REFUSED: left: tip not verified on the robot (arms.left.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+
+STOPPED (nothing more is sent; the arms hold): move to the plan start refused, no path is clear in the model:
+    cartesian path, right then left: no smooth, singularity-safe IK along the right tip line
+    cartesian path, left then right: no smooth, singularity-safe IK along the left tip line
+    joint path, right then left: moving the right arm: shaft-shaft 6.4 mm (limit 7 mm)
+    joint path, left then right: moving the left arm: left shaft to the camera 0.1 mm (limit 10 mm, start 0.7 mm)
+    no staged joint-group order is clear either

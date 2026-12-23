@@ -22,9 +22,9 @@ VIEWS = {
     "overview": ((260.0, 380.0, 60.0), 2.4, 62.0, -24.0),
     "front": ((260.0, 380.0, 120.0), 2.1, 90.0, -8.0),        # from the front edge (operator side), looking +y
     "top": ((260.0, 330.0, 0.0), 1.9, 90.0, -89.9),           # x right, y up (back at the top of the image)
-    "rig": ((260.0, 270.0, 70.0), 0.6, 62.0, -38.0),
+    "setup": ((260.0, 270.0, 70.0), 0.6, 62.0, -38.0),
     "task": ((262.0, 290.0, 125.0), 0.62, 58.0, -30.0),        # the swap above the sponge
-    "rig_top": ((260.0, 300.0, 60.0), 0.75, 90.0, -89.9),
+    "setup_top": ((260.0, 300.0, 60.0), 0.75, 90.0, -89.9),
 }
 VIEW_SPONGE = (356.3, 80.0)   # sponge centre the views above were made for
 # plus the model camera "depth_camera" (the camera on the pole, looking down at the sponge)
@@ -71,10 +71,13 @@ class Renderer:
     def polyline(self, points, rgba, width=3.0):
         add_polyline(self.r.scene, points, rgba, width)
 
-    def render(self, view="overview", overlays=(), paths=(), segments=(), spheres=(), labels=(), tips=True, boxes=()):
+    def render(self, view="overview", overlays=(), paths=(), segments=(), spheres=(), labels=(), tips=True, boxes=(),
+               tubes=()):
+        """tubes: [(points mm, radius mm, rgba)], drawn as solid capsules along each polyline (task_setups/rope_cut:
+        the moving rope)."""
         overlays = set(overlays)
         for name, group in GROUP.items():
-            if name in ("robot", "rig"):
+            if name in ("robot", "setup"):
                 continue
             self.opt.geomgroup[group] = int(name in overlays)
         self.r.update_scene(self.scene.data, self._camera(view), self.opt)
@@ -95,6 +98,8 @@ class Renderer:
             self._sphere(p, radius, rgba)
         for lo, hi, rgba in boxes:
             add_box(self.r.scene, lo, hi, rgba)
+        for points, radius, rgba in tubes:
+            add_tube(self.r.scene, points, radius, rgba)
         img = self.r.render().copy()
         draw_labels(img, labels)
         return img
@@ -141,6 +146,20 @@ def add_polyline(scn, points, rgba, width=3.0, max_segments=600):
         pts = pts[np.linspace(0, len(pts) - 1, max_segments).astype(int)]
     for a, b in zip(pts[:-1], pts[1:]):
         add_line(scn, a, b, rgba, width)
+
+
+def add_tube(scn, points, radius_mm, rgba):
+    """Solid capsules along a polyline (world mm)."""
+    pts = np.asarray(points, float)
+    for a, b in zip(pts[:-1], pts[1:]):
+        if np.linalg.norm(b - a) < 1e-6:
+            continue
+        g = _new_geom(scn)
+        if g is None:
+            return
+        mujoco.mjv_initGeom(g, mujoco.mjtGeom.mjGEOM_CAPSULE, np.zeros(3), np.zeros(3), np.zeros(9),
+                            np.asarray(rgba, np.float32))
+        mujoco.mjv_connector(g, mujoco.mjtGeom.mjGEOM_CAPSULE, radius_mm * MM, a * MM, b * MM)
 
 
 def add_sphere(scn, p, radius_mm, rgba):

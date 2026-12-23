@@ -1,0 +1,15 @@
+frames 12924; blade orientation error vs held: max 0.0000 deg
+wrist range deg (roll, pitch, yaw): min [-110.9   26.7   49.5] max [-91.9  60.3  78. ]
+shaft distance from the port (scene): max 1.788 mm
+layer 104-106 strip x 290.0-310.0: knife tip z 103.20-104.77, y 75.2-169.6; blade covers x 286.5-315.5 (wax y 81.6-161.6)
+layer 104-106 strip x 310.0-330.0: knife tip z 103.20-104.72, y 74.3-169.1; blade covers x 306.1-335.6 (wax y 81.6-161.6)
+layer 104-106 strip x 330.0-350.0: knife tip z 103.20-104.77, y 75.4-163.7; blade covers x 325.8-356.3 (wax y 81.6-161.6)
+layer 104-106 strip x 350.0-370.0: knife tip z 103.23-104.73, y 73.9-105.7; blade covers x 346.3-373.9 (wax y 81.6-161.6)
+layer 102-104 strip x 290.0-310.0: knife tip z 101.20-102.79, y 76.2-169.6; blade covers x 285.2-315.3 (wax y 81.6-161.6)
+layer 102-104 strip x 310.0-330.0: knife tip z 101.20-102.79, y 75.2-166.1; blade covers x 306.4-335.2 (wax y 81.6-161.6)
+layer 102-104 strip x 330.0-350.0: knife tip z 101.20-102.80, y 75.4-169.5; blade covers x 325.4-355.7 (wax y 81.6-161.6)
+layer 102-104 strip x 350.0-370.0: knife tip z 101.20-102.80, y 74.1-169.5; blade covers x 345.0-374.3 (wax y 81.6-161.6)
+layer 100-102 strip x 290.0-310.0: knife tip z 99.26-100.79, y 75.9-169.4; blade covers x 285.5-314.8 (wax y 81.6-161.6)
+layer 100-102 strip x 310.0-330.0: knife tip z 99.20-100.79, y 75.3-169.4; blade covers x 306.2-335.8 (wax y 81.6-161.6)
+layer 100-102 strip x 330.0-350.0: knife tip z 99.21-100.80, y 75.6-169.5; blade covers x 325.7-354.6 (wax y 81.6-161.6)
+layer 100-102 strip x 350.0-370.0: knife tip z 99.36-100.80, y 74.2-169.5; blade covers x 344.9-373.5 (wax y 81.6-161.6)

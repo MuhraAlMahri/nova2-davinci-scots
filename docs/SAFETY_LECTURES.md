@@ -58,7 +58,7 @@ other, would wait forever. Now:
   commands for 24 s. The clock stops, "stuck" is declared after 20 s, both arms retract and hold, the tips never
   come closer than the limit, and the run ends.
 
-## 4. Lecture 17 on this rig: the sponge belief and the touch-scan decision
+## 4. Lecture 17 on this setup: the sponge belief and the touch-scan decision
 
 The sponge's true pose is a hidden state. The tasks are planned on an estimate. In an early session the
 tape-measured estimate was 20 mm and 39 mm off, the gripper pressed beside the sponge, and the corner touches (a

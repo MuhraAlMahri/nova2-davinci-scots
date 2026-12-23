@@ -58,9 +58,12 @@ def reach_lines(info):
 def summary_md(cfg, s, info, out, write=True):
     k = s["min_keepout_margin_mm"]
     names = list(k["right"])
-    banner = (["**NO-RIG RUN: the sponge rig was removed. The rig's sensor checks (load-cell force, camera / sponge "
+    ob = s.get("obstacle_threshold_mm", s["shaft_threshold_mm"])          # 2026-12-20: obstacles >= 10 mm
+    hp = str(s.get("min_housing_pair", ""))
+    hb = s["shaft_threshold_mm"] if (hp == "housing-housing" or hp.endswith(" shaft")) else ob
+    banner = (["**NO-SPONGE-SETUP RUN: the sponge setup was removed. The setup's sensor checks (load-cell force, camera / sponge "
                "drift) were OFF for this run only; every keep-out and every other monitor stayed on.**", ""]
-              if s.get("no_rig") else [])
+              if s.get("no_sponge_setup") else [])
     lines = [f"# Simulation: task {info['task']} ({time.strftime('%Y-%m-%d %H:%M')})", ""] + banner + [
              f"- Robot: {s['robot']}" + ("; nothing was sent to a real arm." if "REAL" not in s["robot"] else "."),
              *([f"- **T4 sponge move {s['disturbance']['shift_xy_mm']} mm:** "
@@ -83,13 +86,15 @@ def summary_md(cfg, s, info, out, write=True):
              f"| instruments, nearest surfaces | {s.get('min_tool_gap_mm')} | {s.get('tool_gap_threshold_mm', 0):g} |",
              f"| tip - tip (centres) | {s['min_tip_tip_mm']} | {s['tip_tip_threshold_mm']:g} |",
              f"| shaft - shaft (surface) | {s['min_shaft_shaft_mm']} | {s['shaft_threshold_mm']:g} |",
-             f"| shaft - camera pole | {s['min_shaft_pole_mm']} | {s['shaft_threshold_mm']:g} |",
-             f"| shaft - camera | {s['min_shaft_camera_mm']} | {s['shaft_threshold_mm']:g} |",
-             f"| instrument housing, nearest ({s.get('min_housing_pair', '')}) | {s.get('min_housing_mm', 'n/a')} | {s['shaft_threshold_mm']:g} |",
-             ] + ([f"| shaft - obstacle (pencil) | {s['min_shaft_obstacle_mm']} | {s['shaft_threshold_mm']:g} |"]
+             f"| shaft - camera pole | {s['min_shaft_pole_mm']} | {ob:g} |",
+             f"| shaft - camera | {s['min_shaft_camera_mm']} | {ob:g} |",
+             f"| instrument housing, nearest ({s.get('min_housing_pair', '')}) | {s.get('min_housing_mm', 'n/a')} | {hb:g} |",
+             ] + ([f"| shaft - obstacle (pencil) | {s['min_shaft_obstacle_mm']} | {ob:g} |"]
                   if "min_shaft_obstacle_mm" in s else []) + ["",
-             "Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes):", "",
-             "| keep-out | right (knife) tip | left (gripper) tip |", "|---|---|---|"]
+             "Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes; obstacles >= "
+             f"{cfg.monitors.get('obstacle_min_distance', 0.0):g} mm, the depth limit > 0):", "",
+             f"| keep-out | right (knife) tip | left ({'nozzle' if cfg.arms.left.get('instrument') == 'suction' else 'gripper'}) tip |",
+             "|---|---|---|"]
     lines += [f"| {n} | {k['right'][n]} | {k['left'][n]} |" for n in names]
     lines += ["", "## Monitor and supervisor events", "",
               f"- Modes seen: {', '.join(s['modes'])}.",
@@ -123,7 +128,7 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation=""):
     out.mkdir(parents=True, exist_ok=True)
     dist = getattr(args, "disturbance", None)
     result = simrun.execute(cfg, p, ctrls, robot=robot, task_name=args.task, faults=faults, confirmation=confirmation,
-                            goto=getattr(args, "goto_start", False), no_rig=getattr(args, "no_rig", False),
+                            goto=getattr(args, "goto_start", False), no_sponge_setup=getattr(args, "no_sponge_setup", False),
                             home_after=getattr(args, "home_after", False),
                             start_only=getattr(args, "start_only", False),
                             disturbance=dist)
@@ -168,10 +173,19 @@ def coop_lines(info):
     r = info.get("coop")
     if not r:
         return []
-    names = {"right": "knife (right)", "left": "gripper (left)"}
-    out = ["## Collaboration (mode coop: joint action pairs, right of way elected; no fixed leader)", "",
+    names = {"right": "knife (right)", "left": f"{r.get('left_tool', 'gripper')} (left)"}
+    rel = r.get("relative")
+    head = ("## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way only when stuck)"
+            if rel else "## Collaboration (mode coop: joint action pairs, right of way elected; no fixed leader)")
+    out = [head, "",
            f"- Plan {r['duration_s']} s, both arms moving {r['both_moving_s']} s; right of way held: "
-           + ", ".join(f"{names[a]} {v} s" for a, v in r["leader_s"].items()) + ".", ""]
+           + ", ".join(f"{names[a]} {v} s" for a, v in r["leader_s"].items()) + "."]
+    if rel:
+        out.append(f"- Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= "
+                   f"{rel['gap_min']} mm apart; {rel['eta']} mm cells; {rel['domain_cells']} of {rel['cells']} cells "
+                   f"certified; {rel['backend']}, pFaces = numpy: {rel['pfaces_equals_numpy']}): "
+                   f"{rel['pairs_certified']} pairs certified, {rel['pairs_refused']} refused.")
+    out.append("")
     for e in r["events"]:
         if "leg" in e:
             e = dict(e, t=f"{e['t']} ({e['leg']})")
@@ -238,10 +252,10 @@ def real_arm_run(cfg, args, p, ctrls, info, t_all):
           f"{c['min_shaft_distance']:.0f} mm, keep-outs >= {c['min_keepout_margin']:.0f} mm; every input certified")
     print(f"  {'the arms will first move slowly to the plan start (--goto-start)' if args.goto_start else 'the arms must already be at the plan start'}")
     print("  STOP: hardware e-stop, or Ctrl+C here (the arms stop and hold)")
-    if args.no_rig:
-        print("  NO-RIG RUN: the sponge rig (frame, load cells, sponge) must be REMOVED from the table; its sensor checks "
+    if args.no_sponge_setup:
+        print("  NO-SPONGE-SETUP RUN: the sponge setup (frame, load cells, sponge) must be REMOVED from the table; its sensor checks "
               "are off for this run only")
-        if robot == "hardware" and input('  type "RIG REMOVED" to confirm: ').strip() != "RIG REMOVED":
+        if robot == "hardware" and input('  type "SETUP REMOVED" to confirm: ').strip() != "SETUP REMOVED":
             raise SystemExit("not confirmed: nothing was sent")
     # the typed phrase guards the REAL arms only; a rehearsal drives the fake controllers, so it starts without one
     # checked HERE, before anything (instruments included) is commanded; a mismatch asks again, nothing was sent
@@ -263,7 +277,7 @@ def real_arm_run(cfg, args, p, ctrls, info, t_all):
             raise SystemExit("\nSTOPPED (nothing was sent): the confirmation phrase was not typed")
     stamp = time.strftime("%Y%m%d-%H%M%S")
     name = args.task + ("_first_run" if args.first_run else "") + (f"_demo{args.demo}" if args.demo else "") \
-        + ("_no_rig" if args.no_rig else "")
+        + ("_no_sponge_setup" if args.no_sponge_setup else "")
     out = config.ROOT / "results" / ("hardware" if args.hardware else "rehearsal") / f"{name}_{stamp}"
     try:
         done = run_one(cfg, args, p, ctrls, robot, out, info, (), confirmation=phrase)
@@ -315,8 +329,8 @@ def main():
                     help="with --rehearse --goto-start: the fake arms start where the LAB arms are now (read only, "
                          "feedback port 30004), so the goto is rehearsed from the real pose")
     ap.add_argument("--phrase", help=argparse.SUPPRESS)          # unused (kept so --hardware --phrase is still refused)
-    ap.add_argument("--no-rig", action="store_true",
-                    help="the very first motion, with the sponge rig REMOVED: the rig's sensor checks (load-cell force, "
+    ap.add_argument("--no-sponge-setup", "--no-rig", dest="no_sponge_setup", action="store_true",
+                    help="the very first motion, with the sponge setup REMOVED: the setup's sensor checks (load-cell force, "
                          "camera / sponge drift) are off for this run only; every keep-out and every other check stays on")
     ap.add_argument("--first-run", action="store_true",
                     help="the cautious first real-arm run: the same checked swap shifted up safety.first_run.lift_mm "
@@ -513,7 +527,7 @@ def main():
         return
     print(f"3/5 execution through the safety runtime ({'fake Nova 2 controllers' if robot == 'fake' else 'simulated arms'}, dry run)")
     out = config.ROOT / "results" / "sim" / (args.task + ("_first_run" if args.first_run else "") + (f"_demo{args.demo}" if args.demo else "")
-                                             + ("_no_rig" if args.no_rig else ""))
+                                             + ("_no_sponge_setup" if args.no_sponge_setup else ""))
     scene, traj, series = run_one(cfg, args, p, ctrls, robot, out, info, ())
     print(f"\n(total {time.monotonic() - t_all:.0f} s) outputs in {out}")
 

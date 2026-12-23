@@ -186,7 +186,7 @@ Replace `t12` by `swap`, `probe` or `t5` for the other tasks (`swap --demo 4` fo
 | the plans that ran on the arms (T2, T3, the forward leg of T1) | `.venv/bin/python scripts/run_sim.py --task <task> --robot sim --no-viewer` prints "cache" and the plan's checks | `results/cache/plan/` |
 | the report PDF | upload `docs/final_report/final_report_overleaf.zip` to Overleaf, or compile `docs/final_report/latex/main.tex` | |
 
-The stored outputs of the two ablation scripts come from an earlier arrangement of the rig (a larger sponge lying on
+The stored outputs of the two ablation scripts come from an earlier arrangement of the setup (a larger sponge lying on
 the table), as the report says where it uses them. The stored fault table and the folders already in `results/sim/`
 are from earlier arrangements too. The scripts read the current configuration, so running them now gives the numbers
 of the current scene. The injected faults (`faults:` in `config/params.yaml`) are still timed to the swap of the

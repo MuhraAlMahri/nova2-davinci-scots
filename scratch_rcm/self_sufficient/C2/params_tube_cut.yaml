@@ -1,0 +1,4 @@
+include: [../../../task_setups/tube_cut/params_tube_cut.yaml]
+tasks:
+  tube_cut:
+    coop: {drift_tools: 2.0}

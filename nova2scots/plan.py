@@ -23,7 +23,7 @@ import numpy as np
 from . import monitors as mon
 from .arm import Arm
 from .controller import config_hash
-from .geometry import arm_offset, build_arm_world
+from .geometry import arm_offset, build_arm_world, build_world
 from .synthesis import CACHE
 from .vendor import kinematics as kin
 
@@ -118,10 +118,15 @@ def plan_task(cfg, task_name="swap", backend="auto", log=print):
     if mode == "coop":
         from .coop import coop_paths
         paths, rep = coop_paths(cfg, task, log)
-        log(f"  coop ({rep['route']}): both arms choose their steps jointly; right of way elected "
-            f"{rep['leaders_elected'] or 'never (no conflict)'}; {rep['both_moving_s']} of {rep['duration_s']} s with both "
+        rel = rep.get("relative")
+        how = ("SCOTS (relative controller of both arms) certifies and chooses each pair of moves; right of way only "
+               "when stuck" if rel else "both arms choose their steps jointly")
+        log(f"  coop ({rep['route']}): {how}; right of way elected "
+            f"{rep['leaders_elected'] or 'never'}; {rep['both_moving_s']} of {rep['duration_s']} s with both "
             f"arms moving")
-        out = {"backend": "coop (joint action pairs, elected right of way; certified by plan.check)", "coop": rep}
+        out = {"backend": ("coop (pairs chosen by the relative SCOTS controller, right of way only when stuck; "
+                           "certified by plan.check)") if rel else
+               "coop (joint action pairs, elected right of way; certified by plan.check)", "coop": rep}
         if "probe_points" in rep:
             out["probe_points"] = rep["probe_points"]
         return paths, out
@@ -171,10 +176,14 @@ def check(cfg, paths, controllers):
     hi = np.array([lim[1] for lim in kin.JOINT_LIMITS_DEG])
     out["joint_limit_margin_deg"] = float(min(min((q - lo).min(), (hi - q).min()) for q in joints.values()))
     out["peak_joint_speed_deg_s"] = float(max(np.abs(np.diff(q, axis=0)).max() * STREAM_HZ for q in joints.values()))
-    margin, uncertified, steps = np.inf, 0, 0
+    margin, obst, uncertified, steps = np.inf, np.inf, 0, 0
     for arm, path in paths.items():
         world, off = build_arm_world(cfg, arm), arm_offset(cfg, arm)
         margin = min(margin, min(b.distance(ref[arm] + off).min() for b in world.keepouts))
+        # 2026-12-20: the real obstacles (not the depth limit, how deep a tool cuts, nor the arm's reach limits) need
+        # obstacle_min_distance (10 mm)
+        obst = min([obst] + [float(b.distance(ref[arm]).min()) for b in build_world(cfg, arm).keepouts
+                             if b.name != "depth limit"])
         ctrl, dt = controllers[arm], cfg.timing.delta
         for k, u in enumerate(path["u"]):
             n = int(round((path["t"][k + 1] - path["t"][k]) / dt))
@@ -185,7 +194,10 @@ def check(cfg, paths, controllers):
                 if not len(safe) or not np.any(np.all(np.isclose(safe, u), axis=1)):
                     uncertified += 1
     out["min_keepout_margin"], out["uncertified_substeps"], out["substeps"] = float(margin), uncertified, steps
+    out["min_obstacle_distance"] = float(obst)
+    out["obstacle_threshold"] = float(cfg.monitors.get("obstacle_min_distance", 0.0))
     out["ok"] = bool(sep.min() >= sep_th and shaft.min() >= cfg.monitors.shaft_min_distance and margin > 0
+                     and obst >= out["obstacle_threshold"]
                      and ik_fail == 0 and out["joint_limit_margin_deg"] > 5.0 and uncertified == 0 and rcm_ok)
     return out, t, ref, joints
 
@@ -218,7 +230,7 @@ class PlanOperator:
                 and np.linalg.norm(self.ref[-1] - np.asarray(p, float)) <= self.arrived):
             return np.zeros(3)            # arrived: a 2-3 mm correction rounds to a full grid step and overshoots
         u = rate * v_ref + self.gain * (p_ref - np.asarray(p, float))
-        n = np.max(np.abs(u))
+        n = np.linalg.norm(u)              # user 2026-12-21: the 3D tip speed <= u_max (was per axis: up to sqrt(3) x)
         return u * (self.u_max / n) if n > self.u_max else u
 
 

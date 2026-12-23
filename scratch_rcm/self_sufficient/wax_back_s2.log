@@ -1,0 +1,16 @@
+FAILED coop: stuck at t 119.7 s: the knife cannot pass and the gripper found no way out (knife [353.0, 97.0, 107.0], gripper [340.0, 53.0, 107.0])
+last move at 113.6 s; trace len 1197
+t  107.6 knife [316.0, 200.0, 112.0] -> [300.0, 92.0, 97.0] | nozzle [320.0, 165.0, 106.0] -> [320.0, 168.0, 106.0] | m_tip 9.3 m_sh 17.8 roles None
+t  108.2 knife [305.0, 201.0, 123.0] -> [353.0, 91.0, 102.0] | nozzle [325.0, 168.0, 107.0] -> [340.0, 53.0, 106.0] | m_tip 12.1 m_sh 20.3 roles None
+t  108.8 knife [296.0, 189.0, 131.0] -> [353.0, 91.0, 102.0] | nozzle [337.0, 156.0, 107.0] -> [340.0, 53.0, 106.0] | m_tip 27.3 m_sh 15.1 roles None
+t  109.4 knife [298.0, 173.0, 131.0] -> [353.0, 91.0, 102.0] | nozzle [340.0, 140.0, 107.0] -> [340.0, 53.0, 106.0] | m_tip 31.1 m_sh 14.6 roles None
+t  110.0 knife [304.0, 159.0, 127.0] -> [353.0, 91.0, 102.0] | nozzle [340.0, 122.0, 107.0] -> [340.0, 53.0, 106.0] | m_tip 27.4 m_sh 21.2 roles None
+t  110.6 knife [304.0, 141.0, 127.0] -> [353.0, 91.0, 102.0] | nozzle [340.0, 104.0, 107.0] -> [340.0, 53.0, 106.0] | m_tip 27.4 m_sh 25.8 roles None
+t  111.2 knife [305.0, 124.0, 126.0] -> [353.0, 91.0, 102.0] | nozzle [340.0, 86.0, 107.0] -> [340.0, 53.0, 106.0] | m_tip 27.3 m_sh 29.3 roles None
+t  111.8 knife [317.0, 122.0, 114.0] -> [353.0, 91.0, 102.0] | nozzle [340.0, 68.0, 107.0] -> [340.0, 53.0, 106.0] | m_tip 30.0 m_sh 28.4 roles None
+t  112.4 knife [329.0, 113.0, 107.0] -> [353.0, 91.0, 102.0] | nozzle [340.0, 53.0, 107.0] -> [340.0, 53.0, 106.0] | m_tip 32.6 m_sh 23.0 roles None
+t  113.0 knife [345.0, 110.0, 107.0] -> [353.0, 91.0, 102.0] | nozzle [340.0, 53.0, 107.0] -> [340.0, 53.0, 106.0] | m_tip 26.3 m_sh 27.7 roles None
+t  113.6 knife [353.0, 97.0, 107.0] -> [353.0, 91.0, 102.0] | nozzle [340.0, 53.0, 107.0] -> [340.0, 53.0, 106.0] | m_tip 13.2 m_sh 21.2 roles None
+t  119.6 knife [353.0, 97.0, 107.0] -> [353.0, 91.0, 102.0] | nozzle [340.0, 53.0, 107.0] -> [420.0, 100.0, 125.0] | m_tip 11.3 m_sh 19.8 roles ('right', 'left')
+right wp 12 after clean_5 mark None contact False reached []
+left wp 12 after None mark None contact False reached ['clean_3', 'clean_4', 'clean_5']

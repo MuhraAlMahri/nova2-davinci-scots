@@ -123,7 +123,7 @@ def main():
                     res[a] = SimpleNamespace(u=ops[a].command(states[a][0], clock.s, clock.rate), stamp=now, seq=seq["n"], ref=ref)
             return res
 
-        rt = Runtime(cfg, ctrls, robot, nominal)
+        rt = Runtime(cfg, ctrls, robot, nominal, norm_cap=float(cfg.safety.hardware_speed_cap))   # no input over the cap
         rt.simulated_time = False
         import gc
         gc.collect()

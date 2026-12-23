@@ -1,0 +1,19 @@
+stopped: coop: not finished within 900 s (knife at target point 16/25 [305.0, 107.0, 125.0], gripper at 16/25 [363.0, 49.0, 103.0])
+right-of-way events: 266
+   {'t': 11.5, 'event': 'elect', 'leader': 'left', 'rule': 'stuck: closest to its goal', 'to_goal_mm': {'right': 92.1, 'left': 8.1}}
+   {'t': 14.6, 'event': 'flip', 'leader': 'right'}
+   {'t': 22.7, 'event': 'flip', 'leader': 'left'}
+   {'t': 27.7, 'event': 'release', 'leader': 'left'}
+   {'t': 40.7, 'event': 'elect', 'leader': 'left', 'rule': 'stuck: closest to its goal', 'to_goal_mm': {'right': 98.5, 'left': 21.0}}
+   {'t': 43.8, 'event': 'flip', 'leader': 'right'}
+   {'t': 51.6, 'event': 'flip', 'leader': 'left'}
+   {'t': 54.6, 'event': 'flip', 'leader': 'right'}
+closest with the right of way: t 161.3 knife [313.0, 92.0, 100.0] dist 1.0 nozzle [301.0, 53.0, 104.0]
+ knife field value at itself [130.70746805] wax_hit at target False at knife False
+  on the line [313.0, 92.0, 100.0] wax_hit False
+  on the line [313.0, 91.8, 100.0] wax_hit False
+  on the line [313.0, 91.7, 100.0] wax_hit False
+  on the line [313.0, 91.5, 100.0] wax_hit False
+  on the line [313.0, 91.3, 100.0] wax_hit False
+  on the line [313.0, 91.2, 100.0] wax_hit False
+  on the line [313.0, 91.0, 100.0] wax_hit False

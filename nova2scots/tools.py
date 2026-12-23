@@ -25,20 +25,45 @@ _CACHE = {}
 
 
 def bodies(cfg):
-    """{arm: (4, 3) offsets from the tip of [housing end, wrist, yaw joint, tip]} in world axes, and the radius."""
-    key = json.dumps([cfg["arms"], cfg["instrument"], cfg["robots"]], sort_keys=True, default=str)
+    """{arm: (4, 3) offsets from the tip of [housing end, wrist, yaw joint, tip]} in world axes, and the radius.
+    With rcm, an arm's chain is taken at a nominal pose: its held blade's (rcm.arms.<arm>.blade.nominal), else the
+    shaft line through the port at rcm.arms.<arm>.nominal, else the held (start) orientation."""
+    key = json.dumps([cfg["arms"], cfg["instrument"], cfg["robots"], cfg.get("rcm")], sort_keys=True, default=str)
     if key not in _CACHE:
         from .arm import Arm
         out = {}
         for arm in ins.ARMS:
             A = Arm(cfg, arm)
-            g, th = A.geo, A.theta_held
+            g, th, R = A.geo, A.theta_held, A.R_flange
+            if A.pivot is not None and A.pivot.blade_R is not None:
+                # rcm with a held blade (task_setups/wax_layers): the chain at the blade's nominal pose
+                # (rcm.arms.<arm>.blade.nominal, world mm): the blade link exact (its orientation is held), the wrist
+                # link and the shaft as there (they turn a little with the shaft elsewhere)
+                from .geometry import arm_offset
+                from .vendor import kinematics as kin
+                nom = np.asarray(cfg["rcm"]["arms"][arm]["blade"]["nominal"], float) + arm_offset(cfg, arm)
+                near = A.pivot.seed_near(nom)
+                q = A.ik(nom, A.q_start if near is None else near)
+                if q is None:
+                    raise ValueError(f"tools: no pose of the {arm} blade at its nominal point {nom.tolist()}")
+                th, R = A.wrist(q), kin.flange_pose(q)[:3, :3]
+            rc = ((cfg.get("rcm") or {}).get("arms") or {}).get(arm) or {}
+            if A.pivot is not None and A.pivot.blade_R is None and rc.get("nominal") is not None:
+                # rcm, wrist straight: the shaft runs from the tip back through the port, so the chain is that line
+                # (as gap_pairs) at rcm.arms.<arm>.nominal (world mm: where this tool is when the two come closest;
+                # the line turns a little with the tip elsewhere). Without it, the held (start) orientation.
+                port = np.asarray(rc["port"], float)
+                u = np.asarray(rc["nominal"], float) - port
+                u = u / np.linalg.norm(u)
+                L = pivot_chain_length(cfg, arm)
+                out[arm] = -np.outer([L, g.d + g.e, g.e, 0.0], u)          # housing end, wrist, yaw joint, tip
+                continue
             T1 = ins.T01(arm, g)
             T2 = T1 @ ins.T12(th[0], g)
             T3 = T2 @ ins.T23(th[1], g)
             T4 = T3 @ ins.T34(th[2], g)
             pts = np.array([(T1 @ [0.0, 0.0, cfg["instrument"]["housing"]["z"][1], 1.0])[:3], T2[:3, 3], T3[:3, 3], T4[:3, 3]])
-            out[arm] = (A.R_yaw @ A.R_flange @ (pts - T4[:3, 3]).T).T
+            out[arm] = (A.R_yaw @ R @ (pts - T4[:3, 3]).T).T
         _CACHE[key] = (out, float(cfg["instrument"]["shaft_radius"]))
     return _CACHE[key]
 
@@ -86,7 +111,8 @@ def gap_pairs(cfg, P_right, P_left):
     """Surface distance between the two instruments for tip positions P_right[i], P_left[i] (world mm; either may be
     a single point). With a fixed tool orientation it depends only on the difference (gap_many). With a pivoting tool
     (rcm, task_setups/rcm) each tool's orientation follows its tip: the straight-wrist chain is the segment from the
-    tip back along the shaft through the pivot point to the housing end."""
+    tip back along the shaft through the pivot point to the housing end; with a held blade (rcm.arms.<arm>.blade) the
+    blade, then the shaft from its yaw joint through the pivot point."""
     PR, PL = np.atleast_2d(np.asarray(P_right, float)), np.atleast_2d(np.asarray(P_left, float))
     PR, PL = np.broadcast_arrays(PR, PL)
     if not (cfg.get("rcm") or {}).get("enabled"):
@@ -94,11 +120,27 @@ def gap_pairs(cfg, P_right, P_left):
     r = float(cfg["instrument"]["shaft_radius"])
     seg = {}
     for arm, P in (("right", PR), ("left", PL)):
-        port = np.asarray(cfg["rcm"]["arms"][arm]["port"], float)
-        d = P - port
-        d = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
-        seg[arm] = (P - pivot_chain_length(cfg, arm) * d, P)          # (housing end, tip)
-    return _seg_seg_pairs(*seg["right"], *seg["left"]) - 2.0 * r
+        rc = cfg["rcm"]["arms"][arm]
+        port = np.asarray(rc["port"], float)
+        L = pivot_chain_length(cfg, arm)
+        blade = rc.get("blade")
+        if blade is not None:
+            # a held blade (rcm.arms.<arm>.blade, task_setups/wax_layers): the blade from the tip back along -z4 to
+            # the yaw joint, then the shaft from there back through the port (the 9 mm pitch link folded into it)
+            e = float(ins.Geometry.from_config(cfg, arm).e)
+            j = P - e * np.asarray(blade["z4"], float)
+            d = j - port
+            d = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+            seg[arm] = [(j, P), (j - (L - e) * d, j)]                       # blade; shaft (housing end, yaw joint)
+        else:
+            d = P - port
+            d = d / np.maximum(np.linalg.norm(d, axis=1, keepdims=True), 1e-9)
+            seg[arm] = [(P - L * d, P)]                                     # (housing end, tip)
+    out = np.full(len(PR), np.inf)
+    for a in seg["right"]:
+        for b in seg["left"]:
+            out = np.minimum(out, _seg_seg_pairs(*a, *b))
+    return out - 2.0 * r
 
 
 def pivot_chain_length(cfg, arm):

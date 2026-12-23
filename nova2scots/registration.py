@@ -1,9 +1,9 @@
 """
 Base registration from touched points (Block 6; the way the Franka setup recorded its task points on the real robots).
 
-The operator drags each instrument tip onto known rig points: the four top corners of the frame plate, then the
+The operator drags each instrument tip onto known setup points: the four top corners of the frame plate, then the
 camera pole's face. For each arm this module fits the base pose in the world frame: yaw about z, translation, plus a
-tilt report. The fit is RIGHT-HANDED and rigid only, so a rig laid out as the mirror image of the config cannot fit: the
+tilt report. The fit is RIGHT-HANDED and rigid only, so a setup laid out as the mirror image of the config cannot fit: the
 asymmetric point (the camera pole) then shows a large residual.
 
     pts = default_points(cfg)                          # [{name, world, what}]
@@ -70,7 +70,7 @@ def verdict(fit, names, base_points=None, world_points=None):
     bad = [(n, r) for n, r in zip(names, fit["residuals"]) if r > CHECK_MM]
     for n, r in bad:
         out.append(f"{n}: residual {r:.1f} mm > {CHECK_MM:g} mm: " + ("re-touch it" if r <= REJECT_MM else
-                   "wrong point or the rig differs from the config"))
+                   "wrong point or the setup differs from the config"))
     if bad and base_points is not None and len(names) >= 4:
         B, W = np.asarray(base_points, float), np.asarray(world_points, float)
         for k, n in enumerate(names):

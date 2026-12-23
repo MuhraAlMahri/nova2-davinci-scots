@@ -28,6 +28,14 @@ tool orientation: `reach_boxes` sweeps the workspace as arm.reach_keepouts does,
 The tip and l have independent dynamics (the tip moves the same whatever l is, and l does not depend on the tip), so
 the tip controller and the lateral controller together are a safety controller of the joint state.
 
+Held blade (task_setups/wax_layers, user 2026-12-18: "only the orientation of the wrist makes the knife horizontal,
+keep RCM"): with rcm.arms.<arm>.blade = {x4: [..], z4: [..]} (world unit vectors of the tip frame {4}) the shaft still
+pivots about the port, and the instrument wrist (roll, pitch, yaw) turns with it so that the tip frame keeps that ONE
+world orientation. The tip is then off the shaft axis: `Pivot.ik` finds the wrist point w (frame {2}, on the axis) with
+tip = w + d z3 + e z4 (z4 fixed, z3 from the wrist angles, a fixed-point iteration), and `Pivot.wrist(q)` gives the
+wrist angles for joints q. A tip whose wrist angles are outside instrument.wrist_limits_deg has no solution (so the
+reach sweep boxes it).
+
 Config (task_setups/rcm/params_rcm.yaml):
 
     rcm:
@@ -94,6 +102,59 @@ class Pivot:
     allowance: float
     arm_model: object = field(default=None, repr=False)
     reach_nodes: tuple = field(default=None, repr=False)
+    blade_R: np.ndarray = None   # held tip-frame {4} orientation (planning frame), or None: straight wrist
+
+    def frame1_R(self, s):
+        """Planning-frame rotation of the instrument frame {1} with the shaft along unit direction s (as ik turns it)."""
+        from . import instrument as ins
+        A = self.arm_model
+        Rf = A.R_yaw.T @ _rot_between(self.d0, s) @ A.R_yaw @ A.R_flange
+        return A.R_yaw @ Rf @ ins.T01(self.arm, A.geo)[:3, :3]
+
+    def wrist_from_R1(self, R1):
+        """(roll, pitch, yaw) rad that turn frame {1} (rotation R1) to the held blade frame: R1^T Rb = Rz Rx Ry."""
+        M = R1.T @ self.blade_R
+        return np.array([np.arctan2(-M[0, 1], M[1, 1]), np.arcsin(np.clip(M[2, 1], -1.0, 1.0)),
+                         np.arctan2(-M[2, 0], M[2, 2])])
+
+    def wrist(self, q):
+        """Wrist angles (rad) of joints q: the held blade's, or straight."""
+        if self.blade_R is None:
+            return np.zeros(3)
+        from . import instrument as ins
+        from .vendor import kinematics as kin
+        A = self.arm_model
+        return self.wrist_from_R1(A.R_yaw @ (kin.flange_pose(q) @ ins.T01(self.arm, A.geo))[:3, :3])
+
+    def wrist_ok(self, theta):
+        lim = np.radians(np.asarray([self.arm_model.cfg.instrument.wrist_limits_deg[k] for k in ("roll", "pitch", "yaw")],
+                                    float))
+        lim[0] /= 2.0                                            # roll: the range, centred on straight
+        return bool(np.all(np.abs(theta) <= lim))
+
+    def straight_tip(self, tip, lateral=(0.0, 0.0)):
+        """Held blade: (the point a STRAIGHT wrist's tip would have on the same shaft, the wrist angles), or None."""
+        from . import instrument as ins
+        g = self.arm_model.geo
+        c, p, z4 = self.pivot_point(lateral), np.asarray(tip, float), self.blade_R[:, 2]
+        w = p - (g.d + g.e) * z4
+        for _ in range(40):
+            n = np.linalg.norm(w - c)
+            if n < 1e-6:
+                return None
+            s = (w - c) / n
+            th = self.wrist_from_R1(self.frame1_R(s))
+            R3 = self.frame1_R(s) @ ins.T12(th[0], g)[:3, :3] @ ins.T23(th[1], g)[:3, :3]
+            w_new = p - g.e * z4 - g.d * R3[:, 2]
+            done = np.linalg.norm(w_new - w) < 1e-7
+            w = w_new
+            if done:
+                break
+        else:
+            return None
+        if not self.wrist_ok(th):
+            return None
+        return w + (g.d + g.e) * (w - c) / np.linalg.norm(w - c), th
 
     def pivot_point(self, lateral=(0.0, 0.0)):
         return self.port + lateral[0] * self.e1 + lateral[1] * self.e2
@@ -102,6 +163,11 @@ class Pivot:
         """Joints with the tip at `tip` (planning frame) and the shaft through port + lateral, or None."""
         from .vendor import kinematics as kin
         A = self.arm_model
+        if self.blade_R is not None:                           # held blade: solve for the straight-wrist equivalent
+            st = self.straight_tip(tip, lateral)
+            if st is None:
+                return None
+            tip = st[0]
         d = np.asarray(tip, float) - self.pivot_point(lateral)
         n = np.linalg.norm(d)
         if n < 1e-6:
@@ -145,6 +211,7 @@ class Pivot:
         A, step = self.arm_model, float(cfg.reach.step)
         lo, hi = workspace.lo, workspace.hi
         key = json.dumps([REACH_VERSION, self.port.round(6).tolist(), self.d0.round(9).tolist(), lo.tolist(), hi.tolist(), MAX_JOINT_STEP_DEG,
+                          None if self.blade_R is None else self.blade_R.round(9).tolist(),
                           dict(cfg.reach), dict(cfg.instrument), cfg.arms[self.arm]], sort_keys=True, default=str)
         cache = ROOT / "results" / "cache" / f"rcm_reach_{self.arm}_{hashlib.sha1(key.encode()).hexdigest()[:12]}.json"
         if cache in _REACH_MEMO:
@@ -231,7 +298,8 @@ class Pivot:
         return Qs[int(np.argmin(np.linalg.norm(P - np.asarray(p, float), axis=1)))]
 
     def _key(self):
-        return (self.arm, tuple(np.round(self.port, 4)), tuple(np.round(self.d0, 6)))
+        return (self.arm, tuple(np.round(self.port, 4)), tuple(np.round(self.d0, 6)),
+                None if self.blade_R is None else tuple(np.round(self.blade_R, 6).ravel()))
 
 
 def for_arm(cfg, arm):
@@ -252,7 +320,15 @@ def pivot_for(cfg, A):
     e1 = np.cross(d0, [0.0, 0.0, 1.0])
     e1 = e1 / np.linalg.norm(e1) if np.linalg.norm(e1) > 1e-6 else np.array([1.0, 0.0, 0.0])
     port = np.asarray(r.arms[arm].port, float) + arm_offset(cfg, arm)
-    return Pivot(arm, port, d0, e1, np.cross(d0, e1), float(r.lateral_max), float(r.get("allowance", 0.0)), A)
+    blade = r.arms[arm].get("blade")
+    Rb = None
+    if blade:                                                            # held blade frame (world = planning axes)
+        x4, z4 = (np.asarray(blade[k], float) / np.linalg.norm(blade[k]) for k in ("x4", "z4"))
+        if abs(float(x4 @ z4)) > 1e-6:
+            raise ValueError(f"rcm: {arm} blade x4 and z4 must be perpendicular")
+        Rb = np.column_stack([x4, np.cross(z4, x4), z4])
+    return Pivot(arm, port, d0, e1, np.cross(d0, e1), float(r.lateral_max), float(r.get("allowance", 0.0)), A,
+                 blade_R=Rb)
 
 
 # -------------------------------------------------------------------- the specification: lateral offset at the pivot

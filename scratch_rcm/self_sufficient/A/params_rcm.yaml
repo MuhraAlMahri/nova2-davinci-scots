@@ -1,0 +1,4 @@
+include: [../../../task_setups/rcm/params_rcm.yaml]
+tasks:
+  rcm_probe:
+    coop: {drift_tools: false}

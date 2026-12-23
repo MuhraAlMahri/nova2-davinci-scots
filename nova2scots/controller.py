@@ -72,7 +72,7 @@ class SafetyController:
         return self.inputs[self.allowed[c]]
 
 
-GEOMETRY_VERSION = 4       # 4: the load-cell plate as a keep-out (task.platform); 2: load cells padded by the touch depth margin; 3: frame / load cells may be absent (floor depth limit)
+GEOMETRY_VERSION = 5       # 5: obstacles >= obstacle_min_distance, the plate below the depth limit grown up like the load cells (2026-12-20); 4: the load-cell plate as a keep-out (task.platform); 2: load cells padded by the touch depth margin; 3: frame / load cells may be absent (floor depth limit)
 
 
 def config_hash(cfg):
@@ -80,6 +80,7 @@ def config_hash(cfg):
     keys = ("instrument", "arms", "robots", "tip_error", "task", "errors", "model", "grid", "speed_zones", "reach")
     blob = {k: cfg[k] for k in keys}
     blob["timing"] = {k: cfg.timing[k] for k in ("delta", "tau")}      # the runtime-only timing values do not matter
+    blob["obstacle_min_distance"] = cfg.monitors.get("obstacle_min_distance", 0.0)   # grows the keep-outs (2026-12-20)
     if cfg.get("rcm"):                                               # task setups with a remote centre of motion
         from .rcm import REACH_VERSION
         blob["rcm"] = cfg["rcm"]

@@ -12,7 +12,7 @@ Tests that need pFaces are skipped when it is not installed.
 | file | covers |
 |---|---|
 | `test_instrument.py` | the instrument's flange-to-tip kinematics against the equations of `docs/instrument_kinematics.pdf` |
-| `test_scene.py` | the scene model places the arms, tips and rig as the planning kinematics do |
+| `test_scene.py` | the scene model places the arms, tips and setup as the planning kinematics do |
 | `test_sim.py` | the common specification of both arms: each arm's slice equals the numpy synthesis of that arm; the reach slices; the plan check; execution on simulated arms; the fake controllers |
 | `test_coop.py` | the collaborative planner: every task is planned jointly, right of way goes to the arm nearer its target, task order by rendezvous only |
 | `test_faults.py` | the five injected faults end safe and trip the right backup filter; the progress (stuck) backup filter; the two-arm coordination helpers |

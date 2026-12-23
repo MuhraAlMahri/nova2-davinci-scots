@@ -1,0 +1,295 @@
+==== planner run 1
+   {'t': 18.0, 'event': 'elect', 'leader': 'right', 'rule': 'stuck: closest to its goal', 'to_goal_mm': {'right': 132.8, 'left': 146.3}}
+   {'t': 18.1, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 23.9, 'event': 'release', 'leader': 'right'}
+   {'t': 26.8, 'event': 'elect', 'leader': 'left', 'rule': 'stuck: closest to its goal', 'to_goal_mm': {'right': 0.0, 'left': 227.6}}
+   {'t': 26.9, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 37.6, 'event': 'release', 'leader': 'left'}
+   {'t': 40.6, 'event': 'elect', 'leader': 'right', 'rule': 'stuck: closest to its goal', 'to_goal_mm': {'right': 49.5, 'left': 0.0}}
+   {'t': 40.7, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 42.5, 'event': 'release', 'leader': 'right'}
+   {'t': 55.8, 'event': 'elect', 'leader': 'right', 'rule': 'stuck: closest to its goal', 'to_goal_mm': {'right': 160.7, 'left': 168.3}}
+   {'t': 55.9, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 62.5, 'event': 'release', 'leader': 'right'}
+   {'t': 65.4, 'event': 'elect', 'leader': 'left', 'rule': 'stuck: closest to its goal', 'to_goal_mm': {'right': 0.0, 'left': 252.7}}
+   {'t': 65.5, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 75.7, 'event': 'release', 'leader': 'left'}
+   {'t': 78.7, 'event': 'elect', 'leader': 'right', 'rule': 'stuck: closest to its goal', 'to_goal_mm': {'right': 56.4, 'left': 0.0}}
+   {'t': 78.8, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 80.8, 'event': 'release', 'leader': 'right'}
+   {'t': 94.1, 'event': 'elect', 'leader': 'right', 'rule': 'stuck: closest to its goal', 'to_goal_mm': {'right': 160.7, 'left': 178.7}}
+   {'t': 94.2, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 102.9, 'event': 'flip', 'leader': 'left'}
+   {'t': 103.0, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 116.0, 'event': 'flip', 'leader': 'right'}
+   {'t': 116.1, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 119.5, 'event': 'flip', 'leader': 'left'}
+   {'t': 119.6, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 123.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 123.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 126.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 126.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 129.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 129.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 132.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 132.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 135.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 135.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 138.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 138.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 141.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 141.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 144.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 144.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 147.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 147.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 150.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 150.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 153.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 153.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 156.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 156.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 159.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 159.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 162.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 162.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 165.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 165.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 168.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 168.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 171.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 171.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 174.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 174.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 177.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 177.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 180.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 180.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 183.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 183.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 186.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 186.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 189.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 189.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 192.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 192.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 195.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 195.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 198.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 198.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 201.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 201.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 204.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 204.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 207.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 207.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 210.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 210.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 213.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 213.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 216.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 216.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 219.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 219.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 222.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 222.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 225.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 225.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 228.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 228.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 231.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 231.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 234.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 234.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 237.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 237.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 240.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 240.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 243.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 243.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 246.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 246.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 249.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 249.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 252.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 252.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 255.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 255.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 258.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 258.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 261.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 261.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 264.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 264.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 267.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 267.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 270.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 270.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 273.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 273.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 276.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 276.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 279.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 279.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 282.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 282.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 285.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 285.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 288.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 288.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 291.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 291.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+   {'t': 294.3, 'event': 'flip', 'leader': 'left'}
+   {'t': 294.4, 'event': 'make_way', 'arm': 'right', 'target': [300.0, 200.0, 140.0], 'how': 'back where it waits'}
+   {'t': 297.3, 'event': 'flip', 'leader': 'right'}
+   {'t': 297.4, 'event': 'make_way', 'arm': 'left', 'target': [400.0, 60.0, 125.0], 'how': 'back where it waits'}
+  t    0.0 K [300.0, 197.0, 140.0] N [397.0, 60.0, 125.0]
+  t    2.0 K [300.0, 137.0, 140.0] N [359.0, 72.0, 114.0]
+  t    4.0 K [312.0, 90.0, 116.0] N [359.0, 72.0, 114.0]
+  t    6.0 K [313.0, 79.0, 104.0] N [359.0, 72.0, 114.0]
+  t    8.0 K [313.0, 99.0, 104.0] N [359.0, 72.0, 114.0]
+  t   10.0 K [313.0, 119.0, 104.0] N [359.0, 72.0, 114.0]
+  t   12.0 K [313.0, 139.0, 104.0] N [341.0, 90.0, 114.0]
+  t   14.0 K [313.0, 159.0, 104.0] N [301.0, 105.0, 114.0]
+  t   16.0 K [313.0, 168.0, 105.0] N [301.0, 115.0, 108.0]
+  t   18.0 K [313.0, 168.0, 105.0] N [301.0, 115.0, 108.0]
+  t   20.0 K [313.0, 169.0, 112.0] N [341.0, 75.0, 122.0]
+  t   22.0 K [313.0, 109.0, 112.0] N [393.0, 61.0, 125.0]
+  t   24.0 K [333.0, 76.0, 112.0] N [396.0, 64.0, 123.0]
+  t   26.0 K [333.0, 76.0, 112.0] N [376.0, 84.0, 113.0]
+  t   28.0 K [311.0, 100.0, 125.0] N [352.0, 108.0, 108.0]
+  t   30.0 K [297.0, 140.0, 149.0] N [314.0, 118.0, 108.0]
+  t   32.0 K [300.0, 191.0, 142.0] N [295.0, 131.0, 108.0]
+  t   34.0 K [300.0, 200.0, 138.0] N [317.0, 126.0, 114.0]
+  t   36.0 K [300.0, 200.0, 138.0] N [357.0, 86.0, 114.0]
+  t   38.0 K [300.0, 185.0, 139.0] N [379.0, 72.0, 114.0]
+  t   40.0 K [314.0, 133.0, 130.0] N [379.0, 72.0, 114.0]
+  t   42.0 K [332.0, 85.0, 113.0] N [400.0, 60.0, 125.0]
+  t   44.0 K [333.0, 84.0, 104.0] N [379.0, 72.0, 114.0]
+  t   46.0 K [333.0, 104.0, 104.0] N [379.0, 72.0, 114.0]
+  t   48.0 K [333.0, 124.0, 104.0] N [361.0, 85.0, 114.0]
+  t   50.0 K [333.0, 144.0, 104.0] N [321.0, 90.0, 114.0]
+  t   52.0 K [333.0, 163.0, 104.0] N [323.0, 113.0, 108.0]
+  t   54.0 K [333.0, 169.0, 107.0] N [319.0, 125.0, 108.0]
+  t   56.0 K [333.0, 168.0, 109.0] N [323.0, 121.0, 110.0]
+  t   58.0 K [333.0, 187.0, 112.0] N [363.0, 81.0, 123.0]
+  t   60.0 K [333.0, 127.0, 112.0] N [400.0, 60.0, 125.0]
+  t   62.0 K [353.0, 77.0, 112.0] N [400.0, 60.0, 125.0]
+  t   64.0 K [353.0, 76.0, 112.0] N [396.0, 72.0, 118.0]
+  t   66.0 K [341.0, 88.0, 118.0] N [384.0, 84.0, 112.0]
+  t   68.0 K [310.0, 131.0, 135.0] N [344.0, 124.0, 108.0]
+  t   70.0 K [293.0, 175.0, 138.0] N [321.0, 143.0, 108.0]
+  t   72.0 K [300.0, 200.0, 140.0] N [327.0, 141.0, 114.0]
+  t   74.0 K [300.0, 200.0, 140.0] N [367.0, 101.0, 114.0]
+  t   76.0 K [308.0, 192.0, 136.0] N [399.0, 72.0, 114.0]
+  t   78.0 K [339.0, 148.0, 120.0] N [399.0, 72.0, 114.0]
+  t   80.0 K [346.0, 92.0, 116.0] N [400.0, 60.0, 125.0]
+  t   82.0 K [353.0, 81.0, 104.0] N [399.0, 72.0, 114.0]
+  t   84.0 K [353.0, 101.0, 104.0] N [399.0, 72.0, 114.0]
+  t   86.0 K [353.0, 121.0, 104.0] N [387.0, 82.0, 114.0]
+  t   88.0 K [353.0, 141.0, 104.0] N [347.0, 90.0, 114.0]
+  t   90.0 K [353.0, 160.0, 104.0] N [337.0, 108.0, 108.0]
+  t   92.0 K [353.0, 169.0, 107.0] N [339.0, 125.0, 108.0]
+  t   94.0 K [353.0, 169.0, 107.0] N [339.0, 125.0, 108.0]
+  t   96.0 K [353.0, 196.0, 112.0] N [377.0, 87.0, 123.0]
+  t   98.0 K [353.0, 136.0, 112.0] N [400.0, 59.0, 125.0]
+  t  100.0 K [365.0, 85.0, 112.0] N [400.0, 60.0, 125.0]
+  t  102.0 K [365.0, 85.0, 112.0] N [400.0, 60.0, 125.0]
+  t  104.0 K [343.0, 107.0, 123.0] N [378.0, 82.0, 114.0]
+  t  106.0 K [310.0, 150.0, 137.0] N [345.0, 122.0, 108.0]
+  t  108.0 K [300.0, 201.0, 140.0] N [334.0, 155.0, 108.0]
+  t  110.0 K [300.0, 200.0, 140.0] N [362.0, 126.0, 115.0]
+  t  112.0 K [300.0, 200.0, 140.0] N [402.0, 86.0, 114.0]
+  t  114.0 K [300.0, 200.0, 140.0] N [405.0, 61.0, 114.0]
+  t  116.0 K [300.0, 200.0, 140.0] N [405.0, 60.0, 114.0]
+  t  118.0 K [340.0, 160.0, 120.0] N [400.0, 60.0, 123.0]
+  t  120.0 K [360.0, 140.0, 117.0] N [402.0, 51.0, 114.0]
+  t  122.0 K [320.0, 180.0, 137.0] N [401.0, 47.0, 114.0]
+  t  124.0 K [314.0, 186.0, 133.0] N [400.0, 60.0, 125.0]
+  t  126.0 K [354.0, 146.0, 113.0] N [400.0, 60.0, 125.0]
+  t  128.0 K [326.0, 174.0, 129.0] N [402.0, 47.0, 114.0]
+  t  130.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  132.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  134.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  136.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  138.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  140.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  142.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  144.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  146.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  148.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  150.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  152.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  154.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  156.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  158.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  160.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  162.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  164.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  166.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  168.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  170.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  172.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  174.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  176.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  178.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  180.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  182.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  184.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  186.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  188.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  190.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  192.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  194.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  196.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  198.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  200.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  202.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  204.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  206.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  208.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  210.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  212.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  214.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  216.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  218.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  220.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  222.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  224.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  226.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  228.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  230.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  232.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  234.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  236.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  238.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  240.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  242.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  244.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  246.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  248.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  250.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  252.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  254.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  256.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  258.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  260.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  262.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  264.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  266.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  268.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  270.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  272.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  274.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  276.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  278.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  280.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  282.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  284.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  286.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  288.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  290.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  292.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]
+  t  294.0 K [354.0, 145.0, 113.0] N [400.0, 60.0, 125.0]
+  t  296.0 K [326.0, 173.0, 129.0] N [402.0, 47.0, 114.0]
+  t  298.0 K [314.0, 185.0, 133.0] N [400.0, 60.0, 125.0]  iK 18 iN 35

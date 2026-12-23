@@ -1,0 +1,135 @@
+{
+ "robot": "simulated tip plants (dry run)",
+ "task_time_s": 5.48,
+ "plan_duration_s": 7.1,
+ "time_scale": 1.0,
+ "executed_duration_s": 10.12,
+ "final_error_to_plan_end_mm": {
+  "right": 1.2,
+  "left": 1.8
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 1.5,
+  "left": 1.8
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 3.7,
+  "left": 3.2
+ },
+ "min_tip_tip_mm": 45.0,
+ "tip_tip_threshold_mm": 28.0,
+ "min_tool_gap_mm": 37.0,
+ "tool_gap_threshold_mm": 20.0,
+ "min_shaft_shaft_mm": 37.0,
+ "min_shaft_pole_mm": 143.4,
+ "min_shaft_camera_mm": 70.0,
+ "min_housing_mm": 63.6,
+ "min_housing_pair": "right housing-camera",
+ "min_shaft_obstacle_mm": 20.1,
+ "shaft_threshold_mm": 7.0,
+ "obstacle_threshold_mm": 10.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "camera pole": 165.1,
+   "camera": 204.8,
+   "plate": 24.1,
+   "depth limit": 13.1
+  },
+  "left": {
+   "camera pole": 211.2,
+   "camera": 199.7,
+   "plate": 77.2,
+   "depth limit": 66.2
+  }
+ },
+ "modes": [
+  "NOMINAL"
+ ],
+ "supervisor_events": [],
+ "monitor_failures": {},
+ "filter_modified_fraction": 0.103,
+ "servoj_commands_streamed": 1014,
+ "controller_replies": {},
+ "controller_rejections": {},
+ "late_ticks": 0,
+ "no_sponge_setup": false,
+ "rcm": {
+  "max_lateral_mm": {
+   "right": 1.48,
+   "left": 1.369
+  },
+  "limit_mm": 5.0,
+  "pivot_world_mm": {
+   "right": [
+    227.5,
+    224.6,
+    243.8
+   ],
+   "left": [
+    403.0,
+    134.3,
+    188.4
+   ]
+  }
+ },
+ "task": "rope_cut",
+ "controllers": "right cache (pfaces); left cache (pfaces)",
+ "plan": "planned (coop (pairs chosen by the relative SCOTS controller, right of way only when stuck; certified by plan.check))",
+ "reach_margin": null,
+ "coop": {
+  "events": [],
+  "steps": 71,
+  "duration_s": 7.1,
+  "left_tool": "gripper",
+  "both_moving_s": 4.9,
+  "both_held_s": 0.0,
+  "leader_s": {
+   "right": 0.0,
+   "left": 0.0
+  },
+  "leaders_elected": [],
+  "reach": {
+   "from_reach_controller": 111,
+   "from_safety_only": 2,
+   "safety_to_go_around": 0
+  },
+  "relative": {
+   "pairs_certified": 3169,
+   "pairs_refused": 0,
+   "gap_min": 20.0,
+   "eta": 2.5,
+   "domain_cells": 2880419,
+   "cells": 3093048,
+   "backend": "pfaces",
+   "pfaces_equals_numpy": true
+  },
+  "route": "rope_cut",
+  "arm": "left",
+  "gripper_targets": [
+   [
+    347.8,
+    121.6,
+    130.0
+   ],
+   [
+    316.8,
+    121.6,
+    196.0
+   ]
+  ],
+  "knife_targets": [
+   [
+    343.8,
+    121.6,
+    76.0
+   ],
+   [
+    320.8,
+    121.6,
+    76.0
+   ]
+  ],
+  "ranking": "straight line to the target"
+ }
+}

@@ -1,0 +1,14 @@
+E         comparison failed
+E         comparison failed
+FAILED tests/test_hardware.py::test_base_yaw_is_applied_in_the_kinematics_only
+FAILED tests/test_hardware.py::test_tip_speed_cap_is_on_the_3d_speed - Runtim...
+FAILED tests/test_hardware.py::test_goto_from_the_parked_pose_uses_the_staged_fallback
+FAILED tests/test_hardware.py::test_t2_probe_plan_is_certified_and_stays_above_the_depth_limit
+FAILED tests/test_hardware.py::test_t1_2_tips_pass_around_with_the_knife_behind
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[cut]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t5]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t6]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t8]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t9]
+FAILED tests/test_hardware.py::test_t9_pencil_is_a_keep_out_for_tips_and_shafts_only_in_t9
+11 failed, 22 passed, 1 deselected in 1389.75s (0:23:09)

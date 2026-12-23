@@ -5,16 +5,17 @@ points, probe points). Only the TASK's order is fixed here (sync tags: the gripp
 slices, the knife is out before the gripper lets go, the gripper assists while the knife probes); who moves first,
 who waits and who makes way for whom is left to the joint game (coop.py), as in the Franka project.
 
-    routes, info = build_routes(cfg, task, controllers)     # {arm: (start, [Waypoint], jaw0)}, report info
+    routes, info = build_routes(cfg, task, controllers)     # {arm: (start, [TargetPoint], jaw0)}, report info
 
-Speeds: TRANSFER = 2 mm per 0.1 s step per axis (20 mm/s; the safety controllers' speed zones still cap it), SPONGE =
-1 mm per step (10 mm/s, the sponge-zone speed) for every move near or in the sponge. Contact = the arm presses or
+Speeds: TRANSFER = 3 mm per 0.1 s step per axis (30 mm/s; the safety controllers' speed zones still cap it), SPONGE =
+3 mm per step (30 mm/s, user 2026-11-30; was 1 = 10 mm/s) for every move near or in the sponge; a route may set its
+own slower step (the rope and wax cuts: 1 = 10 mm/s). Contact = the arm presses or
 cuts the sponge on that segment and while waiting at its end: it never makes way there.
 """
 
 import numpy as np
 
-from .coop import Waypoint as W
+from .coop import TargetPoint as W
 
 ARMS = ("right", "left")
 TRANSFER, SPONGE = 3.0, 3.0         # mm per 0.1 s step = 30 mm/s per axis, in the air AND in the sponge (user 2026-11-30;
@@ -33,11 +34,17 @@ def build_routes(cfg, task, controllers):
         return probe_routes(cfg, task, start, controllers)
     if kind == "grasp":
         return grasp_routes(cfg, task, start)
+    if kind == "rope_cut":
+        return rope_cut_routes(cfg, task, start)
+    if kind == "wax_layers":
+        return wax_layers_routes(cfg, task, start)
+    if kind == "tube_cut":
+        return tube_cut_routes(cfg, task, start)
     raise ValueError(f"unknown coop route {kind!r}")
 
 
 def _slices(sc, passes, z, x0, last_sync=None):
-    """Knife waypoints from (x0, y_out, z): each pass in to y_in and back out (strokes times), straight, in contact;
+    """Knife target points from (x0, y_out, z): each pass in to y_in and back out (strokes times), straight, in contact;
     between passes along y_out to the next x."""
     out = []
     for i, ps in enumerate(passes):
@@ -313,3 +320,471 @@ def grasp_routes(cfg, task, start):
     other = next(a for a in ARMS if a != arm)
     routes = {arm: (start[arm], path, 0.0), other: (start[other], [W(start[other], TRANSFER)], 0.0)}
     return routes, {"route": "grasp", "arm": arm, "point": point.tolist()}
+
+
+def rope_cut_routes(cfg, task, start):
+    """Task setup rope_cut (task_setups/rope_cut): two targets per arm.
+    Gripper: target 1 = grasp.point, the top of the rope's gripper-side end (jaws open from its start, closed there); target 2 = grasp.lift_to, higher and toward the knife: it draws the rope up and back along
+    the cut. Knife (cut.targets): target 1 where the rope enters the silicone on the gripper's side, at the cut height;
+    target 2 along the rope at its other end.
+    Only these target points (2026-12-22, user): no waiting, no meeting; each goes to its target 1 and on to its
+    target 2 at 30 mm/s. How each gets there and where it stands while the other is in its way is the planner's
+    (SCOTS: the reach controllers and the relative controller); straight to target 1 only with cut.straight_in."""
+    g, cut = task.grasp, task.cut
+    arm = str(g.get("arm", "left"))
+    knife = next(a for a in ARMS if a != arm)
+    g1, g2 = np.asarray(g.point, float), np.asarray(g.lift_to, float)
+    k1, k2 = (np.asarray(t, float) for t in cut.targets)
+    hold_n = int(round(float(g.get("hold_s", 0.0)) * 10))
+    step = float(cut.get("step", SPONGE))
+    # 2026-12-22 (user): only the target points, and neither arm waits for the other: the knife sets off for its
+    # target 1 while the gripper goes to grasp the rope; how each gets to its targets and where it stands is SCOTS's.
+    # The gripper starts with its jaws open (it opens them at its start) and closes them at target 1
+    grip = [W(g1, TRANSFER, contact=True),                                          # target 1, the rope's top
+            W(g1, jaw=0.0, dwell=CLOSE, contact=True),                              # (jaws closed there)
+            W(g2, TRANSFER, straight=bool(g.get("lift_straight", False)), contact=True),   # target 2, rope
+            # drawn out (not a straight line by default: the planner's moves are certified inputs, multiples of 10 mm/s
+            # under a 30 mm/s 3D cap, and none keeps within 1 mm of a 66 up / 31 across line: the gripper ran out of moves)
+            W(g2, dwell=hold_n, contact=True)]
+    kn = [W(k1, step, straight=bool(cut.get("straight_in", False)), contact=True),   # target 1
+          W(k2, step, straight=bool(cut.get("straight", True)), contact=True)]      # target 2
+    routes = {arm: (start[arm], grip, float(g.open_pct)), knife: (start[knife], kn, 0.0)}
+    return routes, {"route": "rope_cut", "arm": arm, "gripper_targets": [g1.tolist(), g2.tolist()],
+                    "knife_targets": [k1.tolist(), k2.tolist()]}
+
+
+def wax_schedule(n_layers, n_strips):
+    """Task setup wax_layers: the phases of the work, [(cut, clean)] with cut / clean a (layer, strip) or None. The knife
+    cuts the pieces in order (layer by layer, strip by strip); the nozzle cleans them in the same order. Both work in
+    the same phase where they can (user 2026-12-19: "I want the 2 tools to work together"): a piece is cleaned in a
+    phase after the one it was cut in, and a piece is cut in a phase after the one the piece above it (same strip, the
+    layer before) was cleaned in. One strip: the two take turns; several: while the knife cuts one strip, the nozzle
+    cleans the strip cut before it."""
+    pieces = [(i, k) for i in range(n_layers) for k in range(n_strips)]
+    cut_at, clean_at, out = {}, {}, []
+    ci = cl = 0
+    while ci < len(pieces) or cl < len(pieces):
+        ph = len(out)
+        cut = clean = None
+        if ci < len(pieces):
+            i, k = pieces[ci]
+            if i == 0 or clean_at.get((i - 1, k), ph) < ph:
+                cut, ci = pieces[ci], ci + 1
+        if cl < len(pieces) and cut_at.get(pieces[cl], ph) < ph:
+            clean, cl = pieces[cl], cl + 1
+        if cut:
+            cut_at[cut] = ph
+        if clean:
+            clean_at[clean] = ph
+        out.append((cut, clean))
+    return out
+
+
+def _wax_trail_routes(cfg, task, start, knife, vac, blade, layers, strips, over):
+    """wax_layers, layers.sweep "trail" (user 2026-12-19: suction at the same time as the cut, "like a dentist"): the
+    nozzle follows the knife's blade along its slice, over the wax just cut. Directions from the held blade
+    (rcm.arms.<knife>.blade): the strips run along the blade's axis (z4; task.wax.first_strip on the same axis), the
+    knife slices each one by moving its edge (-y4) forward across the wax, and the nozzle comes in behind the blade.
+    The tools must stay >= the relative controller's gap apart (tools.threshold + coop.tip_buffer), so the nozzle
+    cannot be right at the blade: SCOTS keeps it as close behind as it certifies (the pair with the most progress).
+    Per piece (layer i, strip k), in order:
+      knife:  over the strip's front (outside the wax) -> down to the layer's lower face -> slice layers.join_mm past
+              the nozzle's first sweep point (mark "in_j": the nozzle comes in behind the blade from there; the knife
+              never waits on the slice: at the lowest layer it may not stand still) -> slice on past the far rim -> up and on
+              at 45 deg -> layers.knife_back "around": back to the next strip's front around its own side of the wax
+              (tip at layers.back_s along the blade, height layers.back_z), waiting only for the task's order (the
+              piece above the next one clean, after "clean_j"); "over": back over the wax, parked
+              layers.follow_mm past the strip's far end until the nozzle is clear (after "clean_j").
+      nozzle: its wait beside the strip, layers.follow_mm past the blade's tip, level with the strip's front edge, at
+              the sweep height + lift, until the knife is in (after
+              "in_j") -> down at the strip's front edge -> zigzag along the strip behind the blade (layers.zigzag mm to
+              each side, every layers.zigzag_pitch mm) to its far edge -> up -> to its next wait (mark "clean_j")."""
+    w, lay = cfg.task.wax, task.layers
+    (cx, cy), R = (float(v) for v in w.center_xy), float(w.radius)
+    bl = cfg.rcm.arms[knife].blade
+    z4, x4 = (np.asarray(bl[k], float) / np.linalg.norm(bl[k]) for k in ("z4", "x4"))
+    edge = -np.cross(z4, x4)                                       # the sharp edge: the way the blade cuts
+    ax = int(np.argmax(np.abs(z4[:2])))
+    if abs(abs(z4[ax]) - 1.0) > 1e-6 or abs(abs(edge[1 - ax]) - 1.0) > 1e-6:
+        raise ValueError("wax_layers trail: the held blade must lie along x or y, flat, its edge along the other")
+    from .geometry import wax_strip_axis
+    if wax_strip_axis(cfg) != ax:
+        raise ValueError("wax_layers trail: task.wax.first_strip must be on the blade's axis")
+    a_hat, t_hat = np.zeros(3), np.zeros(3)
+    a_hat[ax], t_hat[1 - ax] = np.sign(z4[ax]), np.sign(edge[1 - ax])
+    C = np.array([cx, cy, 0.0])
+
+    def P(s, u, z):                                                # s along the blade, u along the cut, world z
+        return C + s * a_hat + u * t_hat + np.array([0.0, 0.0, z])
+
+    out_m, lift = float(lay.get("out", 6.0)), float(lay.get("lift", 6.0))
+    cut_step, sweep_step = float(lay.get("cut_step", 1.0)), float(lay.get("sweep_step", 2.0))
+    above_face, edge_in, inset = float(lay.get("above_face", 2.0)), float(lay.get("edge_in", 3.0)), \
+        float(lay.get("row_inset", 2.5))
+    follow = float(lay["follow_mm"])
+    join = float(lay.get("join_mm", follow))                       # the knife this far into the strip at the sync
+    zig, pitch = float(lay.get("zigzag", 0.0)), float(lay.get("zigzag_pitch", 8.0))
+    approach = float(lay.get("approach_step", TRANSFER))           # the nozzle's way in from its wait
+    u_in, u_out = -R - out_m, R + out_m
+    around = str(lay.get("knife_back", "over")) == "around"      # back to the next strip's front around the wax
+    s_out = float(lay.get("back_s", -R - out_m))                   # its tip this far along the blade from the centre
+    z_back = float(lay.get("back_z", over))                        # and at this height on the way back
+    park = not around                                              # "over": parked until the nozzle is clear
+    on_max = float(lay.get("exit_on_max", np.inf))                 # the way up out of a slice goes on at most this
+    # far past the far rim (2026-12-21: from the lowest layer at 45 deg it ended at y 195, where the knife may not stand)
+    behind = lay.get("behind_mm")                                  # 2026-12-21 (both at 30 mm/s, user: "suction with
+    # the cutting"): the nozzle waits this far behind the blade's start (along the cut, on the strip's middle) and
+    # sets off with the knife's slice (mark "go_j"), at the blade's speed: it cannot catch up from beside at the same
+    # speed. None: the wait beside the strip (follow_mm, join_mm)
+
+    def s_of(k):                                                   # strip k's middle, along the blade
+        return (0.5 * (strips[k][0] + strips[k][1]) - C[ax]) * a_hat[ax]
+
+    def h(s):                                                      # half the wax's chord at s, inside the rim
+        return float(np.sqrt(max((R - edge_in) ** 2 - s ** 2, 0.0)))
+
+    def tip_s(k):
+        return s_of(k) + 0.5 * blade                               # the blade centred on the strip, tip ahead
+
+    def wait_of(i, k):                                             # the nozzle's wait beside strip k, past the
+        return P(tip_s(k) + follow, -h(s_of(k)), layers[i][1] + above_face + lift)     # blade's tip, at its front
+
+    pieces = [(i, k) for i in range(len(layers)) for k in range(len(strips))]
+    if bool(lay.get("trail_rule", False)):
+        # 2026-12-22 (user: no waiting points; SCOTS places the tools between target points). Only target points and
+        # the task's order: the knife slices each piece (and goes back around its own side, layers.knife_back
+        # "around"), a piece once the one above it is clean (after "clean_j"); the nozzle sweeps each strip behind the
+        # blade: it never gets ahead of it along the cut (TargetPoint.trail). Where each stands while the other works
+        # is the planner's: the relative SCOTS controller keeps them >= 20 mm apart
+        if not around and not (lay.get("wax_solid", False) and str(lay.get("knife_back")) == "planner"):
+            raise ValueError("wax_layers trail_rule: needs layers.knife_back 'around' (or 'planner' with wax_solid)")
+        kn, vc = [], []
+        for j, (i, k) in enumerate(pieces):
+            z0, zc = layers[i][0], layers[i][1] + above_face
+            s, st = s_of(k), tip_s(k)
+            u0, u1 = -h(s) + inset, h(s) - inset
+            up = u_out + min(over - z0, on_max)
+            if bool(lay.get("wax_solid", False)):
+                # 2026-12-22 (user: SCOTS should find the way over and around itself): the uncut wax is solid for the
+                # planner (coop: Coop.wax_hit), so the knife's only points on a piece are the slice's start and end
+                # (both outside the rim); the way down in front of the wax and up out past it is the planner's
+                # (2026-12-22, user: no way-back points either) its next slice once this piece is clean (after on the
+                # next slice's start); the way back past the nozzle is the planner's (the relative SCOTS controller)
+                # layers.knife_back "planner" (2026-12-22, user: no way-back points either): its next slice once the
+                # last piece is clean (after on this slice's start); the way back past the nozzle is the planner's. It
+                # DEADLOCKS (scratch_rcm/wax_solid3.log): the knife's way back over the wax meets the nozzle head-on
+                back_planner = str(lay.get("knife_back", "around")) == "planner"
+                # (wait_clear: until then it waits where the planner puts it, clear of the nozzle's way back)
+                kn += [W(P(st, u_in, z0), cut_step, keep=True, piece=j,
+                         after=f"clean_{j - 1}" if (j and back_planner) else None, wait_clear=bool(j and back_planner)),
+                       W(P(st, u_out, z0), cut_step, straight=True, contact=True, keep=True, piece=j)]
+            else:
+                kn += [W(P(st, u_in, over), TRANSFER, piece=j),
+                       W(P(st, u_in, z0), cut_step, keep=True, piece=j),
+                       W(P(st, u_out, z0), cut_step, straight=True, contact=True, keep=True, piece=j),
+                       W(P(st, up, over), cut_step, piece=j)]                   # up and on, away from the nozzle
+            if bool(lay.get("wax_solid", False)) and str(lay.get("knife_back", "around")) == "planner":
+                pass                                                            # (no way-back points)
+            elif j + 1 < len(pieces):                                           # back around its own side,
+                kn += [W(P(s_out, up, z_back), TRANSFER, after=f"clean_{j}"),    # its next piece once this one is
+                       W(P(s_out, u_in, z_back), TRANSFER)]                      # clean (so the one above it too)
+            else:
+                kn.append(W(P(s_out, up, z_back), TRANSFER))
+            tr = (t_hat.tolist(), j, float(P(st, u_in, 0.0) @ t_hat))           # (the blade's start, world)
+            # the nozzle: only the sweep's start and end (2026-12-22, user: "the blue trajectory in B should be in A");
+            # how it gets from one strip's end to the next one's start is the planner's
+            vc += [W(P(s, u0, zc), TRANSFER, keep=True, trail=tr),                             # the sweep's start
+                   W(P(s, u1, zc), sweep_step, straight=True, keep=True, trail=tr, mark=f"clean_{j}")]   # its end: clean
+        kn.append(W(start[knife], TRANSFER))
+        vc.append(W(start[vac], TRANSFER))
+        routes = {knife: (start[knife], kn, 0.0), vac: (start[vac], vc, 0.0)}
+        return routes, {"route": "wax_layers", "layers": [list(z) for z in layers],
+                        "strips": [list(s) for s in strips], "phases": [[list(p), list(p)] for p in pieces],
+                        "knife": knife, "sweep": "trail", "strip_axis": ax, "trail_rule": True}
+    kn, vc = [], []
+    for j, (i, k) in enumerate(pieces):
+        z0, zc = layers[i][0], layers[i][1] + above_face
+        s, st = s_of(k), tip_s(k)
+        u0, u1 = -h(s) + inset, h(s) - inset                       # the nozzle's sweep along the strip
+        u_join = u0 + join
+        below = f"clean_{j - len(strips)}" if (around and j >= len(strips)) else None   # the piece above: clean
+        r0 = f"r_{j}" if (behind is not None and j == 0) else None   # behind: the knife waits for the nozzle
+        kn += [W(P(st, u_in, over), TRANSFER, after=below, sync=r0),
+               W(P(st, u_in, z0), cut_step, straight=behind is None, keep=True, mark=f"go_{j}"),   # (behind: down
+               # outside the wax not on a line, so that it can brake: at 30 mm/s on the line it overshot the lowest
+               # layer's height (10 mm/s less per step) and had no move left)
+               *([W(P(st, u_join, z0), cut_step, straight=True, contact=True, keep=True, mark=f"in_{j}")]
+                 if behind is None else []),                         # (behind: the nozzle goes with "go_j")
+               W(P(st, u_out, z0), cut_step, straight=True, contact=True, keep=True),
+               W(P(st, u_out + min(over - z0, on_max), over), cut_step, straight=behind is None)]   # up and on at 45 deg: moving
+                                                                                # away from the nozzle behind it
+        if park:
+            kn.append(W(P(st, max(u_out + min(over - z0, on_max), u1 + follow), over), TRANSFER, after=f"clean_{j}"))  # parked
+                                                                                # until the nozzle is out of its way
+        elif behind is not None and j + 1 == len(pieces):      # behind, after the last slice: off the far side
+            kn.append(W(P(s_out, u_out + min(over - z0, on_max), z_back), TRANSFER))   # toward its own side, out of the
+                                                                            # nozzle's way (it may not stand there)
+        elif j + 1 < len(pieces):                               # around its own side of the wax, outside the rim
+            far = u_out + min(over - z0, on_max) + float(lay.get("back_wait_mm", 0.0))   # behind: it waits on the far side
+            kn += [W(P(s_out, far, z_back), TRANSFER, sync=f"r_{j + 1}" if behind is not None else None),
+                   W(P(s_out, u_in, z_back), TRANSFER)]                # until the nozzle is behind the next strip
+        pts = [W(wait_of(i, k), TRANSFER, after=f"in_{j}"),
+               W(P(s, u0, zc + lift), TRANSFER),
+               W(P(s, u0, zc), sweep_step, straight=True, keep=True)]
+        # a square wave along the strip: a leg along the cut, then across it to the other side, and so on (every leg
+        # along a grid axis: the reach controller's moves keep to such a line; on a diagonal leg none may)
+        n = max(int(np.ceil((u1 - u0) / pitch)), 1)
+
+        def side(u, m):
+            lim = float(np.sqrt(max((R - edge_in) ** 2 - u ** 2, 0.0)))
+            return float(np.clip(s + zig * (-1 if m % 2 == 0 else 1), -lim, lim))
+
+        us = np.linspace(u0, u1, n + 1)
+        pts[-1] = W(P(side(u0, 0), u0, zc), sweep_step, straight=True, keep=True)          # down on the first side
+        pts[-2] = W(P(side(u0, 0), u0, zc + lift), approach)                               # in, over the front
+        for m, (ua, ub) in enumerate(zip(us, us[1:])):
+            sa = side(max(abs(ua), abs(ub)) * np.sign(ub), m)                 # (inside the rim along the whole leg)
+            pts.append(W(P(sa, ub, zc), sweep_step, straight=True, keep=True))                 # along the cut
+            if m + 1 < n and zig > 0:
+                pts.append(W(P(side(max(abs(ub), abs(us[min(m + 2, n)])) * np.sign(ub), m + 1), ub, zc),
+                             sweep_step, straight=True, keep=True))                           # across
+        if behind is not None:                                     # waits behind the blade's start, goes with it
+            ub = u_in - float(behind)
+            zw = zc + float(lay.get("wait_up", 0.0))               # its wait this far over the sweep height
+            pts = [W(P(s, ub, zc + lift), TRANSFER),
+                   W(P(s, ub, zw), TRANSFER, sync=f"r_{j}", after=f"go_{j}"),   # waits HERE: ready (the knife comes
+                                                                                # in), then off with its slice
+                   W(P(s, u0, zc), sweep_step, straight=True, keep=True),
+                   W(P(s, u1, zc), sweep_step, straight=True, keep=True)]
+        pts.append(W(P(float((pts[-1].p - C) @ a_hat), u1, zc + lift), sweep_step, straight=True))      # up
+        nxt = wait_of(*pieces[j + 1]) if j + 1 < len(pieces) else np.asarray(start[vac], float)
+        if behind is not None:
+            nxt = P(s_of(pieces[j + 1][1]), u_in - float(behind), layers[pieces[j + 1][0]][1] + above_face + lift) \
+                if j + 1 < len(pieces) else np.asarray(start[vac], float)
+            ds, zr = float(lay.get("return_ds", 10.0)), zc + lift        # back along the strip it cleaned (away
+            pts += [W(P(s + ds, u1, zr), TRANSFER), W(P(s + ds, u_in - float(behind), zr), TRANSFER)]   # from the knife)
+        pts.append(W(nxt, TRANSFER, mark=f"clean_{j}"))
+        vc += pts
+    kn.append(W(start[knife], TRANSFER))
+    vc.append(W(start[vac], TRANSFER))
+    routes = {knife: (start[knife], kn, 0.0), vac: (start[vac], vc, 0.0)}
+    return routes, {"route": "wax_layers", "layers": [list(z) for z in layers], "strips": [list(s) for s in strips],
+                    "phases": [[list(p), list(p)] for p in pieces], "knife": knife, "sweep": "trail",
+                    "strip_axis": ax}
+
+
+def tube_cut_routes(cfg, task, start):
+    """Task setup tube_cut (task_setups/tube_cut, user 2026-12-21/22): dissect a tube lying front to back on a silicone
+    block's top, the gripper HOLDING THE TUBE DOWN WHILE THE KNIFE CUTS (the knife never cuts without that support).
+    Two straight cuts, one on each side of the tube, each from the front end to the back (cut A: cut.targets 1 -> 2,
+    cut B: 3 -> 4). Target points only (2026-12-22, user): the knife's cut starts and ends; the gripper's backup point
+    near the back end (grasp.backup), the tube's start (grasp.point) and target 2 (grasp.lift_to, the pull up). Jaws
+    open and close at those points. Between them each goes the planner's way (SCOTS), the knife straight through the
+    silicone (user's choice), except one thing: the gripper goes between the start and the backup point around the
+    knife on its own side, through two corners (grasp.hop: side_dx out, lift_z high, inset from each end; without them
+    SCOTS found no way past the knife on cut B, which runs on the gripper's side).
+    The planner's supported-stroke rules (coop.TargetPoint stroke / hold / leave) set the order:
+      - the knife moves along a cut only while the gripper holds the tube (it goes to a cut's start any time);
+      - the gripper leaves the backup point as late as it can: once the knife's next step would bring it within the
+        runtime tip-gap monitor's threshold of it, the start being that clear of the rest of the cut; the knife then
+        stands in its cut until the gripper holds the start;
+      - it leaves the start for the backup point once the knife has finished the cut; the knife waits at the cut's
+        end until the gripper has let go of the start (mark / after), then goes to its next cut;
+      - after the last cut, the gripper, holding the start, pulls the free tube up to grasp.lift_to (as rope_cut)."""
+    g, cut = task.grasp, task.cut
+    arm = str(g.get("arm", "left"))
+    knife = next(a for a in ARMS if a != arm)
+    S, Bk, g2 = (np.asarray(v, float) for v in (g.point, g.backup, g.lift_to))
+    k = [np.asarray(t, float) for t in cut.targets]
+    if len(k) % 2:
+        raise ValueError("tube_cut: cut.targets must be pairs (start, end of each cut)")
+    hop = g.hop
+    lz, dx = float(hop.lift_z), float(hop.side_dx)
+    ins = hop.get("inset", 0.0)                # mm, the side leg's corner in from the start / from the backup point
+    ins_s, ins_b = (float(v) for v in (ins if hasattr(ins, "__len__") else (ins, ins)))
+    opn, hold_n = float(g.open_pct), int(round(float(g.get("hold_s", 0.0)) * 10))
+    step = float(cut.get("step", SPONGE))
+    n_cuts = len(k) // 2
+
+    # 2026-12-22 (user): only target points: the knife's cut starts and ends; the gripper's backup point and the
+    # tube's start (and target 2, the pull up). Opening and closing the jaws are actions at those points. How each
+    # gets from one to the next (straight through the silicone, user's choice) is the planner's (SCOTS)
+
+    def side(a, b):                            # around the knife on its own side (+x), at the hop height
+        if not bool(hop.get("corners", True)):  # (grasp.hop.corners false: no corners, the way is the planner's)
+            return []
+        sg = 1.0 if b[1] > a[1] else -1.0
+        ia, ib = (ins_s, ins_b) if a is S else (ins_b, ins_s)
+        return [W([a[0] + dx, a[1] + sg * ia, lz], TRANSFER), W([b[0] + dx, b[1] - sg * ib, lz], TRANSFER)]
+
+    def grip_at(p, hold, leave, mark=None):    # at p: jaws closed (hold), then open again (leave it)
+        return [W(p, TRANSFER, keep=True),                                     # (on its way: it may make way)
+                W(p, jaw=0.0, dwell=CLOSE, contact=True, hold=hold, leave=leave),
+                W(p, jaw=opn, dwell=CLOSE, contact=True, mark=mark)]
+
+    grip, kn = [], []
+    for c in range(n_cuts):
+        a, b = k[2 * c], k[2 * c + 1]
+        last = c == n_cuts - 1
+        grip += (side(S, Bk) if c else []) + grip_at(Bk, c, ("rest", c, S.tolist())) + side(Bk, S)
+        if last:                                                                  # the start: the rest of the cut
+            grip += [W(S, TRANSFER, keep=True),
+                     W(S, jaw=0.0, dwell=CLOSE, contact=True, hold=c, leave=("done", c, g2.tolist()))]
+        else:
+            grip += grip_at(S, c, ("done", c, Bk.tolist()), mark=f"off_start_{c}")
+        kn += [W(a, step, keep=True),                                            # the cut's start (any way there)
+               W(b, step, straight=True, contact=True, keep=True, stroke=c,                # its end, front to back; it stays
+                 after=None if last else f"off_start_{c}")]                      # till the gripper lets go of the start
+    grip += [W(g2, TRANSFER, contact=True), W(g2, dwell=hold_n, contact=True)]     # target 2: the tube pulled up
+    routes = {arm: (start[arm], grip, opn), knife: (start[knife], kn, 0.0)}
+    return routes, {"route": "tube_cut", "arm": arm, "gripper_targets": [S.tolist(), g2.tolist()],
+                    "gripper_backup": Bk.tolist(), "knife_targets": [p.tolist() for p in k]}
+
+
+def wax_layers_routes(cfg, task, start):
+    """Task setup wax_layers (task_setups/wax_layers): a wax cylinder removed layer by layer, top first, each layer in
+    task.wax.passes strips along y (geometry.wax_strips). The knife slices a strip horizontally at the layer's lower
+    face (straight, along x, from outside the wax on its own side to outside the far side; its blade centred on the
+    strip), lifts out and goes on to its next pass. The suction nozzle comes over a cut strip, sweeps it just above the
+    cut face and lifts out: layers.sweep "along" in rows along x (from the rim inward, in and out on its own side), or
+    "across" in short columns across the strip from the knife's side of the wax to its own (ahead of the knife's
+    slice, which runs the same way beside it: the knife follows behind).
+    The two work AT THE SAME TIME (wax_schedule): while the knife cuts a strip the nozzle cleans the one cut before.
+    Each phase ends at a barrier (sync "phase_k": both back where they wait); within a phase SCOTS chooses both arms'
+    moves together, and where their ways cross, the one closest to its goal goes first and the other makes way
+    (coop.py)."""
+    from . import tools
+    from .geometry import wax_layers, wax_strips
+    from .instrument import Geometry
+    w, lay = cfg.task.wax, task.layers
+    knife = str(lay.get("knife", "right"))
+    vac = next(a for a in ARMS if a != knife)
+    (cx, cy), R = (float(v) for v in w.center_xy), float(w.radius)
+    out_m, lift = float(lay.get("out", 6.0)), float(lay.get("lift", 20.0))
+    cut_step, sweep_step = float(lay.get("cut_step", 1.0)), float(lay.get("sweep_step", 2.0))
+    above_face = float(lay.get("above_face", 2.0))           # the nozzle this high over the layer's top while sweeping
+    n_rows, inset = int(lay.get("rows_per_strip", 4)), float(lay.get("row_inset", 2.5))
+    edge_in, back = float(lay.get("edge_in", 3.0)), float(lay.get("stage_back", 0.0))
+    blade = float(Geometry.from_config(cfg, knife).e)         # the blade's length along -y (tip at its low-y end)
+    side = -1.0 if float(np.asarray(start[knife])[0]) < cx else 1.0      # the knife comes in from its own side (x)
+    vside = 1.0 if float(np.asarray(start[vac])[0]) >= cx else -1.0      # the nozzle works from its own side
+    layers, strips = wax_layers(cfg), wax_strips(cfg)
+    x_in, x_out = cx + side * (R + out_m), cx - side * (R + out_m)
+
+    over = float(lay.get("over_z", float(w.z[1]) + 4.0))      # the knife's height for its way back over the wax
+    if str(lay.get("sweep", "along")) == "trail":
+        return _wax_trail_routes(cfg, task, start, knife, vac, blade, layers, strips, over)
+
+    def ty_of(k):
+        return 0.5 * (strips[k][0] + strips[k][1]) - 0.5 * blade               # blade centred on the strip
+
+    def stage(k):
+        return [x_in + side * back, ty_of(k), over]                             # beside the wax on the knife's side
+
+    def cut_points(i, k):
+        z0, ty = layers[i][0], ty_of(k)
+        return [W([x_in, ty, over], cut_step, straight=True, keep=True),
+                W([x_in, ty, z0], cut_step, straight=True, keep=True),                      # down beside it
+                W([x_out, ty, z0], cut_step, straight=True, contact=True),       # the slice, across the wax
+                W([x_out, ty, over], cut_step, straight=True)]                   # up out of it, over the wax top
+
+    def rows(k):
+        a, b = strips[k]
+        ys = np.linspace(a + inset, b - inset, n_rows) if n_rows > 1 else np.array([0.5 * (a + b)])
+        if abs(b - (cy + R)) < abs(a - (cy - R)):                 # from the rim inward
+            ys = ys[::-1]
+        out = []
+        for j, y in enumerate(ys):
+            half = max(float(np.sqrt(max(R ** 2 - (y - cy) ** 2, 0.0))) - edge_in, 0.0)
+            ends = (cx + vside * half, cx - vside * half)
+            out.append((ends if j % 2 == 0 else ends[::-1], float(y)))
+        return out
+
+    def cols(k):
+        # sweep "across" (user 2026-12-19: overlap more instead of waiting): short columns across the strip (along y),
+        # from the knife's side of the wax to the nozzle's, so the nozzle works ahead of the knife's slice (which runs
+        # the same way, beside it) and the knife follows behind instead of the two meeting head on
+        a, b = strips[k]
+        lo, hi = a + inset, b - inset
+        step = float(lay.get("col_step", (hi - lo) / max(n_rows - 1, 1)))
+        x0, x1 = cx + side * (R - edge_in), cx + vside * (R - edge_in)
+        n = max(int(np.ceil(abs(x1 - x0) / step)) + 1, 2)
+        out = []
+        for x in np.linspace(x0, x1, n):
+            h = float(np.sqrt(max(R ** 2 - (x - cx) ** 2, 0.0))) - edge_in
+            ya, yb = max(lo, cy - h), min(hi, cy + h)
+            if yb - ya < 1.0:                                      # (the rim's tip: no wax of this strip there)
+                continue
+            out.append(((ya, yb) if len(out) % 2 == 0 else (yb, ya), float(x)))
+        return out
+
+    across = str(lay.get("sweep", "along")) == "across"
+    # (across) the knife starts its pass once the nozzle is this far along the wax from the knife's way in (x_in):
+    # the two tools' gap (tools.threshold + coop.tip_buffer) by default
+    follow = float(lay.get("follow_mm", tools.threshold(cfg) + float((task.get("coop") or {}).get("tip_buffer", 0.0))))
+
+    def clean_points(i, k, tag=None):
+        zc = layers[i][1] + above_face
+        if across:
+            cc = cols(k)
+            pts = []
+            for j, ((ya, yb), x) in enumerate(cc):
+                m = tag if tag and (x - x_in) * vside >= follow and not any(w.mark for w in pts) else None
+                pts += [W([x, ya, zc], sweep_step, straight=(j == 0), keep=True, mark=m),
+                        W([x, yb, zc], sweep_step, straight=True, keep=True)]
+            if tag and not any(w.mark for w in pts):              # (never ahead enough: once it is done)
+                pts[-1].mark = tag
+            top = [W([cc[0][1], cc[0][0][0], zc + lift], TRANSFER)]
+            end = pts[-1].p
+            return top + pts + [W([end[0], end[1], zc + lift], sweep_step, straight=True)]           # up
+        rr = rows(k)
+        pts = []
+        for j, ((xa, xb), y) in enumerate(rr):
+            pts += [W([xa, y, zc], sweep_step, straight=(j == 0), keep=True),
+                    W([xb, y, zc], sweep_step, straight=True, keep=True)]
+        last = rr[-1]
+        if (last[0][1] - cx) * vside < 0:                         # ended on the far side: back along its row
+            pts.append(W([last[0][0], last[1], zc], sweep_step, straight=True, keep=True))
+        top = [W([rr[0][0][0], rr[0][1], zc + lift], TRANSFER)]
+        end = pts[-1].p
+        return top + pts + [W([end[0], end[1], zc + lift], sweep_step, straight=True)]           # up
+
+    # each phase ends at a barrier (sync "phase_k"): each arm back where it waits (the knife on its own side, above the
+    # wax; the nozzle in front of it), clear of the other's work; the next phase starts when both are there
+    phases = wax_schedule(len(layers), len(strips))
+    kn, vc = [], []
+    if across:
+        # no barriers (user 2026-12-19: overlap more instead of waiting): only the task's real order, one-sided
+        # (TargetPoint mark / after). The nozzle cleans a piece once the knife is out of it (mark "out_k" at the
+        # knife's lift at the far side); the knife starts its next pass once the nozzle, cleaning the strip beside it,
+        # is ahead of it (mark "ahead_k": also the piece above is clean by then). Each waits where it waits.
+        # the knife waits a little above its start (layers.knife_wait_up): its start is over the -x end of the high-y
+        # strip, where the nozzle begins that strip (the relative controller's margin there: 29.2 mm at 160, 34.2 at 167)
+        k_wait = np.asarray(start[knife], float) + [0.0, 0.0, float(lay.get("knife_wait_up", 0.0))]
+        for ph, (cut, clean) in enumerate(phases):
+            ahead = f"ahead_{ph + 1}" if (cut and clean) else None
+            if clean:
+                vc.append(W(start[vac], TRANSFER, after=f"out_{ph}"))
+                vc += clean_points(*clean, tag=ahead)
+                vc.append(W(start[vac], TRANSFER))
+            if cut:
+                kn.append(W(k_wait, TRANSFER, after=ahead))
+                pts = cut_points(*cut)
+                pts[-1].mark = f"out_{ph + 1}"
+                kn += [W(stage(cut[1]), TRANSFER)] + pts
+        kn.append(W(start[knife], TRANSFER))
+        routes = {knife: (start[knife], kn, 0.0), vac: (start[vac], vc, 0.0)}
+        return routes, {"route": "wax_layers", "layers": [list(z) for z in layers], "strips": [list(s) for s in strips],
+                        "phases": [[list(c) if c else None, list(v) if v else None] for c, v in phases],
+                        "knife": knife}
+    for ph, (cut, clean) in enumerate(phases):
+        tag = f"phase_{ph + 1}" if ph + 1 < len(phases) else None
+        kn += ([W(stage(cut[1]), TRANSFER)] + cut_points(*cut)) if cut else []
+        kn.append(W(start[knife], TRANSFER, sync=tag))
+        vc += clean_points(*clean) if clean else []
+        vc.append(W(start[vac], TRANSFER, sync=tag))
+    kn.append(W(start[knife], TRANSFER))
+    vc.append(W(start[vac], TRANSFER))
+    routes = {knife: (start[knife], kn, 0.0), vac: (start[vac], vc, 0.0)}
+    return routes, {"route": "wax_layers", "layers": [list(z) for z in layers], "strips": [list(s) for s in strips],
+                    "phases": [[list(c) if c else None, list(v) if v else None] for c, v in phases], "knife": knife}

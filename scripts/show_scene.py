@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Block 2: the simulation scene. Renders both Nova 2 + da Vinci arms, the sponge rig and the overlays, and
+Block 2: the simulation scene. Renders both Nova 2 + da Vinci arms, the sponge setup and the overlays, and
 prints the clearances of the chosen pose.
 
     python scripts/show_scene.py                 # swap start pose -> results/sim/scene_*.png (+ contact sheet)
@@ -106,9 +106,9 @@ def main():
              ("overview", set(), "overview"),
              ("overview_overlays", {"keepout", "zones", "workspace"},
               "overlays: inflated keep-outs (red), slow / sponge zone (green / blue), workspace (purple)"),
-             ("rig", set(), "rig: sponge (orange 10 / yellow 20 mm) on 8 load cells, frame plate with open window"),
-             ("rig_top", set(), "rig from above"),
-             ("rig_overlays", {"keepout", "zones"}, "rig with inflated keep-outs and zones"),
+             ("setup", set(), "setup: sponge (orange 10 / yellow 20 mm) on 8 load cells, frame plate with open window"),
+             ("setup_top", set(), "setup from above"),
+             ("setup_overlays", {"keepout", "zones"}, "setup with inflated keep-outs and zones"),
              ("depth_camera", set(), "depth camera view")]
     images = []
     for name, overlays, title in shots:

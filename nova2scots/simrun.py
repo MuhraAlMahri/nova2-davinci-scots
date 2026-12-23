@@ -89,11 +89,14 @@ def support_gate(cfg, task, plan_t, plan):
     return unsupported, gripper
 
 
-def cap_deviation(cfg):
+def cap_deviation(cfg, norm_capped=True):
     """Largest per-axis difference between a certified grid input the runtime can request (every grid input with
     |u_i| <= the follower's limit max(min(plan u_max, cap), eta_u), see execute) and what robot_io executes after
     scaling it down to the tip-speed cap. The safety certificate covers execution errors up to w_max per axis, so this
-    must be <= w_max."""
+    must be <= w_max. norm_capped (2026-12-20, the runtime's filter with norm_cap = the cap, as execute and run_live
+    run it): the filter only takes inputs at most the cap fast, so none is scaled down: 0."""
+    if norm_capped:
+        return 0.0
     cap, step = float(cfg.safety.hardware_speed_cap), float(cfg.grid.eta_u)
     u_req = max(min(float(cfg.tasks.swap.plan.u_max), cap), step)     # the follower's per-axis limit (execute)
     k = int(np.floor(u_req / step + 1e-9))
@@ -135,17 +138,17 @@ def keep_apart(tips_world, out, engage_mm):
 def time_scale(cfg, task_name, robot, plan=None):
     """Run-time stretch of the plan: on the fake controllers (and the real arms) robot_io caps every tip command at
     safety.hardware_speed_cap (the 3D tip speed), so BOTH schedules are stretched by the same factor (paths and
-    relative timing unchanged, so the space-time avoidance still holds): the plan's fastest tip speed x 1.2 (headroom
+    relative timing unchanged, so the space-time avoidance still holds): the plan's fastest tip speed (user 2026-12-20: no headroom; was x 1.2
     for the position feedback) must fit under the cap. Without the plan: the worst case, sqrt(3) u_max."""
     if robot == "sim":
         return 1.0
     peak = plan_peak_speed(plan) if plan is not None else np.sqrt(3.0) * cfg.tasks[task_name].plan.u_max
-    s = 1.2 * peak / float(cfg.safety.hardware_speed_cap)
+    s = peak / float(cfg.safety.hardware_speed_cap)     # user 2026-12-20: no 1.2 headroom, the plan runs at its 30 mm/s
     return 1.0 if s <= 1.0 + 1e-6 else s          # (numerical gradient noise must not stretch a plan that fits)
 
 
 def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), log=print, confirmation="",
-            goto=False, no_rig=False, disturbance=None, home_after=False, start_only=False):
+            goto=False, no_sponge_setup=False, disturbance=None, home_after=False, start_only=False):
     """plan: {"t", "right", "left" (world refs, 50 Hz), "q_right", "q_left" (joints along the plan)}.
     robot: "sim" (simulated tip plants), "fake" (fake Nova 2 controllers, test harness), "hardware" (the REAL arms:
     every gate, the typed confirmation, live wrist read-back) or "rehearsal" (the real path on the fake controllers).
@@ -190,13 +193,17 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
             # Ask for at least one input-grid step per axis: the SCOTS filter snaps requests to its certified grid
             # (eta_u), so smaller requests round to 0 and the arm would not move. robot_io then scales the certified
             # input down to the tip-speed cap; cap_deviation() proves that slowing down stays within w_max.
+            # 2026-12-20 (user: "make the safety accept the 30 mm/s"): the filter takes only certified inputs at most
+            # the cap fast (Runtime norm_cap), so robot_io never slows one down (deviation 0 at any cap).
             u_max = max(min(pl.u_max, float(cfg.safety.hardware_speed_cap)), float(cfg.grid.eta_u))
             dev = cap_deviation(cfg)
             if dev > float(cfg.model.w_max) + 1e-9:
                 raise PermissionError(f"tip-speed cap {cfg.safety.hardware_speed_cap:g} mm/s slows certified inputs by "
                                       f"up to {dev:.1f} mm/s per axis > w_max {cfg.model.w_max:g}: not covered")
         else:
-            u_max = pl.u_max
+            # user 2026-12-21: the 30 mm/s cap in simulation too (it was the fake / real arms only): the follower asks
+            # for at most the cap per axis, the filter takes only certified inputs at most the cap fast (3D)
+            u_max = max(min(pl.u_max, float(cfg.safety.hardware_speed_cap)), float(cfg.grid.eta_u))
         t = np.asarray(plan["t"]) * scale
         lead = cfg.timing.tau if ex.lookahead else 0.0
         ops = {a: PlanOperator(t, plan[a], arm_offset(cfg, a), ex.gain, u_max, ex.settle, lead=lead,
@@ -229,9 +236,10 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                     out[a].u = u[a]
             return out
 
-        rt = Runtime(cfg, controllers, rob, nominal)
+        rt = Runtime(cfg, controllers, rob, nominal,
+                     norm_cap=float(cfg.safety.hardware_speed_cap))   # every robot, sim included (user 2026-12-21)
         rt.simulated_time = robot == "sim"
-        rt.rig_checks = not no_rig
+        rt.setup_checks = not no_sponge_setup
         t_last_fault = max((f.t1 for f in faults), default=0.0)
         max_s = max(t[-1] + ex.settle, t_last_fault) + 0.5 + (40.0 if faults else 6.0)   # 6 s of slack: a brief hold must not end the run before the task (and the way home) is done
         steps = int(round(max_s * hz))
@@ -366,7 +374,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                                 for a in ARMS if f"{a}_jaw" in plan_used},
                            disturbance=disturbance, stuck_at=progress["stuck"],
                            truth=truth, final_modes={a: rt.arms[a].supervisor.mode.value for a in ARMS},
-                           rejected=getattr(base, "rejected", {}), replies=getattr(base, "replies", {}), no_rig=no_rig)
+                           rejected=getattr(base, "rejected", {}), replies=getattr(base, "replies", {}), no_sponge_setup=no_sponge_setup)
 
 
 def _real_path(cfg, plan, robot, confirmation, goto, log):
@@ -501,7 +509,7 @@ def evaluate(cfg, plan, result, task_name="swap"):
     keep_names = [b.name for b in geometry.build_world(cfg).keepouts]
     series = {"t": t, "tip_tip": [], "shaft_shaft": [], "shaft_pole": [], "shaft_camera": [],
               "keepout": {a: {k: [] for k in keep_names} for a in ARMS}}
-    dist = getattr(result, "disturbance", None)          # T4: the rig is at its moved place from the resume on
+    dist = getattr(result, "disturbance", None)          # T4: the setup is at its moved place from the resume on
     t_moved = dist.t_resume if dist is not None else None
     cfg_at = (lambda k: dist.cfg if t_moved is not None and t[k] >= t_moved else cfg)
     from . import housing
@@ -583,6 +591,8 @@ def evaluate(cfg, plan, result, task_name="swap"):
         "min_housing_mm": round(float(housing_min[0]), 1), "min_housing_pair": housing_min[1],
         **({"min_shaft_obstacle_mm": round(float(series["shaft_obstacle"].min()), 1)} if "shaft_obstacle" in series else {}),
         "shaft_threshold_mm": cfg.monitors.shaft_min_distance,
+        "obstacle_threshold_mm": max(float(cfg.monitors.shaft_min_distance),            # 2026-12-20: any instrument
+                                     float(cfg.monitors.get("obstacle_min_distance", 0.0))),   # part to an obstacle
         "min_keepout_margin_mm": {a: {k: round(v, 1) for k, v in keep_min[a].items()} for a in ARMS},
         "modes": sorted({r["mode"] for a in ARMS for r in rows[a]}),
         "supervisor_events": events,
@@ -592,7 +602,7 @@ def evaluate(cfg, plan, result, task_name="swap"):
         "controller_replies": dict(getattr(result, "replies", {}) or {}),
         "controller_rejections": {a: len(v) for a, v in (getattr(result, "rejected", {}) or {}).items()},
         "late_ticks": result.late_ticks,
-        "no_rig": bool(getattr(result, "no_rig", False)),
+        "no_sponge_setup": bool(getattr(result, "no_sponge_setup", False)),
     }
     if any(arms[a].pivot is not None for a in ARMS):        # rcm: the shaft's sideways offset at the pivot, from the joints
         lat = {a: np.array([np.linalg.norm(arms[a].pivot.lateral(qq)) for qq in q[a]]) for a in ARMS}

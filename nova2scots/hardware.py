@@ -11,7 +11,7 @@ straight joint moves; one arm at a time, both orders; the first that passes is u
 until no tip or shaft end moves more than CHECK_STEP_MM between two checked poses, and every checked pose must have:
     each tip  >= GOTO_KEEPOUT_MM from each real keep-out, and >= GOTO_SPONGE_CLEAR_MM above the sponge while over it;
     tip-tip   >= the tip-tip threshold (R_sep + both tip errors);
-    shafts    >= shaft_min_distance from each other, the camera pole and the camera;
+    shafts    >= shaft_min_distance from each other, >= obstacle_min_distance from the camera pole, camera, plate, obstacles;
     where the START pose is already closer than a limit (but still clear), never closer than it was there (per item);
     a start pose that is already in contact in the model is refused (the model or the pose is wrong).
 Streaming: the checked sequence, at most GOTO_JOINT_DEG_S per joint and safety.hardware_speed_cap at the tips and shaft
@@ -76,13 +76,21 @@ def pose_metrics(cfg, arms, q, theta):
 
 
 def limit_of(cfg, name):
+    g = cfg.get("goto") or {}
+    if name.endswith(" tip to depth limit") and g.get("depth_limit_mm") is not None:
+        return float(g["depth_limit_mm"])
+    if name == "shaft-shaft" and g.get("shaft_shaft_mm") is not None:
+        return float(g["shaft_shaft_mm"])
     if " tip to " in name:
         return GOTO_KEEPOUT_MM
     if "above the sponge" in name:
         return GOTO_SPONGE_CLEAR_MM
     if name == "tip-tip":
         return cfg.monitors.tip_separation_R + tip_error(cfg, "right") + tip_error(cfg, "left")
-    return cfg.monitors.shaft_min_distance          # shaft-shaft, shaft-pole, shaft-camera
+    if name in ("shaft-shaft", "housing-housing") or name.endswith(" shaft"):
+        return cfg.monitors.shaft_min_distance      # the two instruments
+    return max(cfg.monitors.shaft_min_distance,     # shaft / housing to the pole, camera, plate, obstacles
+               float(cfg.monitors.get("obstacle_min_distance", 0.0)))   # (user 2026-12-20: 10 mm)
 
 
 def start_problem(start):

@@ -12,12 +12,12 @@ from switching the controllers on to switching them off. Do the steps in order a
 >   - It refuses to start until steps 6-10 are done (tips verified, bases registered, a clean dry run).
 >   - It refuses while any other program holds the arms or the instruments.
 >   - It asks for a typed confirmation every time.
->   - The first real motion is always without the rig (`--first-run --no-rig`), then `--first-run` with the rig, then
+>   - The first real motion is always without the setup (`--first-run --no-sponge-setup`), then `--first-run` with the setup, then
 >     the normal run.
 > - **Two people for any arm motion** (step 0).
 >
-> **Which rig.** Steps 1 to 11b are the commissioning procedure. They were written for the first rig, a frame plate
-> around the sponge, and the steps that name the frame (1, 6, 7b, 11.0) describe that rig. The frame has since been
+> **Which setup.** Steps 1 to 11b are the commissioning procedure. They were written for the first setup, a frame plate
+> around the sponge, and the steps that name the frame (1, 6, 7b, 11.0) describe that setup. The frame has since been
 > removed: the sponge now stands on the load-cell plate under the camera, and its place is measured by touch
 > (`scripts/record_scene.sh`). The four tasks of the report are run as in step 11c.
 
@@ -28,7 +28,7 @@ from switching the controllers on to switching them off. Do the steps in order a
 | role | who | job |
 |---|---|---|
 | **Operator** | at the PC | runs `nova2` and the terminals, says every motion out loud before confirming it |
-| **Safety person** | standing at the arms | **one hand near the hardware e-stops** whenever an arm is enabled; watches the instrument tips, shafts and the rig |
+| **Safety person** | standing at the arms | **one hand near the hardware e-stops** whenever an arm is enabled; watches the instrument tips, shafts and the setup |
 
 - **Two people for ANY arm motion, no exceptions:** one at the PC (operator), one at the e-stops (safety person).
   This includes `nova2` Go to start, jogging, drag mode, the calibration tools, `--goto-start` and every SCOTS run. If
@@ -43,7 +43,7 @@ from switching the controllers on to switching them off. Do the steps in order a
 ## 1. Before power-on (checklist)
 
 - [ ] Workspace clear: no people, cables or tools in the arms' reach.
-- [ ] Sponge rig in its measured place: frame 15 cm from the **gripper-side** (right) table edge and 17 cm from the
+- [ ] Sponge setup in its measured place: frame 15 cm from the **gripper-side** (right) table edge and 17 cm from the
       front, sponge on the load cells, camera pole and camera fixed.
 - [ ] Instruments mounted in their boxes, with the **knife on the right arm** (seen from the front: on the LEFT) and
       the gripper on the left arm (seen from the front: on the right); shafts not touching anything.
@@ -156,7 +156,7 @@ open the right jaws.
 2. Teleop panel → **Go to start** → confirm. Both arms move together to the teleop start pose (`new_start`): right
    `[-37, -13, -65, 51, 32, -35]`, left mirrored.
 3. When asked a second time, confirm sending the instruments to their straight home.
-4. Check by eye: both tips above the sponge, the shafts clear of each other, the camera and the rig.
+4. Check by eye: both tips above the sponge, the shafts clear of each other, the camera and the setup.
 
 This should be the pose the project's sanity checks were measured in (assumed so far): knife tip about 39 cm from
 the table's knife-side front corner, gripper tip about 38 cm, instrument boxes about 56 cm apart. If a tape check
@@ -173,11 +173,11 @@ each that holds:
 - [ ] The frame is 15 cm from my **right** table edge (gripper side), 17 cm from the front.
 - [ ] The camera pole stands to the **left** of the frame centre (knife side).
 
-If any box is wrong, stop after step 7b and send the registration report: it will show where the rig really is.
+If any box is wrong, stop after step 7b and send the registration report: it will show where the setup really is.
 
 ---
 
-## 7. Lab-day measurements (once; they make the model match the real rig)
+## 7. Lab-day measurements (once; they make the model match the real setup)
 
 The tools in this step only **read** the robot pose. The arm is moved by hand in drag mode.
 
@@ -237,7 +237,7 @@ It then fits each base (position, yaw, tilt) and prints a verdict:
 |---|---|
 | `OK` for both arms | write it: `.venv/bin/python scripts/teach_points.py --samples results/registration/<time>/samples.json --write` |
 | `<point>: residual ... re-touch it` | redo that arm (re-run, or `r` while touching) |
-| `the frame fits but the camera pole does not ... OTHER side` | the mirrored layout: **stop and send me the report**, the rig config needs the fix |
+| `the frame fits but the camera pole does not ... OTHER side` | the mirrored layout: **stop and send me the report**, the setup config needs the fix |
 | `base tilt > 2 deg` | touched heights are off (tip not on the plate surface), redo |
 
 `--write` changes only the base poses and `registration.status` in `config/params.yaml`. Optional cross-check: the
@@ -245,7 +245,7 @@ fork's `base_registration` (`docs/calibration.md`).
 
 ### 7c. Tape measurements (the remaining placeholders)
 
-`.venv/bin/python scripts/show_tbd.py` lists them. The ones to measure at the rig:
+`.venv/bin/python scripts/show_tbd.py` lists them. The ones to measure at the setup:
 
 - [ ] camera unit size and pole height (camera underside 43 cm by ruler; the rest estimated from a photo);
 - [ ] sponge layers: orange / yellow thickness (now 10 / 10 mm, a guess);
@@ -368,7 +368,7 @@ once after step 7d, to see what the real run will print:
   refuses and lists why each candidate failed.
 - It streams the swap. Results go to `results/rehearsal/`.
 
-## 11. The SCOTS swap on the real arms: no-rig, first run, then the normal run
+## 11. The SCOTS swap on the real arms: no-sponge-setup, first run, then the normal run
 
 **Only when all of these hold:**
 - [ ] 7a: both arms `PASS` and written;
@@ -382,39 +382,39 @@ once after step 7d, to see what the real run will print:
 1. Two people: operator at the PC, safety person at the e-stops.
 2. Arms enabled at the teleop start pose (step 5), speed low.
 3. Both instrument nodes in locked mode (step 8).
-4. Sponge rig exactly as registered (removed for 11.0 only).
+4. Sponge setup exactly as registered (removed for 11.0 only).
 5. **Close `nova2`'s teleop.** The motion port takes one client per arm; the run refuses otherwise.
 6. Step 1a's check is empty: nothing of another user is running.
 
-### 11.0 Very first motion: no rig, raised, half speed
+### 11.0 Very first motion: no sponge setup, raised, half speed
 
 The first real motion happens with nothing on the table that could be damaged.
 
-1. **Mark the rig's position before removing it:** tape along the frame plate's outer front and side edges, and
-   mark the camera pole's base plate. Registration (7b) was measured on the rig, so it must go back to exactly the
+1. **Mark the setup's position before removing it:** tape along the frame plate's outer front and side edges, and
+   mark the camera pole's base plate. Registration (7b) was measured on the setup, so it must go back to exactly the
    same place.
-2. **Remove the sponge rig:** frame plate, load cells, sponge. The camera pole and camera stay.
+2. **Remove the sponge setup:** frame plate, load cells, sponge. The camera pole and camera stay.
 3. Preview, then the real arms:
    ```bash
-   .venv/bin/python scripts/run_sim.py --task swap --first-run --no-rig --no-viewer                          # preview
-   .venv/bin/python scripts/run_sim.py --task swap --first-run --no-rig --hardware --goto-start --no-viewer   # the real arms
+   .venv/bin/python scripts/run_sim.py --task swap --first-run --no-sponge-setup --no-viewer                          # preview
+   .venv/bin/python scripts/run_sim.py --task swap --first-run --no-sponge-setup --hardware --goto-start --no-viewer   # the real arms
    ```
-   It asks you to type `RIG REMOVED`, then the usual phrase.
+   It asks you to type `SETUP REMOVED`, then the usual phrase.
 
-**What `--no-rig` changes, for this run only:**
-- **Still on:** every keep-out, so the arms keep clear of where the rig was, and every backup filter.
-- **Labelled:** the summary says clearly that it was a no-rig run, and the results go to
-  `results/hardware/swap_first_run_no_rig_<time>/`.
+**What `--no-sponge-setup` changes, for this run only:**
+- **Still on:** every keep-out, so the arms keep clear of where the setup was, and every backup filter.
+- **Labelled:** the summary says clearly that it was a no-sponge-setup run, and the results go to
+  `results/hardware/swap_first_run_no_sponge_setup_<time>/`.
 
-4. **Put the rig back** on the tape marks. **Check it's back in place:**
+4. **Put the setup back** on the tape marks. **Check it's back in place:**
    ```bash
    .venv/bin/python scripts/teach_points.py --robots lab --arms right
    ```
    Touch the four frame corners and the pole as in 7b, **without `--write`**. In the report, "base xy / yaw" must
-   agree with "config before" within **3 mm and 0.3°**. If it doesn't, move the rig until it does, or redo 7b with
+   agree with "config before" within **3 mm and 0.3°**. If it doesn't, move the setup until it does, or redo 7b with
    `--write` and step 7d.
 
-Send the no-rig results before 11a.
+Send the no-sponge-setup results before 11a.
 
 ### 11a. First run (cautious): the swap raised and at half speed
 
@@ -424,10 +424,10 @@ cd ~/DOBOT/nova2-davinci-scots
 .venv/bin/python scripts/run_sim.py --task swap --first-run --hardware --goto-start --no-viewer   # the real arms
 ```
 
-`--first-run` takes the same checked swap and raises it by up to **50 mm**, in the air above the rig. The raised plan
+`--first-run` takes the same checked swap and raises it by up to **50 mm**, in the air above the setup. The raised plan
 gets its own safety controllers and **the full plan check again**. If the full 50 mm fails a check (for example the
 arm's reach limit), it steps down 10 mm at a time and **says which lift it uses**. With the swap targets chosen for
-reach margin, the ruler-measured rig and the estimated bases, **+40 mm** passes (the full +50 mm fails its
+reach margin, the ruler-measured setup and the estimated bases, **+40 mm** passes (the full +50 mm fails its
 re-check), so the first run uses +40 mm. After the registration (7b) the run
 summary reports the lift again ("Reach margin"); if it drops below +30 mm, run `scripts/propose_targets.py`
 (step 7d). The tip speed is capped at **5 mm/s** (half), so the swap takes about 1.5 minutes.
@@ -451,7 +451,7 @@ pose with `nova2` → Go to start.
    refuses on any failure.
 2. **Typed phrase:** `I AM AT THE E-STOP AND THE WORKSPACE IS CLEAR`.
 3. **Move to the plan start:** a slow move (≤ 5°/s per joint, ≤ the tip-speed cap at the tips and shaft ends, one arm
-   after the other), along a path checked against the rig and the other arm. It stops on any feedback, alarm or
+   after the other), along a path checked against the setup and the other arm. It stops on any feedback, alarm or
    connection problem.
 4. **The swap**, streamed at 50 Hz through the full safety runtime:
    - the SCOTS filter and every backup filter, including the live wrist read-back and the robot status;

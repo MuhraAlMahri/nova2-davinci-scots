@@ -64,13 +64,17 @@ class BoundaryHysteresis:
                 self.blocked[axis] = (sign, float(p[axis]))             # pushed back against the operator
 
 
-def filter_command(ctrl, p, u_nominal, cap=None, hysteresis=None):
+def filter_command(ctrl, p, u_nominal, cap=None, hysteresis=None, norm_cap=None):
+    """norm_cap (2026-12-20): only certified inputs whose 3D speed is <= norm_cap (the robot I/O's tip-speed cap), so
+    the I/O never has to slow a certified input down (slowing a diagonal input changes its direction)."""
     u_nominal = np.asarray(u_nominal, float)
     uq = quantize(ctrl, u_nominal)
     safe = ctrl.safe_inputs(p)
     in_domain = len(safe) > 0
     if cap is not None and len(safe):
         safe = safe[np.max(np.abs(safe), axis=1) <= cap + 1e-9]
+    if norm_cap is not None and len(safe):
+        safe = safe[np.linalg.norm(safe, axis=1) <= norm_cap + 1e-9]
     if not len(safe):
         return FilterResult(None, uq, True, 0, in_domain)
     n_safe = len(safe)

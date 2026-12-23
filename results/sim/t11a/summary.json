@@ -1,0 +1,119 @@
+{
+ "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
+ "task_time_s": 68.66,
+ "plan_duration_s": 19.7,
+ "time_scale": 3.6,
+ "executed_duration_s": 73.94,
+ "final_error_to_plan_end_mm": {
+  "right": 1.1,
+  "left": 0.9
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 1.1,
+  "left": 0.9
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 4.0,
+  "left": 3.8
+ },
+ "min_tip_tip_mm": 39.3,
+ "tip_tip_threshold_mm": 28.0,
+ "min_tool_gap_mm": 31.3,
+ "tool_gap_threshold_mm": 20.0,
+ "min_shaft_shaft_mm": 31.3,
+ "min_shaft_pole_mm": 232.2,
+ "min_shaft_camera_mm": 119.0,
+ "min_shaft_obstacle_mm": 15.4,
+ "shaft_threshold_mm": 7.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "camera pole": 448.6,
+   "camera": 450.4,
+   "plate": 45.9,
+   "plate b": 40.8,
+   "plate c": 49.7,
+   "plate d": 87.7,
+   "plate sponge": 86.3,
+   "depth limit": 16.2
+  },
+  "left": {
+   "camera pole": 419.4,
+   "camera": 430.0,
+   "plate": 95.8,
+   "plate b": 66.5,
+   "plate c": 63.1,
+   "plate d": 69.2,
+   "plate sponge": 67.1,
+   "depth limit": 13.3
+  }
+ },
+ "modes": [
+  "NOMINAL"
+ ],
+ "supervisor_events": [],
+ "monitor_failures": {},
+ "filter_modified_fraction": 0.0,
+ "servoj_commands_streamed": 7396,
+ "controller_replies": {
+  "right": 3698,
+  "left": 3698
+ },
+ "controller_rejections": {
+  "right": 0,
+  "left": 0
+ },
+ "late_ticks": 0,
+ "no_rig": false,
+ "task": "t11a",
+ "controllers": "right cache (pfaces); left cache (pfaces)",
+ "plan": "cache (coop (joint action pairs, elected right of way; certified by plan.check))",
+ "reach_margin": null,
+ "coop": {
+  "events": [
+   {
+    "t": 1.8,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 4.1,
+     "left": 42.6
+    },
+    "margin_mm": 5.2
+   },
+   {
+    "t": 1.8,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     397.0,
+     -18.0,
+     110.0
+    ]
+   },
+   {
+    "t": 2.0,
+    "event": "release",
+    "leader": "right"
+   }
+  ],
+  "steps": 197,
+  "duration_s": 19.7,
+  "both_moving_s": 9.4,
+  "both_held_s": 0.0,
+  "leader_s": {
+   "right": 0.2,
+   "left": 0.0
+  },
+  "leaders_elected": [
+   "right"
+  ],
+  "reach": {
+   "from_reach_controller": 554,
+   "from_safety_only": 28
+  },
+  "route": "side_cut (support)",
+  "ranking": "straight line to the target"
+ }
+}

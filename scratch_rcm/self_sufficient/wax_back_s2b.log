@@ -1,0 +1,34 @@
+FAILED coop: not finished within 900 s (knife at target point 16/25 [305.0, 107.0, 125.0], gripper at 16/25 [363.0, 49.0, 103.0])
+last move at 899.9 s; trace len 9000
+t  893.9 knife [305.0, 107.0, 125.0] -> [300.0, 200.0, 140.0] | nozzle [366.0, 51.0, 103.0] -> [300.0, 53.0, 104.0] | m_tip 57.4 m_sh 23.3 roles ('left', 'right')
+t  894.5 knife [300.0, 119.0, 136.0] -> [300.0, 200.0, 140.0] | nozzle [349.0, 52.0, 102.0] -> [300.0, 53.0, 104.0] | m_tip 58.9 m_sh 24.3 roles ('left', 'right')
+t  895.1 knife [300.0, 134.0, 141.0] -> [300.0, 200.0, 140.0] | nozzle [331.0, 52.0, 102.0] -> [300.0, 53.0, 104.0] | m_tip 59.2 m_sh 24.3 roles ('left', 'right')
+t  895.7 knife [300.0, 152.0, 141.0] -> [300.0, 200.0, 140.0] | nozzle [313.0, 52.0, 102.0] -> [300.0, 53.0, 104.0] | m_tip 65.2 m_sh 24.3 roles ('left', 'right')
+t  896.3 knife [305.0, 160.0, 134.0] -> [313.0, 91.0, 100.0] | nozzle [305.0, 53.0, 108.0] -> [420.0, 100.0, 125.0] | m_tip 69.6 m_sh 26.9 roles ('right', 'left')
+t  896.9 knife [311.0, 148.0, 122.0] -> [313.0, 91.0, 100.0] | nozzle [321.0, 53.0, 111.0] -> [420.0, 100.0, 125.0] | m_tip 62.8 m_sh 29.4 roles ('right', 'left')
+t  897.5 knife [312.0, 136.0, 110.0] -> [313.0, 91.0, 100.0] | nozzle [339.0, 53.0, 111.0] -> [420.0, 100.0, 125.0] | m_tip 59.0 m_sh 26.4 roles ('right', 'left')
+t  898.1 knife [316.0, 121.0, 107.0] -> [313.0, 91.0, 100.0] | nozzle [357.0, 53.0, 111.0] -> [420.0, 100.0, 125.0] | m_tip 52.6 m_sh 19.9 roles ('right', 'left')
+t  898.7 knife [316.0, 103.0, 107.0] -> [313.0, 91.0, 100.0] | nozzle [374.0, 53.0, 112.0] -> [420.0, 100.0, 125.0] | m_tip 49.2 m_sh 14.7 roles ('right', 'left')
+t  899.3 knife [311.0, 95.0, 114.0] -> [300.0, 200.0, 140.0] | nozzle [377.0, 49.0, 106.0] -> [300.0, 53.0, 104.0] | m_tip 51.8 m_sh 14.8 roles ('left', 'right')
+t  899.9 knife [305.0, 107.0, 125.0] -> [300.0, 200.0, 140.0] | nozzle [363.0, 49.0, 103.0] -> [300.0, 53.0, 104.0] | m_tip 56.5 m_sh 23.3 roles ('left', 'right')
+t  899.9 knife [305.0, 107.0, 125.0] -> [300.0, 200.0, 140.0] | nozzle [363.0, 49.0, 103.0] -> [300.0, 53.0, 104.0] | m_tip 56.5 m_sh 23.3 roles ('left', 'right')
+right wp 16 after clean_7 mark None contact False reached []
+left wp 16 after None mark None contact False reached ['clean_5', 'clean_6', 'clean_7']
+wax state (8, None) knife wp [313.  91. 100.] piece 8
+ move [0, -3, 0] wax_hit False in domain True
+ move [0, 0, -3] wax_hit False in domain True
+ move [0, -3, -3] wax_hit False in domain True
+ move [0, -1, -1] wax_hit False in domain True
+ move [0, -3, 3] wax_hit False in domain True
+ move [3, 0, 0] wax_hit False in domain True
+ move [-3, 0, 0] wax_hit False in domain True
+ at the knife now: wax_hit False
+ certified inputs at the knife: 343 [[-30.0, -30.0, -30.0], [-20.0, -30.0, -30.0], [-10.0, -30.0, -30.0], [0.0, -30.0, -30.0], [10.0, -30.0, -30.0], [20.0, -30.0, -30.0], [30.0, -30.0, -30.0], [-30.0, -20.0, -30.0], [-20.0, -20.0, -30.0], [-10.0, -20.0, -30.0], [0.0, -20.0, -30.0], [10.0, -20.0, -30.0]]
+ knife candidates: 11 [[0.0, 10.0, 10.0], [-10.0, 10.0, 10.0], [0.0, 20.0, 10.0], [-10.0, 20.0, 10.0], [-20.0, 10.0, 10.0], [-20.0, 20.0, 10.0], [0.0, 10.0, 20.0], [-10.0, 10.0, 20.0], [0.0, 20.0, 20.0], [-20.0, 10.0, 20.0]]
+ rel certifies (nozzle holding): [1, 1, 1, 1, 1, 1, 1, 1, 1, 1] d [-58.0, 58.0, 22.0] in domain True
+  u [0.0, 10.0, 10.0] margins tip 57.1 shafts 28.0 stop 55.5
+  u [-10.0, 10.0, 10.0] margins tip 57.9 shafts 27.5 stop 57.8
+  u [0.0, 20.0, 10.0] margins tip 57.7 shafts 26.8 stop 57.5
+  u [-10.0, 20.0, 10.0] margins tip 58.5 shafts 26.4 stop 59.7
+  u [-20.0, 10.0, 10.0] margins tip 58.6 shafts 25.6 stop 60.0
+  u [-20.0, 20.0, 10.0] margins tip 59.2 shafts 25.9 stop 61.9

@@ -1,0 +1,14 @@
+...F.F.                                                                  [100%]
+=================================== FAILURES ===================================
+E   AssertionError: assert 'right' == 'left'
+      
+      - left
+      + right
+/home/roboticslab/DOBOT/nova2-davinci-scots/scratch_rcm/base/tests/test_coop.py:55: AssertionError: assert 'right' == 'left'
+E   assert (0)
+     +  where 0 = len(array([], dtype=int64))
+/home/roboticslab/DOBOT/nova2-davinci-scots/scratch_rcm/base/tests/test_coop.py:79: assert (0)
+=========================== short test summary info ============================
+FAILED tests/test_coop.py::test_right_of_way_goes_to_the_arm_closest_to_its_target
+FAILED tests/test_coop.py::test_side_cut_keeps_the_task_order[t5] - assert (0)
+2 failed, 5 passed in 45.06s

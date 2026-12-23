@@ -1,0 +1,11 @@
+1/5 safety controllers (SCOTS safety, both arms)
+  right: safety controller (pfaces, common specification of both arms; 392084 cells x 343 inputs) ...
+  left: safety controller (pfaces, common specification of both arms; 392084 cells x 343 inputs) ...
+  right: synthesized (pfaces), 101278 certified cells of 392084, pFaces = numpy: True
+  left: cache (pfaces), 82376 certified cells of 392084
+2/5 two-arm plan + checks
+no safe plan, nothing streamed: coop: no plan; straight-line ranking: coop: not finished within 240 s (knife at target point 8/32 [310.0, 119.0, 104.0], gripper at 7/62 [352.0, 113.0, 108.0]) | fields ranking: coop: not finished within 240 s (knife at target point 8/32 [310.0, 119.0, 104.0], gripper at 7/62 [352.0, 113.0, 108.0])
+
+real	4m7.537s
+user	3m44.210s
+sys	0m26.670s

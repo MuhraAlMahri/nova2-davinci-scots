@@ -1,0 +1,9 @@
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 107180 certified cells of 392084
+  left: cache (pfaces), 88568 certified cells of 392084
+2/5 two-arm plan + checks
+no safe plan, nothing streamed: coop: no plan; straight-line ranking: coop: stuck at t 25.8 s: the gripper cannot pass and the knife found no way out (knife [300.0, 120.0, 135.0], gripper [342.0, 113.0, 96.0]) | fields ranking: coop: stuck at t 24.1 s: the gripper cannot pass and the knife found no way out (knife [298.0, 107.0, 131.0], gripper [342.0, 113.0, 96.0])
+
+real	0m33.587s
+user	0m27.854s
+sys	0m11.119s

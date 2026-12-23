@@ -1,0 +1,121 @@
+# Task setup: a wax cylinder on a solid stand, removed layer by layer with a knife and a suction nozzle, with a
+# remote centre of motion (RCM). Put over config/params.yaml by
+# config.load_setup("task_setups/wax_layers/params_wax_layers.yaml"): first the rcm setup (include), then the values here.
+#
+# Layer by layer, top first, each layer in four strips. The knife draws its blade (held flat along +x, its edge facing
+# +y) across the wax toward +y, under one strip per pass; the suction nozzle follows right behind the blade, over the
+# wax just cut, as close as SCOTS certifies: suction AT THE SAME TIME as the cut (user 2026-12-19: "like a dentist").
+# The wax is 80 mm across (user 2026-12-19: "make the wax wider and move the stand and ports") so that the nozzle,
+# which stays ~40-57 mm behind the blade's tip (the tools >= 20 mm apart, and the runtime monitor's braking distance),
+# is over the cut wax for part of each slice. No waiting points (layers.trail_rule): where each tool stands while the
+# other works is SCOTS's.
+# Each shaft pivots about its port (the rcm setup's specification, |l| <= 5 mm); the knife's wrist turns with its shaft
+# so the blade keeps its orientation (rcm.arms.right.blade, nova2scots/rcm.py). Every size and both ports are
+# PLACEHOLDERS. The earlier 44 mm design (blade along -y, slices along x): params_wax_layers_small.yaml.
+
+include: [../rcm/params_rcm.yaml]
+
+arms:
+  left:
+    instrument: suction           # the gripper replaced by a straight suction nozzle (drawing only: same link lengths)
+
+rcm:
+  arms:
+    right:                        # knife. PLACEHOLDER port (2026-12-19, wide wax: scratch_rcm/wide_port_scan.py: the
+      port: [240.0, 260.0, 240.0] # draw cuts across all 4 strips and the way back over the wax, singularity, wrist and
+                                  # joint-continuity limits; in the middle of the ports that pass)
+      blade:                      # held blade, world axes: flat (its thin axis x4 up), pointing +x (tip at +x, heel
+        x4: [0.0, 0.0, 1.0]       # toward the knife's side), its sharp edge (-y4) facing +y: it cuts moving +y,
+        z4: [1.0, 0.0, 0.0]       # toward the robots (a flat blade with its edge facing -y is past the wrist's roll)
+        nominal: [343.0, 136.6, 102.0]   # where the tool-to-tool gap model takes the knife's chain (tools.bodies): the
+                                  # middle of a slice
+    left:                         # nozzle: straight wrist. PLACEHOLDER port (2026-12-19: reaches the whole wax; of
+      port: [480.0, 140.0, 280.0] # those, a large gap to the knife with the nozzle following its blade (32.9 mm at
+                                  # 46 mm behind it): a steep shaft, rising away from the blade. (480, 120, 280) had
+                                  # 34.6, but its certified region ended at x ~360 over the wax's back right part)
+      nominal: [330.0, 96.6, 106.0]   # the relative SCOTS controller's chain (coop.pairs: scots): the shaft line through
+                                # the port with the tip over the wax behind the blade, where the two work together
+
+task:
+  wax:                            # PLACEHOLDER: a wax cylinder on a solid stand. The wax is cut material (not a
+                                  # keep-out); the stand is an obstacle (tip keep-out), grown sideways by the tip-error
+                                  # inflation + the 10 mm obstacle distance (28.5 mm) and upward by the height error +
+                                  # 10 mm (knife 19.5, nozzle 18.5 mm): no slice lower than ~20 mm over the stand
+    center_xy: [330.0, 136.6]     # 15 mm toward the robots from the sponge's centre (y 121.6; user 2026-12-21, both
+                                  # tools at 30 mm/s: the nozzle stands ~40 mm in front of the blade's start before each
+                                  # slice, and it reaches down to y ~45 only: at y 121.6 there was too little room)
+    radius: 40.0                  # 80 mm across (user 2026-12-19: wider, so the nozzle can follow the blade; was 44)
+    passes: 4                     # knife passes per layer: four 20 mm strips along x; the 26.6 mm blade, centred on a
+                                  # strip, reaches 3.3 mm past it on each side
+    first_strip: "-x"             # the strip at -x first (user 2026-12-19): the blade's heel (its base, at its -x end)
+                                  # at the wax's rim on the first pass, then further in
+    z: [76.0, 106.0]              # 30 mm tall, on the stand (user 2026-12-20, the tools >= 10 mm from obstacles: the
+                                  # stand 10 mm lower and the wax 10 mm taller, the slices where they were. Before:
+                                  # [86, 106], with the stand's top at 86 the knife could not cut below z 105.5)
+    layer: 2.0                    # mm per removed layer
+    layers: 3                     # removed from the top (slices at z 104, 102, 100); the bottom 24 mm stays on the stand
+    stand: {half_xy: 46.0, z: [52.0, 76.0]}    # 92 x 92 mm, from the load-cell plate (top 52) up to the wax (top was 86)
+
+tasks:
+  wax_layers:
+    start_right: [300.0, 200.0, 140.0]    # the knife's start and end: behind the wax, on its own side
+    goal_right: [300.0, 200.0, 140.0]
+    start_left: [420.0, 100.0, 125.0]     # the nozzle's start and end: beside the wax, on its own side (clear of the
+    goal_left: [420.0, 100.0, 125.0]      # knife coming down in front of the last strip, at x 373)
+    mode: coop
+    coop: {route: wax_layers, reach: true, pairs: scots, tip_buffer: 0.0, shaft_buffer: 4.5, max_s: 900.0}   # tip_buffer 0: the tools 20 mm apart (agreed; was 9); pairs: SCOTS certifies
+                                  # each pair of moves (nova2scots/relative.py); right of way only when stuck
+    layers:
+      knife: right
+      sweep: trail                # the nozzle follows the knife's blade over the wax just cut (routes._wax_trail_routes)
+      knife_back: planner         # (2026-12-23, user: no way-back points) after a slice the knife's way back to the
+                                  # next strip's front is the planner's: until the strip it cut is clean it waits where
+                                  # the planner puts it, clear of the nozzle's way back (coop wait_clear). Was "around":
+                                  # two points per strip, up off the far side and back around the -x rim (back_s,
+                                  # back_z below; plan 153.8 s against 129.1 s now)
+      back_s: -35.0               # (knife_back around only) mm along the blade from the wax's centre: the knife's tip 5 mm inside the -x rim
+                                  # (x 295) on the way back. Its certified region at z 112-125 starts at x 290: at
+                                  # x 290 the executed tip left it (tracking) and the runtime retracted it
+      back_z: 125.0               # (knife_back around only) mm: the way back 19 mm over the wax (over the nozzle sweeping strip 0 at x 300)
+      follow_mm: 46.0             # (not used with trail_rule) mm: the nozzle waits for each pass beside its strip, this far past the blade's tip
+                                  # (level with the strip's front edge); with knife_back: over the knife parks this
+                                  # far past the strip's end
+      exit_on_max: 8.0            # mm: the knife's way up out of a slice goes on at most this far past the blade's
+                                  # end point (from the lowest layer at 45 deg it ended at y 195: the knife may stand
+                                  # still there only up to y ~192). 8: 45 deg from the top layer; 6 made that way
+                                  # steeper and both arms stopped after every slice
+      trail_rule: true            # (2026-12-22, user: no waiting points) only the target points and the task's order:
+                                  # the nozzle never gets ahead of the blade along the cut (it cleans what is cut),
+                                  # a piece is cut once the one above is clean. Where each tool stands while the other
+                                  # works is SCOTS's (the relative controller, tools >= 20 mm apart). (Was behind_mm
+                                  # 40: the nozzle waited 40 mm behind the blade's start, the knife above the strip)
+      wax_solid: true             # (2026-12-22, user: SCOTS finds the way over and around the wax) the uncut wax is
+                                  # solid for the planner (coop.Coop.wax_hit): the knife's only points on a piece are
+                                  # its slice's start and end; the way down in front of the wax and up past it is SCOTS's
+      solid_margin_knife: 2.0     # mm from the uncut wax to the knife's blade (its tip back along the blade)
+      solid_margin_nozzle: 1.0    # mm to the nozzle's tip (it sweeps 2 mm over the layer just cut: above_face)
+      join_mm: 20.0               # (not used with trail_rule) mm: the nozzle leaves its wait (one-sided order in_k) once the knife's tip is
+                                  # this far into the wax past the nozzle's first sweep point; SCOTS holds it back
+                                  # wherever it would come too close. (10: the nozzle came in too early, the two
+                                  # stalled 24 times and it never got behind the blade)
+      out: 6.0                    # mm: the blade starts and ends this far outside the wax (it is 7 mm wide)
+      lift: 6.0                   # mm: the nozzle up out of its sweep
+      over_z: 112.0               # the knife's height for its way back over the wax
+      cut_step: 3.0               # mm per 0.1 s (30 mm/s, user 2026-12-20: "make certified speed always 30") for the
+                                  # slice (was 1.0 = 10 mm/s)
+      approach_step: 3.0          # mm per 0.1 s (30 mm/s) for the nozzle's way in from its wait to the strip (was 2.0:
+                                  # at 30 mm/s, with the blade at 10, the executed tip fell > 12 mm behind the plan)
+      sweep_step: 3.0             # mm per 0.1 s (30 mm/s, the blade's speed) for the nozzle along the strip, as close
+                                  # behind the blade as SCOTS certifies (was 2.0 = 20 mm/s, twice the blade's 10)
+      zigzag: 0.0                 # mm: no swing to the sides (with one it fell behind the blade)
+      zigzag_pitch: 14.0          # mm: (with a swing: legs this long along the cut)
+      above_face: 2.0             # mm: the nozzle over the loose layer's top while sweeping
+      row_inset: 2.5              # mm: the sweep starts and ends this far inside the strip's front and far edges
+      edge_in: 4.5                # mm: the sweep stays this far inside the rim
+    goal_tolerance: 10.0
+    plan: {u_max: 30.0}
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0

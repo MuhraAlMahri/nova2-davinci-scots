@@ -52,10 +52,28 @@ def merge(base, overlay):
     return out
 
 
+def _setup_layers(path, seen=()):
+    """The overlay at path, after the setups it includes (`include: [paths relative to this file]`), in order."""
+    path = Path(path).resolve()
+    if path in seen:
+        raise ValueError(f"task setup includes itself: {path}")
+    with open(path, encoding="utf-8") as stream:
+        data = yaml.safe_load(stream) or {}
+    out = []
+    for inc in data.pop("include", None) or []:
+        out += _setup_layers(path.parent / inc, seen + (path,))
+    return out + [data]
+
+
 def load_setup(overlay_path, base_path=CONFIG_PATH):
-    """A task setup (task_setups/<name>/*.yaml): config/params.yaml with the setup's values put in."""
-    with open(base_path, encoding="utf-8") as a, open(overlay_path, encoding="utf-8") as b:
-        return _wrap(merge(yaml.safe_load(a), yaml.safe_load(b)))
+    """A task setup (task_setups/<name>/*.yaml): config/params.yaml with the setup's values put in. A setup may build
+    on others with `include: [../rcm/params_rcm.yaml, ...]` (relative to its own file): those are put in first, in
+    order, then the setup's own values."""
+    with open(base_path, encoding="utf-8") as a:
+        cfg = yaml.safe_load(a)
+    for layer in _setup_layers(overlay_path):
+        cfg = merge(cfg, layer)
+    return _wrap(cfg)
 
 
 def for_task(cfg, task_name):
@@ -106,11 +124,14 @@ def derived(cfg, arm):
     z, dt, eta = cfg.speed_zones, cfg.timing.delta, cfg.grid.eta_x
     base = tip_error(cfg, arm) + cfg.errors.camera_pose + eta
     out = Node()
-    out.inflation = base + z.free * dt                      # keep-outs: anywhere in the cell + one step at free speed
+    out.obstacle = float(cfg.monitors.get("obstacle_min_distance", 0.0))   # user 2026-12-20: the tip >= 10 mm off obstacles
+    out.inflation = base + z.free * dt + out.obstacle       # keep-outs: anywhere in the cell + one step at free speed
     out.inflation_depth = base + z.sponge * dt              # depth limit: only the sponge speed is allowed there
     touch = (cfg.errors.get("depth_touch") or {}).get(arm)
     if touch is not None:                                   # tip height AT the sponge measured by touching it (touch
         out.inflation_depth = float(touch) + eta + z.sponge * dt   # check): replaces the tip and sponge-pose terms
+    out.inflation_up = out.inflation_depth + out.obstacle   # obstacles grown upward by the height error only (load cells
+                                                            # under the sponge, the wax stand), + the obstacle distance
     out.slow_zone_height = out.inflation + stopping_distance(z.free, cfg.timing.tau, cfg.model.b_decel)
     out.sponge_zone_margin = stopping_distance(z.slow, cfg.timing.tau, cfg.model.b_decel)
     out.usable_depth = cfg.task.sponge.d_max - out.inflation_depth

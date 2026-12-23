@@ -1,0 +1,16 @@
+FAILED coop: stuck at t 99.2 s: the knife cannot pass and the gripper found no way out (knife [353.0, 97.0, 107.0], gripper [339.0, 53.0, 106.0])
+last move at 93.1 s; trace len 992
+t   87.1 knife [326.0, 181.0, 103.0] -> [300.0, 200.0, 140.0] | nozzle [320.0, 139.0, 106.0] -> [320.0, 168.0, 106.0] | m_tip 16.3 m_sh 23.5 roles ('left', 'right')
+t   87.7 knife [316.0, 189.0, 115.0] -> [300.0, 200.0, 140.0] | nozzle [320.0, 155.0, 106.0] -> [320.0, 168.0, 106.0] | m_tip 8.7 m_sh 17.2 roles ('left', 'right')
+t   88.3 knife [307.0, 198.0, 127.0] -> [300.0, 200.0, 140.0] | nozzle [320.0, 169.0, 106.0] -> [320.0, 168.0, 106.0] | m_tip 9.0 m_sh 17.5 roles ('left', 'right')
+t   88.9 knife [304.0, 196.0, 133.0] -> [353.0, 91.0, 102.0] | nozzle [321.0, 163.0, 106.0] -> [340.0, 53.0, 106.0] | m_tip 18.4 m_sh 20.4 roles None
+t   89.5 knife [316.0, 184.0, 127.0] -> [353.0, 91.0, 102.0] | nozzle [321.0, 145.0, 106.0] -> [340.0, 53.0, 106.0] | m_tip 15.3 m_sh 23.8 roles None
+t   90.1 knife [328.0, 172.0, 121.0] -> [353.0, 91.0, 102.0] | nozzle [321.0, 127.0, 106.0] -> [340.0, 53.0, 106.0] | m_tip 15.9 m_sh 24.4 roles None
+t   90.7 knife [340.0, 160.0, 115.0] -> [353.0, 91.0, 102.0] | nozzle [321.0, 109.0, 106.0] -> [340.0, 53.0, 106.0] | m_tip 19.8 m_sh 28.3 roles None
+t   91.3 knife [342.0, 144.0, 112.0] -> [353.0, 91.0, 102.0] | nozzle [321.0, 91.0, 106.0] -> [340.0, 53.0, 106.0] | m_tip 21.7 m_sh 28.3 roles None
+t   91.9 knife [342.0, 126.0, 112.0] -> [353.0, 91.0, 102.0] | nozzle [324.0, 75.0, 106.0] -> [340.0, 53.0, 106.0] | m_tip 18.9 m_sh 27.4 roles None
+t   92.5 knife [346.0, 111.0, 108.0] -> [353.0, 91.0, 102.0] | nozzle [336.0, 63.0, 106.0] -> [340.0, 53.0, 106.0] | m_tip 14.8 m_sh 23.3 roles None
+t   93.1 knife [353.0, 97.0, 107.0] -> [353.0, 91.0, 102.0] | nozzle [339.0, 53.0, 106.0] -> [340.0, 53.0, 106.0] | m_tip 12.8 m_sh 18.9 roles None
+t   99.1 knife [353.0, 97.0, 107.0] -> [353.0, 91.0, 102.0] | nozzle [339.0, 53.0, 106.0] -> [420.0, 100.0, 125.0] | m_tip 10.9 m_sh 19.4 roles ('right', 'left')
+right wp 12 after clean_5 mark None contact False reached []
+left wp 12 after None mark None contact False reached ['clean_3', 'clean_4', 'clean_5']

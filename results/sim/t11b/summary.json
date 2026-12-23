@@ -1,0 +1,352 @@
+{
+ "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
+ "task_time_s": null,
+ "plan_duration_s": 71.8,
+ "time_scale": 3.6,
+ "executed_duration_s": 251.5,
+ "final_error_to_plan_end_mm": {
+  "right": 91.1,
+  "left": 136.7
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 91.1,
+  "left": 136.7
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 5.1,
+  "left": 23.2
+ },
+ "min_tip_tip_mm": 34.0,
+ "tip_tip_threshold_mm": 24.0,
+ "min_tool_gap_mm": 22.9,
+ "tool_gap_threshold_mm": 16.0,
+ "min_shaft_shaft_mm": 22.2,
+ "min_shaft_pole_mm": 189.4,
+ "min_shaft_camera_mm": 79.2,
+ "min_shaft_obstacle_mm": 17.3,
+ "shaft_threshold_mm": 7.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "camera pole": 406.9,
+   "camera": 420.4,
+   "plate": 94.9,
+   "plate b": 55.0,
+   "plate c": 43.2,
+   "plate d": 47.3,
+   "plate sponge": 68.2,
+   "depth limit": 15.6
+  },
+  "left": {
+   "camera pole": 421.1,
+   "camera": 431.1,
+   "plate": 97.7,
+   "plate b": 63.7,
+   "plate c": 44.1,
+   "plate d": 44.7,
+   "plate sponge": 77.2,
+   "depth limit": 13.3
+  }
+ },
+ "modes": [
+  "BACKUP_HOLD",
+  "BACKUP_RETRACT",
+  "DEGRADED",
+  "NOMINAL"
+ ],
+ "supervisor_events": [
+  {
+   "t": 250.48,
+   "arm": "right",
+   "event": "NOMINAL -> BACKUP_RETRACT",
+   "reason": "progress (no plan progress: retract, hold and end the task)"
+  },
+  {
+   "t": 250.5,
+   "arm": "right",
+   "event": "BACKUP_RETRACT -> BACKUP_HOLD",
+   "reason": "retract finished"
+  },
+  {
+   "t": 227.46,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "schedule (behind / off the plan)"
+  },
+  {
+   "t": 250.48,
+   "arm": "left",
+   "event": "DEGRADED -> BACKUP_RETRACT",
+   "reason": "progress (no plan progress: retract, hold and end the task)"
+  },
+  {
+   "t": 250.5,
+   "arm": "left",
+   "event": "BACKUP_RETRACT -> BACKUP_HOLD",
+   "reason": "retract finished"
+  }
+ ],
+ "monitor_failures": {
+  "right: progress": {
+   "first_t": 250.48,
+   "ticks": 52
+  },
+  "left: schedule": {
+   "first_t": 227.46,
+   "ticks": 1203
+  },
+  "left: progress": {
+   "first_t": 250.48,
+   "ticks": 52
+  }
+ },
+ "filter_modified_fraction": 0.052,
+ "servoj_commands_streamed": 25050,
+ "controller_replies": {
+  "right": 12525,
+  "left": 12525
+ },
+ "controller_rejections": {
+  "right": 0,
+  "left": 0
+ },
+ "late_ticks": 0,
+ "no_rig": false,
+ "stuck": {
+  "t": 250.46,
+  "ended": "both arms retracted and held; task ended"
+ },
+ "task": "t11b",
+ "controllers": "right cache (pfaces); left cache (pfaces)",
+ "plan": "planned (sequence (swap_around forward, t11b_work forward, swap_around back; certified by plan.check))",
+ "reach_margin": null,
+ "coop": {
+  "duration_s": 71.8,
+  "both_moving_s": 17.1,
+  "leader_s": {
+   "right": 6.6,
+   "left": 5.8
+  },
+  "leaders_elected": [
+   "right",
+   "left",
+   "right",
+   "right",
+   "right",
+   "right",
+   "left"
+  ],
+  "events": [
+   {
+    "t": 0.0,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 90.6,
+     "left": 123.1
+    },
+    "margin_mm": 22.1,
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 0.0,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     409.0,
+     -47.0,
+     140.0
+    ],
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 3.0,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     435.0,
+     -77.0,
+     140.0
+    ],
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 3.4,
+    "event": "release",
+    "leader": "right",
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 4.3,
+    "event": "elect",
+    "leader": "left",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 0.0,
+     "left": 111.2
+    },
+    "margin_mm": 11.2,
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 4.3,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     341.0,
+     35.0,
+     140.0
+    ],
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 6.1,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     301.0,
+     35.0,
+     140.0
+    ],
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 8.4,
+    "event": "release",
+    "leader": "left",
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 7.3,
+    "event": "elect",
+    "leader": "right",
+    "rule": "support: the cut comes too close to the pressing gripper, the gripper lets go",
+    "margin_mm": 2.2,
+    "leg": "t11b_work (forward)"
+   },
+   {
+    "t": 7.3,
+    "event": "regrip",
+    "arm": "left",
+    "target": [
+     298.0,
+     -84.0,
+     23.0
+    ],
+    "how": "presses again where it stays clear for the next 38 mm of the cut; the knife waits (its way there is searched around the knife: 1 waypoints)",
+    "leg": "t11b_work (forward)"
+   },
+   {
+    "t": 14.1,
+    "event": "elect",
+    "leader": "right",
+    "rule": "support: the cut comes too close to the pressing gripper, the gripper lets go",
+    "margin_mm": 1.6,
+    "leg": "t11b_work (forward)"
+   },
+   {
+    "t": 14.1,
+    "event": "regrip",
+    "arm": "left",
+    "target": [
+     380.0,
+     -25.0,
+     23.0
+    ],
+    "how": "presses again where it stays clear for the next 33 mm of the cut; the knife waits (its way there is searched around the knife: 6 waypoints)",
+    "leg": "t11b_work (forward)"
+   },
+   {
+    "t": 29.1,
+    "event": "elect",
+    "leader": "right",
+    "rule": "support: the cut comes too close to the pressing gripper, the gripper lets go",
+    "margin_mm": 2.5,
+    "leg": "t11b_work (forward)"
+   },
+   {
+    "t": 29.1,
+    "event": "regrip",
+    "arm": "left",
+    "target": [
+     298.0,
+     -84.0,
+     23.0
+    ],
+    "how": "presses again where it stays clear for the next 47 mm of the cut; the knife waits (its way there is searched around the knife: 7 waypoints); the knife then waits at the end of its cut until the gripper has left",
+    "leg": "t11b_work (forward)"
+   },
+   {
+    "t": 0.0,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 90.6,
+     "left": 123.1
+    },
+    "margin_mm": 21.8,
+    "leg": "swap_around (back)"
+   },
+   {
+    "t": 0.0,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     359.0,
+     -62.0,
+     140.0
+    ],
+    "leg": "swap_around (back)"
+   },
+   {
+    "t": 3.2,
+    "event": "release",
+    "leader": "right",
+    "leg": "swap_around (back)"
+   },
+   {
+    "t": 4.2,
+    "event": "elect",
+    "leader": "left",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 0.0,
+     "left": 45.9
+    },
+    "margin_mm": 11.7,
+    "leg": "swap_around (back)"
+   },
+   {
+    "t": 4.2,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     279.0,
+     37.0,
+     140.0
+    ],
+    "leg": "swap_around (back)"
+   },
+   {
+    "t": 5.5,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     279.0,
+     -24.0,
+     140.0
+    ],
+    "leg": "swap_around (back)"
+   },
+   {
+    "t": 5.9,
+    "event": "release",
+    "leader": "left",
+    "leg": "swap_around (back)"
+   }
+  ],
+  "route": "sequence"
+ }
+}

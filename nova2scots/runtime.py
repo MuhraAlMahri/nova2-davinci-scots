@@ -77,10 +77,13 @@ class Runtime:
         a.u_sent = smooth_step(a.u, a.u_sent, self.dt, float(sm.get("time_constant", 0.0)), float(sm.get("max_dev", 0.0)))
         return a.u_sent
 
-    def __init__(self, cfg, controllers, robot, teleop, camera=None, force=None, sponge_at_synthesis=None):
+    def __init__(self, cfg, controllers, robot, teleop, camera=None, force=None, sponge_at_synthesis=None,
+                 norm_cap=None):
         """teleop(now) -> {arm: TeleopSample}; camera(now) -> (stamp, (cx, cy, top) or None);
-        force(now) -> newtons or None."""
+        force(now) -> newtons or None. norm_cap: the robot I/O's 3D tip-speed cap (fake controllers and real arms):
+        the filter then takes only certified inputs at most that fast, so none is slowed down after it."""
         self.cfg, self.robot = cfg, robot
+        self.norm_cap = norm_cap
         self.teleop, self.camera, self.force = teleop, camera, force
         self.arms = {a: ArmState(cfg, a, c) for a, c in controllers.items()}
         # remote centre of motion (task_setups/rcm): the lateral controller (shaft offset at the pivot <= 5 mm), shared
@@ -106,9 +109,9 @@ class Runtime:
         # Simulated time: the deadline monitor sees 0 compute time (unless injected) so results do not
         # depend on this PC's load; the real compute time is still logged (compute_s). False on hardware.
         self.simulated_time = True
-        # --no-rig (the very first motion, sponge rig removed): the rig's sensor checks (load-cell force, camera /
+        # --no-sponge-setup (the very first motion, sponge setup removed): the setup's sensor checks (load-cell force, camera /
         # sponge drift) are off for that run only; every keep-out and every other monitor stays on
-        self.rig_checks = True
+        self.setup_checks = True
 
     def tick(self, now):
         t_start = time.perf_counter()
@@ -124,7 +127,7 @@ class Runtime:
         p_hats = {name: a.predictor.predict(states[name][0], now) for name, a in self.arms.items()}
         # two-arm and shared monitors (world frame). Two-arm checks use the delay-predicted tips (the
         # motion still in flight) and the current commands (braking distance at the closing speed).
-        shared = [mon.force(f, cfg), mon.camera(now, cam_stamp, sponge, self.sponge_synth, cfg)] if self.rig_checks else []
+        shared = [mon.force(f, cfg), mon.camera(now, cam_stamp, sponge, self.sponge_synth, cfg)] if self.setup_checks else []
         if len(self.arms) == 2:
             R, L = self.arms["right"], self.arms["left"]
             pr, pl = p_hats["right"] - R.offset, p_hats["left"] - L.offset
@@ -148,7 +151,7 @@ class Runtime:
                 if a.p_pred is not None:
                     a.results["residual"] = mon.residual(p_hat, a.p_pred, cfg)
             fresh = mon.freshness(now, sample.stamp if sample else None, tick_duration, cfg)
-            results = shared + list(a.results.values()) + [fresh, mon.wrist(theta, cfg, a.arm.theta_held),
+            results = shared + list(a.results.values()) + [fresh, mon.wrist(theta, cfg, a.arm.wrist(q)),
                                                             mon.feedback(self.robot.now() - states[name][2], cfg)]
             l_hat = None
             if a.arm.pivot is not None:                  # rcm: shaft offset at the pivot, from the joints, delay-predicted
@@ -176,7 +179,7 @@ class Runtime:
                 if d.mode in (Mode.NOMINAL, Mode.DEGRADED):
                     uN = sample.u if sample else np.zeros(3)
                     if np.all(np.isfinite(uN)) and np.all(np.isfinite(p_hat)):
-                        a.filter = filter_command(a.ctrl, p_hat, uN, d.cap, a.hysteresis)
+                        a.filter = filter_command(a.ctrl, p_hat, uN, d.cap, a.hysteresis, self.norm_cap)
                         a.u = a.filter.u                  # None -> hold; the domain monitor reports it
                     else:
                         a.u = None                        # a NaN command or state: hold (never "the nearest" input)
@@ -185,7 +188,7 @@ class Runtime:
                         a.hysteresis.reset()
                     v = cfg.speed_zones.backup_retract
                     if a.ctrl.in_domain(p_hat):
-                        a.filter = filter_command(a.ctrl, p_hat, [0.0, 0.0, v], cap=v)
+                        a.filter = filter_command(a.ctrl, p_hat, [0.0, 0.0, v], cap=v, norm_cap=self.norm_cap)
                         a.u = a.filter.u
                         if a.u is not None and a.u[2] <= 0.0:
                             a.u = None              # a retract never moves down (toward the sponge): hold instead
@@ -202,7 +205,7 @@ class Runtime:
                     a.u = None
                     if n > 1e-6 and a.ctrl.in_domain(p_hat):
                         v = cfg.speed_zones.backup_retract
-                        a.filter = filter_command(a.ctrl, p_hat, away / n * v, cap=v)
+                        a.filter = filter_command(a.ctrl, p_hat, away / n * v, cap=v, norm_cap=self.norm_cap)
                         if a.filter.u is not None and float(a.filter.u @ (away / n)) > 0.0:
                             a.u = a.filter.u
                 else:

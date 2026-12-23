@@ -1,0 +1,293 @@
+{
+ "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
+ "task_time_s": 142.86,
+ "plan_duration_s": 39.9,
+ "time_scale": 3.6,
+ "executed_duration_s": 146.66,
+ "final_error_to_plan_end_mm": {
+  "right": 1.6,
+  "left": 0.9
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 1.6,
+  "left": 0.9
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 3.8,
+  "left": 3.7
+ },
+ "min_tip_tip_mm": 47.9,
+ "tip_tip_threshold_mm": 28.0,
+ "min_tool_gap_mm": 28.4,
+ "tool_gap_threshold_mm": 20.0,
+ "min_shaft_shaft_mm": 24.8,
+ "min_shaft_pole_mm": 162.3,
+ "min_shaft_camera_mm": 49.8,
+ "min_shaft_obstacle_mm": 28.1,
+ "shaft_threshold_mm": 20.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "camera pole": 271.5,
+   "camera": 328.7,
+   "plate": 45.9,
+   "plate sponge": 86.7,
+   "depth limit": 15.5
+  },
+  "left": {
+   "camera pole": 283.0,
+   "camera": 336.3,
+   "plate": 94.8,
+   "plate sponge": 96.7,
+   "depth limit": 17.7
+  }
+ },
+ "modes": [
+  "NOMINAL"
+ ],
+ "supervisor_events": [],
+ "monitor_failures": {},
+ "filter_modified_fraction": 0.004,
+ "servoj_commands_streamed": 14668,
+ "controller_replies": {
+  "right": 7334,
+  "left": 7334
+ },
+ "controller_rejections": {
+  "right": 0,
+  "left": 0
+ },
+ "late_ticks": 0,
+ "no_rig": false,
+ "task": "t10",
+ "controllers": "right cache (pfaces); left cache (pfaces)",
+ "plan": "planned (sequence (swap_around forward, t10_work forward, swap_around back; certified by plan.check))",
+ "reach_margin": null,
+ "coop": {
+  "duration_s": 39.9,
+  "both_moving_s": 24.2,
+  "leader_s": {
+   "right": 12.3,
+   "left": 3.2
+  },
+  "leaders_elected": [
+   "right",
+   "right",
+   "right",
+   "right",
+   "right",
+   "right",
+   "left"
+  ],
+  "events": [
+   {
+    "t": 0.0,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 90.6,
+     "left": 114.0
+    },
+    "margin_mm": 18.2,
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 0.0,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     379.0,
+     79.0,
+     140.0
+    ],
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 3.8,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     419.0,
+     79.0,
+     140.0
+    ],
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 4.6,
+    "event": "release",
+    "leader": "right",
+    "leg": "swap_around (forward)"
+   },
+   {
+    "t": 6.5,
+    "event": "elect",
+    "leader": "right",
+    "rule": "support: the cut comes too close to the pressing gripper, the gripper lets go",
+    "margin_mm": 5.2,
+    "leg": "t10_work (forward)"
+   },
+   {
+    "t": 6.5,
+    "event": "regrip",
+    "arm": "left",
+    "target": [
+     327.0,
+     49.0,
+     27.0
+    ],
+    "how": "presses again where it stays clear for the next 44 mm of the cut; the knife waits",
+    "leg": "t10_work (forward)"
+   },
+   {
+    "t": 10.7,
+    "event": "elect",
+    "leader": "right",
+    "rule": "support: the cut comes too close to the pressing gripper, the gripper lets go",
+    "margin_mm": 6.3,
+    "leg": "t10_work (forward)"
+   },
+   {
+    "t": 10.7,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     327.0,
+     9.0,
+     45.0
+    ],
+    "how": "lets go of the sponge: no spot stays clear of the knife long enough",
+    "leg": "t10_work (forward)"
+   },
+   {
+    "t": 10.7,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 28.0,
+     "left": 18.0
+    },
+    "margin_mm": 6.3,
+    "leg": "t10_work (forward)"
+   },
+   {
+    "t": 10.7,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     327.0,
+     49.0,
+     87.0
+    ],
+    "leg": "t10_work (forward)"
+   },
+   {
+    "t": 12.1,
+    "event": "release",
+    "leader": "right",
+    "leg": "t10_work (forward)"
+   },
+   {
+    "t": 12.1,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 85.0,
+     "left": 19.3
+    },
+    "margin_mm": 2.9,
+    "leg": "t10_work (forward)"
+   },
+   {
+    "t": 12.1,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     287.0,
+     36.0,
+     38.0
+    ],
+    "leg": "t10_work (forward)"
+   },
+   {
+    "t": 15.2,
+    "event": "release",
+    "leader": "right",
+    "leg": "t10_work (forward)"
+   },
+   {
+    "t": 0.0,
+    "event": "elect",
+    "leader": "right",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 90.6,
+     "left": 114.0
+    },
+    "margin_mm": 21.3,
+    "leg": "swap_around (back)"
+   },
+   {
+    "t": 0.0,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     358.0,
+     49.0,
+     140.0
+    ],
+    "leg": "swap_around (back)"
+   },
+   {
+    "t": 3.2,
+    "event": "release",
+    "leader": "right",
+    "leg": "swap_around (back)"
+   },
+   {
+    "t": 3.9,
+    "event": "elect",
+    "leader": "left",
+    "rule": "closest to its target",
+    "to_target_mm": {
+     "right": 0.0,
+     "left": 73.5
+    },
+    "margin_mm": 10.7,
+    "leg": "swap_around (back)"
+   },
+   {
+    "t": 3.9,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     289.0,
+     174.0,
+     140.0
+    ],
+    "leg": "swap_around (back)"
+   },
+   {
+    "t": 5.2,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     289.0,
+     93.0,
+     140.0
+    ],
+    "leg": "swap_around (back)"
+   },
+   {
+    "t": 7.1,
+    "event": "release",
+    "leader": "left",
+    "leg": "swap_around (back)"
+   }
+  ],
+  "route": "sequence"
+ }
+}

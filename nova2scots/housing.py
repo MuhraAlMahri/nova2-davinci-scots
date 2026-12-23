@@ -16,7 +16,7 @@ surface (8 lines along its length: 4 edges + 4 face centre lines, every ~13 mm).
 
 Used by monitors.shafts (so: the collaborative planner's margins, the plan check, lean search and the run-time gate)
 and by clearance.clearances (the slow moves' path check, the run summary).
-NOT covered: the arm links themselves (elbow, forearm) against the rig or the other arm.
+NOT covered: the arm links themselves (elbow, forearm) against the setup or the other arm.
 """
 
 import json

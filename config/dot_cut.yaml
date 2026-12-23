@@ -1,0 +1,71 @@
+# scripts/sponge_dot_cut.py: cut the sponge along the line between its two red dots (RIGHT arm, knife).
+# Poses are FLANGE poses in the right base frame (mm, deg), tool 0 / user 0: the same numbers as
+# /nova2_right/move_pose_rpy and as the recorded trials (medical_project2/trial_2_0351.zip, 2026-12-07).
+
+stereo_calibration: config/stereo_refined.yaml   # the two cameras, relative to each other. 2026-12-10: "medical_project2/stereo 2.yaml"
+                                                 # (2026-12-02) was 15 px off the epipolar lines; `refine` corrected the rotation (0.7 px).
+                                                 # Depth from it is not trusted (dots 27 mm by ruler read ~25): heights stay recorded.
+camera_to_robot: config/camera_to_robot.yaml    # written by `sponge_dot_cut.py register` (camera -> flange target)
+
+camera:
+  left_topic: /stereo/left/image_raw            # raw bgr8 1920x1080; a topic ending in /compressed is read as JPEG
+  right_topic: /stereo/right/image_raw
+  frame_timeout_s: 10.0
+  max_pair_skew_s: 0.2                          # left and right frame at most this far apart
+
+robot:
+  ip: 192.168.5.2                               # right arm (overridden by arms.right.ip of $NOVA2_ROBOTS)
+  dashboard_port: 29999
+  pose_topic: /nova2_right/move_pose_rpy
+  force_topic: /force_sensor/raw                # logged during the cut when it is published
+
+# Held tool orientation: the recorded one. The cut is refused when the arm is not in it.
+orientation_rpy_deg: [-84.172646, -48.542618, 174.084885]
+orientation_tolerance_deg: 1.0
+
+speed_factor: 1                                 # % of the controller's maximum (SpeedFactor), for every move
+
+# Heights, from the recorded trials: the force rises at flange z ~552 (the blade touches the sponge);
+# trial 3 = the two commands of 2026-12-07: z 553 -> 542, then the cut, then up to 560.
+z:
+  surface: 561.0            # flange z with the blade just touching the sponge top. MEASURED 2026-12-10 21:5x (force touch
+                            # between the dots, 0.5 mm steps: force rises from z 559.5, clear at 558; camera: 558.1). Trials: 552
+  approach_clearance: 1.0   # stop this far above the surface before the plunge  (553)
+  plunge_mm: 10.0           # down motion below the surface = ~5 mm cut in the sponge (542)
+  retract: 567.0            # travel height, and the height the cut ends at (8 mm above the top, as 560 was above 552)
+  floor: 547.0              # never command a flange z below this (2 mm under the cut height)
+  source: recorded          # recorded: the heights above | camera: surface = the dots' height from the stereo pair
+  camera_surface_tolerance: 4.0   # mm; source recorded: refuse when the camera puts the dots this far from z.surface
+
+cut:
+  sharp_edge_azimuth_deg: 63.0   # the way the knife's sharp edge faces, as an angle in the base xy plane (0 = +x, 90 = +y).
+                                 # 2026-12-10: knife wrist read from the CAN bus (roll -70.5, pitch -16.6, yaw -46.7 deg) + the
+                                 # instrument model: blade pointing down, its plane along azimuth 63 / -117; the user: the sharp
+                                 # edge faces the camera (+y side) -> 63. The cut starts at the dot that makes this edge lead.
+  min_length_mm: 5.0
+  max_length_mm: 110.0
+  max_angle_from_edge_deg: 20.0  # a line turned more than this from the sharp edge's direction is refused (the two cuts of
+                                 # 2026-12-10 were 62 deg off: 106-122k counts of force and a torn sponge)
+  dwell_s: 1.0                 # pause at the bottom of the plunge and at the end of the cut
+
+guard:                         # flange targets outside this box are refused (the recorded cuts: x 40..85, y -450/-460)
+  x: [-20.0, 150.0]
+  y: [-530.0, -390.0]
+  max_travel_mm: 250.0         # from the arm's pose when the script starts to the first dot
+
+motion:
+  lookahead_mm: 15.0           # the streamed target is at most this far ahead of the measured pose (recorded: 10-20 mm steps)
+  rate_hz: 10.0
+  arrive_mm: 0.3
+  mm_s_per_percent: 7.5        # measured 2026-12-10: 6.5-7.9 mm/s at SpeedFactor 1 (the trials' 7.5 mm/s were at 1 % too); time estimates only
+  stall_s: 20.0                # no progress for this long: hold and stop
+
+detect:                        # red dots, HSV (OpenCV: H 0-179)
+  hue_low_max: 10
+  hue_high_min: 168
+  sat_min: 110
+  val_min: 70
+  area_px: [40, 12000]
+  min_circularity: 0.55
+  depth_mm: [150.0, 1500.0]    # accepted distance from the camera
+  max_reprojection_px: 3.0

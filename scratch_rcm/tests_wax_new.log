@@ -1,0 +1,168 @@
+......F.F.F....F.................................F..............F....... [ 58%]
+...........F.xF....................................                      [100%]
+=================================== FAILURES ===================================
+___________ test_right_of_way_goes_to_the_arm_closest_to_its_target ____________
+
+swap = ({'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw...  [  8.32825092,   0.8849987 , -89.05220181,  56.75869412,
+        -41.73696827, -32.63346478]], shape=(476, 6)), ...})
+
+    def test_right_of_way_goes_to_the_arm_closest_to_its_target(swap):
+        cfg, ctrls, _ = swap
+        t = copy.deepcopy(cfg.tasks.swap)                                    # the gripper starts 30 % along its way
+        s, g = np.array(t.start_left), np.array(t.goal_left)
+        t["start_left"] = list(np.round(s + 0.3 * (g - s)))
+        r, _ = routes.build_routes(cfg, t, ctrls)
+        _, rep = coop.CoopPlanner(cfg, t, ctrls, r, log=lambda *_: None).plan()
+>       assert rep["leaders_elected"][0] == "left"                          # not the knife: no fixed leader
+E       AssertionError: assert 'right' == 'left'
+E         
+E         - left
+E         + right
+
+tests/test_coop.py:55: AssertionError
+____________________ test_side_cut_keeps_the_task_order[t5] ____________________
+
+name = 't5'
+
+    @pytest.mark.parametrize("name", ["t5"])
+    def test_side_cut_keeps_the_task_order(name):
+        """The knife slices only while the gripper holds the sponge (rendezvous), and the plan passes plan.check."""
+        cfg, ctrls = setup(name)
+        paths, rep = plan.plan_task(cfg, name, log=lambda *_: None)
+        chk, *_ = plan.check(cfg, paths, ctrls)
+        assert chk["ok"]
+        grip = np.asarray(cfg.tasks[name].side_cut.grip.point, float)
+        sp = cfg.task.sponge
+        in_sponge = np.where((paths["right"]["p"][:, 2] <= sp.top_z) &
+                             (paths["right"]["p"][:, 1] < sp.center_xy[1] + sp.size_xy[1] / 2 - 1))[0]
+        first_cut = in_sponge[0]
+        held = np.where(np.all(np.isclose(paths["left"]["p"], grip), axis=1))[0]
+>       assert len(held) and held[0] <= first_cut                            # holding before the blade enters
+E       assert (0)
+E        +  where 0 = len(array([], dtype=int64))
+
+tests/test_coop.py:79: AssertionError
+________________ test_every_scenario_ends_safe[unsafe_command] _________________
+
+setup = ({'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw... ...,
+       [303.8, 170. , 165. ],
+       [304.4, 170. , 165. ],
+       [305. , 170. , 165. ]], shape=(476, 3)), ...})
+name = 'unsafe_command'
+
+    @pytest.mark.parametrize("name", fl.SCENARIOS)
+    def test_every_scenario_ends_safe(setup, name):
+        row = run(setup, name)
+        assert row["ends_safe"], row["checks"]
+>       assert row["recovered"] and row["task_time_s"] is not None      # and the swap still finishes
+E       assert (False)
+
+tests/test_faults.py:30: AssertionError
+_________________ test_the_right_monitor_fires[unsafe_command] _________________
+
+setup = ({'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw... ...,
+       [303.8, 170. , 165. ],
+       [304.4, 170. , 165. ],
+       [305. , 170. , 165. ]], shape=(476, 3)), ...})
+name = 'unsafe_command'
+
+    @pytest.mark.parametrize("name", fl.SCENARIOS)
+    def test_the_right_monitor_fires(setup, name):
+        row = run(setup, name)
+        want = EXPECTED[name] if isinstance(EXPECTED[name], tuple) else (EXPECTED[name],)
+>       assert any(w in row["monitors_fired"] for w in want), row["monitors_fired"]
+E       AssertionError: {'schedule': {'t': 0.98, 'arm': 'right'}, 'shafts': {'t': 8.92, 'arm': 'right+left'}}
+E       assert False
+E        +  where False = any(<generator object test_the_right_monitor_fires.<locals>.<genexpr> at 0x765724fb7e60>)
+
+tests/test_faults.py:43: AssertionError
+________________ test_live_robot_on_fake_controllers_reads_only ________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x76565316b100>
+
+    @needs_fake
+    def test_live_robot_on_fake_controllers_reads_only(monkeypatch):
+        cfg = config.load()
+        q0 = {"right": cfg.arms.right.start_joints_deg, "left": cfg.arms.left.start_joints_deg}
+        ports = []
+        real = socket.create_connection
+    
+        def spy(addr, *a, **k):
+            ports.append(addr[1])
+            return real(addr, *a, **k)
+    
+        with fake.FakeControllers(cfg, q0):
+            monkeypatch.setattr(socket, "create_connection", spy)
+            robot = live.LiveRobot(cfg, dict(fake.IPS), require_marker=False, wrist=False)
+            try:
+                st = robot.state()
+                for a in ("right", "left"):
+                    assert np.allclose(st[a][1], q0[a], atol=1e-6)                    # joints read from port 30004
+                    assert np.allclose(st[a][0], robot.arms[a].tip(np.array(q0[a])))
+                time.sleep(0.1)
+                assert robot.now() - st["right"][2] < cfg.timing.feedback_max_age + 0.1
+                h = {m.name: m for m in robot.health_monitors("right", robot.now())}
+                assert not h["robot_status"].ok and h["robot_status"].response == Response.HOLD   # fake starts disabled
+                assert not h["wrist_age"].ok and h["wrist_age"].response == Response.HOLD         # no wrist read-back
+                robot.command("right", np.array([5.0, 0.0, 0.0]), 0.02)
+>               assert robot.sent and "NOT SENT" in robot.sent[-1][2]
+E               AssertionError: assert ([(68315.175212973, 'right', 'NO IK (would stop)')] and 'NOT SENT' in 'NO IK (would stop)')
+E                +  where [(68315.175212973, 'right', 'NO IK (would stop)')] = <nova2scots.live.LiveRobot object at 0x76565317fb50>.sent
+
+tests/test_live.py:72: AssertionError
+_________________ test_grasp_point_is_on_the_gripper_side_end __________________
+
+cfg = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}
+
+    def test_grasp_point_is_on_the_gripper_side_end(cfg):
+        end = geometry.rope_points(cfg)[-1]
+        g = cfg.tasks.rope_grasp.grasp
+        p = np.asarray(g.point, float)
+        assert np.allclose(p[:2], end[:2])
+        assert end[2] - 10.0 < p[2] < end[2]                             # the 10 mm jaws reach over the end
+        infl = geometry.build_world(cfg, g.arm).info["inflation"]
+>       assert p[2] > cfg.task.rope_box.z[1] + infl                     # above the inflated walls
+E       assert np.float64(106.0) > (82.0 + 28.5)
+
+tests/test_rope.py:45: AssertionError
+_________________________ test_tbd_entries_are_listed __________________________
+
+cfg = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}
+
+    def test_tbd_entries_are_listed(cfg):
+        keys = [k for _, k, _ in config.tbd_entries()]
+        for key in ("task.frame.rim", "task.camera.size", "timing.tau"):
+>           assert key in keys
+E           AssertionError: assert 'task.camera.size' in ['instrument.housing.size', 'instrument.housing.z', 'task.table.height', 'task.frame.rim', 'errors.camera_pose', 'timing.tau', ...]
+
+tests/test_scene.py:93: AssertionError
+_________________ test_nothing_but_load_cells_above_the_plate __________________
+
+cfg = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}
+
+    def test_nothing_but_load_cells_above_the_plate(cfg):
+        """The frame is a flat 3.2 cm plate; the load cells (bars in the window, z <= 36) stay below the sponge top."""
+        setup = geometry.frame_boxes(cfg) + geometry.load_cell_boxes(cfg, exposed=False)
+        if not cfg.task.frame.get("present", True):                                  # 2026-11-19: sponge on the table
+>           assert setup == [] and cfg.task.sponge.top_z == cfg.task.sponge.thickness
+E           AssertionError: assert ([] == []
+E             
+E             Use -v to get more diff and 82.0 == 41.0)
+E            +  where 82.0 = {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}}.top_z
+E            +    where {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}} = {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0}.sponge
+E            +      where {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0} = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}.task
+E            +  and   41.0 = {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}}.thickness
+E            +    where {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}} = {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0}.sponge
+E            +      where {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0} = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}.task
+
+tests/test_scene.py:140: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_coop.py::test_right_of_way_goes_to_the_arm_closest_to_its_target
+FAILED tests/test_coop.py::test_side_cut_keeps_the_task_order[t5] - assert (0)
+FAILED tests/test_faults.py::test_every_scenario_ends_safe[unsafe_command] - ...
+FAILED tests/test_faults.py::test_the_right_monitor_fires[unsafe_command] - A...
+FAILED tests/test_live.py::test_live_robot_on_fake_controllers_reads_only - A...
+FAILED tests/test_rope.py::test_grasp_point_is_on_the_gripper_side_end - asse...
+FAILED tests/test_scene.py::test_tbd_entries_are_listed - AssertionError: ass...
+FAILED tests/test_scene.py::test_nothing_but_load_cells_above_the_plate - Ass...
+8 failed, 114 passed, 2 deselected, 1 xfailed in 130.22s (0:02:10)

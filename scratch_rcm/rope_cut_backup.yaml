@@ -1,0 +1,83 @@
+# Task setup: cut the silicone along the embedded rope, with a remote centre of motion (RCM).
+# Put over config/params.yaml by config.load_setup("task_setups/rope_cut/params_rope_cut.yaml"): first the rcm and rope
+# setups (include), then the values here.
+#
+# Two targets per arm, reached together. Gripper: the top of the rope's gripper-side end (grasp), then higher and toward
+# the knife (lift_to), drawing the rope up and back along the cut. Knife: where the rope enters the silicone on the
+# gripper's side, at the cut height, then along the rope to the other end. Each shaft
+# pivots about its port (the rcm setup's specification, |l| <= 5 mm).
+# Every size and both pivot points are PLACEHOLDERS (none was measured).
+
+include: [../rcm/params_rcm.yaml, ../rope/params_rope.yaml]
+
+rcm:
+  arms:
+    right:                          # knife: 100 mm back along its held shaft from where it waits (start_right)
+      port: [227.5, 224.6, 243.8]   # PLACEHOLDER
+    left:                           # gripper: 100 mm back along its held shaft from the rope's gripper-side end (z 106)
+      port: [403.0, 134.3, 188.4]   # PLACEHOLDER
+
+task:
+  rope_box:
+    solid: true                     # a clear silicone block with the rope embedded at mid-height (z 61.5): cut material
+                                    # like the sponge, not a keep-out (geometry.rope_block)
+    rope:
+      end_above: 50.0               # PLACEHOLDER (rope setup: 30): each end sticks out 50 mm (top z 132). The gripper
+                                    # holds the end at its top while the knife cuts below it; held at z 110 (30 mm ends)
+                                    # the instruments come within 18.6 mm over the cut's first target (threshold 20 +
+                                    # planning buffer 9). Held at z 130: 32.1 mm at the closest
+  sponge:
+    d_max: 19.0                     # depth limit z 82 - 19 = 63 = the rope's top (mid-height 61.5 + radius 1.5): SCOTS
+                                    # keeps every tip, with its error allowance, above the rope
+
+tasks:
+  rope_cut:
+    start_right: [264.8, 175.6, 165.0]    # the knife waits at the main tasks' start pose
+    goal_right: [320.8, 121.6, 76.0]      # = cut.targets[1]
+    start_left: [347.8, 81.6, 140.0]      # in front of the rope end (certified with the pivot)
+    goal_left: [316.8, 121.6, 196.0]      # = grasp.lift_to
+    mode: coop
+    coop: {route: rope_cut, reach: true, tip_buffer: 9.0, shaft_buffer: 4.5, trigger: 1.0, predict_s: 0.0}
+                                    # When the planner stops moving both arms at once and elects one to wait (so that
+                                    # both legs to target 2 run together); neither is a safety margin: every move stays
+                                    # certified, and the buffers and the plan check are unchanged.
+                                    # trigger (coop_defaults 15): the margin that counts as a conflict. At target 1 it
+                                    # is 2.6 mm, so the gripper waited for the whole cut.
+                                    # predict_s (1.5): the look-ahead that sends both straight to their targets at full
+                                    # speed on every axis with the held tool orientation; on the gripper's 66 mm up / 31
+                                    # mm across diagonal it predicted a conflict that the real moves do not have
+    wrist:
+      left: [0.0, 0.0, 0.0]         # straight: the jaws open front-back, across the upright rope end
+    grasp:
+      arm: left
+      point: [347.8, 121.6, 130.0]  # the TOP of the rope's gripper-side end: jaw tips 2 mm below its top (z 132)
+      lift_to: [316.8, 121.6, 196.0] # target 2: higher and toward the knife, above the rope's other end (66 mm up, 31 mm
+                                    # back along the cut): the gripper draws the rope up and back out of the cut while the
+                                    # knife cuts. Straight above to z 297 (the rope's 167 mm) is above the workspace (z
+                                    # 222) and the gripper's pivot (z 188); z 196 is the highest certified point here
+                                    # with the straight diagonal certified and the instruments >= 31 mm apart
+      hover_z: 155.0
+      open_pct: 100.0
+      hold_s: 1.0                   # held at target 2 this long before the task ends
+    cut:
+      targets:                      # the knife's two targets, at the cut height z 76: the lowest height where a LEVEL cut
+                                    # along the rope is certified (in the lowest knife cell, z 73.25-75.75, every certified
+                                    # sideways move also goes 1 mm up or down: the disturbance bound in z). The depth limit
+                                    # sits at the rope's top (z 63) + the knife's depth inflation: 13 mm above the rope
+        - [343.8, 121.6, 76.0]      # 1: where the rope enters the silicone on the gripper's side, 4 mm in from the
+                                    #    rope end (radius 1.5 + one 2.5 mm cell): the blade stays off the upright end
+        - [320.8, 121.6, 76.0]      # 2: the other end of the rope, 4 mm in from it
+      step: 1.0                     # mm per 0.1 s step (10 mm/s, the real arms' cap) on both knife legs: at the default 30
+                                    # mm/s the plan came 2 mm past target 1 (acceleration limit) and the tip 3.6 mm
+      straight_in: true             # to 1 straight from where the knife waits: it enters the silicone between the rope
+                                    # ends and cannot overshoot 1 (with the target given alone, the reach controller came
+                                    # in diagonally past it, 1.9 mm from the upright rope end's axis: the rope is not a
+                                    # keep-out)
+      straight: true                # from 1 to 2 straight along the rope
+    goal_tolerance: 10.0
+    plan: {u_max: 30.0}
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0

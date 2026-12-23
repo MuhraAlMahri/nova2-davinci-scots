@@ -29,6 +29,6 @@ What the paper covers
   - Figures 1 and 4 to 7 come from those runs (docs/final_report/make_figures.py in the repository). Figure 2 shows
     the four tasks in the simulator on the final scene; Figure 3 is a drawing.
   - Ablations A, B and D and the comparison with the fixed-leader planner keep the numbers of the earlier
-    arrangement of the rig (larger sponge on the table); the text says so wherever they appear. The injected faults of
+    arrangement of the setup (larger sponge on the table); the text says so wherever they appear. The injected faults of
     ablation A are timed to that arrangement and would have to be re-timed before the test is repeated on the final scene.
   - No experiment dates or clock times anywhere; runs are named by task.

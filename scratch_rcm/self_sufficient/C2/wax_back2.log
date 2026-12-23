@@ -1,0 +1,7 @@
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 136514 certified cells of 392084
+  left: cache (pfaces), 242242 certified cells of 392084
+2/5 two-arm plan + checks
+  wax_solid: steps inside the uncut wax: {'right': 0, 'left': 0}
+  coop (wax_layers): SCOTS (relative controller of both arms) certifies and chooses each pair of moves; right of way only when stuck; right of way elected ['left', 'left', 'right', 'left', 'left', 'right', 'left', 'left', 'left', 'left', 'right', 'left', 'left', 'left', 'left', 'left', 'right', 'left', 'right', 'left']; 129.2 of 199.7 s with both arms moving
+no safe plan, nothing streamed: the plan failed its checks: {'duration_s': 199.70000000000002, 'min_tip_separation': 24.87860500511828, 'tip_separation_threshold': 20.0, 'ik_failures': 0, 'rcm_max_lateral_mm': {'right': 0.001, 'left': 0.0009}, 'rcm_lateral_limit_mm': 5.0, 'min_shaft_distance': 15.671380201318335, 'shaft_threshold': 7.0, 'joint_limit_margin_deg': 32.04756642622392, 'peak_joint_speed_deg_s': 32.58535376789169, 'min_keepout_margin': 8.0, 'uncertified_substeps': 242, 'substeps': 3994, 'min_obstacle_distance': 22.0, 'obstacle_threshold': 10.0, 'ok': False}

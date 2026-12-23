@@ -1,0 +1,113 @@
+{
+ "robot": "simulated tip plants (dry run)",
+ "task_time_s": 2.7,
+ "plan_duration_s": 6.5,
+ "time_scale": 1.0,
+ "executed_duration_s": 9.52,
+ "final_error_to_plan_end_mm": {
+  "right": 0.0,
+  "left": 0.1
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 0.4,
+  "left": 0.4
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 0.0,
+  "left": 3.6
+ },
+ "min_tip_tip_mm": 101.7,
+ "tip_tip_threshold_mm": 28.0,
+ "min_tool_gap_mm": 93.7,
+ "tool_gap_threshold_mm": 20.0,
+ "min_shaft_shaft_mm": 93.7,
+ "min_shaft_pole_mm": 141.2,
+ "min_shaft_camera_mm": 68.7,
+ "min_housing_mm": 100.3,
+ "min_housing_pair": "left housing-camera",
+ "min_shaft_obstacle_mm": 19.8,
+ "shaft_threshold_mm": 7.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "camera pole": 165.1,
+   "camera": 204.8,
+   "plate": 113.0,
+   "box bottom": 134.5,
+   "box wall front": 116.6,
+   "box wall back": 100.4,
+   "box wall knife side": 100.4,
+   "box wall gripper side": 127.7,
+   "depth limit": 103.0
+  },
+  "left": {
+   "camera pole": 211.4,
+   "camera": 247.8,
+   "plate": 53.0,
+   "box bottom": 62.0,
+   "box wall front": 27.9,
+   "box wall back": 27.5,
+   "box wall knife side": 44.4,
+   "box wall gripper side": 23.8,
+   "depth limit": 43.0
+  }
+ },
+ "modes": [
+  "NOMINAL"
+ ],
+ "supervisor_events": [],
+ "monitor_failures": {},
+ "filter_modified_fraction": 0.021,
+ "servoj_commands_streamed": 954,
+ "controller_replies": {},
+ "controller_rejections": {},
+ "late_ticks": 0,
+ "no_rig": false,
+ "rcm": {
+  "max_lateral_mm": {
+   "right": 1.48,
+   "left": 1.37
+  },
+  "limit_mm": 5.0,
+  "pivot_world_mm": {
+   "right": [
+    227.5,
+    224.6,
+    243.8
+   ],
+   "left": [
+    403.0,
+    134.3,
+    188.4
+   ]
+  }
+ },
+ "task": "rope_grasp",
+ "controllers": "right cache (pfaces); left cache (pfaces)",
+ "plan": "planned (coop (joint action pairs, elected right of way; certified by plan.check))",
+ "reach_margin": null,
+ "coop": {
+  "events": [],
+  "steps": 65,
+  "duration_s": 6.5,
+  "both_moving_s": 0.0,
+  "both_held_s": 0.0,
+  "leader_s": {
+   "right": 0.0,
+   "left": 0.0
+  },
+  "leaders_elected": [],
+  "reach": {
+   "from_reach_controller": 70,
+   "from_safety_only": 0
+  },
+  "route": "grasp",
+  "arm": "left",
+  "point": [
+   347.8,
+   121.6,
+   106.0
+  ],
+  "ranking": "straight line to the target"
+ }
+}

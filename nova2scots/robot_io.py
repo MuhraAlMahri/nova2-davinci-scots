@@ -85,6 +85,7 @@ class SimRobot:
         for a, plant in self.plants.items():
             q = self.arms[a].ik(plant.p, self.q[a], lateral=self.l[a])
             self.q[a] = q if q is not None else self.q[a]
+            self.theta[a] = self.arms[a].wrist(self.q[a])     # the held one (with a held blade under rcm: per pose)
             out[a] = (plant.p.copy(), self.q[a], self.t, self.theta[a].copy())
         return out
 

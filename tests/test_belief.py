@@ -1,4 +1,4 @@
-"""ROB8501 L17 on the rig: the sponge-pose belief and the touch-scan decision (nova2scots/belief.py)."""
+"""ROB8501 L17 on the setup: the sponge-pose belief and the touch-scan decision (nova2scots/belief.py)."""
 
 import pytest
 

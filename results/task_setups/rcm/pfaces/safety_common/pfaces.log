@@ -1,0 +1,67 @@
+pFaces 1.4 / May  3 2026
+Targeted API: OpenCL-2 (64-bit)/OCL-Release [OCL Device Memory Model Requested]
+Identifying available parallel devices ... done.
+This machine has the following device(s):
+	[1: GPU] NVIDIA CUDA, NVIDIA Corporation: NVIDIA GeForce RTX 5090, 31.35/7.84 G.B.
+We use the following devices [#] for parallel computations: [1]
+pFaces did not find schema and defaults files (config.template and config.defaults) for this kernel. The kernel is now responsible for parsing and validating any config file.
+Loading the kernel (kernel's constructor) ... done in 0.00840816 seconds.
+Grouping devices into one execution context ... done.
+Configuring the kernel's parallel program ... 
+Universal X-space has 784168 symbols: 77x76x67x2
+Universal U-space has 343 symbols: 7x7x7
+Per-XU Mem-bag (incl. abstraction and flags) has size: 1 bytes.
+Total number of Per-XU Mem-bags needed for the job: 268969624
+*********************************************************************************************************************
+Task Scheduling Report:
+*********************************************************************************************************************
+abstract  : Dev.1 / Tsk.1: glb. (   784168,      343) loc. (        0,        0) offs. (        0,         0) [~ 100%]
+synthesize: Dev.1 / Tsk.1: glb. (   784168,        1) loc. (        0,        0) offs. (        0,         0) [~ 100%]
+check     : Dev.1 / Tsk.1: glb. (   784168,        1) loc. (        0,        0) offs. (        0,         0) [~ 100%]
+*********************************************************************************************************************
+we will be running a 2D job in one chunk with the base: (0, 0)
+*********************************************************************************************************************
+Memory Allocation Report: 
+*********************************************************************************************************************
+ Total Alloc.   (MB): 256.511
+ Num. Buffers       : 3
+ Buffer (~Arg) Names: XU_bags_process,RO_bag,global_result
+ Alignment Base ( B): 512
+ Buf. Unit Size ( B): 1,24,4
+ Buf. Org. Size ( B): 268969624,24,4
+ Buf. Paddings  ( B): 360,488,508
+ Per-Dev. Allocation: false,false,true
+ Buf. Tot. Size ( B): 268969984,512,512
+*********************************************************************************************************************
+Checking the parallel program created by the kernel ... done.
+Running the parallel program [Wall-Clock Started]: 
+[Thursday 17/12/2026 13:49:38-296] pFaces: Started building the kernel (gb_fp.cmem) for the context.
+[Thursday 17/12/2026 13:49:38-509] pFaces: The kernel is built successfully for 1 device(s) in 0.212976 seconds.
+[Thursday 17/12/2026 13:49:38-509] pFaces: The parallel program (gb_fp.cmem) will be executed in 1 device(s) with total of 170 PEs.
+[Thursday 17/12/2026 13:49:38-509] pFaces: Creating buffers on devices ... 
+[Thursday 17/12/2026 13:49:38-509] pFaces: A dummy device buffer is created: Fnc [1, abstract], Arg [1/3, XU_bags_process], t.b.assigned later.
+[Thursday 17/12/2026 13:49:38-509] pFaces: A dummy device buffer is created: Fnc [1, abstract], Arg [3/3, RO_bag], t.b.assigned later.
+[Thursday 17/12/2026 13:49:38-509] pFaces: A dummy device buffer is created: Fnc [3, check], Arg [4/4, global_result], t.b.assigned later.
+[Thursday 17/12/2026 13:49:38-509] pFaces: Started running the parallel instructions.
+[Thursday 17/12/2026 13:49:38-939] pFaces: Finished running the parallel instructions.
+[Thursday 17/12/2026 13:49:38-940] pFaces: Saving Controller data [raw]: [0.0831127 sec.]
+[Thursday 17/12/2026 13:49:39-023] pFaces: Finished saving the Controller.
+*********************************************************************************************************************
+Profiling report (in seconds) for the program (gb_fp.cmem):
+*********************************************************************************************************************
+Kernel load/config. time: 0.00857082 seconds.
+---------------------------------------------------------------------------------------------------------------------
+Dev. [1] | abstract     : EX:    0.180528, DW:    0.118338, DR:    0.114529, NC:     1
+Dev. [1] | synthesize   : EX:   0.0138994, DW:           0, DR:           0, NC:     2
+Dev. [1] | check        : EX:  4.8128e-05, DW:    6.08e-07, DR:   2.016e-06, NC:     2
+---------------------------------------------------------------------------------------------------------------------
+Host-side functions     : EX:   6.535e-06, DW:           0, DR:           0, NC:     2
+---------------------------------------------------------------------------------------------------------------------
+Program execution time  : 0.194482 seconds.
+Post-execute task time  : 0.0832863 seconds.	(Saving results)
+Total data-write time   : 0.118338 seconds.
+Total data-read time    : 0.114531 seconds.
+Program compile time    : 0.212976 seconds.
+---------------------------------------------------------------------------------------------------------------------
+Wall-Clock Time         : 0.931633 seconds [Verbosity, Scheduling and Compilation Times Incl.]
+*********************************************************************************************************************

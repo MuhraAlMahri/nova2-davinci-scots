@@ -65,9 +65,16 @@ class Arm:
             T[:3, 3] += (self.R_yaw @ self.R_flange).T @ np.asarray(off, float)
         return T
 
+    def wrist(self, q):
+        """The wrist angles (rad) the task holds at joints q: theta_held, or with a held blade under rcm
+        (rcm.arms.<arm>.blade) the angles that keep the blade's world orientation for this shaft direction."""
+        if self.pivot is not None and self.pivot.blade_R is not None:
+            return self.pivot.wrist(np.asarray(q, float))
+        return self.theta_held.copy()
+
     def tip_base(self, q, theta=None):
         """Tip position in the robot's own base frame (what its controller sees)."""
-        return (kin.flange_pose(q) @ self.T_tcp(theta))[:3, 3]
+        return (kin.flange_pose(q) @ self.T_tcp(self.wrist(q) if theta is None else theta))[:3, 3]
 
     def tip(self, q, theta=None):
         """Tip position in this arm's planning frame (world-aligned, origin at the base)."""
@@ -80,6 +87,7 @@ class Arm:
         g, I = self.geo, self.cfg.instrument
         T1 = F @ ins.T01(self.name, g)
         housing_end = (T1 @ [0.0, 0.0, I.housing.z[1], 1.0])[:3]
+        theta = self.wrist(q) if theta is None else theta
         return self.R_yaw @ (F @ self.T_tcp(theta))[:3, 3], self.R_yaw @ housing_end
 
     def ik(self, p_tip, seed, theta=None, lateral=None):

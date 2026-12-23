@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-ROB8501 Lecture 17 on our rig: should we touch-scan the sponge before cutting? (nova2scots/belief.py)
+ROB8501 Lecture 17 on our setup: should we touch-scan the sponge before cutting? (nova2scots/belief.py)
 
     .venv/bin/python scripts/scan_decision.py               # the current belief (results/sponge_belief.json)
     .venv/bin/python scripts/scan_decision.py --what-if     # also: tape-measured only, after a slide by hand, after a scan

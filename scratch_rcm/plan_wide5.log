@@ -1,0 +1,7 @@
+  coop (wax_layers): SCOTS (relative controller of both arms) certifies and chooses each pair of moves; right of way only when stuck; right of way elected ['right', 'left', 'right', 'right', 'right', 'left', 'right', 'left', 'right', 'right', 'right', 'left', 'right', 'left', 'right', 'right', 'right', 'left', 'right']; 108.8 of 366.1 s with both arms moving
+Traceback (most recent call last):
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scratch_rcm/plan_only.py", line 19, in <module>
+    p = planning.load_or_make_plan(cfg, ctrls, task, "auto")
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/plan.py", line 248, in load_or_make_plan
+    raise RuntimeError(f"the plan failed its checks: {checks}")
+RuntimeError: the plan failed its checks: {'duration_s': 366.1, 'min_tip_separation': 34.05948168962618, 'tip_separation_threshold': 20.0, 'ik_failures': 0, 'rcm_max_lateral_mm': {'right': 0.0011, 'left': 0.0013}, 'rcm_lateral_limit_mm': 5.0, 'min_shaft_distance': 26.37745186312195, 'shaft_threshold': 7.0, 'joint_limit_margin_deg': 30.006970938215574, 'peak_joint_speed_deg_s': 31.163062473023473, 'min_keepout_margin': 10.600000000000023, 'uncertified_substeps': 4, 'substeps': 7322, 'ok': False}

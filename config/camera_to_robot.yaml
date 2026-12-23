@@ -1,0 +1,94 @@
+# camera -> robot: flange target [mm, right base] = R @ point [mm, left stereo camera] + t.
+# Valid only for the held tool orientation below and the instrument wrist pose it was taken with (t holds
+# the flange -> knife tip offset), and until the camera or the robot base is moved. scripts/sponge_dot_cut.py register
+R:
+- - -1.0154776882929293
+  - 0.05174437140715765
+  - -0.09855164327109125
+- - 0.07960922359683507
+  - 0.942609985691685
+  - -0.40924061930462097
+- - 0.08460468485723138
+  - -0.37646902984214314
+  - -0.9859705707378197
+t:
+- 135.8559266763634
+- -302.30597676956864
+- 895.7488465499856
+orientation_rpy_deg:
+- -84.172646
+- -48.542618
+- 174.084885
+model: affine
+rms_mm: 0.9623464726704047
+max_mm: 1.3251426935480033
+coplanar: false
+n_samples: 8
+samples:
+- camera_mm:
+  - 41.07280993366966
+  - -19.374314342703187
+  - 336.6241865763887
+  flange_mm:
+  - 60.0
+  - -455.0
+  - 575.0
+- camera_mm:
+  - 21.602861042161607
+  - -18.418102111170064
+  - 334.6185273473982
+  flange_mm:
+  - 80.0
+  - -455.0
+  - 575.0
+- camera_mm:
+  - -6.605283864213961
+  - -23.402163262187724
+  - 318.0457555089089
+  flange_mm:
+  - 110.0
+  - -455.0
+  - 589.999939
+- camera_mm:
+  - 9.311367843382264
+  - -8.2716995015953
+  - 314.25517752455596
+  flange_mm:
+  - 95.0
+  - -438.0
+  - 590.0
+- camera_mm:
+  - 28.231773808777774
+  - 12.012897047086614
+  - 332.87023964995376
+  flange_mm:
+  - 75.0
+  - -425.0
+  - 565.0
+- camera_mm:
+  - -1.5036831922250253
+  - 6.798941359149334
+  - 332.444615585536
+  flange_mm:
+  - 105.0
+  - -432.0
+  - 566.0
+- camera_mm:
+  - -15.540609152574214
+  - -9.115395000638285
+  - 336.7355023060456
+  flange_mm:
+  - 117.999954
+  - -450.0
+  - 566.0
+- camera_mm:
+  - 13.864097938149134
+  - -8.13697384470399
+  - 337.69658170465397
+  flange_mm:
+  - 88.0
+  - -447.0
+  - 566.0
+stereo_calibration: /home/roboticslab/DOBOT/nova2-davinci-scots/config/stereo_refined.yaml
+stereo_created: 1796924307.4189951
+date: '2026-12-10 21:54:02'

@@ -1,0 +1,5 @@
+include: [../../../task_setups/wax_layers/params_wax_layers.yaml]
+tasks:
+  wax_layers:
+    layers: {knife_back: planner}
+    coop: {drift_tools: 2.0}

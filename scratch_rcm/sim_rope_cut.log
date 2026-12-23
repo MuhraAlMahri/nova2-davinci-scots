@@ -1,0 +1,63 @@
+  left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 149564 certified cells of 392084
+  left: cache (pfaces), 112536 certified cells of 392084
+2/5 two-arm plan + checks
+  cache: 16.4 s; tips >= 30.4 mm, shafts >= 20.0 mm, keep-outs >= 7.0 mm, 0 of 328 sub-steps uncertified
+3/5 execution through the safety runtime (simulated arms, dry run)
+  streaming to the simulated arms: plan 19.4 s
+4/5 video, plot, summary
+    video  10.0 / 19.4 s
+  video: 486 frames 1520x720 in 8 s -> /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/rope_cut/video.mp4
+
+# Simulation: task rope_cut (2026-12-18 01:10)
+
+- Robot: simulated tip plants (dry run); nothing was sent to a real arm.
+- Controllers: right cache (pfaces); left cache (pfaces); plan: cache (coop (joint action pairs, elected right of way; certified by plan.check)).
+- **Task time: 15.06 s** (both tips settled within 4.3 mm of the plan's end); plan 16.4 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
+- Final error to the plan end: right 1.6 mm, left 1.6 mm (to the task goal: right 1.6 / left 1.2 mm; the plan ends inside the 10 mm goal box).
+- Max deviation from the schedule: right 5.2 mm, left 5.7 mm.
+
+- Shaft offset sideways at the pivot (rcm): right 1.787 mm, left 1.402 mm at most (specification <= 5 mm).
+
+## Collaboration (mode coop: joint action pairs, right of way elected; no fixed leader)
+
+- Plan 16.4 s, both arms moving 2.3 s; right of way held: knife (right) 0.0 s, gripper (left) 0.2 s.
+
+- plan t 3.5 s: right of way to the **gripper (left)** (closest to its target; to target: knife 0.0 mm, gripper 1.0 mm)
+- plan t 3.5 s: knife (right) makes way toward [265, 136, 165]
+- plan t 3.7 s: gripper (left) at its goal, roles released
+
+## Clearances (minimum over the run)
+
+| between | min (mm) | threshold (mm) |
+|---|---|---|
+| instruments, nearest surfaces | 29.9 | 20 |
+| tip - tip (centres) | 43.5 | 28 |
+| shaft - shaft (surface) | 29.9 | 7 |
+| shaft - camera pole | 142.3 | 7 |
+| shaft - camera | 69.1 | 7 |
+| instrument housing, nearest (right housing-camera) | 62.8 | 7 |
+| shaft - obstacle (pencil) | 20.1 | 7 |
+
+Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes):
+
+| keep-out | right (knife) tip | left (gripper) tip |
+|---|---|---|
+| camera pole | 165.1 | 210.1 |
+| camera | 204.8 | 198.0 |
+| plate | 24.1 | 72.9 |
+| depth limit | 13.1 | 61.9 |
+
+## Monitor and supervisor events
+
+- Modes seen: NOMINAL.
+- Supervisor transitions: 0
+- Monitor failures: 0
+- SCOTS filter changed 3.1 % of the nominal commands.
+- ServoJ commands streamed: 1944; late control ticks: 0.
+- Controller replies read: -; rejected commands: -.
+
+Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.
+
+(total 13 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/rope_cut

@@ -5,14 +5,14 @@
 > The current description is the top-level `README.md` and `docs/final_report/final_report.pdf`.
 
 **Two Dobot Nova 2 arms carrying da Vinci surgical instruments: one holds a knife, the other a gripper. They move
-together, autonomously, above a sponge on a force-sensing rig. Formally synthesized SCOTS controllers keep them safe,
+together, autonomously, above a sponge on a force-sensing setup. Formally synthesized SCOTS controllers keep them safe,
 and runtime monitors plus a supervisor check the assumptions those controllers make.**
 
 ![Task (a), the side swap, on the fake controllers (render from before the 2026-11-11 layout correction)](docs/images/block3_t15.jpg)
 
 | | |
 |---|---|
-| **Status (2026-11-10)** | Blocks 1-6 (the build steps, see [Build history](#build-history-blocks)) built and tested in simulation, dry run and rehearsal: instrument kinematics, simulation scene, the swap task through the full safety runtime on fake Nova 2 controllers, fault injection (5 scenarios, all end safe), live robot/instrument I/O in **dry run** (reads the arms and wrists, sends nothing), and the **real-arm path** (base registration by touching rig points, tip check, checked move to the start, `run_sim.py --hardware`), rehearsed on the fake controllers and waiting for the lab-day measurements before its first real run. The live dry run has been tested on fake controllers and a fake wrist publisher only, **not yet on the lab arms**. Not exercised in these simulations: the load-cell force and depth-camera monitors (no force or camera model yet) |
+| **Status (2026-11-10)** | Blocks 1-6 (the build steps, see [Build history](#build-history-blocks)) built and tested in simulation, dry run and rehearsal: instrument kinematics, simulation scene, the swap task through the full safety runtime on fake Nova 2 controllers, fault injection (5 scenarios, all end safe), live robot/instrument I/O in **dry run** (reads the arms and wrists, sends nothing), and the **real-arm path** (base registration by touching setup points, tip check, checked move to the start, `run_sim.py --hardware`), rehearsed on the fake controllers and waiting for the lab-day measurements before its first real run. The live dry run has been tested on fake controllers and a fake wrist publisher only, **not yet on the lab arms**. Not exercised in these simulations: the load-cell force and depth-camera monitors (no force or camera model yet) |
 | **Robots moved so far** | **None.** Nothing in this repository has commanded a real robot yet. The real-arm path (`--hardware`) refuses until the tips are verified and the bases registered, and always asks for a typed confirmation (see [Safety rules](#safety-rules-of-this-repository)) |
 | **One command** | `.venv/bin/python scripts/run_sim.py --task swap` |
 | **At the robots** | [Lab runbook](docs/LAB_RUNBOOK.md): power-on to shutdown, the lab-day measurements, the live dry run |
@@ -43,7 +43,7 @@ and runtime monitors plus a supervisor check the assumptions those controllers m
 ## The idea in one page
 
 Two robot arms work on the same small object, an 8.4 x 7 x 2 cm sponge, with long thin instruments: a knife on the right
-arm and a gripper on the left. Each arm must stay out of the fragile rig around the sponge (load cells, frame,
+arm and a gripper on the left. Each arm must stay out of the fragile setup around the sponge (load cells, frame,
 camera, camera pole), must not push deeper into the sponge than allowed, and the two arms must never hit each other:
 neither the tips nor the 40 cm exposed shafts.
 
@@ -79,7 +79,7 @@ every run ends safe. The live I/O is built in dry run: it reads the real arms an
 
 ![Model (left) vs the lab (right), front and top](docs/images/compare_front_top.jpg)
 
-*The renders (left) next to photos of the rig (right), from before the correction: they showed the model's rig
+*The renders (left) next to photos of the setup (right), from before the correction: they showed the model's setup
 mirrored relative to the lab. Corrected 2026-11-11 (the knife is on the LEFT seen from the front; to be confirmed
 in the lab). See [Known issues](#known-issues-and-open-questions). The renders in this README are from before the
 correction and are regenerated when a display is available.*
@@ -112,9 +112,9 @@ PDF chain, the sponge layers, the load cells, the frame plate, the table, the st
 Optional overlays show the inflated keep-outs, the speed zones and the workspace. It also prints sanity checks
 against hand measurements: tip -> O distances, the instrument box spacing and the exposed shaft length.
 
-| front | top | rig with keep-outs |
+| front | top | setup with keep-outs |
 |---|---|---|
-| ![front](results/sim/scene_front.png) | ![top](results/sim/scene_top.png) | ![rig](results/sim/scene_rig_overlays.png) |
+| ![front](results/sim/scene_front.png) | ![top](results/sim/scene_top.png) | ![setup](results/sim/scene_setup_overlays.png) |
 
 ---
 
@@ -132,7 +132,7 @@ forward (y = 290) and the knife 15 mm further back (y = 340). Their goals theref
 constant y, 50 mm apart. An exact exchange in one lane would cross the shafts. The planner reaches a 10 mm goal box,
 then a certified final approach takes each tip to its exact goal. The wrists
 stay straight, and the wrist monitor checks that they do. The task is hard because the tips pass close to each other
-while the 40 cm shafts cross above the rig.
+while the 40 cm shafts cross above the setup.
 
 **Task (b) (later):** cutting / grasping the sponge, using the certified depth into the sponge and the load-cell
 force monitor.
@@ -209,7 +209,7 @@ they tighten afterwards** (set `arms.<arm>.tcp_status: verified`, rerun).
 **Collaborative, for every task** (user 2026-11-25: "everything collaborative, a fixed leader / follower was a
 mistake"), after the Franka project's cooperative game:
 
-- **Routes:** each arm has its own waypoints, built from the task section (swap: start -> goal; side cuts: the passes,
+- **Routes:** each arm has its own target points, built from the task section (swap: start -> goal; side cuts: the passes,
   grip points, retreat and regrip paths; probe: the points and assist positions). Rendezvous tags keep only the task's
   own order: the gripper holds before the knife slices, the knife is out (or through) before the gripper lets go, the
   gripper assists while the knife probes. Contact segments (pressing, blade in the sponge) are marked.
@@ -220,12 +220,58 @@ mistake"), after the Franka project's cooperative game:
   (`coop_defaults`; 24 / 10 mm for the swaps = the runtime's schedule slack, 2 / 2 mm for the cuts).
 - **Right of way is elected, never fixed:** when the arms are about to conflict (next step, or within 1.5 s if both
   went straight to their targets), the moving arm closest to its target leads (an arm in contact leads over one that
-  is not; an arm that is waiting cannot lead) until it reaches its waypoint. The other makes way: a temporary target
+  is not; an arm that is waiting cannot lead) until it reaches its target point. The other makes way: a temporary target
   off the leader's way, clear by tips AND shafts, where it may stand still; an arm with its blade in the sponge can
   only slide back along its own cut. No safe pair: both hold; a stall of 3 s: another way out, then the roles flip.
 - **Checks** before anything is streamed (unchanged): tip-tip >= 46 mm, shaft-shaft >= 20 mm, shafts vs pole and
   camera, keep-out margins, IK and joint limits (> 5 deg margin), and **every planned input certified by that arm's
   safety controller** at every 0.1 s sub-step. A failed check means nothing is streamed.
+
+- **`coop.pairs: scots` (2026-12-18, user: "joint safety on relative position. SCOTS certifies and chooses the moves.
+  Only if the robots get stuck, the right of way rule steps in"):** a third SCOTS controller, `nova2scots/relative.py`,
+  on the tips' relative position d = right - left (input v = u_right - u_left, disturbance 2 w_max, safe = the two
+  instruments' chains (`tools.bodies`) >= threshold + `tip_buffer` apart; 2.5 mm cells, pFaces checked bit for bit
+  against numpy; cached as results/cache/controllers/relative_<hash>.npz). Each arm offers up to `coop.rel_candidates`
+  (40) of its own certified moves; only pairs whose v the relative controller allows at d are taken, the one with the
+  most progress whose shafts and real tool gap hold. The conflict election is off; right of way (closest to its target
+  point) only after `flip_after_s` with nothing moving. A pivoting tool's chain is the shaft line through its port at
+  `rcm.arms.<arm>.nominal` (else its start orientation; a held blade at `blade.nominal`). On in task_setups/rope_cut
+  and wax_layers only; the main tasks keep the elected right of way.
+  2026-12-19 (wax_layers, the two tools working at the same time): with pairs: scots, "stuck" is no progress toward
+  the targets for `flip_after_s` (two arms giving way by a cell and back are stuck too); the arm "closest to its goal"
+  is the one with the least route length to its next barrier (a sync target point), and it keeps the right of way until
+  it is there; the other goes back where it waits (its route's start) meanwhile, and target points marked `keep` (work:
+  sweep rows, cut approach) are never skipped when it rejoins. The real tool gap (`tools.gap_pairs`) draws a held
+  blade (rcm.arms.<arm>.blade) as blade + shaft, not a straight tip-to-port line.
+  2026-12-19 (wax_layers, "overlap more instead of waiting"): one-sided orders between the arms, besides the barriers
+  (sync): a target point with `mark` records its tag when reached (nobody waits); an arm at a point with `after` waits
+  there until the other arm has reached its point marked with that tag. The goal of the "closest to its goal" rule is
+  now the next target point with a sync, mark or after; `rejoin` never skips such a point. wax_layers (`layers.sweep:
+  across`) uses them instead of its phase barriers, with the nozzle sweeping columns ahead of the knife: plan 185.5 ->
+  132.8 s, right of way elected 7 -> 1 times.
+  2026-12-19 (wax_layers, "dentist" suction asked: the nozzle sucking right beside the blade through the whole cut):
+  not possible with this setup. The relative controller keeps the instruments >= 29 mm apart (20 + tip_buffer 9), so
+  the tips are >= ~37 mm apart, against a 44 mm wax. Behind the blade (-x, the cut wax) the nozzle's shaft, leaning
+  back to its robot at +x, crosses the knife: body gap -4..15 mm (scratch_rcm/nozzle_port_scan.py). The best
+  reachable nozzle port, (440, 140, 300), gives 23 mm at 40 mm behind. A slice toward -x (nozzle trailing on +x,
+  shafts diverging: 22-27 mm at 30-35 mm) needs the blade's edge facing -x: wrist roll ~150 deg, its limit. Strips are
+  now cut high y first (`task.wax.first_strip: "+y"`): the blade's heel at the rim, then at the centre.
+  2026-12-20 (wax_layers, "make the wax wider and move the stand and ports"): the main overlay is now an 80 mm wax
+  (stand 92 x 92, top z 86; ports knife (240, 260, 240), nozzle (480, 140, 280)) in four strips along x
+  (`first_strip: "-x"`, `geometry.wax_strip_axis`), with `layers.sweep: trail` (`routes._wax_trail_routes`): the knife
+  draws its flat blade (edge +y) across the wax toward +y, and the nozzle sweeps the strip behind it at the blade's
+  speed while it is still cutting, the shafts leaning apart. Plan 320 s, 0 uncertified, run NOMINAL; the nozzle is
+  behind the blade (~50 mm) for 10 % of the slicing time. That is the ceiling: the tips are >= ~42 mm apart, so on a
+  chord c it can follow for c - ~42 mm. Faster sweeps (no certified pair left: du_max 10 mm/s per step), diagonal
+  zigzag legs (no straight candidate left) and an earlier join were all worse. The 44 mm design is kept in
+  params_wax_layers_small.yaml.
+  2026-12-20 (wax_layers, "why does the knife wait away while suction is happening"): the knife no longer parks
+  until the nozzle is done; it goes back around the -x rim (`layers.knife_back: around`, `back_s`, `back_z`) and
+  waits only for the task's order (a strip once the one above is clean). `coop.tip_buffer` 0 (it was 9, i.e. a 29 mm
+  relative-controller spec carried over from the rcm setup; agreed: 20). Nozzle sweep 20 mm/s, its way in
+  20 mm/s (`approach_step`: at 30 the executed tip fell behind the plan, DEGRADED). Plan 320 -> 255 s, right of way
+  12 -> 4, 17-20 -> 8-12 s between slices, run NOMINAL. At 20 mm the relative controller lets the nozzle to ~35 mm
+  behind the blade's tip (real gap ~27: monitors.tool_separation_R 4 mm and the 2.5 mm cells); executed 42-49 mm.
 
 Results (2026-11-25, all checks passed): swap 21.3 s plan with both arms moving 16.1 s, right of way knife -> gripper ->
 gripper -> knife (T9's grip point moved 3 mm to the front so the gripper shaft clears the pencil by 25.5 mm); every task in [the collaborative results table](#collaborative-planning-results-2026-11-25).
@@ -394,7 +440,7 @@ than real time; no hardware speed cap), `--backend auto|pfaces|numpy` (default a
 `config/params.yaml` and rerun; the controllers and the plan are
 recomputed only when the values they depend on change.
 
-**The scene and the rig:**
+**The scene and the setup:**
 
 ```bash
 .venv/bin/python scripts/show_scene.py                # images -> results/sim/scene_*.png, prints the sanity checks
@@ -431,7 +477,7 @@ Rendering: MuJoCo uses GLFW when a display is available (`$DISPLAY`), otherwise 
 The cutting tasks rarely need an election: the task order (rendezvous) already keeps the arms apart, and one arm holds the sponge while the other cuts. Both arms still move together on the transfers. The two short holds (T7 shaft-shaft, T9 shaft-pencil, 0.5 s each) are the predictive shaft gate firing near the 4.5 mm buffer; both runs recovered and finished.
 
 
-### Nominal swap (fake Nova 2 controllers, real time; knife-left rig, estimated bases, 2026-11-11)
+### Nominal swap (fake Nova 2 controllers, real time; knife-left setup, estimated bases, 2026-11-11)
 
 Files: [`results/sim/swap/`](results/sim/swap/): [summary](results/sim/swap/summary.md),
 [clearances](results/sim/swap/clearances.png), `servoj_commands.txt`. The video is regenerated when a display is
@@ -601,7 +647,7 @@ nova2scots/
   instrument.py             PDF flange -> tip transforms (eqs. 1, 8, 10, 13, 16, 32, 37)
   arm.py                    Nova 2 + instrument: tip from joints AND wrist angles, IK, reach keep-outs
   config.py                 config loader, derived inflations / zones, the TBD list
-  geometry.py               rig keep-outs (raw / inflated per arm), workspace, speed zones, base frames
+  geometry.py               setup keep-outs (raw / inflated per arm), workspace, speed zones, base frames
   synthesis.py, controller.py   SCOTS safety controllers (pFaces gb_fp or numpy), certified inputs, cache
   coop.py, routes.py        collaborative planning (joint game) and the per-task routes
   plan.py                   plan checks, plan follower (and the earlier prioritized planner)
@@ -612,7 +658,7 @@ nova2scots/
   fake.py, fake_wrist.py    fake Nova 2 controllers (third_party), fake wrist publisher (ROS 2)
   simrun.py                 runs a plan through the runtime (plan clock, faults), evaluates it
   faults.py                 fault scenarios, robot-side fault wrapper, assessment, fault table
-  registration.py           base registration: fit of each base from touched rig points (right-handed, mirror check)
+  registration.py           base registration: fit of each base from touched setup points (right-handed, mirror check)
   reach.py                  reach margin of a plan (highest passing lift, reach keep-outs, joints); target search
   firstrun.py               --first-run: the plan raised (highest lift <= 50 mm that passes everything), half speed
   hardware.py               real arms: checked slow move to the plan start (four candidate paths)
@@ -623,7 +669,7 @@ pfaces/gb_fp/               pFaces-SymControl kernel (MIT)
 scripts/
   run_sim.py                simulation + fault injection (one command)
   run_live.py               live I/O, dry run
-  teach_points.py           base registration at the rig (read only; --write puts the base poses in the config)
+  teach_points.py           base registration at the setup (read only; --write puts the base poses in the config)
   check_tcp.py              lab-day tip check against the PDF tips (--write: tcp_status verified)
   propose_targets.py        swap targets with reach margin (--base-y what-if, --tilt, --write)
   show_scene.py, compare_photos.py, show_tbd.py, block1_kinematics.py, setup_assets.sh
@@ -647,7 +693,7 @@ third_party/                (not committed) Nova 2 URDF / meshes, fake Nova 2 co
 | file | covers |
 |---|---|
 | `test_instrument.py` | the PDF kinematics: product of transforms = closed form (eqs. 32-37), the PDF's numeric tips (eqs. 38-39), zero-angle transforms, the 180 deg mount relation (eq. 42), joint axes, shaft direction |
-| `test_scene.py` | the measured rig, sanity checks, nothing above the frame plate but the load cells; scene tips = planning kinematics, swap start / goal reachability, shaft segments, clearances, the TBD list |
+| `test_scene.py` | the measured setup, sanity checks, nothing above the frame plate but the load cells; scene tips = planning kinematics, swap start / goal reachability, shaft segments, clearances, the TBD list |
 | `test_sim.py` | pFaces = numpy controllers, the plan's checks, the runtime on simulated arms, the wrist monitor, the fake controllers following ServoJ |
 | `test_faults.py` | on the **simulated arms**: every fault scenario ends safe and finishes the swap; the expected monitor fires; feedback / schedule monitors; the plan clock; frozen feedback judged on the true state; NaN fails every monitor and is never streamed (the fake-controller fault results come from `run_sim.py --inject all`) |
 | `test_live.py` | packet parsing, read-only dashboard (state-changing commands refused), the motion port never opened, the live monitors on the fake controllers |
@@ -660,13 +706,13 @@ Tests that need pFaces, the fake controllers, MuJoCo or the Nova 2 meshes are sk
 
 ## Known issues and open questions
 
-1. **Rig layout corrected (2026-11-11; confirmed 2026-11-13 by the front photo in the instrument PDF, Figure 1).** The photos showed the model as the mirror image of the
-   rig. The answer: seen from the front, the knife is on the LEFT. So the frame (15 cm from the right = gripper-side
+1. **Setup layout corrected (2026-11-11; confirmed 2026-11-13 by the front photo in the instrument PDF, Figure 1).** The photos showed the model as the mirror image of the
+   setup. The answer: seen from the front, the knife is on the LEFT. So the frame (15 cm from the right = gripper-side
    edge) is at x = 240, not 150, and the camera pole at x = 250. The sponge, workspace, swap targets, planning band
    and the base estimates moved with it. Runbook step 6 confirms the layout, and the registration checks it (the
    camera pole point).
 2. **Base positions are estimates, and they conflict (registration settles it).**
-   - On the corrected rig, the hand-measured tip -> O distances want the bases at y ≈ 465 mm. There, the swap points
+   - On the corrected setup, the hand-measured tip -> O distances want the bases at y ≈ 465 mm. There, the swap points
      have no IK at the held tool orientation.
    - The config uses y = 575 mm, the smallest that plans, so the model's tip -> O distances are 40-59 mm too long
      (the sanity test is marked as an expected failure until the registration).
@@ -704,11 +750,11 @@ Each block was built, tested and pushed separately (`git log`).
 | block | what | key outputs |
 |---|---|---|
 | 1 | instrument kinematics from the PDF; CAD tips vs earlier measurements; tip-error allowance | `nova2scots/instrument.py`, `scripts/block1_kinematics.py` |
-| 2 | MuJoCo scene: Nova 2 URDF meshes, PDF instruments, the measured rig, overlays, photos comparison | `scripts/show_scene.py`, `results/sim/scene_*.png` |
+| 2 | MuJoCo scene: Nova 2 URDF meshes, PDF instruments, the measured setup, overlays, photos comparison | `scripts/show_scene.py`, `results/sim/scene_*.png` |
 | 3 | task (a) swap: synthesis, planning, real-time execution through the safety runtime on fake Nova 2 controllers, video + summary | `scripts/run_sim.py`, `results/sim/swap/` |
 | 4 | fault injection: 5 scenarios, feedback and schedule monitors, shared plan clock, fault table | `run_sim.py --inject`, `results/sim/faults/`, `results/sim/fault_table.md` |
 | 5 | live robot / instrument I/O, dry run: read-only arm reader, wrist read-back, live monitors | `scripts/run_live.py`, `nova2scots/live.py` |
-| 6 | the real-arm path, like the Franka setup (plan and check offline, stream to the robots): base registration by touching rig points, tip check, base yaw in the kinematics, checked slow move to the start, `--hardware` with all gates, `--rehearse` on the fake controllers | `scripts/teach_points.py`, `scripts/check_tcp.py`, `run_sim.py --hardware / --rehearse --goto-start` |
+| 6 | the real-arm path, like the Franka setup (plan and check offline, stream to the robots): base registration by touching setup points, tip check, base yaw in the kinematics, checked slow move to the start, `--hardware` with all gates, `--rehearse` on the fake controllers | `scripts/teach_points.py`, `scripts/check_tcp.py`, `run_sim.py --hardware / --rehearse --goto-start` |
 
 Some design notes from the blocks:
 - The right arm's 2026-10-09 calibration was a **gripper** tip (5.2 mm from the CAD gripper tip, 19.9 mm from the
@@ -784,7 +830,7 @@ stays private; ask the authors before sharing it or making it public.**
 
 ## Lab session 2026-11-13 (status)
 
-- **Rig re-measured with a ruler:** table 60.5 x 51 cm; force-sensor plate 22.5 x 19 x 3.2 cm; load-cell pairs
+- **Setup re-measured with a ruler:** table 60.5 x 51 cm; force-sensor plate 22.5 x 19 x 3.2 cm; load-cell pairs
   5.3 x 5.7 x 1.4 cm on the plate; sponge 8.4 x 7 x 2 cm on the load cells (top z = 66 mm); camera unit at the top of
   the pole, underside 43 cm; bases 98.7 cm apart. Layout confirmed: seen from the front the knife is on the LEFT
   (O. Abdelshafi's PDF, Figure 1, and the user at the table).
@@ -799,7 +845,7 @@ stays private; ask the authors before sharing it or making it public.**
   71.8 mm, shafts >= 32 mm, keep-outs >= 22 mm, 0 uncertified sub-steps. The reach-avoid plan finds no solution with
   the registered bases. All six fault scenarios end safe and every one is detected (`results/sim/fault_table.md`).
 - **First run (user decisions):** no lift passes with the registered bases, so the first run is the checked plan at
-  its own height at 5 mm/s (`safety.first_run.allow_zero_lift`), rig in place; preview 78.5 s, tips >= 71.6 mm.
+  its own height at 5 mm/s (`safety.first_run.allow_zero_lift`), setup in place; preview 78.5 s, tips >= 71.6 mm.
   The tips are not verified yet (the knife pivot slipped: rms 8.7 mm): the first runs may use the PDF tips with the
   8 mm allowance (`safety.first_run.allow_cad_tips`); the normal 10 mm/s run still needs `check_tcp.py` PASS.
 - **Instrument stack:** `~/nova2-dual-arm-teleop` updated to `in_progress` 29c34bb (Omar's closed-jaw knife

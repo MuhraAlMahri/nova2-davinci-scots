@@ -1,5 +1,5 @@
 """
-MuJoCo scene for kinematic playback: both Nova 2 arms, both instruments, the sponge rig and the overlays.
+MuJoCo scene for kinematic playback: both Nova 2 arms, both instruments, the sponge setup and the overlays.
 
     scene = Scene(cfg)                                    # builds the MJCF from the config (no files written)
     scene.set_arm("right", q_deg, theta_rad=(0, 0, 0))    # joints (deg, as the Nova 2) and wrist angles (rad)
@@ -19,7 +19,7 @@ the flange (Link6) by 0T1 (eq. 8), then three hinges: roll theta1 about z1 at {1
 equals flange_pose(q) @ flange_to_tip(arm, theta) (tests/test_scene.py).
 
 Overlays live in geom groups that the renderer (and the interactive viewer, keys 0-5) can switch:
-    0 robots + instruments   1 rig (table, stands, sponge, frame, load cells, pole, camera)
+    0 robots + instruments   1 setup (table, stands, sponge, frame, load cells, pole, camera)
     3 inflated keep-outs (what SCOTS avoids)   4 workspace box   5 speed zones
 """
 
@@ -34,13 +34,16 @@ from .config import ROOT, tip_error
 
 ARMS = ins.ARMS
 MM = 1e-3
-GROUP = {"robot": 0, "rig": 1, "keepout": 3, "workspace": 4, "zones": 5}
+GROUP = {"robot": 0, "setup": 1, "keepout": 3, "workspace": 4, "zones": 5}
 COLORS = {
     "robot": "0.82 0.84 0.90 1", "robot_dark": "0.25 0.27 0.30 1",
     "pivot": "1.0 0.55 0.0 1", "pivot_disc": "1.0 0.55 0.0 0.35",     # task_setups/rcm: the pivot point, its 5 mm disc
+    "tube": "0.85 0.30 0.28 1",                                       # task_setups/tube_cut: the tube
     "clear_box": "0.75 0.88 0.95 0.28", "rope": "0.05 0.05 0.05 1",   # task_setups/rope: the silicone box, the rope
     "housing": "0.15 0.35 0.65 1", "shaft": "0.55 0.57 0.60 1", "wrist": "0.30 0.30 0.32 1",
     "knife": "0.85 0.86 0.90 1", "gripper": "0.20 0.20 0.22 1",
+    "suction": "0.15 0.45 0.75 1", "suction_mouth": "0.05 0.15 0.30 1",    # task_setups/wax_layers: the suction nozzle
+    "wax": "0.96 0.88 0.62 1", "wax_cut": "0.90 0.70 0.35 1",               # task_setups/wax_layers: wax, a cut layer
     "orange": "1.0 0.50 0.05 1", "yellow": "1.0 0.86 0.15 1",
     "black": "0.07 0.07 0.08 1", "white": "0.93 0.93 0.91 1",
     "frame": "0.06 0.06 0.07 1", "lc_housing": "0.22 0.23 0.25 1", "lc_bar": "0.75 0.77 0.80 1",
@@ -88,6 +91,22 @@ def read_urdf(path):
 def description_dir(cfg):
     d = Path(cfg.viewer.nova2_description)
     return d if d.is_absolute() else ROOT / d
+
+
+def _wax_pieces(cfg):
+    """task_setups/wax_layers with several knife passes per layer (task.wax.passes > 1): one convex piece per layer and
+    strip, [(name, vertices (n, 3) world mm)]; named wax_layer{i}_{k} (layer i top first, strip k in the order cut: geometry.wax_strips)."""
+    t = cfg.task
+    if not t.get("wax") or int(t.wax.get("passes", 1)) <= 1:
+        return []
+    out = []
+    for i, (z0, z1) in enumerate(geometry.wax_layers(cfg)):
+        for k, (a, b) in enumerate(geometry.wax_strips(cfg)):
+            xy = np.array(geometry.wax_strip_outline(cfg, a + 0.1, b - 0.1,        # a hair apart: two pieces, not one
+                                                     axis=geometry.wax_strip_axis(cfg)))
+            out.append((f"wax_layer{i}_{k}", np.vstack([np.c_[xy, np.full(len(xy), z0)],
+                                                        np.c_[xy, np.full(len(xy), z1 - 0.15)]])))
+    return out
 
 
 def _box_geom(name, box, group, rgba, extra=""):
@@ -169,6 +188,11 @@ class Scene:
                          f'group="0" contype="0" conaffinity="0"/>'       # (seen on the arm 2026-11-27); red = sharp
                          f'<geom type="box" pos="0 -0.0035 {e / 2:.6f}" size="0.0009 0.0009 {e / 2:.6f}" rgba="0.95 0.1 0.1 1" '
                          f'group="0" contype="0" conaffinity="0"/>')
+        elif kind == "suction":     # task_setups/wax_layers: a straight suction nozzle along z4, open at the tip; no jaws
+            tip_geoms = (f'<geom type="cylinder" fromto="0 0 0 0 0 {e:.6f}" size="0.0030" rgba="{COLORS["suction"]}" '
+                         f'group="0" contype="0" conaffinity="0"/>'
+                         f'<geom type="cylinder" fromto="0 0 {e - 0.0008:.6f} 0 0 {e:.6f}" size="0.0036" '
+                         f'rgba="{COLORS["suction_mouth"]}" group="0" contype="0" conaffinity="0"/>')
         else:                                 # two jaws along z4, each on its own hinge about the yaw axis (set_jaw opens them)
             tip_geoms = (f'<geom type="sphere" size="0.0016" rgba="{COLORS["gripper"]}" group="0" contype="0" '
                          f'conaffinity="0"/>') + "".join(     # (the hinge pin). Drawing only: nothing is checked on the jaws
@@ -195,7 +219,7 @@ class Scene:
 
     def _rig_xml(self):
         cfg, t = self.cfg, self.cfg.task
-        G = GROUP["rig"]
+        G = GROUP["setup"]
         g = []
         # sponge table (corner at O, top at z = 0) on four legs, and a stand under each robot, down to the floor
         tx, ty = t.table.size_xy
@@ -221,10 +245,36 @@ class Scene:
         for b in geometry.platform_boxes(cfg):                         # 2026-11-25: the load-cell plate behind the sponge
             g.append(_box_geom("platform_" + b.name.replace(" ", "_"), b, G,
                                COLORS["clear_box"] if b.name in box_walls else COLORS["frame"]))
+        if t.get("wax"):                                               # task_setups/wax_layers: the wax cylinder,
+            (wx, wy), wr = t.wax.center_xy, float(t.wax.radius)          # one cylinder per layer (top first)
+            for name, v in _wax_pieces(cfg):                          # several passes: a piece per layer and strip
+                c = v.mean(axis=0)
+                g.append(f'<geom name="{name}" type="mesh" mesh="{name}" pos="{_fmt(c * MM)}" rgba="{COLORS["wax"]}" '
+                         f'material="matte" group="{G}" contype="0" conaffinity="0"/>')
+            for i, (z0, z1) in enumerate([] if _wax_pieces(cfg) else geometry.wax_layers(cfg)):
+                g.append(f'<geom name="wax_layer{i}" type="cylinder" fromto="{_fmt(np.array([wx, wy, z0]) * MM)} '
+                         f'{_fmt(np.array([wx, wy, z1 - 0.15]) * MM)}" size="{wr * MM:.6f}" rgba="{COLORS["wax"]}" '
+                         f'material="matte" group="{G}" contype="0" conaffinity="0"/>')
+            base = geometry.wax_base(cfg)                              # the wax left on the stand (not removed)
+            if base is not None:
+                g.append(f'<geom name="wax_base" type="cylinder" fromto="{_fmt(np.array([wx, wy, base[0]]) * MM)} '
+                         f'{_fmt(np.array([wx, wy, base[1] - 0.15]) * MM)}" size="{wr * MM:.6f}" '
+                         f'rgba="{COLORS["wax"]}" material="matte" group="{G}" contype="0" conaffinity="0"/>')
+            stand = geometry.wax_stand(cfg)                            # its solid stand
+            if stand is not None:
+                g.append(_box_geom("wax_stand", stand, G, COLORS["lc_bar"]))
+        block = geometry.rope_block(cfg)                               # task_setups/rope_cut: the clear silicone block
+        if block is not None:
+            g.append(_box_geom("silicone_block", block, G, COLORS["clear_box"]))
         rope = geometry.rope_points(cfg)                               # task_setups/rope: the black rope in the box
         for k in range(len(rope) - 1):
             g.append(f'<geom name="rope{k}" type="capsule" fromto="{_fmt(rope[k] * MM)} {_fmt(rope[k + 1] * MM)}" '
                      f'size="{float(t.rope_box.rope.radius) * MM:.6f}" rgba="{COLORS["rope"]}" material="matte" '
+                     f'group="{G}" contype="0" conaffinity="0"/>')
+        tube = geometry.tube_points(cfg)                               # task_setups/tube_cut: the tube on the block
+        if tube:
+            g.append(f'<geom name="tube0" type="capsule" fromto="{_fmt(tube[0] * MM)} {_fmt(tube[1] * MM)}" '
+                     f'size="{float(t.tube.radius) * MM:.6f}" rgba="{COLORS["tube"]}" material="matte" '
                      f'group="{G}" contype="0" conaffinity="0"/>')
         lc = t.load_cells
         for b in geometry.load_cell_boxes(cfg, exposed=False):        # housing (lower part) + bar (top 10 mm)
@@ -287,6 +337,8 @@ class Scene:
         if mesh:
             assets = "\n".join(f'<mesh name="{n}" file="{desc / "meshes" / (n + ".STL")}"/>'
                                for n in ("base_link", "Link1", "Link2", "Link3", "Link4", "Link5", "Link6"))
+        assets += "\n".join(f'<mesh name="{n}" vertex="{" ".join(_fmt((x - v.mean(axis=0)) * MM) for x in v)}"/>'
+                             for n, v in _wax_pieces(self.cfg))         # (vertices about the piece's centre: its geom pos)
         return f'''<mujoco model="nova2_davinci_scots">
 <compiler angle="radian"/>
 <option gravity="0 0 0"/>
@@ -308,7 +360,7 @@ class Scene:
 <worldbody>
   <light name="key" pos="0.8 -0.6 2.0" dir="-0.25 0.35 -1" diffuse="0.40 0.40 0.40" castshadow="true"/>
   <light name="fill" pos="0.26 -1.5 1.2" dir="0 0.8 -0.5" diffuse="0.25 0.25 0.25" castshadow="false"/>
-  <geom name="floor" type="plane" pos="0.26 0.3 {-self.cfg.task.table.height * MM:.6f}" size="1.6 1.4 0.01" material="table" group="{GROUP["rig"]}" contype="0" conaffinity="0"/>
+  <geom name="floor" type="plane" pos="0.26 0.3 {-self.cfg.task.table.height * MM:.6f}" size="1.6 1.4 0.01" material="table" group="{GROUP["setup"]}" contype="0" conaffinity="0"/>
   {self._rig_xml()}
   {self._overlay_xml()}
   {self._arm_xml("right", mesh)}

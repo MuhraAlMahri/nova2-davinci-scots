@@ -1,0 +1,30 @@
+E            +  where 82.0 = {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}}.top_z
+E            +    where {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}} = {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0}.sponge
+E            +      where {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0} = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}.task
+E            +  and   41.0 = {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}}.thickness
+E            +    where {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}} = {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0}.sponge
+E            +      where {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0} = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}.task
+
+tests/test_scene.py:140: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_coop.py::test_right_of_way_goes_to_the_arm_closest_to_its_target
+FAILED tests/test_coop.py::test_side_cut_keeps_the_task_order[t5] - assert (0)
+FAILED tests/test_faults.py::test_every_scenario_ends_safe[unsafe_command] - ...
+FAILED tests/test_faults.py::test_the_right_monitor_fires[unsafe_command] - A...
+FAILED tests/test_hardware.py::test_base_yaw_is_applied_in_the_kinematics_only
+FAILED tests/test_hardware.py::test_tip_speed_cap_is_on_the_3d_speed - Runtim...
+FAILED tests/test_hardware.py::test_goto_from_the_parked_pose_uses_the_staged_fallback
+FAILED tests/test_hardware.py::test_t2_probe_plan_is_certified_and_stays_above_the_depth_limit
+FAILED tests/test_hardware.py::test_t1_2_tips_pass_around_with_the_knife_behind
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[cut]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t5]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t6]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t8]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t9]
+FAILED tests/test_hardware.py::test_t9_pencil_is_a_keep_out_for_tips_and_shafts_only_in_t9
+FAILED tests/test_live.py::test_live_robot_on_fake_controllers_reads_only - A...
+FAILED tests/test_rope.py::test_grasp_point_is_on_the_gripper_side_end - asse...
+FAILED tests/test_rope_cut.py::test_second_legs_take_the_same_time - assert n...
+FAILED tests/test_scene.py::test_tbd_entries_are_listed - AssertionError: ass...
+FAILED tests/test_scene.py::test_nothing_but_load_cells_above_the_plate - Ass...
+20 failed, 127 passed, 3 deselected, 1 xfailed in 1728.92s (0:28:48)

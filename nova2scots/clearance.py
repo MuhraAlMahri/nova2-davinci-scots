@@ -1,5 +1,5 @@
 """
-Clearances between the instruments and the rig (world frame, mm), used by the viewer and the run summary.
+Clearances between the instruments and the setup (world frame, mm), used by the viewer and the run summary.
 
     c = clearances(cfg, tips={"right": p, "left": p}, shafts={"right": (tip, end), "left": (tip, end)})
     c["tip_tip"], c["shaft_shaft"], c["keepout"]["right"]["load cells +x"], c["shaft_pole"]["left"],
@@ -65,3 +65,67 @@ def clearances(cfg, tips, shafts, housing_R=None):
     hd = housing.distances(cfg, shafts, housing_R) if len(shafts) == 2 else []
     out["housing"] = {name: d for name, d in hd}
     return out
+
+
+# ---------------------------------------------------------------- shared physics and geometry (2026-12-22)
+# The robot model's stopping physics and the shaft / housing distance cases, used by BOTH the planner (coop.py, its own
+# clearances: SCOTS keeps the distances by itself) and the runtime monitors (monitors.py, the independent backup).
+# Measurements and formulas only: no thresholds here; each user applies its own.
+
+def braking(speed, cfg):
+    """Distance (mm) covered while braking from `speed` (mm/s) at the arm's deceleration model.b_decel."""
+    c = max(0.0, float(speed))
+    return c * c / (2.0 * cfg.model.b_decel)
+
+
+def delay_spread(cfg):
+    """How far the two tips may end up from their delay-predicted positions: 2 * w_max * tau (model p_dot = u + w)."""
+    return 2.0 * cfg.model.w_max * cfg.timing.tau
+
+
+def closing_speed(a, b, u_a, u_b):
+    """Speed (mm/s) at which points a and b approach each other under velocities u_a, u_b (0 if apart)."""
+    d = np.asarray(a, float) - np.asarray(b, float)
+    n = np.linalg.norm(d)
+    if n < 1e-9:
+        return 0.0
+    return max(0.0, -float(d @ (np.asarray(u_a, float) - np.asarray(u_b, float))) / n)
+
+
+def tool_pair(name):
+    """True for a shaft / housing case between the two instruments (shaft-shaft, housing-housing, a housing to the
+    other arm's shaft); False for a case with an obstacle."""
+    return name in ("shaft-shaft", "housing-housing") or name.endswith(" shaft")
+
+
+def shaft_cases(cfg, shaft_right, shaft_left, u_right=None, u_left=None, housing_R=None):
+    """[(name, surface distance mm, closing speed mm/s)]: the two shafts, each shaft to the camera pole, the camera,
+    the load-cell plate and the task obstacles, and the instrument housings (housing.py) to all of these and to each
+    other. The tool orientation is held, so a shaft translates with its tip velocity u (default: at rest)."""
+    from .geometry import camera_box, obstacles, platform_boxes
+    t = cfg.task.camera_pole
+    r = cfg.instrument.shaft_radius
+    cam = camera_box(cfg)
+    plat = platform_boxes(cfg)
+    zero = np.zeros(3)
+    ur = zero if u_right is None else np.asarray(u_right, float)
+    ul = zero if u_left is None else np.asarray(u_left, float)
+    pole = (np.array([*t.center_xy, t.z[0]]), np.array([*t.center_xy, t.z[1]]))
+    d, c1, c2 = segment_closest(*shaft_right, *shaft_left)
+    cases = [("shaft-shaft", d - 2 * r, closing_speed(c1, c2, ur, ul))]
+    for name, shaft, u in (("right shaft-pole", shaft_right, ur), ("left shaft-pole", shaft_left, ul)):
+        d, c1, c2 = segment_closest(*shaft, *pole)
+        cases.append((name, d - r - t.radius, closing_speed(c1, c2, u, zero)))
+        side = name.split()[0]
+        cases.append((f"{side} shaft-camera", segment_box(*shaft, cam) - r, float(np.max(np.abs(u)))))
+        for b in plat:                                            # 2026-11-25: the load-cell plate behind the sponge
+            cases.append((f"{side} shaft-{b.name}", segment_box(*shaft, b) - r, float(np.max(np.abs(u)))))
+        for o in obstacles(cfg):                                  # upright rods (the pencil)
+            d, c1, c2 = segment_closest(*shaft, *o["seg"])
+            cases.append((f"{side} shaft-{o['name']}", d - r - o["radius"], closing_speed(c1, c2, u, zero)))
+    from . import housing
+    for name, d in housing.distances(cfg, {"right": shaft_right, "left": shaft_left}, housing_R):
+        u_rel = (float(np.max(np.abs(ur))) + float(np.max(np.abs(ul)))) if ("shaft" in name.split("-")[1] or name == "housing-housing") \
+            else float(np.max(np.abs(ur if name.startswith("right") else ul)))
+        cases.append((name, d, u_rel))
+    return cases

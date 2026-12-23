@@ -1,0 +1,528 @@
+......F.F......F................F.........F....F...F..FFFFFF............ [ 50%]
+.........F.................................F.xF.......................   [100%]
+=================================== FAILURES ===================================
+___________ test_right_of_way_goes_to_the_arm_closest_to_its_target ____________
+
+swap = ({'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw...  [  8.32825092,   0.8849987 , -89.05220181,  56.75869412,
+        -41.73696827, -32.63346478]], shape=(476, 6)), ...})
+
+    def test_right_of_way_goes_to_the_arm_closest_to_its_target(swap):
+        cfg, ctrls, _ = swap
+        t = copy.deepcopy(cfg.tasks.swap)                                    # the gripper starts 30 % along its way
+        s, g = np.array(t.start_left), np.array(t.goal_left)
+        t["start_left"] = list(np.round(s + 0.3 * (g - s)))
+        r, _ = routes.build_routes(cfg, t, ctrls)
+        _, rep = coop.CoopPlanner(cfg, t, ctrls, r, log=lambda *_: None).plan()
+>       assert rep["leaders_elected"][0] == "left"                          # not the knife: no fixed leader
+E       AssertionError: assert 'right' == 'left'
+E         
+E         - left
+E         + right
+
+tests/test_coop.py:55: AssertionError
+____________________ test_side_cut_keeps_the_task_order[t5] ____________________
+
+name = 't5'
+
+    @pytest.mark.parametrize("name", ["t5"])
+    def test_side_cut_keeps_the_task_order(name):
+        """The knife slices only while the gripper holds the sponge (rendezvous), and the plan passes plan.check."""
+        cfg, ctrls = setup(name)
+        paths, rep = plan.plan_task(cfg, name, log=lambda *_: None)
+        chk, *_ = plan.check(cfg, paths, ctrls)
+        assert chk["ok"]
+        grip = np.asarray(cfg.tasks[name].side_cut.grip.point, float)
+        sp = cfg.task.sponge
+        in_sponge = np.where((paths["right"]["p"][:, 2] <= sp.top_z) &
+                             (paths["right"]["p"][:, 1] < sp.center_xy[1] + sp.size_xy[1] / 2 - 1))[0]
+        first_cut = in_sponge[0]
+        held = np.where(np.all(np.isclose(paths["left"]["p"], grip), axis=1))[0]
+>       assert len(held) and held[0] <= first_cut                            # holding before the blade enters
+E       assert (0)
+E        +  where 0 = len(array([], dtype=int64))
+
+tests/test_coop.py:79: AssertionError
+_________________ test_the_right_monitor_fires[unsafe_command] _________________
+
+setup = ({'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw... ...,
+       [303.8, 170. , 165. ],
+       [304.4, 170. , 165. ],
+       [305. , 170. , 165. ]], shape=(476, 3)), ...})
+name = 'unsafe_command'
+
+    @pytest.mark.parametrize("name", fl.SCENARIOS)
+    def test_the_right_monitor_fires(setup, name):
+        row = run(setup, name)
+        want = EXPECTED[name] if isinstance(EXPECTED[name], tuple) else (EXPECTED[name],)
+>       assert any(w in row["monitors_fired"] for w in want), row["monitors_fired"]
+E       AssertionError: {'schedule': {'t': 0.9, 'arm': 'right'}, 'shafts': {'t': 9.16, 'arm': 'right+left'}}
+E       assert False
+E        +  where False = any(<generator object test_the_right_monitor_fires.<locals>.<genexpr> at 0x785673d53450>)
+
+tests/test_faults.py:43: AssertionError
+_______________ test_base_yaw_is_applied_in_the_kinematics_only ________________
+
+    def test_base_yaw_is_applied_in_the_kinematics_only():
+        cfg = copy.deepcopy(config.load())
+        cfg.robots.right_base_yaw_deg = 4.0
+        arm = Arm(cfg, "right")
+        q = np.array(cfg.arms.right.start_joints_deg, float)
+        assert np.allclose(arm.tip(q), rot_z(4.0) @ arm.tip_base(q))
+>       assert np.allclose(arm.tip(arm.ik(arm.tip(q), q)), arm.tip(q), atol=1e-3)         # IK in the planning frame
+
+tests/test_hardware.py:54: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+nova2scots/arm.py:81: in tip
+    return self.R_yaw @ self.tip_base(q, theta)
+nova2scots/arm.py:77: in tip_base
+    return (kin.flange_pose(q) @ self.T_tcp(self.wrist(q) if theta is None else theta))[:3, 3]
+nova2scots/vendor/kinematics.py:57: in flange_pose
+    return joint_frames(q)[-1]
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+q = None
+
+    def joint_frames(q):
+        """Frames of joints 1..6 (after their rotation) in the base frame."""
+        T = np.eye(4)
+        frames = []
+>       for origin, angle in zip(_ORIGINS, q):
+E       TypeError: 'NoneType' object is not iterable
+
+nova2scots/vendor/kinematics.py:48: TypeError
+____________________ test_tip_speed_cap_is_on_the_3d_speed _____________________
+
+    @needs_fake
+    def test_tip_speed_cap_is_on_the_3d_speed():
+        cfg = config.load()
+        q0 = {a: cfg.arms[a].start_joints_deg for a in ("right", "left")}
+        with fake.FakeControllers(cfg, q0):
+            robot = HardwareRobot(cfg, ["right", "left"], fake=True)
+            try:
+                before = robot.p_ref["right"].copy()
+>               robot.command("right", np.array([10.0, 10.0, 10.0]), 0.02)        # 17.3 mm/s requested
+
+tests/test_hardware.py:191: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <nova2scots.robot_io.HardwareRobot object at 0x7855a1d76f80>
+arm = 'right', u = array([5.77350269, 5.77350269, 5.77350269]), dt = 0.02
+pivot_v = None
+
+    def command(self, arm, u, dt, pivot_v=None):
+        if self.motion_lost[arm]:
+            raise ConnectionError(f"{arm}: the controller closed the motion connection")
+        if u is None:
+            return
+        u = np.asarray(u, float)
+        n = float(np.linalg.norm(u))
+        if n > self.cap:
+            u = u * (self.cap / n)                      # independent cap on the TIP SPEED (3D), whatever the filter sent
+        th = self.theta(arm)
+        p_meas = self.arms[arm].tip(np.array(self.q[arm]), th)
+        self.p_ref[arm] = clamp_reference(self.p_ref[arm] + u * dt, p_meas, self.lead)
+        if self.arms[arm].pivot is not None and pivot_v is not None:     # rcm: the certified sideways correction
+            self.l_cmd[arm] = self.l_cmd[arm] + np.asarray(pivot_v, float) * dt
+        q = self.arms[arm].ik(self.p_ref[arm], self.q_ref[arm], th, lateral=self.l_cmd[arm])
+        if q is None:
+            self.stop()
+>           raise RuntimeError(f"{arm}: no IK for the reference tip")
+E           RuntimeError: right: no IK for the reference tip
+
+nova2scots/robot_io.py:370: RuntimeError
+___________ test_goto_from_the_parked_pose_uses_the_staged_fallback ____________
+
+    def test_goto_from_the_parked_pose_uses_the_staged_fallback():
+        """2026-11-16: from the weekend's parked pose every direct path passes the pole inside 20 mm; the staged move
+        (wrist, then J2-3, then J1) is checked and kept clear."""
+        from nova2scots import plan as P, synthesis
+        cfg = config.load()
+        ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+        p = P.load_or_make_plan(cfg, ctrls, "swap", "auto", log=lambda *a: None)
+        goal = {a: np.asarray(p[f"q_{a}"][0], float) for a in ("right", "left")}
+        parked = {"right": np.array([-90.0, 0, -90, 0, 90, 0]), "left": np.array([90.0, 0, 90, 0, -90, 0])}
+        steps, why = hw.plan_goto(cfg, parked, goal)
+>       assert steps is not None and why.startswith("staged")
+E       assert (None is not None)
+
+tests/test_hardware.py:282: AssertionError
+_______________ test_t1_2_tips_pass_around_with_the_knife_behind _______________
+
+    def test_t1_2_tips_pass_around_with_the_knife_behind():
+        from nova2scots import plan as P, synthesis
+        cfg = config.load()
+        ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+        p = P.load_or_make_plan(cfg, ctrls, "swap_around", "auto", log=lambda *a: None)
+        c = p["report"]["checks"]
+        assert c["ok"] and c["uncertified_substeps"] == 0
+        r, l = np.asarray(p["right"]), np.asarray(p["left"])
+        k = int(np.argmin(np.abs(r[:, 0] - l[:, 0])))                 # where the tips pass each other in x
+        assert r[k, 1] > l[k, 1] + 46.0                                # the knife passes BEHIND the gripper
+        assert np.ptp(r[:, 2]) < 5 and np.ptp(l[:, 2]) < 5             # at (about) the same height: around, not over
+        for a in ("right", "left"):                                    # same start and goal as T1 (they can follow each other)
+            assert np.allclose(cfg.tasks.swap_around[f"start_{a}"], cfg.tasks.swap[f"start_{a}"])
+>           assert np.allclose(cfg.tasks.swap_around[f"goal_{a}"], cfg.tasks.swap[f"goal_{a}"])
+E           assert False
+E            +  where False = <function allclose at 0x7856b2769930>([295.0, 185.0, 165.0], [305.0, 170.0, 165.0])
+E            +    where <function allclose at 0x7856b2769930> = np.allclose
+
+tests/test_hardware.py:348: AssertionError
+____ test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[cut] _____
+
+task = 'cut'
+
+    @pytest.mark.parametrize("task", ["cut", "t5", "t6", "t8", "t9"])
+    def test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists(task):
+        """T3 (peel), T5, T6 (saw), T8 (hold), T9 (pencil obstacle), 2026-11-19: both wrists held bent (model,
+        controllers, plan), the knife slices at the black / white boundary from behind the sponge; the gripper's jaws are
+        closed while it grips (hold: during the slicing; peel: after it, while it lifts the cut layer)."""
+        from nova2scots import plan as P, synthesis
+        from nova2scots.arm import Arm
+        cfg = config.for_task(config.load(), task)
+        assert Arm(cfg, "right").theta_held.tolist() == pytest.approx(np.radians(cfg.tasks[task].wrist.right).tolist())
+        ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+>       p = P.load_or_make_plan(cfg, ctrls, task, "auto", log=lambda *a: None)
+
+tests/test_hardware.py:410: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+nova2scots/plan.py:244: in load_or_make_plan
+    paths, report = plan_task(cfg, task_name, backend, log)
+nova2scots/plan.py:120: in plan_task
+    paths, rep = coop_paths(cfg, task, log)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cfg = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}
+task = {'start_right': [264.8, 175.6, 165.0], 'goal_right': [264.8, 175.6, 165.0], 'start_left': [354.8, 200.6, 165.0], 'goal..._box': 2, 'leader_delay': 8.0}, 'execute': {'gain': 2.0, 'lookahead': True, 'settle': 3.0, 'schedule_pause_dev': 24.0}}
+log = <function test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists.<locals>.<lambda> at 0x7855a1d3f520>
+controllers = None, reverse = False
+
+    def coop_paths(cfg, task, log=print, controllers=None, reverse=False):
+        """Plan task (mode coop) collaboratively. reverse: a "back" leg (the same task from its goals to its starts)."""
+        from .routes import build_routes
+        from .synthesis import load_or_synthesize
+        ctrls = controllers or {a: load_or_synthesize(cfg, a, log=log)[0] for a in ARMS}
+        if reverse:
+            task = copy.deepcopy(task)
+            for a in ARMS:
+                task[f"start_{a}"], task[f"goal_{a}"] = task[f"goal_{a}"], task[f"start_{a}"]
+        errors = []
+        for stride in list(Params(cfg, task).field_strides):    # straight-line ranking, then the cost-to-go fields
+            t = copy.deepcopy(task)
+            t["coop"] = dict(task.get("coop") or {}, field_stride=stride)
+            routes, info = build_routes(cfg, t, ctrls)            # (fresh routes: they keep their progress)
+            try:
+                paths, rep = CoopPlanner(cfg, t, ctrls, routes, log).plan()
+            except RuntimeError as e:
+                errors.append(f"{'fields' if stride else 'straight-line'} ranking: {e}")
+                continue
+            rep.update(info, ranking="cost-to-go fields (around the other arm)" if stride else "straight line to the target",
+                       **({"first_try": errors[0]} if errors else {}))
+            return paths, rep
+>       raise RuntimeError("coop: no plan; " + " | ".join(errors))
+E       RuntimeError: coop: no plan; straight-line ranking: coop: stuck at t 17.1 s with no arm able to make way (both waiting or in contact; knife at [309.0, 137.0, 80.0], gripper at [332.0, 122.0, 79.0]) | fields ranking: coop: stuck at t 18.3 s with no arm able to make way (both waiting or in contact; knife at [309.0, 137.0, 80.0], gripper at [332.0, 122.0, 79.0])
+
+nova2scots/coop.py:1254: RuntimeError
+_____ test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t5] _____
+
+task = 't5'
+
+    @pytest.mark.parametrize("task", ["cut", "t5", "t6", "t8", "t9"])
+    def test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists(task):
+        """T3 (peel), T5, T6 (saw), T8 (hold), T9 (pencil obstacle), 2026-11-19: both wrists held bent (model,
+        controllers, plan), the knife slices at the black / white boundary from behind the sponge; the gripper's jaws are
+        closed while it grips (hold: during the slicing; peel: after it, while it lifts the cut layer)."""
+        from nova2scots import plan as P, synthesis
+        from nova2scots.arm import Arm
+        cfg = config.for_task(config.load(), task)
+        assert Arm(cfg, "right").theta_held.tolist() == pytest.approx(np.radians(cfg.tasks[task].wrist.right).tolist())
+        ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+        p = P.load_or_make_plan(cfg, ctrls, task, "auto", log=lambda *a: None)
+        c = p["report"]["checks"]
+        assert c["ok"] and c["uncertified_substeps"] == 0 and c["min_tip_separation"] >= c["tip_separation_threshold"]
+        work = cfg.tasks[{"t9": "t9_work"}.get(task, task)]
+        sc, sp = work.side_cut, cfg.task.sponge
+        k, g, jaw = np.asarray(p["right_nodes"]), np.asarray(p["left_nodes"]), np.asarray(p["left_jaw"])
+        back = sp.center_xy[1] + sp.size_xy[1] / 2
+        slicing = np.isclose(k[:, 2], sc.cut_z) & (k[:, 1] < back)
+>       assert slicing.any() and k[slicing, 1].min() == pytest.approx(min(q["y_in"] for q in sc.passes))
+E       assert (np.True_ and np.float64(101.0) == 101.1 ± 1.0e-04
+E        +  where np.True_ = <built-in method any of numpy.ndarray object at 0x785673d78630>()
+E        +    where <built-in method any of numpy.ndarray object at 0x785673d78630> = array([False, False, False, False, False, False, False, False, False,\n       False, False, False, False, False, False,...False, False, False, False, False, False, False,\n       False, False, False, False, False, False, False, False, False]).any
+E         
+E         comparison failed
+E         Obtained: 101.0
+E         Expected: 101.1 ± 1.0e-04)
+
+tests/test_hardware.py:418: AssertionError
+_____ test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t6] _____
+
+task = 't6'
+
+    @pytest.mark.parametrize("task", ["cut", "t5", "t6", "t8", "t9"])
+    def test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists(task):
+        """T3 (peel), T5, T6 (saw), T8 (hold), T9 (pencil obstacle), 2026-11-19: both wrists held bent (model,
+        controllers, plan), the knife slices at the black / white boundary from behind the sponge; the gripper's jaws are
+        closed while it grips (hold: during the slicing; peel: after it, while it lifts the cut layer)."""
+        from nova2scots import plan as P, synthesis
+        from nova2scots.arm import Arm
+        cfg = config.for_task(config.load(), task)
+        assert Arm(cfg, "right").theta_held.tolist() == pytest.approx(np.radians(cfg.tasks[task].wrist.right).tolist())
+        ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+>       p = P.load_or_make_plan(cfg, ctrls, task, "auto", log=lambda *a: None)
+
+tests/test_hardware.py:410: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+nova2scots/plan.py:244: in load_or_make_plan
+    paths, report = plan_task(cfg, task_name, backend, log)
+nova2scots/plan.py:120: in plan_task
+    paths, rep = coop_paths(cfg, task, log)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cfg = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}
+task = {'start_right': [264.8, 175.6, 165.0], 'goal_right': [264.8, 175.6, 165.0], 'start_left': [354.8, 200.6, 165.0], 'goal..._box': 2, 'leader_delay': 8.0}, 'execute': {'gain': 2.0, 'lookahead': True, 'settle': 3.0, 'schedule_pause_dev': 24.0}}
+log = <function test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists.<locals>.<lambda> at 0x78559004c3a0>
+controllers = None, reverse = False
+
+    def coop_paths(cfg, task, log=print, controllers=None, reverse=False):
+        """Plan task (mode coop) collaboratively. reverse: a "back" leg (the same task from its goals to its starts)."""
+        from .routes import build_routes
+        from .synthesis import load_or_synthesize
+        ctrls = controllers or {a: load_or_synthesize(cfg, a, log=log)[0] for a in ARMS}
+        if reverse:
+            task = copy.deepcopy(task)
+            for a in ARMS:
+                task[f"start_{a}"], task[f"goal_{a}"] = task[f"goal_{a}"], task[f"start_{a}"]
+        errors = []
+        for stride in list(Params(cfg, task).field_strides):    # straight-line ranking, then the cost-to-go fields
+            t = copy.deepcopy(task)
+            t["coop"] = dict(task.get("coop") or {}, field_stride=stride)
+            routes, info = build_routes(cfg, t, ctrls)            # (fresh routes: they keep their progress)
+            try:
+                paths, rep = CoopPlanner(cfg, t, ctrls, routes, log).plan()
+            except RuntimeError as e:
+                errors.append(f"{'fields' if stride else 'straight-line'} ranking: {e}")
+                continue
+            rep.update(info, ranking="cost-to-go fields (around the other arm)" if stride else "straight line to the target",
+                       **({"first_try": errors[0]} if errors else {}))
+            return paths, rep
+>       raise RuntimeError("coop: no plan; " + " | ".join(errors))
+E       RuntimeError: coop: no plan; straight-line ranking: coop: not finished within 240 s (knife at target point 1/12 [312.0, 149.0, 81.0], gripper at 4/9 [332.0, 122.0, 79.0]) | fields ranking: coop: not finished within 240 s (knife at target point 1/12 [313.0, 150.0, 81.0], gripper at 4/9 [332.0, 122.0, 79.0])
+
+nova2scots/coop.py:1254: RuntimeError
+_____ test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t8] _____
+
+task = 't8'
+
+    @pytest.mark.parametrize("task", ["cut", "t5", "t6", "t8", "t9"])
+    def test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists(task):
+        """T3 (peel), T5, T6 (saw), T8 (hold), T9 (pencil obstacle), 2026-11-19: both wrists held bent (model,
+        controllers, plan), the knife slices at the black / white boundary from behind the sponge; the gripper's jaws are
+        closed while it grips (hold: during the slicing; peel: after it, while it lifts the cut layer)."""
+        from nova2scots import plan as P, synthesis
+        from nova2scots.arm import Arm
+        cfg = config.for_task(config.load(), task)
+        assert Arm(cfg, "right").theta_held.tolist() == pytest.approx(np.radians(cfg.tasks[task].wrist.right).tolist())
+        ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+>       p = P.load_or_make_plan(cfg, ctrls, task, "auto", log=lambda *a: None)
+
+tests/test_hardware.py:410: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+nova2scots/plan.py:244: in load_or_make_plan
+    paths, report = plan_task(cfg, task_name, backend, log)
+nova2scots/plan.py:120: in plan_task
+    paths, rep = coop_paths(cfg, task, log)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cfg = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}
+task = {'start_right': [264.8, 175.6, 165.0], 'goal_right': [264.8, 175.6, 165.0], 'start_left': [354.8, 200.6, 165.0], 'goal..._box': 2, 'leader_delay': 8.0}, 'execute': {'gain': 2.0, 'lookahead': True, 'settle': 3.0, 'schedule_pause_dev': 24.0}}
+log = <function test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists.<locals>.<lambda> at 0x78559006bbe0>
+controllers = None, reverse = False
+
+    def coop_paths(cfg, task, log=print, controllers=None, reverse=False):
+        """Plan task (mode coop) collaboratively. reverse: a "back" leg (the same task from its goals to its starts)."""
+        from .routes import build_routes
+        from .synthesis import load_or_synthesize
+        ctrls = controllers or {a: load_or_synthesize(cfg, a, log=log)[0] for a in ARMS}
+        if reverse:
+            task = copy.deepcopy(task)
+            for a in ARMS:
+                task[f"start_{a}"], task[f"goal_{a}"] = task[f"goal_{a}"], task[f"start_{a}"]
+        errors = []
+        for stride in list(Params(cfg, task).field_strides):    # straight-line ranking, then the cost-to-go fields
+            t = copy.deepcopy(task)
+            t["coop"] = dict(task.get("coop") or {}, field_stride=stride)
+            routes, info = build_routes(cfg, t, ctrls)            # (fresh routes: they keep their progress)
+            try:
+                paths, rep = CoopPlanner(cfg, t, ctrls, routes, log).plan()
+            except RuntimeError as e:
+                errors.append(f"{'fields' if stride else 'straight-line'} ranking: {e}")
+                continue
+            rep.update(info, ranking="cost-to-go fields (around the other arm)" if stride else "straight line to the target",
+                       **({"first_try": errors[0]} if errors else {}))
+            return paths, rep
+>       raise RuntimeError("coop: no plan; " + " | ".join(errors))
+E       RuntimeError: coop: no plan; straight-line ranking: coop: not finished within 240 s (knife at target point 1/6 [312.0, 149.0, 81.0], gripper at 4/9 [332.0, 122.0, 79.0]) | fields ranking: coop: not finished within 240 s (knife at target point 1/6 [313.0, 150.0, 81.0], gripper at 4/9 [332.0, 122.0, 79.0])
+
+nova2scots/coop.py:1254: RuntimeError
+_____ test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t9] _____
+
+task = 't9'
+
+    @pytest.mark.parametrize("task", ["cut", "t5", "t6", "t8", "t9"])
+    def test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists(task):
+        """T3 (peel), T5, T6 (saw), T8 (hold), T9 (pencil obstacle), 2026-11-19: both wrists held bent (model,
+        controllers, plan), the knife slices at the black / white boundary from behind the sponge; the gripper's jaws are
+        closed while it grips (hold: during the slicing; peel: after it, while it lifts the cut layer)."""
+        from nova2scots import plan as P, synthesis
+        from nova2scots.arm import Arm
+        cfg = config.for_task(config.load(), task)
+        assert Arm(cfg, "right").theta_held.tolist() == pytest.approx(np.radians(cfg.tasks[task].wrist.right).tolist())
+        ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+>       p = P.load_or_make_plan(cfg, ctrls, task, "auto", log=lambda *a: None)
+
+tests/test_hardware.py:410: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+nova2scots/plan.py:244: in load_or_make_plan
+    paths, report = plan_task(cfg, task_name, backend, log)
+nova2scots/plan.py:106: in plan_task
+    paths, legs_coop = sequence_paths(cfg, task, log)
+nova2scots/plan.py:69: in sequence_paths
+    sub, rep = plan_task(cfg, leg["task"], "auto", log=lambda *x: None)
+nova2scots/plan.py:120: in plan_task
+    paths, rep = coop_paths(cfg, task, log)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+cfg = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}
+task = {'start_right': [264.8, 175.6, 165.0], 'goal_right': [305.0, 170.0, 165.0], 'start_left': [354.8, 200.6, 165.0], 'goal..._box': 2, 'leader_delay': 8.0}, 'execute': {'gain': 2.0, 'lookahead': True, 'settle': 3.0, 'schedule_pause_dev': 24.0}}
+log = <function sequence_paths.<locals>.<lambda> at 0x785590100dc0>
+controllers = None, reverse = False
+
+    
+    
+    def coop_paths(cfg, task, log=print, controllers=None, reverse=False):
+        """Plan task (mode coop) collaboratively. reverse: a "back" leg (the same task from its goals to its starts)."""
+        from .routes import build_routes
+        from .synthesis import load_or_synthesize
+        ctrls = controllers or {a: load_or_synthesize(cfg, a, log=log)[0] for a in ARMS}
+        if reverse:
+            task = copy.deepcopy(task)
+            for a in ARMS:
+                task[f"start_{a}"], task[f"goal_{a}"] = task[f"goal_{a}"], task[f"start_{a}"]
+        errors = []
+        for stride in list(Params(cfg, task).field_strides):    # straight-line ranking, then the cost-to-go fields
+            t = copy.deepcopy(task)
+            t["coop"] = dict(task.get("coop") or {}, field_stride=stride)
+            routes, info = build_routes(cfg, t, ctrls)            # (fresh routes: they keep their progress)
+            try:
+                paths, rep = CoopPlanner(cfg, t, ctrls, routes, log).plan()
+            except RuntimeError as e:
+                errors.append(f"{'fields' if stride else 'straight-line'} ranking: {e}")
+                continue
+            rep.update(info, ranking="cost-to-go fields (around the other arm)" if stride else "straight line to the target",
+>                      **({"first_try": errors[0]} if errors else {}))
+E           RuntimeError: coop: no plan; straight-line ranking: coop: not finished within 240 s (knife at target point 0/1 [305.0, 170.0, 165.0], gripper at 1/1 [267.0, 116.0, 165.0]) | fields ranking: coop: not finished within 240 s (knife at target point 1/1 [305.0, 173.0, 165.0], gripper at 0/1 [265.0, 117.0, 165.0])
+
+nova2scots/coop.py:1254: RuntimeError
+_________ test_t9_pencil_is_a_keep_out_for_tips_and_shafts_only_in_t9 __________
+
+    def test_t9_pencil_is_a_keep_out_for_tips_and_shafts_only_in_t9():
+        """T9 (2026-11-24): the pencil standing in the sponge is in T9's world (tip keep-out, inflated in the controllers)
+        and in the shaft monitor; the other tasks' worlds are unchanged. A shaft through the pencil is a HOLD."""
+        from nova2scots import geometry, monitors as mon, plan as P, synthesis
+        base = config.load()
+        assert not geometry.obstacles(config.for_task(base, "t8"))
+        assert "pencil" not in [b.name for b in geometry.build_world(base).keepouts]
+        cfg = config.for_task(base, "t9")
+        (o,) = geometry.obstacles(cfg)
+        sp = cfg.task.sponge
+>       assert o["seg"][0][0] == pytest.approx(sp.center_xy[0] + sp.size_xy[0] / 2 - 30.0)      # 30 mm in from the right edge
+E       assert np.float64(342.1) == 326.8 ± 3.3e-04
+E         
+E         comparison failed
+E         Obtained: 342.1
+E         Expected: 326.8 ± 3.3e-04
+
+tests/test_hardware.py:441: AssertionError
+________________ test_live_robot_on_fake_controllers_reads_only ________________
+
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x78553395abc0>
+
+    @needs_fake
+    def test_live_robot_on_fake_controllers_reads_only(monkeypatch):
+        cfg = config.load()
+        q0 = {"right": cfg.arms.right.start_joints_deg, "left": cfg.arms.left.start_joints_deg}
+        ports = []
+        real = socket.create_connection
+    
+        def spy(addr, *a, **k):
+            ports.append(addr[1])
+            return real(addr, *a, **k)
+    
+        with fake.FakeControllers(cfg, q0):
+            monkeypatch.setattr(socket, "create_connection", spy)
+            robot = live.LiveRobot(cfg, dict(fake.IPS), require_marker=False, wrist=False)
+            try:
+                st = robot.state()
+                for a in ("right", "left"):
+                    assert np.allclose(st[a][1], q0[a], atol=1e-6)                    # joints read from port 30004
+                    assert np.allclose(st[a][0], robot.arms[a].tip(np.array(q0[a])))
+                time.sleep(0.1)
+                assert robot.now() - st["right"][2] < cfg.timing.feedback_max_age + 0.1
+                h = {m.name: m for m in robot.health_monitors("right", robot.now())}
+                assert not h["robot_status"].ok and h["robot_status"].response == Response.HOLD   # fake starts disabled
+                assert not h["wrist_age"].ok and h["wrist_age"].response == Response.HOLD         # no wrist read-back
+                robot.command("right", np.array([5.0, 0.0, 0.0]), 0.02)
+>               assert robot.sent and "NOT SENT" in robot.sent[-1][2]
+E               AssertionError: assert ([(163685.853432202, 'right', 'NO IK (would stop)')] and 'NOT SENT' in 'NO IK (would stop)')
+E                +  where [(163685.853432202, 'right', 'NO IK (would stop)')] = <nova2scots.live.LiveRobot object at 0x7855900f1450>.sent
+
+tests/test_live.py:72: AssertionError
+_________________________ test_tbd_entries_are_listed __________________________
+
+cfg = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}
+
+    def test_tbd_entries_are_listed(cfg):
+        keys = [k for _, k, _ in config.tbd_entries()]
+        for key in ("task.frame.rim", "task.camera.size", "timing.tau"):
+>           assert key in keys
+E           AssertionError: assert 'task.camera.size' in ['instrument.housing.size', 'instrument.housing.z', 'task.table.height', 'task.frame.rim', 'errors.camera_pose', 'timing.tau', ...]
+
+tests/test_scene.py:93: AssertionError
+_________________ test_nothing_but_load_cells_above_the_plate __________________
+
+cfg = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}
+
+    def test_nothing_but_load_cells_above_the_plate(cfg):
+        """The frame is a flat 3.2 cm plate; the load cells (bars in the window, z <= 36) stay below the sponge top."""
+        setup = geometry.frame_boxes(cfg) + geometry.load_cell_boxes(cfg, exposed=False)
+        if not cfg.task.frame.get("present", True):                                  # 2026-11-19: sponge on the table
+>           assert setup == [] and cfg.task.sponge.top_z == cfg.task.sponge.thickness
+E           AssertionError: assert ([] == []
+E             
+E             Use -v to get more diff and 82.0 == 41.0)
+E            +  where 82.0 = {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}}.top_z
+E            +    where {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}} = {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0}.sponge
+E            +      where {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0} = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}.task
+E            +  and   41.0 = {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}}.thickness
+E            +    where {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0], 'top_z': 82.0, 'thickness': 41.0, 'd_max': 20.0, 'layers': {'black': {'from': 0.0, 'to': 5.0}, 'white': {'from': 5.0, 'to': 41.0}}} = {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0}.sponge
+E            +      where {'table': {'size_xy': [605.0, 510.0], 'height': 750.0}, 'sponge': {'center_xy': [332.3, 121.6], 'size_xy': [49.0, 35.0..., 82.0]}, 'workspace': {'x': [240.0, 430.0], 'y': [41.6, 230.6], 'z': [57.0, 222.0]}, 'slow_zone_lateral_margin': 20.0} = {'instrument': {'a': 20.68, 'b': 31.85, 'c': 571.5, 'd': 9.0, 'wrist_limits_deg': {'roll': 300.0, 'pitch': 65.0, 'yaw'...[{'kind': 'toward_other', 'arm': 'right', 't': [3.0, 4.5]}, {'kind': 'toward_other', 'arm': 'left', 't': [3.0, 4.5]}]}}.task
+
+tests/test_scene.py:140: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_coop.py::test_right_of_way_goes_to_the_arm_closest_to_its_target
+FAILED tests/test_coop.py::test_side_cut_keeps_the_task_order[t5] - assert (0)
+FAILED tests/test_faults.py::test_the_right_monitor_fires[unsafe_command] - A...
+FAILED tests/test_hardware.py::test_base_yaw_is_applied_in_the_kinematics_only
+FAILED tests/test_hardware.py::test_tip_speed_cap_is_on_the_3d_speed - Runtim...
+FAILED tests/test_hardware.py::test_goto_from_the_parked_pose_uses_the_staged_fallback
+FAILED tests/test_hardware.py::test_t1_2_tips_pass_around_with_the_knife_behind
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[cut]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t5]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t6]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t8]
+FAILED tests/test_hardware.py::test_side_cut_tasks_slice_at_the_layer_boundary_with_bent_wrists[t9]
+FAILED tests/test_hardware.py::test_t9_pencil_is_a_keep_out_for_tips_and_shafts_only_in_t9
+FAILED tests/test_live.py::test_live_robot_on_fake_controllers_reads_only - A...
+FAILED tests/test_scene.py::test_tbd_entries_are_listed - AssertionError: ass...
+FAILED tests/test_scene.py::test_nothing_but_load_cells_above_the_plate - Ass...
+16 failed, 125 passed, 3 deselected, 1 xfailed in 1254.31s (0:20:54)

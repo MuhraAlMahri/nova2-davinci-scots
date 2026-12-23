@@ -1,0 +1,151 @@
+{
+ "robot": "simulated tip plants (dry run)",
+ "task_time_s": 39.12,
+ "plan_duration_s": 40.4,
+ "time_scale": 1.0,
+ "executed_duration_s": 43.4,
+ "final_error_to_plan_end_mm": {
+  "right": 2.0,
+  "left": 2.1
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 2.0,
+  "left": 2.1
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 5.7,
+  "left": 7.5
+ },
+ "min_tip_tip_mm": 44.1,
+ "tip_tip_threshold_mm": 28.0,
+ "min_tool_gap_mm": 27.8,
+ "tool_gap_threshold_mm": 20.0,
+ "min_shaft_shaft_mm": 27.7,
+ "min_shaft_pole_mm": 107.5,
+ "min_shaft_camera_mm": 41.8,
+ "min_housing_mm": 19.7,
+ "min_housing_pair": "right housing-camera",
+ "min_shaft_obstacle_mm": 19.6,
+ "shaft_threshold_mm": 7.0,
+ "obstacle_threshold_mm": 10.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "camera pole": 180.4,
+   "camera": 273.7,
+   "plate": 23.6,
+   "depth limit": 12.6
+  },
+  "left": {
+   "camera pole": 183.3,
+   "camera": 227.7,
+   "plate": 31.6,
+   "depth limit": 20.6
+  }
+ },
+ "modes": [
+  "NOMINAL"
+ ],
+ "supervisor_events": [],
+ "monitor_failures": {},
+ "filter_modified_fraction": 0.063,
+ "servoj_commands_streamed": 4342,
+ "controller_replies": {},
+ "controller_rejections": {},
+ "late_ticks": 0,
+ "no_sponge_setup": false,
+ "rcm": {
+  "max_lateral_mm": {
+   "right": 1.787,
+   "left": 1.637
+  },
+  "limit_mm": 5.0,
+  "pivot_world_mm": {
+   "right": [
+    227.5,
+    224.6,
+    243.8
+   ],
+   "left": [
+    403.0,
+    134.3,
+    188.4
+   ]
+  }
+ },
+ "task": "tube_cut",
+ "controllers": "right cache (pfaces); left cache (pfaces)",
+ "plan": "planned (coop (pairs chosen by the relative SCOTS controller, right of way only when stuck; certified by plan.check))",
+ "reach_margin": null,
+ "coop": {
+  "events": [],
+  "steps": 404,
+  "duration_s": 40.4,
+  "left_tool": "gripper",
+  "both_moving_s": 6.7,
+  "both_held_s": 0.0,
+  "leader_s": {
+   "right": 0.0,
+   "left": 0.0
+  },
+  "leaders_elected": [],
+  "reach": {
+   "from_reach_controller": 411,
+   "from_safety_only": 0,
+   "safety_to_go_around": 273
+  },
+  "relative": {
+   "pairs_certified": 14147,
+   "pairs_refused": 23,
+   "gap_min": 20.0,
+   "eta": 2.5,
+   "domain_cells": 2849897,
+   "cells": 3093048,
+   "backend": "pfaces",
+   "pfaces_equals_numpy": true
+  },
+  "route": "tube_cut",
+  "arm": "left",
+  "gripper_targets": [
+   [
+    294.0,
+    50.0,
+    85.0
+   ],
+   [
+    294.0,
+    130.0,
+    155.0
+   ]
+  ],
+  "gripper_backup": [
+   294.0,
+   148.0,
+   85.0
+  ],
+  "knife_targets": [
+   [
+    286.0,
+    46.0,
+    76.0
+   ],
+   [
+    286.0,
+    152.0,
+    76.0
+   ],
+   [
+    302.0,
+    46.0,
+    76.0
+   ],
+   [
+    302.0,
+    152.0,
+    76.0
+   ]
+  ],
+  "ranking": "cost-to-go fields (around the other arm)",
+  "first_try": "straight-line ranking: coop: stuck at t 10.4 s with no arm able to make way (both waiting or in contact; knife at [286.0, 100.0, 76.0], gripper at [297.0, 142.0, 84.0])"
+ }
+}

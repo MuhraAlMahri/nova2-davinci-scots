@@ -122,7 +122,7 @@ def test_measured_rig_geometry(cfg):
     assert abs(np.linalg.norm(left[:2] - right[:2]) - cfg.robots.base_distance) < 15.0   # registered vs ruler (987)
 
 
-@pytest.mark.xfail(strict=True, reason="known conflict (config robots.right_base_xy, 2026-11-11): on the knife-left rig "
+@pytest.mark.xfail(strict=True, reason="known conflict (config robots.right_base_xy, 2026-11-11): on the knife-left setup "
                    "the measured tip -> O distances need bases at y ~ 465, where the swap is unreachable; the estimate "
                    "575 plans but is 40-59 mm off. Registration (teach_points.py) settles it: then remove this marker")
 def test_sanity_checks_in_teleop_start_pose(cfg):
@@ -135,11 +135,11 @@ def test_sanity_checks_in_teleop_start_pose(cfg):
 
 def test_nothing_but_load_cells_above_the_plate(cfg):
     """The frame is a flat 3.2 cm plate; the load cells (bars in the window, z <= 36) stay below the sponge top."""
-    rig = geometry.frame_boxes(cfg) + geometry.load_cell_boxes(cfg, exposed=False)
+    setup = geometry.frame_boxes(cfg) + geometry.load_cell_boxes(cfg, exposed=False)
     if not cfg.task.frame.get("present", True):                                  # 2026-11-19: sponge on the table
-        assert rig == [] and cfg.task.sponge.top_z == cfg.task.sponge.thickness
+        assert setup == [] and cfg.task.sponge.top_z == cfg.task.sponge.thickness
         return
-    assert max(b.hi[2] for b in rig) == 36.0 < cfg.task.sponge.top_z
+    assert max(b.hi[2] for b in setup) == 36.0 < cfg.task.sponge.top_z
     assert all(b.hi[2] <= 32.0 for b in geometry.frame_boxes(cfg))
 
 

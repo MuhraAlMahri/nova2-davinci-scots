@@ -1,0 +1,20 @@
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 136514 certified cells of 392084
+  left: cache (pfaces), 242242 certified cells of 392084
+2/5 two-arm plan + checks
+  cache: 146.2 s; tips >= 26.4 mm, shafts >= 25.0 mm, keep-outs >= 11.1 mm, 0 of 2924 sub-steps uncertified
+3/5 REHEARSAL of the real-arm path (fake controllers, fake wrist)
+  [rehearsal] on the real arms this would be REFUSED: right: tip not verified on the robot (arms.right.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  [rehearsal] on the real arms this would be REFUSED: left: tip not verified on the robot (arms.left.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  plan: 146.2 s (x1.0 under the 30 mm/s cap); tips >= 26 mm, shafts >= 25 mm, keep-outs >= 11 mm; every input certified
+  the arms will first move slowly to the plan start (--goto-start)
+  STOP: hardware e-stop, or Ctrl+C here (the arms stop and hold)
+  [rehearsal] fake controllers enabled by the harness (on the lab arms: the operator, in nova2)
+  [rehearsal] on the real arms this would be REFUSED: right: tip not verified on the robot (arms.right.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  [rehearsal] on the real arms this would be REFUSED: left: tip not verified on the robot (arms.left.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  moving to the plan start: staged wrist J4-6 > J2-3 > J1 path, left then right (1005 checked poses; <= 15 deg/s per joint, <= 30 mm/s at the tips and shaft ends)
+  both arms at the plan start
+  streaming REHEARSAL of the real path, fake controllers: plan 149.2 s
+  ERROR during streaming: RuntimeError: right: no IK for the reference tip
+
+STOPPED (nothing more is sent; the arms hold): right: no IK for the reference tip
