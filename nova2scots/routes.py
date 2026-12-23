@@ -327,8 +327,9 @@ def rope_cut_routes(cfg, task, start):
     Gripper: target 1 = grasp.point, the top of the rope's gripper-side end (jaws open from its start, closed there); target 2 = grasp.lift_to, higher and toward the knife: it draws the rope up and back along
     the cut. Knife (cut.targets): target 1 where the rope enters the silicone on the gripper's side, at the cut height;
     target 2 along the rope at its other end.
-    Only these target points (2026-12-22, user): no waiting, no meeting; each goes to its target 1 and on to its
-    target 2 at 30 mm/s. How each gets there and where it stands while the other is in its way is the planner's
+    Only these target points (2026-12-22, user): no waiting point, no meeting; each goes to its target 1 and on to its
+    target 2 at 30 mm/s. One order (2026-12-23, user): the gripper pulls (its target 2) only once the knife is at its
+    target 1 (the cut starts): it holds the rope at its target 1 meanwhile. How each gets there and where it stands while the other is in its way is the planner's
     (SCOTS: the reach controllers and the relative controller); straight to target 1 only with cut.straight_in."""
     g, cut = task.grasp, task.cut
     arm = str(g.get("arm", "left"))
@@ -341,12 +342,14 @@ def rope_cut_routes(cfg, task, start):
     # target 1 while the gripper goes to grasp the rope; how each gets to its targets and where it stands is SCOTS's.
     # The gripper starts with its jaws open (it opens them at its start) and closes them at target 1
     grip = [W(g1, TRANSFER, contact=True),                                          # target 1, the rope's top
-            W(g1, jaw=0.0, dwell=CLOSE, contact=True),                              # (jaws closed there)
+            # (jaws closed there) and it pulls only once the knife has started the cut (user 2026-12-23: "the rope
+            # begins pulling only after the knife reaches its first target"): the task's order, no point added
+            W(g1, jaw=0.0, dwell=CLOSE, contact=True, after="cut_started"),
             W(g2, TRANSFER, straight=bool(g.get("lift_straight", False)), contact=True),   # target 2, rope
             # drawn out (not a straight line by default: the planner's moves are certified inputs, multiples of 10 mm/s
             # under a 30 mm/s 3D cap, and none keeps within 1 mm of a 66 up / 31 across line: the gripper ran out of moves)
             W(g2, dwell=hold_n, contact=True)]
-    kn = [W(k1, step, straight=bool(cut.get("straight_in", False)), contact=True),   # target 1
+    kn = [W(k1, step, straight=bool(cut.get("straight_in", False)), contact=True, mark="cut_started"),   # target 1
           W(k2, step, straight=bool(cut.get("straight", True)), contact=True)]      # target 2
     routes = {arm: (start[arm], grip, float(g.open_pct)), knife: (start[knife], kn, 0.0)}
     return routes, {"route": "rope_cut", "arm": arm, "gripper_targets": [g1.tolist(), g2.tolist()],

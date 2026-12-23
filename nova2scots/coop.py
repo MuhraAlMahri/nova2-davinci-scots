@@ -1396,10 +1396,13 @@ class CoopPlanner:
                         return True
                     best[a] = cand[0]
                 g = min(self.margins({a: best[a][1] for a in ARMS}, {a: best[a][3] for a in ARMS}))
-                if g < 0.0 or (g < trigger and g < margin - 1e-6):
+                # (elect_on_conflict, user 2026-12-23: "we have the 20mm limit for a reason, not for u to add
+                # additional distance") a conflict only where the limits (+ the stopping budget) would not hold
+                if g < 0.0 or (not elect_rel and g < trigger and g < margin - 1e-6):
                     return True
                 h = int(round(float(getattr(c, "predict_s", 0) or 0) / dt))   # look ahead: elect before moving
-                if h and not any(waiting.values()):
+                if h and not any(waiting.values()) and not elect_rel:   # (elect_rel: no straight-line guess: its
+                    # fixed-direction shafts ignore the RCM pivot and saw clashes the certified moves never had)
                     gp = self.predicted_margin(p, route_t, h)
                     return gp < 0.0 and gp < margin - 1e-6
                 return False

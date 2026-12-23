@@ -66,8 +66,9 @@ def test_targets_lie_on_the_rope_between_its_ends(cfg):
 
 
 def test_route(cfg):
-    """2026-12-22 (user): only the target points; neither arm waits for the other (the knife sets off for its target
-    1 while the gripper goes to grasp the rope)."""
+    """2026-12-22 (user): only the target points; the knife sets off for its target 1 while the gripper goes to grasp
+    the rope. 2026-12-23 (user): the rope is pulled only once the knife has started the cut: the gripper holds it at
+    target 1 until the knife is at its target 1 (one order, no point added)."""
     task = cfg.tasks.rope_cut
     r, info = routes.build_routes(cfg, task, None)
     knife, grip = r["right"][1], r["left"][1]
@@ -77,7 +78,9 @@ def test_route(cfg):
     assert [w.p.tolist() for w in grip] == [g1.tolist()] * 2 + [g2.tolist()] * 2   # targets 1 and 2 (actions there)
     assert grip[1].jaw == 0.0 and grip[1].dwell > 0                      # jaws closed at target 1
     assert r["left"][2] == float(task.grasp.open_pct)                    # open from its start
-    assert not any(w.sync or w.after or w.mark for w in knife + grip)    # no waiting, no meeting
+    assert knife[0].mark == "cut_started" and grip[1].after == "cut_started"   # pulled once the cut starts
+    assert not any(w.sync for w in knife + grip) and not knife[1].mark and not grip[0].after
+    assert not any(w.after for w in knife) and not any(w.mark for w in grip)
     assert all(w.dwell == 0 for w in knife)
     assert info["route"] == "rope_cut"
 

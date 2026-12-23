@@ -1,16 +1,16 @@
-# Simulation: task wax_layers (2026-12-23 13:24)
+# Simulation: task wax_layers (2026-12-23 14:21)
 
 - Robot: simulated tip plants (dry run); nothing was sent to a real arm.
-- Controllers: right cache (pfaces); left cache (pfaces); plan: planned (coop (pairs chosen by the relative SCOTS controller, right of way only when stuck; certified by plan.check)).
+- Controllers: right cache (pfaces); left cache (pfaces); plan: planned (coop (pairs chosen by the relative SCOTS controller, right of way when stuck or a conflict is predicted; certified by plan.check)).
 - **Task time: 116.64 s** (both tips settled within 4.3 mm of the plan's end); plan 116.5 s, run x1.0 slower under the 30 mm/s hardware tip-speed cap.
 - Final error to the plan end: right 1.2 mm, left 1.7 mm (to the task goal: right 1.2 / left 1.7 mm; the plan ends inside the 10 mm goal box).
 - Max deviation from the schedule: right 8.3 mm, left 11.4 mm.
 
 - Shaft offset sideways at the pivot (rcm): right 1.804 mm, left 1.733 mm at most (specification <= 5 mm).
 
-## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way only when stuck)
+## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way when stuck or a conflict is predicted)
 
-- Plan 116.5 s, both arms moving 107.8 s; right of way held: knife (right) 5.4 s, nozzle (left) 20.8 s.
+- Plan 116.5 s, both arms moving 107.8 s; right of way held: knife (right) 5.4 s, nozzle (left) 20.4 s.
 - Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 20.0 mm apart; 2.5 mm cells; 2863491 of 3093048 cells certified; pfaces, pFaces = numpy: True): 65862 pairs certified, 550 refused.
 
 - plan t 7.4 s: right of way to the **nozzle (left)** (closest to its target; to target: knife 94.1 mm, gripper 21.0 mm)
@@ -64,8 +64,8 @@
 - plan t 101.9 s: right of way to the **nozzle (left)** (closest to its target; to target: knife 94.1 mm, gripper 57.7 mm)
 - plan t 101.9 s: knife (right) makes way toward [300, 200, 140] (back where it waits)
 - plan t 104.5 s: nozzle (left) at its goal, roles released
-- plan t 112.7 s: right of way to the **nozzle (left)** (closest to its target; to target: knife 85.0 mm, gripper 9.0 mm)
-- plan t 112.7 s: knife (right) makes way toward [300, 200, 140] (back where it waits)
+- plan t 113.1 s: right of way to the **nozzle (left)** (closest to its target; to target: knife 74.8 mm, gripper 1.0 mm)
+- plan t 113.1 s: knife (right) makes way toward [300, 200, 140] (back where it waits)
 - plan t 113.5 s: nozzle (left) at its goal, roles released
 
 ## Clearances (minimum over the run)
