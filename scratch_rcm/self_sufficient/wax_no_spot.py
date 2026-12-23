@@ -3,7 +3,7 @@ import copy, sys, numpy as np
 from nova2scots import config, synthesis, coop, routes
 cfg = config.for_task(config.load_setup("task_setups/wax_layers/params_wax_layers.yaml"), "wax_layers")
 ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
-t = copy.deepcopy(cfg.tasks.wax_layers)
+t = copy.deepcopy(cfg.tasks.wax_layers); t["coop"] = dict(t.coop, elect_on_conflict=True)
 r, _ = routes.build_routes(cfg, t, ctrls)
 for a in r:
     for wp in r[a][1]:

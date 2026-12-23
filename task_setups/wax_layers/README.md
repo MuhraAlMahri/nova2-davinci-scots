@@ -115,10 +115,12 @@ Without the two way-back points per strip (up off the far side, back around the 
 the knife went straight to its next slice's start and waited there for "clean", right where the nozzle has to come
 back to the front of that strip, and the two met head-on. Now (`coop.py`):
 
-- **Where it waits is the planner's** (`TargetPoint.wait_clear`, `CoopPlanner.wait_spot`): the cell of the knife's
-  certified region nearest its slice start that keeps the full-speed tool gap from the nozzle's remaining way (the
-  rest of its sweep, its way back to the next strip and the spot the trail rule holds it at) and is out of the uncut
-  wax. Once the strip is clean it goes to its start.
+- **No waiting spot: SCOTS and the right of way decide** (`coop.elect_on_conflict: true`, 2026-12-23). When a
+  conflict is predicted (not only once stuck), the arm closest to its goal goes first and the other makes way. Before,
+  the right of way came only after 3 s stuck: the knife and nozzle met head-on at strip 2 and jammed. (A first try,
+  a waiting spot the planner computed, was taken out: the user's rule is SCOTS + the right of way.)
+- **Each margin is judged on its own in the pair check:** a pair may not make one margin (shafts, tips, the tools'
+  stopping budget) worse because another is already short. Before, the shafts closed from 14.7 to 4.9 mm that way.
 - **Moves are ranked by where the arm would stop** (next position + its braking way at the acceleration limit), not
   by the next position: greedy on the next position the knife overshot its start and circled it ±2 mm.
 - **The reach controller's moves give way to the safety controller's** when the filters leave none of them (all
@@ -130,7 +132,15 @@ back to the front of that strip, and the two met head-on. Now (`coop.py`):
 
 `knife_back: around` (the two points) is still available.
 
-## Results (sim, pFaces, 2026-12-23, `knife_back: planner`)
+## Results (sim, pFaces, 2026-12-23, `knife_back: planner`, `elect_on_conflict`)
+
+- Plan 116.5 s (153.8 s with the way-back points), 0 of 2,330 sub-steps uncertified, 0 steps of either tool in the
+  uncut wax; tips ≥ 26.2 mm, shafts ≥ 25.0 mm, keep-outs ≥ 13.7 mm. Right of way: knife 5.4 s, nozzle 20.8 s. Both
+  arms moving 107.8 s.
+- Run 116.6 s. Instruments ≥ 28.4 mm apart (limit 20), housing to camera ≥ 28.4 (limit 10). **0 monitor failures**
+  (the backup never stopped the arms).
+
+### Before, with the planner's waiting spot (2026-12-23, replaced)
 
 - Plan 129.1 s (153.8 s with the way-back points, same planner), 0 of 2,582 sub-steps uncertified, 0 steps of either
   tool in the uncut wax; tips ≥ 26.3 mm, shafts ≥ 22.3 mm, keep-outs ≥ 10.0 mm. Right of way held 0.3 s in all. Both

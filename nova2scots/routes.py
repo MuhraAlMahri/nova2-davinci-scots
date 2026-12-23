@@ -474,9 +474,9 @@ def _wax_trail_routes(cfg, task, start, knife, vac, blade, layers, strips, over)
                 # last piece is clean (after on this slice's start); the way back past the nozzle is the planner's. It
                 # DEADLOCKS (scratch_rcm/wax_solid3.log): the knife's way back over the wax meets the nozzle head-on
                 back_planner = str(lay.get("knife_back", "around")) == "planner"
-                # (wait_clear: until then it waits where the planner puts it, clear of the nozzle's way back)
+                # (until then the planner's: SCOTS and the right of way, coop.elect_on_conflict; no waiting spot)
                 kn += [W(P(st, u_in, z0), cut_step, keep=True, piece=j,
-                         after=f"clean_{j - 1}" if (j and back_planner) else None, wait_clear=bool(j and back_planner)),
+                         after=f"clean_{j - 1}" if (j and back_planner) else None),
                        W(P(st, u_out, z0), cut_step, straight=True, contact=True, keep=True, piece=j)]
             else:
                 kn += [W(P(st, u_in, over), TRANSFER, piece=j),

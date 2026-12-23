@@ -89,7 +89,7 @@ class Params:
 
 class TargetPoint:
     def __init__(self, p, step=2.0, straight=False, jaw=None, dwell=0, sync=None, contact=False, keep=False,
-                 mark=None, after=None, stroke=None, hold=None, leave=None, trail=None, piece=None, wait_clear=False):
+                 mark=None, after=None, stroke=None, hold=None, leave=None, trail=None, piece=None):
         self.p = np.round(np.asarray(p, float))
         self.step, self.straight, self.jaw, self.dwell = float(step), bool(straight), jaw, int(dwell)
         self.sync, self.contact = sync, bool(contact)
@@ -97,12 +97,6 @@ class TargetPoint:
         # one-sided order (2026-12-19, wax_layers): reaching a point with `mark` records the tag (nothing waits); an
         # arm at a point with `after` waits there until the OTHER arm has reached its point marked with that tag
         self.mark, self.after = mark, after
-        # wait_clear (2026-12-22, wax_layers without the knife's way-back points; user: give the planner what it needs,
-        # not points): while the other arm has not reached `after`, this arm does not go to the point to wait there; it
-        # waits where the PLANNER puts it (CoopPlanner.wait_spot): the cell nearest the point clear of the other arm's
-        # remaining way to its mark and on to its next point. Waiting at the next slice's start blocked the nozzle's
-        # way back to the front of that strip, and the two met head-on (scratch_rcm/self_sufficient/wax_back_plan.py)
-        self.wait_clear = bool(wait_clear)
         # SUPPORTED STROKES (2026-12-22, tube_cut: "the knife never cuts without the gripper holding"; no hand-set
         # waiting points). stroke = c on the knife's points of its cut c: it moves toward them only while the other arm
         # HOLDS (at a point with hold, jaws closed), else it stands where it is. leave = (kind, c, next hold) on the
@@ -1239,46 +1233,6 @@ class CoopPlanner:
             self._trail_cache[key] = float(x @ t_)
         return self._trail_cache[key]
 
-    def wait_spot(self, a, p):
-        """(TargetPoint.wait_clear) Where arm a waits for the other arm's mark r.wp.after: the cell of its certified
-        domain nearest its point clear of the other arm's remaining way (from where it is through its points up to the
-        marked one, on to its next point and, if that one trails, to where the trail rule holds it), by the tools'
-        gap at full speed (tool_need) + a cell, and out of the uncut wax. None: no such cell (it goes to the point)."""
-        r, o = self.R[a], self.R[OTHER[a]]
-        k_mark = next((i for i in range(o.i, len(o.wps)) if o.wps[i].mark == r.wp.after), None)
-        if k_mark is None:
-            return None
-        key = (a, r.i, k_mark)
-        self._wait_cache = getattr(self, "_wait_cache", {})
-        if key in self._wait_cache:
-            return self._wait_cache[key]
-        pts = [p[OTHER[a]]] + [o.wps[i].p for i in range(o.i, min(k_mark + 2, len(o.wps)))]
-        nxt = o.wps[k_mark + 1] if k_mark + 1 < len(o.wps) else None
-        if nxt is not None and nxt.trail is not None:
-            t_ = np.asarray(nxt.trail[0], float)
-            lim = self.trail_hold(OTHER[a], nxt)
-            pts.append(nxt.p - max(0.0, float(nxt.p @ t_) - lim) * t_)
-        way = np.array([x0 + (x1 - x0) * f for x0, x1 in zip(pts[:-1], pts[1:])
-                        for f in np.linspace(0.0, 1.0, max(2, int(np.linalg.norm(x1 - x0) // 2.0) + 1))])
-        if not hasattr(self, "_spot_cells"):
-            self._spot_cells = {}
-        if a not in self._spot_cells:
-            self._spot_cells[a] = (self.fields[a] if self.fields else Field(self.ctrl[a], self.off[a], 2)).x
-        X = self._spot_cells[a]
-        h = 2.0 * float(self.ctrl[a].eta[0])
-        need = self.tool_need(float(self.c.u_max)) + h
-        ok = np.ones(len(X), bool)
-        for w in way:
-            ok &= (tools.gap_pairs(self.cfg, *((X, w) if a == "right" else (w, X))) >= need)
-        if self.wax is not None:
-            ok &= ~self.wax_hit(a, X)
-        spot = None
-        if ok.any():
-            i = int(np.argmin(np.linalg.norm(X[ok] - r.wp.p, axis=1)))
-            spot = np.round(X[ok][i])
-        self._wait_cache[key] = spot
-        return spot
-
     def clear_to_leave(self, a, p, w):
         """May arm a leave its hold w for its next hold (w.leave, see TargetPoint)? Decided from the knife's (the other
         arm's) position and the rest of its stroke: the gap and the relative SCOTS controller's domain."""
@@ -1419,15 +1373,6 @@ class CoopPlanner:
                     contact = {a: (not R[a].done) and R[a].wp.contact for a in ARMS}
                 roles, clear_t, stalled_dirs = None, None, []
             route_t = {a: R[a].target(p[a]) for a in ARMS}
-            for a in ARMS:                      # (wait_clear) waiting for the other's mark where the planner puts it
-                w, o = R[a].wp, R[OTHER[a]]
-                if not R[a].done and w.wait_clear and w.after and w.after not in o.reached and not o.done \
-                        and not at[a]:
-                    spot = self.wait_spot(a, p)
-                    if spot is not None:
-                        route_t[a] = spot
-                        if np.linalg.norm(p[a] - spot) < 1.5:
-                            waiting[a] = True       # there: it stands
             for a in ARMS:                      # trailing: the target pulled back along the cut to the blade
                 lim = self.trail_limit(a, p)
                 if lim is not None:
@@ -1459,14 +1404,18 @@ class CoopPlanner:
                     return gp < 0.0 and gp < margin - 1e-6
                 return False
 
-            if roles is None and self.rel is None and conflict():
+            # (pairs: scots) coop.elect_on_conflict (user 2026-12-23: "if they conflict or get stuck we assign leader
+            # as the one closer to its target"): the right of way also on a predicted conflict, not only when stuck
+            elect_rel = self.rel is not None and bool(getattr(c, "elect_on_conflict", False))
+            if roles is None and (self.rel is None or elect_rel) and conflict():
                 movers = [a for a in ARMS if not waiting[a]]
                 if any(contact[a] for a in movers):
                     movers = [a for a in movers if contact[a]]
                 if movers:
-                    lead = min(movers, key=lambda a: float(np.linalg.norm(p[a] - route_t[a])))
+                    goal = {a: self.to_goal(a, p) for a in ARMS} if elect_rel else None
+                    lead = min(movers, key=lambda a: goal[a][0] if elect_rel else float(np.linalg.norm(p[a] - route_t[a])))
                     if self.can_yield(OTHER[lead], p):              # (else: the pair search alone)
-                        roles, clear_t = (lead, OTHER[lead], R[lead].i), None
+                        roles, clear_t = (lead, OTHER[lead], goal[lead][1] if elect_rel else R[lead].i), None
                         events.append({"t": now, "event": "elect", "leader": lead, "rule": "closest to its target",
                                        "to_target_mm": {a: round(float(np.linalg.norm(p[a] - route_t[a])), 1) for a in ARMS},
                                        "margin_mm": round(margin, 1)})
@@ -1683,6 +1632,7 @@ class CoopPlanner:
             report["reach"] = {"from_reach_controller": self.reach_stats[0], "from_safety_only": self.reach_stats[1],
                                "safety_to_go_around": self.reach_stats[2]}
         if self.rel is not None:
+            report["elect_on_conflict"] = bool(getattr(self.c, "elect_on_conflict", False))
             report["relative"] = dict(self.rel_stats, **{k: self.rel.meta.get(k) for k in
                                                           ("gap_min", "eta", "domain_cells", "cells", "backend",
                                                            "pfaces_equals_numpy")})

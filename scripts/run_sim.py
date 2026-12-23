@@ -175,7 +175,8 @@ def coop_lines(info):
         return []
     names = {"right": "knife (right)", "left": f"{r.get('left_tool', 'gripper')} (left)"}
     rel = r.get("relative")
-    head = ("## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way only when stuck)"
+    row = "when stuck or a conflict is predicted" if r.get("elect_on_conflict") else "only when stuck"
+    head = (f"## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way {row})"
             if rel else "## Collaboration (mode coop: joint action pairs, right of way elected; no fixed leader)")
     out = [head, "",
            f"- Plan {r['duration_s']} s, both arms moving {r['both_moving_s']} s; right of way held: "

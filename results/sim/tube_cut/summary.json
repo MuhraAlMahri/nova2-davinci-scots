@@ -94,6 +94,7 @@
    "from_safety_only": 0,
    "safety_to_go_around": 273
   },
+  "elect_on_conflict": false,
   "relative": {
    "pairs_certified": 14147,
    "pairs_refused": 23,

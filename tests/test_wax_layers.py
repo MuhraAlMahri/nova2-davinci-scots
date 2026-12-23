@@ -348,9 +348,9 @@ def _check_passes(cfg, r, info, knife, back):
             nxt = wps[n + 2]
             if j + 1 < len(pieces):
                 assert nxt.piece == j + 1
-                assert nxt.after == f"clean_{j}" and nxt.wait_clear          # once this one is clean; it waits
-            assert down.wait_clear == bool(j) and down.after == (f"clean_{j - 1}" if j else None)   # where the
-            continue                                                         # planner puts it meanwhile
+                assert nxt.after == f"clean_{j}"                             # once this one is clean
+            assert down.after == (f"clean_{j - 1}" if j else None)           # (no waiting spot: SCOTS and the
+            continue                                                         # right of way, elect_on_conflict)
         far = wps[n + 2]                                                     # off the far side, its own side
         assert far.piece is None and far.p[0] == round(cx + lay.back_s) and far.p[2] == lay.back_z and far.p[1] > cy + R
         if j + 1 < len(pieces):
@@ -366,9 +366,11 @@ def test_trail_each_pass_draws_the_blade_across_the_wax(cfg, route, knife):
     rim, straight along +y (the blade's edge) at the layer's lower face, the blade (tip at +x, e long) over its whole
     strip. The way down in front of the wax and up past it is the planner's, and (layers.knife_back "planner",
     2026-12-23: no way-back points) so is its way back to the next strip's front: it starts its next slice once the
-    last piece is clean (after "clean_j" on that slice's start) and waits meanwhile where the planner puts it
-    (wait_clear). No sync with the nozzle."""
+    last piece is clean (after "clean_j" on that slice's start). No waiting spot: where the two meet, SCOTS and the
+    right of way (closest to its goal first, also on a predicted conflict: coop.elect_on_conflict). No sync with the
+    nozzle."""
     assert cfg.tasks.wax_layers.layers.knife_back == "planner"
+    assert cfg.tasks.wax_layers.coop.elect_on_conflict
     _check_passes(cfg, *route, knife, "planner")
 
 

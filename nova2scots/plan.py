@@ -119,12 +119,13 @@ def plan_task(cfg, task_name="swap", backend="auto", log=print):
         from .coop import coop_paths
         paths, rep = coop_paths(cfg, task, log)
         rel = rep.get("relative")
-        how = ("SCOTS (relative controller of both arms) certifies and chooses each pair of moves; right of way only "
-               "when stuck" if rel else "both arms choose their steps jointly")
+        row = "when stuck or a conflict is predicted" if rep.get("elect_on_conflict") else "only when stuck"
+        how = (f"SCOTS (relative controller of both arms) certifies and chooses each pair of moves; right of way {row}"
+               if rel else "both arms choose their steps jointly")
         log(f"  coop ({rep['route']}): {how}; right of way elected "
             f"{rep['leaders_elected'] or 'never'}; {rep['both_moving_s']} of {rep['duration_s']} s with both "
             f"arms moving")
-        out = {"backend": ("coop (pairs chosen by the relative SCOTS controller, right of way only when stuck; "
+        out = {"backend": (f"coop (pairs chosen by the relative SCOTS controller, right of way {row}; "
                            "certified by plan.check)") if rel else
                "coop (joint action pairs, elected right of way; certified by plan.check)", "coop": rep}
         if "probe_points" in rep:
