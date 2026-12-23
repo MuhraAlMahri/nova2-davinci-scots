@@ -177,7 +177,7 @@ def feasible_inputs(cfg, V):
     (with a box of +-2 u_max the controller had certified cells only fast diagonals over the cap could keep)."""
     um, eu = float(cfg.grid.u_max), float(cfg.grid.eta_u)
     cap = float(cfg.safety.hardware_speed_cap)
-    # (2026-12-24, plan at 7.5 / 8 mm/s under the 10 mm/s cap) the relative controller is a PLANNING controller: its
+    # (2026-12-24, plan at 7.5 / 9 mm/s under the 10 mm/s cap) the relative controller is a PLANNING controller: its
     # pairs are the plan's moves, so each arm's input is also within the plan's caps (coop_defaults u_max per axis,
     # speed_3d_max in 3D). Built with the 10 mm/s cap it certified cells (tube_cut, gap 27.5 mm) only a 10 mm/s escape
     # keeps, which the plan cannot take: both arms stuck

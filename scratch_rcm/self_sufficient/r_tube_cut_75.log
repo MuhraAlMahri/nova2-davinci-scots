@@ -1,0 +1,8 @@
+  left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 151692 certified cells of 392084
+  left: cache (pfaces), 116580 certified cells of 392084
+2/5 two-arm plan + checks
+  relative (both arms): safety controller on d = right - left (3093048 cells x 4913 inputs, 7643 obstacle boxes, tools >= 20.0 mm apart) ...
+  relative: 0 of 3093048 cells certified (numpy)
+no safe plan, nothing streamed: coop: no plan; straight-line ranking: coop: the tips' relative position [-88.0, -15.0, -5.0] is outside the relative controller's certified domain | fields ranking: coop: the tips' relative position [-88.0, -15.0, -5.0] is outside the relative controller's certified domain
