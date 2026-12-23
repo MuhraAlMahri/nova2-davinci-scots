@@ -4,5 +4,5 @@
   left: cache (pfaces), 116580 certified cells of 392084
 2/5 two-arm plan + checks
   relative (both arms): safety controller on d = right - left (3093048 cells x 4913 inputs, 7643 obstacle boxes, tools >= 20.0 mm apart) ...
-  relative: 0 of 3093048 cells certified (numpy)
-no safe plan, nothing streamed: coop: no plan; straight-line ranking: coop: the tips' relative position [-88.0, -15.0, -5.0] is outside the relative controller's certified domain | fields ranking: coop: the tips' relative position [-88.0, -15.0, -5.0] is outside the relative controller's certified domain
+  relative: 2730016 of 3093048 cells certified (numpy)
+no safe plan, nothing streamed: coop: no plan; straight-line ranking: coop: stuck at t 22.3 s with no arm able to make way (both waiting or in contact; knife at [286.0, 102.0, 76.0], gripper at [294.0, 147.25, 85.0]) | fields ranking: coop: stuck at t 68.5 s with no arm able to make way (both waiting or in contact; knife at [302.0, 92.5, 76.0], gripper at [294.75, 147.75, 85.25])

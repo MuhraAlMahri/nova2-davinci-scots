@@ -988,7 +988,7 @@ class CoopPlanner:
         # toward the target can all be refused by the relative controller while a slower or sideways one is certified
         n_c = int(getattr(self.c, "rel_candidates", 40) or 40) if getattr(self, "rel", None) is not None \
             else int(self.c.candidates)
-        picked = order[:n_c]
+        picked = order if getattr(self, "_wide", False) else order[:n_c]     # (_wide: see the pair search)
         z = np.where(np.all(np.abs(safe) < 1e-9, axis=1))[0]
         if len(z) and int(z[0]) not in picked:
             picked.append(int(z[0]))
@@ -1487,82 +1487,91 @@ class CoopPlanner:
                                                                                route_t[fol])):
                     targets[fol] = clear_t          # (pairs: scots: until the leader is at its goal)
                     yield_ = fol
-            cand = {}
-            for a in ARMS:
-                if a == yield_ and self.slide_back(a, p) is not None:     # along its own cut line, sponge speed
-                    cand[a] = self.candidates(a, p[a], q[a], targets[a], TargetPoint(targets[a], self.step_mm, straight=True))
-                elif a == yield_:
-                    cand[a] = self.candidates(a, p[a], q[a], targets[a], None, cap=c.u_max)
-                else:
-                    cand[a] = self.candidates(a, p[a], q[a], targets[a], R[a].wp, hold_only=waiting[a])
-                if not cand[a]:                                     # no hold certified here: stay close
-                    cand[a] = self.candidates(a, p[a], q[a], targets[a], None, cap=10.0)
-            for a in ARMS:                                          # trailing: never ahead of the blade
-                lim = self.trail_limit(a, p)
-                if lim is not None:
-                    t_ = np.asarray(R[a].wp.trail[0], float)
-                    top = max(float(p[a] @ t_), lim) + 0.5
-                    kept = [x for x in cand[a] if float(x[1] @ t_) <= top or np.all(np.abs(x[0]) < 1e-9)]
-                    cand[a] = kept or [x for x in cand[a] if np.all(np.abs(x[0]) < 1e-9)] or cand[a]
-            pairs = []
-            for cr in cand["right"]:
-                for cl in cand["left"]:
-                    cost = sum(weights[a] * self.rank_of(a, x[1], targets[a], x[0]) + c.effort * float(np.linalg.norm(x[0]))
-                               for a, x in (("right", cr), ("left", cl)))
-                    pairs.append((cost, cr, cl))
-            pairs.sort(key=lambda x: x[0])
-            chosen, widest = None, None
-            if self.rel is not None:
-                # SCOTS (relative controller) certifies every pair; of the certified pairs the one with the most
-                # progress of both arms toward their targets (the order above). The shafts (vs each other, the camera,
-                # the pole) are not in the tip specifications: their margin still has to hold.
-                d = p["right"] - p["left"]
-                ok = self.rel.pairs_ok(d, [x[0] for x in cand["right"]], [x[0] for x in cand["left"]])
-                ir = {id(x): i for i, x in enumerate(cand["right"])}
-                il = {id(x): i for i, x in enumerate(cand["left"])}
-                pairs = [pr for pr in pairs if ok[ir[id(pr[1])], il[id(pr[2])]]]
-                self.rel_stats["pairs_certified"] += len(pairs)
-                self.rel_stats["pairs_refused"] += int(ok.size - ok.sum())
-                if not pairs and not self.rel.in_domain(d):
-                    raise RuntimeError(f"coop: the tips' relative position {d.tolist()} is outside the relative "
-                                       f"controller's certified domain")
-            # 2026-12-22 (wax_layers, the nozzle trailing the blade as close as SCOTS certifies): a pair must also keep
-            # the planner's own stopping budget between the tools (stop_margin: >= 20 mm + the delay spread + the
-            # braking distance at the closing speed, on the tips tau ahead), and every shaft / housing case its budget
-            # at the pair's planned velocities (margins(u=...)): SCOTS keeps the distances itself, the runtime monitors
-            # (the backup) then have nothing to stop. Before, the run held both arms 0.5 s where the plan passed the
-            # monitors' limits at rest but not at speed. coop.stop_clear: false = the limits + buffers alone
-            stop_on = self.stop_clear
-            mon_m = (self.stop_margin(p["right"], p["left"], self.u_prev["right"], self.u_prev["left"])
-                     if self.rel is not None and stop_on else None)
-            if stop_on:             # the margins now at the current velocities (what a pair may not make worse)
-                m_tip, m_sh = self.margins(p, s, self.u_prev)
-                margin = min(m_tip, m_sh)
-            uv = (lambda cr, cl: {"right": cr[0], "left": cl[0]}) if stop_on else (lambda cr, cl: None)
-            for _, cr, cl in (pairs if self.rel is not None else pairs[: int(c.pair_tests)]):
+            # (2026-12-24, plan at 7.5 mm/s per axis) each arm offers its best rel_candidates moves toward its target;
+            # when no pair of those is certified, ALL of its SCOTS-certified moves (tube_cut: next to the edge of the
+            # relative controller's winning set only both arms moving apart at 10 mm/s together keep it, the knife
+            # backing 2.5 and the gripper 7.5 AWAY from its target: not among its best 40, both stood, stuck)
+            for wide in ((False, True) if self.rel is not None else (False,)):
+                self._wide = wide
+                cand = {}
+                for a in ARMS:
+                    if a == yield_ and self.slide_back(a, p) is not None:     # along its own cut line, sponge speed
+                        cand[a] = self.candidates(a, p[a], q[a], targets[a], TargetPoint(targets[a], self.step_mm, straight=True))
+                    elif a == yield_:
+                        cand[a] = self.candidates(a, p[a], q[a], targets[a], None, cap=c.u_max)
+                    else:
+                        cand[a] = self.candidates(a, p[a], q[a], targets[a], R[a].wp, hold_only=waiting[a])
+                    if not cand[a]:                                     # no hold certified here: stay close
+                        cand[a] = self.candidates(a, p[a], q[a], targets[a], None, cap=10.0)
+                for a in ARMS:                                          # trailing: never ahead of the blade
+                    lim = self.trail_limit(a, p)
+                    if lim is not None:
+                        t_ = np.asarray(R[a].wp.trail[0], float)
+                        top = max(float(p[a] @ t_), lim) + 0.5
+                        kept = [x for x in cand[a] if float(x[1] @ t_) <= top or np.all(np.abs(x[0]) < 1e-9)]
+                        cand[a] = kept or [x for x in cand[a] if np.all(np.abs(x[0]) < 1e-9)] or cand[a]
+                pairs = []
+                for cr in cand["right"]:
+                    for cl in cand["left"]:
+                        cost = sum(weights[a] * self.rank_of(a, x[1], targets[a], x[0]) + c.effort * float(np.linalg.norm(x[0]))
+                                   for a, x in (("right", cr), ("left", cl)))
+                        pairs.append((cost, cr, cl))
+                pairs.sort(key=lambda x: x[0])
+                chosen, widest = None, None
                 if self.rel is not None:
-                    tp, sh = self.margins({"right": cr[1], "left": cl[1]}, {"right": cr[3], "left": cl[3]}, uv(cr, cl))
-                    # the relative model's chain is approximate (rcm): the real tool gap is checked too
-                    nxt_m, now_v = [tp, sh], [m_tip, m_sh]
-                    if mon_m is not None:   # and the tools' stopping budget (delay spread + braking), see stop_clear
-                        nxt_m.append(self.stop_margin(cr[1], cl[1], cr[0], cl[0]))
-                        now_v.append(mon_m)
-                    sh = min(nxt_m)
-                    # each margin on its own: kept, or (already short) not made worse. 2026-12-23: the min of all
-                    # let one margin shrink while another was short (wax, no wait spot: the shafts 14.7 -> 4.9 mm
-                    # while the tools' stopping budget was short), so the arms jammed before the right of way
-                    if all(v >= 0.0 or (w < 0.0 and v >= w - 1e-6) for v, w in zip(nxt_m, now_v)):
+                    # SCOTS (relative controller) certifies every pair; of the certified pairs the one with the most
+                    # progress of both arms toward their targets (the order above). The shafts (vs each other, the camera,
+                    # the pole) are not in the tip specifications: their margin still has to hold.
+                    d = p["right"] - p["left"]
+                    ok = self.rel.pairs_ok(d, [x[0] for x in cand["right"]], [x[0] for x in cand["left"]])
+                    ir = {id(x): i for i, x in enumerate(cand["right"])}
+                    il = {id(x): i for i, x in enumerate(cand["left"])}
+                    pairs = [pr for pr in pairs if ok[ir[id(pr[1])], il[id(pr[2])]]]
+                    self.rel_stats["pairs_certified"] += len(pairs)
+                    self.rel_stats["pairs_refused"] += int(ok.size - ok.sum())
+                    if not pairs and not self.rel.in_domain(d):
+                        raise RuntimeError(f"coop: the tips' relative position {d.tolist()} is outside the relative "
+                                           f"controller's certified domain")
+                # 2026-12-22 (wax_layers, the nozzle trailing the blade as close as SCOTS certifies): a pair must also keep
+                # the planner's own stopping budget between the tools (stop_margin: >= 20 mm + the delay spread + the
+                # braking distance at the closing speed, on the tips tau ahead), and every shaft / housing case its budget
+                # at the pair's planned velocities (margins(u=...)): SCOTS keeps the distances itself, the runtime monitors
+                # (the backup) then have nothing to stop. Before, the run held both arms 0.5 s where the plan passed the
+                # monitors' limits at rest but not at speed. coop.stop_clear: false = the limits + buffers alone
+                stop_on = self.stop_clear
+                mon_m = (self.stop_margin(p["right"], p["left"], self.u_prev["right"], self.u_prev["left"])
+                         if self.rel is not None and stop_on else None)
+                if stop_on:             # the margins now at the current velocities (what a pair may not make worse)
+                    m_tip, m_sh = self.margins(p, s, self.u_prev)
+                    margin = min(m_tip, m_sh)
+                uv = (lambda cr, cl: {"right": cr[0], "left": cl[0]}) if stop_on else (lambda cr, cl: None)
+                for _, cr, cl in (pairs if self.rel is not None else pairs[: int(c.pair_tests)]):
+                    if self.rel is not None:
+                        tp, sh = self.margins({"right": cr[1], "left": cl[1]}, {"right": cr[3], "left": cl[3]}, uv(cr, cl))
+                        # the relative model's chain is approximate (rcm): the real tool gap is checked too
+                        nxt_m, now_v = [tp, sh], [m_tip, m_sh]
+                        if mon_m is not None:   # and the tools' stopping budget (delay spread + braking), see stop_clear
+                            nxt_m.append(self.stop_margin(cr[1], cl[1], cr[0], cl[0]))
+                            now_v.append(mon_m)
+                        sh = min(nxt_m)
+                        # each margin on its own: kept, or (already short) not made worse. 2026-12-23: the min of all
+                        # let one margin shrink while another was short (wax, no wait spot: the shafts 14.7 -> 4.9 mm
+                        # while the tools' stopping budget was short), so the arms jammed before the right of way
+                        if all(v >= 0.0 or (w < 0.0 and v >= w - 1e-6) for v, w in zip(nxt_m, now_v)):
+                            chosen = {"right": cr, "left": cl}
+                            break
+                        if widest is None or sh > widest[0]:
+                            widest = (sh, cr, cl)
+                        continue
+                    mn = min(self.margins({"right": cr[1], "left": cl[1]}, {"right": cr[3], "left": cl[3]}, uv(cr, cl)))
+                    if mn >= 0.0 or (margin < 0.0 and mn >= margin - 1e-6):
                         chosen = {"right": cr, "left": cl}
                         break
-                    if widest is None or sh > widest[0]:
-                        widest = (sh, cr, cl)
-                    continue
-                mn = min(self.margins({"right": cr[1], "left": cl[1]}, {"right": cr[3], "left": cl[3]}, uv(cr, cl)))
-                if mn >= 0.0 or (margin < 0.0 and mn >= margin - 1e-6):
-                    chosen = {"right": cr, "left": cl}
+                    if widest is None or mn > widest[0]:
+                        widest = (mn, cr, cl)
+                if chosen is not None:
                     break
-                if widest is None or mn > widest[0]:
-                    widest = (mn, cr, cl)
+            self._wide = False
             if chosen is None:                                      # nobody may move safely: both hold
                 hold_ok = all(any(np.all(np.abs(x[0]) < 1e-9) for x in cand[a]) for a in ARMS)
                 if hold_ok or widest is None:
