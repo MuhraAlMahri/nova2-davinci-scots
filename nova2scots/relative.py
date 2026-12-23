@@ -62,6 +62,7 @@ class RelativeProblem:
         self.ueta = np.full(3, eu, np.float32)
         self.usteps = (np.floor((self.uub - self.ulb) / self.ueta) + 1).astype(int)
         self.n_x, self.n_u = int(np.prod(self.steps)), int(np.prod(self.usteps))
+        self.feasible = feasible_inputs(cfg, self.inputs())
         self.lit = "f"
         self.unsafe = self._unsafe()
         self.world = _World(self._boxes())
@@ -169,6 +170,22 @@ def _inside(pr):
     return out
 
 
+def feasible_inputs(cfg, V):
+    """(2026-12-23, 10 mm/s cap) Boolean (len(V),): the relative input v can be made by a pair of the arms' own grid
+    inputs (eta_u steps, <= grid.u_max per axis) each within the 3D tip-speed cap safety.hardware_speed_cap:
+    v = u_right - u_left. The fixed point uses only these, so every certified v has a pair that can be executed
+    (with a box of +-2 u_max the controller had certified cells only fast diagonals over the cap could keep)."""
+    um, eu = float(cfg.grid.u_max), float(cfg.grid.eta_u)
+    cap = float(cfg.safety.hardware_speed_cap)
+    g = np.arange(-um, um + 1e-9, eu)
+    U = np.array([(a, b, c) for a in g for b in g for c in g], float)
+    U = U[np.linalg.norm(U, axis=1) <= cap + 1e-9]
+    D = np.unique(np.round((U[:, None, :] - U[None, :, :]).reshape(-1, 3) / eu).astype(int), axis=0)
+    have = {tuple(r) for r in D}
+    k = np.round(np.asarray(V, float) / eu).astype(int)
+    return np.array([tuple(r) in have for r in k], bool)
+
+
 def _bcast(m, ax):
     shape = [1, 1, 1]
     shape[ax] = len(m)
@@ -189,6 +206,9 @@ def numpy_synthesis(pr, max_iter=500):
             XY = [_shift_min(X[i], 1, *win[j]) & _bcast(ins[1][j], 1) for j in range(nv)]
             for j in range(nv):
                 for k in range(nv):
+                    if not pr.feasible[i + nv * (j + nv * k)]:      # (feasible_inputs: not executable under the cap)
+                        yield i, j, k, np.zeros(S.shape, bool)
+                        continue
                     yield i, j, k, _shift_min(XY[j], 2, *win[k]) & _bcast(ins[2][k], 2)
     for it in range(1, max_iter + 1):
         ok = np.zeros(S.shape, bool)
@@ -278,7 +298,8 @@ class RelativeController:
 
 
 def _key(cfg, gap_min, eta):
-    blob = json.dumps([3, gap_min, eta, cfg["task"]["workspace"], cfg["timing"]["delta"], cfg["model"]["w_max"],
+    blob = json.dumps([4, gap_min, eta, cfg["task"]["workspace"], cfg["timing"]["delta"], cfg["model"]["w_max"],
+                       cfg["safety"]["hardware_speed_cap"],
                        cfg["grid"]["u_max"], cfg["grid"]["eta_u"], cfg["arms"], cfg["instrument"], cfg["robots"],
                        cfg["monitors"].get("tool_separation_R"), cfg["monitors"].get("tool_tip_error"),
                        (cfg.get("rcm") or {}), cfg["errors"]], sort_keys=True, default=str)
@@ -302,6 +323,9 @@ def load_or_synthesize(cfg, gap_min, eta=2.5, backend="auto", log=print):
             "cells": pr.n_x, "unsafe_cells": int(pr.unsafe.sum())}
     if backend == "auto":
         backend = "pfaces" if pfaces_available() else "numpy"
+    if not pr.feasible.all():   # (feasible_inputs) the pFaces spec has no input mask: the same fixed point in numpy
+        backend = "numpy"
+        meta["feasible_inputs"] = int(pr.feasible.sum())
     if backend == "pfaces":
         allowed, seconds = run_pfaces(pr)
         diff = 0
@@ -315,7 +339,11 @@ def load_or_synthesize(cfg, gap_min, eta=2.5, backend="auto", log=print):
         bits = np.packbits(allowed, axis=1)
         del allowed
     else:
-        bits = np.packbits(numpy_synthesis_full(pr)[0], axis=1)
+        allowed = np.zeros((pr.n_u, pr.n_x), bool)                 # (the fixed point above, not run again)
+        for col, m in columns():
+            allowed[col] = m
+        bits = np.packbits(np.ascontiguousarray(allowed.T), axis=1)
+        del allowed
         meta["numpy_seconds"] = round(time.monotonic() - t0, 1)
     meta["backend"] = backend
     path.parent.mkdir(parents=True, exist_ok=True)

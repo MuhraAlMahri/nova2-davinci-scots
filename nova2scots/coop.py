@@ -1241,13 +1241,34 @@ class CoopPlanner:
         if self.rel is None:
             return False
         U = np.asarray(self.ctrl[k].safe_inputs(p[k] + self.off[k]), float)
-        U = U[U @ e > 1e-9] if len(U) else U
+        if len(U):                      # forward moves ALONG the cut (its straight line), as the stroke takes them
+            a_ = U @ e
+            U = U[(a_ > 1e-9) & (np.linalg.norm(U - a_[:, None] * e[None, :], axis=1) < 1e-6)]
         if not len(U):
             return True
         d = p["right"] - p["left"]
         Z = np.zeros((1, 3))
         ok = self.rel.pairs_ok(d, U, Z) if k == "right" else self.rel.pairs_ok(d, Z, U)
         return not bool(ok.any())
+
+    def can_escape(self, a, p):
+        """(2026-12-23, 10 mm/s) With the other arm still, arm a has a move within the tip-speed cap
+        (coop.speed_3d_max) that its safety controller AND the relative SCOTS controller certify at p, other than
+        standing. Near the other tool the relative controller certifies only moves apart, often diagonals faster than
+        the cap: an arm that stays until then is trapped (tube_cut, the gripper beside the stopped knife)."""
+        if self.rel is None:
+            return True
+        U = np.asarray(self.ctrl[a].safe_inputs(p[a] + self.off[a]), float)
+        cap = float(getattr(self.c, "speed_3d_max", 0) or 0)
+        if len(U) and cap > 0:
+            U = U[np.linalg.norm(U, axis=1) <= cap + 1e-9]
+        U = U[np.linalg.norm(U, axis=1) > 1e-9] if len(U) else U
+        if not len(U):
+            return False
+        d = p["right"] - p["left"]
+        Z = np.zeros((1, 3))
+        ok = self.rel.pairs_ok(d, U, Z) if a == "right" else self.rel.pairs_ok(d, Z, U)
+        return bool(ok.any())
 
     def clear_to_leave(self, a, p, w):
         """May arm a leave its hold w for its next hold (w.leave, see TargetPoint)? Decided from the knife's (the other
@@ -1282,7 +1303,8 @@ class CoopPlanner:
         if L > 1e-6:
             ahead = p[k] + step_k * min(1.0, rk.wp.step / L)
             pr, pl = (ahead, p[a]) if k == "right" else (p[a], ahead)
-            if tools.gap(self.cfg, pr, pl) >= need and not self.knife_blocked(k, a, p, step_k / L):
+            if tools.gap(self.cfg, pr, pl) >= need and not self.knife_blocked(k, a, p, step_k / L) \
+                    and self.can_escape(a, {k: ahead, a: p[a]}):
                 return False
         if kind == "rest" and self.rel is not None:
             # the knife stops where it is once this arm lets go (it cuts only while held): the relative SCOTS
