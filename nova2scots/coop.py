@@ -1233,6 +1233,22 @@ class CoopPlanner:
             self._trail_cache[key] = float(x @ t_)
         return self._trail_cache[key]
 
+    def knife_blocked(self, k, a, p, e):
+        """(2026-12-23, 10 mm/s) Arm k (the knife) has no move along its cut (direction e) that its safety controller
+        and the relative SCOTS controller certify with arm a holding where it is: SCOTS has stopped it. At 10 mm/s the
+        relative controller (2.5 mm cells, drift) stops the knife a few mm before the planner's tool limit, so the
+        gap test alone never let the gripper leave its backup point (tube_cut stuck at t 19.6 s)."""
+        if self.rel is None:
+            return False
+        U = np.asarray(self.ctrl[k].safe_inputs(p[k] + self.off[k]), float)
+        U = U[U @ e > 1e-9] if len(U) else U
+        if not len(U):
+            return True
+        d = p["right"] - p["left"]
+        Z = np.zeros((1, 3))
+        ok = self.rel.pairs_ok(d, U, Z) if k == "right" else self.rel.pairs_ok(d, Z, U)
+        return not bool(ok.any())
+
     def clear_to_leave(self, a, p, w):
         """May arm a leave its hold w for its next hold (w.leave, see TargetPoint)? Decided from the knife's (the other
         arm's) position and the rest of its stroke: the gap and the relative SCOTS controller's domain."""
@@ -1266,7 +1282,7 @@ class CoopPlanner:
         if L > 1e-6:
             ahead = p[k] + step_k * min(1.0, rk.wp.step / L)
             pr, pl = (ahead, p[a]) if k == "right" else (p[a], ahead)
-            if tools.gap(self.cfg, pr, pl) >= need:
+            if tools.gap(self.cfg, pr, pl) >= need and not self.knife_blocked(k, a, p, step_k / L):
                 return False
         if kind == "rest" and self.rel is not None:
             # the knife stops where it is once this arm lets go (it cuts only while held): the relative SCOTS
