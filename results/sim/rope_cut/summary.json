@@ -1,46 +1,46 @@
 {
  "robot": "simulated tip plants (dry run)",
- "task_time_s": 26.14,
- "plan_duration_s": 27.5,
+ "task_time_s": 27.74,
+ "plan_duration_s": 28.5,
  "time_scale": 1.0,
- "executed_duration_s": 30.52,
+ "executed_duration_s": 31.52,
  "final_error_to_plan_end_mm": {
-  "right": 0.6,
-  "left": 0.7
+  "right": 0.2,
+  "left": 0.4
  },
  "final_error_to_task_goal_mm": {
-  "right": 0.6,
-  "left": 0.4
+  "right": 0.5,
+  "left": 0.5
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 1.5,
-  "left": 1.6
+  "right": 3.4,
+  "left": 2.1
  },
- "min_tip_tip_mm": 41.3,
+ "min_tip_tip_mm": 43.5,
  "tip_tip_threshold_mm": 28.0,
- "min_tool_gap_mm": 30.6,
+ "min_tool_gap_mm": 30.4,
  "tool_gap_threshold_mm": 20.0,
- "min_shaft_shaft_mm": 30.6,
- "min_shaft_pole_mm": 143.1,
+ "min_shaft_shaft_mm": 30.4,
+ "min_shaft_pole_mm": 143.4,
  "min_shaft_camera_mm": 70.0,
- "min_housing_mm": 63.4,
+ "min_housing_mm": 63.9,
  "min_housing_pair": "right housing-camera",
- "min_shaft_obstacle_mm": 19.8,
+ "min_shaft_obstacle_mm": 19.2,
  "shaft_threshold_mm": 7.0,
  "obstacle_threshold_mm": 10.0,
  "min_keepout_margin_mm": {
   "right": {
-   "camera pole": 165.1,
+   "camera pole": 164.9,
    "camera": 204.8,
-   "plate": 23.8,
-   "depth limit": 12.8
+   "plate": 23.2,
+   "depth limit": 12.2
   },
   "left": {
-   "camera pole": 211.7,
-   "camera": 199.3,
-   "plate": 77.6,
-   "depth limit": 66.6
+   "camera pole": 211.1,
+   "camera": 199.1,
+   "plate": 77.4,
+   "depth limit": 66.4
   }
  },
  "modes": [
@@ -48,8 +48,8 @@
  ],
  "supervisor_events": [],
  "monitor_failures": {},
- "filter_modified_fraction": 0.108,
- "servoj_commands_streamed": 3054,
+ "filter_modified_fraction": 0.104,
+ "servoj_commands_streamed": 3154,
  "controller_replies": {},
  "controller_rejections": {},
  "late_ticks": 0,
@@ -74,15 +74,15 @@
   }
  },
  "task": "rope_cut",
- "controllers": "right cache (pfaces); left cache (pfaces)",
+ "controllers": "right synthesized (pfaces); left cache (pfaces)",
  "plan": "planned (coop (pairs chosen by the relative SCOTS controller, right of way when stuck or a conflict is predicted; certified by plan.check))",
  "reach_margin": null,
  "coop": {
   "events": [],
-  "steps": 275,
-  "duration_s": 27.5,
+  "steps": 285,
+  "duration_s": 28.5,
   "left_tool": "gripper",
-  "both_moving_s": 7.4,
+  "both_moving_s": 8.5,
   "both_held_s": 0.0,
   "leader_s": {
    "right": 0.0,
@@ -91,7 +91,7 @@
   "leaders_elected": [],
   "elect_on_conflict": true,
   "relative": {
-   "pairs_certified": 41080,
+   "pairs_certified": 149162,
    "pairs_refused": 0,
    "gap_min": 20.0,
    "eta": 2.5,
