@@ -83,7 +83,17 @@ So the knife's housing passes the camera at ≥ 17.2 mm standing and ≥ 21.7 mm
 Twice the drift between the two tools (`coop.drift_tools`) is off: with 8 mm more between them the gripper finds
 no way past the knife (stuck at plan t 27.9 s, nothing streamed).
 
-## Results (2026-12-22, simulation, no corners, the planner's own clearances)
+## Results at 10 mm/s (2026-12-23, simulation)
+
+All tip speeds at most 10 mm/s (was 30), SCOTS inputs on a 5 mm/s grid, `model.w_max` 4 mm/s, reach controllers off (see `task_setups/README.md`, "Speed: 10 mm/s max"). The planner's own room shrinks with the speed: delay spread 1.6 mm (was 3.2), braking 0.5 mm at 10 mm/s (was 4.5 at 30), drift room 2 mm (was 4).
+
+- Plan 99.5 s (40.4 s at 30 mm/s), 0 of 1,990 sub-steps uncertified; tips ≥ 24.7 mm, shafts ≥ 16.2 mm.
+- Run 98.4 s. Instruments ≥ 26.4 mm apart (limit 20), housing to camera ≥ 18.5 mm (limit 10). No safety stop; the
+  gripper fell 12.4 mm behind its schedule for ~1 s (DEGRADED, slowed): the plan runs at the cap, no speed to catch up.
+- The gripper leaves its backup point once SCOTS stops the knife (`CoopPlanner.knife_blocked`) or before it would lose
+  its last escape move under the cap (`can_escape`); before, at 10 mm/s, it waited for a gap SCOTS never allowed.
+
+## Results at 30 mm/s (2026-12-22, simulation, no corners, the planner's own clearances)
 
 - Plan 40.4 s, 0 of 808 sub-steps uncertified; no right-of-way election (the straight ranking stalls at cut A, the
   field ranking finishes). Tips ≥ 28.1 mm.

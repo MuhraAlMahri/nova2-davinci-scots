@@ -88,7 +88,15 @@ The gripper's second leg is not a straight line (`grasp.lift_straight`, default 
 certified inputs: multiples of 10 mm/s, under a 30 mm/s cap on the 3D tip speed. None of them keeps within 1 mm of a 66
 up / 31 across line, so on a straight leg the gripper ran out of moves.
 
-## Results
+## Results at 10 mm/s (2026-12-23, simulation)
+
+All tip speeds at most 10 mm/s (was 30), SCOTS inputs on a 5 mm/s grid, `model.w_max` 4 mm/s, reach controllers off (see `task_setups/README.md`, "Speed: 10 mm/s max"). The planner's own room shrinks with the speed: delay spread 1.6 mm (was 3.2), braking 0.5 mm at 10 mm/s (was 4.5 at 30), drift room 2 mm (was 4).
+
+- Plan 27.5 s (8.8 s at 30 mm/s), 0 of 550 sub-steps uncertified; tips ≥ 30.5 mm.
+- Run 26.1 s, 0 monitor failures. Instruments ≥ 30.6 mm apart (limit 20).
+- Order kept: the knife at its target 1 at t 16.6 s, the gripper starts pulling at 16.9 s.
+
+## Results at 30 mm/s
 
 To reproduce:
 

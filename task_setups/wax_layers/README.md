@@ -135,7 +135,16 @@ back to the front of that strip, and the two met head-on. Now (`coop.py`):
 
 `knife_back: around` (the two points) is still available.
 
-## Results (sim, pFaces, 2026-12-23, `knife_back: planner`, `elect_on_conflict`)
+## Results at 10 mm/s (sim, 2026-12-23)
+
+All tip speeds at most 10 mm/s (was 30), SCOTS inputs on a 5 mm/s grid, `model.w_max` 4 mm/s, reach controllers off (see `task_setups/README.md`, "Speed: 10 mm/s max"). The planner's own room shrinks with the speed: delay spread 1.6 mm (was 3.2), braking 0.5 mm at 10 mm/s (was 4.5 at 30), drift room 2 mm (was 4).
+
+- Plan 401.7 s (135.5 s at 30 mm/s), 0 of 8,034 sub-steps uncertified, 0 steps of either tool in the uncut wax;
+  tips ≥ 22.8 mm, shafts ≥ 22.8 mm. Every nozzle sweep straight (≤ 1.6 mm off its strip line).
+- Run 403.0 s. Instruments ≥ 27.6 mm apart (limit 20), housing to camera ≥ 26.2 mm (limit 10); real tip to the wax
+  stand ≥ 23.5 mm. No safety stop; the knife fell behind its schedule for ~3.5 s in all (DEGRADED, slowed).
+
+## Results at 30 mm/s (sim, pFaces, 2026-12-23, `knife_back: planner`, `elect_on_conflict`)
 
 - Plan 135.5 s (153.8 s with the way-back points), 0 of 2,710 sub-steps uncertified, 0 steps of either tool in the
   uncut wax; tips ≥ 26.8 mm, shafts ≥ 22.3 mm, keep-outs ≥ 10.0 mm. Right of way: knife 0.9 s, nozzle 2.4 s.
