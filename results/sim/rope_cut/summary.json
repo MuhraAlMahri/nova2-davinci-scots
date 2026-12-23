@@ -74,7 +74,7 @@
   }
  },
  "task": "rope_cut",
- "controllers": "right synthesized (pfaces); left cache (pfaces)",
+ "controllers": "right cache (pfaces); left cache (pfaces)",
  "plan": "planned (coop (pairs chosen by the relative SCOTS controller, right of way when stuck or a conflict is predicted; certified by plan.check))",
  "reach_margin": null,
  "coop": {
@@ -97,8 +97,8 @@
    "eta": 2.5,
    "domain_cells": 2759568,
    "cells": 3093048,
-   "backend": "pfaces",
-   "pfaces_equals_numpy": true
+   "backend": "numpy",
+   "pfaces_equals_numpy": null
   },
   "route": "rope_cut",
   "arm": "left",
