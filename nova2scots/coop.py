@@ -1416,12 +1416,16 @@ class CoopPlanner:
 
     # ------------------------------------------------------------------ the game
     def plan(self, feedback=None):
-        """feedback (online, nova2scots/online.py): called after every step with (time, {arm: input}); it sends the
-        inputs to the robots, waits one step and returns {arm: (measured tip, task frame mm, measured joints)}, or None
+        """feedback (online, nova2scots/online.py): called after every step with (time, {arm: input}, {arm: model point
+        the step's move starts at}); it sends the inputs to the robots, waits one step and returns {arm: (measured tip, task frame mm, measured joints)}, or None
         to stop. A tip measured more than coop.online_resync (mm, per axis) from where the step took it in the model
-        is planned on from where it is (nearer: from the model's point, the robot's tracking error)."""
+        is planned on from where it is (nearer: from the model's point; the robot's tracking error is covered by the
+        safety certificates' disturbance bound, and the runtime's SCOTS filter checks every move at the measured tip)."""
         c, dt, R = self.c, self.dt, self.R
-        resync_mm = float(getattr(c, "online_resync", 1.25) or 1.25)
+        # (2.5 mm = one SCOTS cell: the tracking error of a normal run, < 1.8 mm, is the robots' and the
+        # certificates' (w_max); 2026-12-24, tube online: a knife resynced 1.25 mm off its cut line as it stopped,
+        # where the measured tip lags, and the gripper could no longer pass it)
+        resync_mm = float(getattr(c, "online_resync", 2.5) or 2.5)
         self.resyncs = {a: 0 for a in ARMS}
         max_steps = int(round(float(c.max_s) / dt))
         p = {a: R[a].seg_from.copy() for a in ARMS}
@@ -1728,6 +1732,7 @@ class CoopPlanner:
                 leader_steps[roles[0]] += 1
             self.trace.append((now, {a: chosen[a][1].tolist() for a in ARMS}, roles and roles[:2],
                                {a: np.asarray(targets[a]).tolist() for a in ARMS}, round(m_tip, 1), round(m_sh, 1)))
+            p_from = {a: p[a].copy() for a in ARMS}          # (online: the model point this step's move starts at)
             for a in ARMS:
                 u, pn, qn, sn = chosen[a]
                 r = R[a]
@@ -1753,7 +1758,8 @@ class CoopPlanner:
                 nodes[a].append(pn.copy())
                 jaws[a].append(r.jaw)
             if feedback is not None:
-                meas = feedback(round(now + dt, 2), {a: chosen[a][0].copy() for a in ARMS})
+                meas = feedback(round(now + dt, 2), {a: chosen[a][0].copy() for a in ARMS},
+                                p_from)
                 if meas is None:
                     raise RuntimeError(f"coop online: stopped by the runtime at t {now + dt:.1f} s")
                 for a in ARMS:
@@ -1770,6 +1776,7 @@ class CoopPlanner:
                         s[a] = self.shaft(a, q[a])
                         nodes[a][-1] = p[a].copy()
                         self.resyncs[a] += 1
+                        self.events.append({"t": round(now + dt, 2), "event": "resync", "arm": a})
         else:
             raise RuntimeError(f"coop: not finished within {max_steps * dt:.0f} s (knife at target point "
                                f"{R['right'].i}/{len(R['right'].wps)} {p['right'].tolist()}, gripper at "

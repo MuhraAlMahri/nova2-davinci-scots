@@ -1,0 +1,62 @@
+  left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 151692 certified cells of 392084
+  left: cache (pfaces), 116580 certified cells of 392084
+2/5 online joint SCOTS: reach tables (built once, then loaded)
+  online: built 28 tables (nominal run 119.6 s on the model), saved to tube_cut_f1c325aaafbb5596.npz in 77.5 s
+3/5 online run (simulated arms, dry run)
+  streaming to the simulated arms: plan 243.0 s
+  joint: {'steps': 1196, 'no_joint_move': 0, 'reach_moves': 1036, 'not_won': 0, 'terminal': 71, 'ik_refused': 0, 'T': 0.7, 'gap_syntheses': 19, 'gap_seconds': 62.4, 'middle_syntheses': 0, 'middle_seconds': 0.0}
+  online: {'steps': 1196, 'prepare_s': 77.5, 'track_corrections': 447, 'step_ms': {'median': 2.93, 'p99': 18.14, 'max': 30.75, 'over_delta': 0}, 'resyncs': {'right': 0, 'left': 0}, 'late_tables': {}}
+  online moves checked: 119.6 s; tips >= 23.0 mm, shafts >= 11.8 mm, 0 of 2392 sub-steps uncertified
+4/5 video, plot, summary
+
+# Simulation: task tube_cut (2026-12-24 16:11)
+
+- Robot: simulated tip plants (dry run); nothing was sent to a real arm.
+- Controllers: right cache (pfaces); left cache (pfaces); plan: online (joint SCOTS every 0.1 s).
+- **Task time: 118.6 s** (both tips settled within 1.1 mm of the plan's end); plan 119.6 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
+- Final error to the plan end: right 0.2 mm, left 0.6 mm (to the task goal: right 0.2 / left 0.6 mm; the plan ends inside the 10 mm goal box).
+- Max deviation from the schedule: right 2.3 mm, left 2.5 mm.
+
+- Shaft offset sideways at the pivot (rcm): right 1.804 mm, left 1.733 mm at most (specification <= 5 mm).
+
+## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way when stuck or a conflict is predicted)
+
+- Plan 119.6 s, both arms moving 24.4 s; right of way held: knife (right) 0.0 s, gripper (left) 0.0 s.
+- Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 20.0 mm apart; 2.5 mm cells; 2730016 of 3093048 cells certified; numpy, pFaces = numpy: None): 0 pairs certified, 0 refused.
+
+
+## Clearances (minimum over the run)
+
+| between | min (mm) | threshold (mm) |
+|---|---|---|
+| instruments, nearest surfaces | 23.1 | 20 |
+| tip - tip (centres) | 33.2 | 28 |
+| shaft - shaft (surface) | 23.1 | 7 |
+| shaft - camera pole | 104.9 | 10 |
+| shaft - camera | 41.3 | 10 |
+| instrument housing, nearest (right housing-camera) | 15.9 | 10 |
+| shaft - obstacle (pencil) | 17.0 | 10 |
+
+Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes; obstacles >= 10 mm, the depth limit > 0):
+
+| keep-out | right (knife) tip | left (gripper) tip |
+|---|---|---|
+| camera pole | 182.0 | 186.5 |
+| camera | 273.7 | 231.3 |
+| plate | 21.0 | 21.2 |
+| depth limit | 10.0 | 10.2 |
+
+## Monitor and supervisor events
+
+- Modes seen: NOMINAL.
+- Supervisor transitions: 0
+- Monitor failures: 0
+- SCOTS filter changed 0.2 % of the nominal commands.
+- ServoJ commands streamed: 12262; late control ticks: 0.
+- Controller replies read: -; rejected commands: -.
+
+Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.
+
+(total 118 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/tube_cut_online

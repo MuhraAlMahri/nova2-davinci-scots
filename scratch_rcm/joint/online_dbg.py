@@ -23,4 +23,10 @@ fails = {}
 for r in res.log:
     for n in filter(None, r["failed"].split(",")): fails[n] = fails.get(n, 0) + 1
 print("monitor failures (ticks)", fails)
-for now, pos, roles, tg, mt, ms in tr[-40::4]: print(now, {a: np.round(pos[a], 1).tolist() for a in pos}, roles, {a: np.round(tg[a], 1).tolist() for a in tg})
+t0, t1 = float(sys.argv[3]) if len(sys.argv) > 3 else -1, float(sys.argv[4]) if len(sys.argv) > 4 else 1e9
+nom = np.load(f"scratch_rcm/joint/paths_{task}.npz")
+for now, pos, roles, tg, mt, ms in [x for x in tr if t0 <= x[0] <= t1][::2]:
+    k = int(round(now / 0.1)) + 1
+    nm = {a: np.round(nom[f"{a}_p"][min(k, len(nom[f"{a}_p"]) - 1)], 1).tolist() for a in ("right", "left")}
+    print(now, "online", {a: np.round(pos[a], 2).tolist() for a in pos}, "nominal", nm, roles, {a: np.round(tg[a], 1).tolist() for a in tg}, mt, ms)
+for now, pos, roles, tg, mt, ms in []: print(now, {a: np.round(pos[a], 1).tolist() for a in pos}, roles, {a: np.round(tg[a], 1).tolist() for a in tg})

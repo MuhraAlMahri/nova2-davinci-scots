@@ -43,6 +43,9 @@ class OnlineDriver:
         self.u = {a: np.zeros(3) for a in ARMS}
         self._in, self._out = queue.Queue(), queue.Queue()
         self._thread, self._started, self._k = None, False, -1
+        self.gain = float(task.execute.gain)
+        self.deadband = float(co.get("track_deadband", 0.5))
+        self.corrections = 0
 
     # ------------------------------------------------------------------ startup
     def prepare(self):
@@ -95,8 +98,8 @@ class OnlineDriver:
         return out
 
     # ------------------------------------------------------------------ the planner thread
-    def _feedback(self, t, u):
-        self._out.put(("u", u))
+    def _feedback(self, t, u, p_from):
+        self._out.put(("u", (u, p_from)))
         m = self._in.get()
         return m
 
@@ -139,7 +142,20 @@ class OnlineDriver:
             self.u = {a: np.zeros(3) for a in ARMS}
         else:
             self.steps += 1
-            self.u = u
+            u, p_from = u
+            # tracking: SCOTS's moves are the reference (the model point this step's move starts at, p_from); a tip off it by more
+            # than track_deadband (per axis) gets K (p_from - p_hat) added, which the runtime's SCOTS filter puts on
+            # its certified input grid (as the playback's follower; 2026-12-24, tube online: without it a knife 0.75 mm
+            # short of its stop, after the lag at the stop, left the gripper no way past)
+            self.u = {}
+            for a in ARMS:
+                v = np.asarray(u[a], float).copy()
+                if p_from is not None:
+                    err = p_from[a] - np.asarray(tips[a][0], float)
+                    if np.abs(err).max() > self.deadband:
+                        v = v + self.gain * err
+                        self.corrections += 1
+                self.u[a] = v
         return self.u
 
     def executed_plan(self, controllers):
@@ -151,7 +167,7 @@ class OnlineDriver:
         checks, t, ref, joints = check(self.cfg, paths, controllers)
         w = np.array(self.wait_s) * 1000.0
         rep = dict(rep, checks=checks, task=self.task_name, backend="online joint SCOTS",
-                   online={"steps": self.steps, "prepare_s": self.prepare_s,
+                   online={"steps": self.steps, "prepare_s": self.prepare_s, "track_corrections": self.corrections,
                            "step_ms": {"median": round(float(np.median(w)), 2), "p99": round(float(np.percentile(w, 99)), 2),
                                        "max": round(float(w.max()), 2), "over_delta": int((w > 1000 * self.dt).sum())},
                            "resyncs": rep.get("online_resyncs"), "late_tables": rep.get("joint_late_tables")})
