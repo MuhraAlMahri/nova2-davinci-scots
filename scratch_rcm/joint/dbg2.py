@@ -8,7 +8,7 @@ k = [0]
 def step(self, P, p, q, s, targets, waiting):
     out = orig(self, P, p, q, s, targets, waiting)
     k[0] += 1
-    if k[0]*0.1 >= t_from and k[0] % 3 == 0:
+    if k[0]*0.1 >= t_from and k[0] % int(sys.argv[4] if len(sys.argv) > 4 else 3) == 0:
         g = {a: np.asarray(targets[a], float) for a in p}
         one = any(waiting.values()) and not all(waiting.values()); g = {a: (p[a] if waiting[a] else g[a]) for a in p}; h = self.costs(g, p, np.zeros((1,3)), np.zeros((1,3)), one)[2]
         print(round(k[0]*0.1,1), {a: p[a].tolist() for a in p}, "tg", {a: g[a].tolist() for a in p}, "wait", waiting, "here(gap,mid,R,L)", h,

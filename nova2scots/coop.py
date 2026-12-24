@@ -1243,10 +1243,25 @@ class CoopPlanner:
             way = [x0 + (x1 - x0) * f for x0, x1 in zip(ent[:-1], ent[1:]) for f in np.linspace(0.0, 1.0, 9)]
             need = self.tool_need(self.v_run)
             x = w.p - max(0.0, float(w.p @ t_) - float(u_entry)) * t_
+
+            def clear(x):
+                if self.joint is None:
+                    return min(tools.gap(self.cfg, *((w, x) if a == "left" else (x, w))) for w in way) >= need
+                # (pairs: joint, user 2026-12-24: SCOTS places the nozzle) far enough back that SCOTS certifies the
+                # knife's whole way in with this arm standing here: every point of it in the slow-escape cells of
+                # the relative controller (a certified hold, and a certified move at the plan's speed)
+                g1 = self.joint.gap1
+                for wk in way:
+                    d = wk - x if a == "left" else x - wk
+                    c = g1.cell(d)
+                    if c is None or g1.avoid[c] or not bool(self.rel.pairs_ok(d, np.zeros((1, 3)), np.zeros((1, 3)))[0, 0]):
+                        return False
+                return True
             for _ in range(200):
-                if min(tools.gap(self.cfg, *((w, x) if a == "left" else (x, w))) for w in way) >= need:
+                if clear(x):
                     break
                 x = x - t_
+            x = np.round(x * 4.0) / 4.0     # (on the 0.25 mm grid the tips move on, so the arm can be there exactly)
             self._trail_cache[key] = float(x @ t_)
         return self._trail_cache[key]
 

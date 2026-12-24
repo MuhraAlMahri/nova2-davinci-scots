@@ -1,0 +1,2 @@
+  joint: middle grid (np.int64(77), np.int64(76), np.int64(67)) (17 values per axis), gap grid (np.int64(153), np.int64(152), np.int64(133)) (17 values per axis, 2743470 cells in the relative safety domain), T 0.7 s
+FAIL coop: no plan; straight-line ranking: coop: not finished within 900 s (knife at target point 20/25 [300.0, 194.75, 140.0], gripper at 20/25 [344.5, 60.0, 104.0])
