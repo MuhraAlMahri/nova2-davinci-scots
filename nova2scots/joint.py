@@ -24,9 +24,9 @@ arm's own, the relative one at the 0.1 s step) and the task allows (speed caps, 
 fewest steps-to-go of the pair (max of the two values, then their sum), ties: the smoother, then the slower.
 
 T (coop.joint_T, 0.7 s) is the reach step: at 0.1 s a tip moves <= 1 mm, inside its 2.5 mm cell, so no 0.1 s post
-leaves its cell and no reach controller is won (see params coop.reach); 0.7 s puts no post edge on a cell boundary for
-these input grids. The reach is NOMINAL (as the Franka reach specs, growth 0): the robustness comes from the safety
-controllers, which every move must be in. The move is chosen again every 0.1 s from the cell the tips are in.
+leaves its cell and no reach controller is won (see params coop.reach). The disturbance (coop.joint_w, mm/s per arm;
+0 = nominal, as the Franka reach specs): each post grown by w T (the gap's by 2 w T), SCOTS's robust reach. The move
+is chosen again every 0.1 s from the cell the tips are in (online: the measured tips).
 """
 
 import time
@@ -36,18 +36,16 @@ import numpy as np
 INF = np.int16(30000)
 
 
-def _windows(vals, T, eta):
-    """Per input value: (first, last) cell offset of the post of a cell (its box moved by T v)."""
+def _windows(vals, T, eta, grow=0.0):
+    """Per input value: (first, last) cell offset of the post of a cell: its box moved by T v and grown by `grow` (mm,
+    the disturbance over the reach step, w T) on every side (SCOTS: x+ in x + T u + [-w T, w T]). A post that only
+    touches a cell at its boundary does not cover it."""
     out = []
+    g = float(grow) / float(eta)
     for v in vals:
         t = T * float(v) / float(eta)
-        if abs(t - round(t)) < 1e-6:
-            if abs(t) > 1e-9:
-                raise ValueError(f"joint: post edge on a cell boundary (T {T}, v {v}, eta {eta})")
-            out.append((0, 0))
-        else:
-            f = int(np.floor(t))
-            out.append((f, f + 1))
+        lo, hi = t - 0.5 - g, t + 0.5 + g
+        out.append((int(np.ceil(lo - 0.5 + 1e-6)), int(np.floor(hi + 0.5 - 1e-6))))
     return out
 
 
@@ -73,30 +71,30 @@ def reach_levels(steps, target, avoid, wins, max_iter=2000):
     the iteration a cell is won at (0 = target), INF never."""
     L = np.full(tuple(steps), INF, np.int16)
     L[target & ~avoid] = 0
-    kinds = []
+    kinds = []                                  # per axis: {window width: [first offsets]}
     for ax in range(3):
-        one = sorted({w[0] for w in wins[ax] if w[0] == w[1]})
-        two = sorted({w[0] for w in wins[ax] if w[1] == w[0] + 1})
-        kinds.append((one, two))
+        by = {}
+        for f, l in wins[ax]:
+            by.setdefault(l - f + 1, set()).add(f)
+        kinds.append({w: sorted(o) for w, o in by.items()})
+    combos = [(w0, w1, w2) for w0 in kinds[0] for w1 in kinds[1] for w2 in kinds[2]]
     it = 0
     for it in range(1, max_iter + 1):
         best = np.full_like(L, INF)
-        for k0 in (0, 1):
-            for k1 in (0, 1):
-                for k2 in (0, 1):
-                    offs = [kinds[ax][k] for ax, k in enumerate((k0, k1, k2))]
-                    if not all(offs):
-                        continue
-                    M = L
-                    for ax, k in enumerate((k0, k1, k2)):       # max over the window (1 or 2 cells) per axis
-                        if k:
-                            M = np.maximum(M, _shift(M, ax, 1, INF))
-                    for ax in range(3):                         # min over the windows' offsets (a product: separable)
-                        R = np.full_like(M, INF)
-                        for o in offs[ax]:
-                            np.minimum(R, _shift(M, ax, o, INF), out=R)
-                        M = R
-                    np.minimum(best, M, out=best)
+        for ws in combos:
+            M = L
+            for ax, w in enumerate(ws):                 # max over the post (w cells per axis; separable)
+                if w > 1:
+                    R = M.copy()
+                    for j in range(1, w):
+                        np.maximum(R, _shift(M, ax, j, INF), out=R)
+                    M = R
+            for ax, w in enumerate(ws):                 # min over the inputs' offsets (a product: separable)
+                R = np.full_like(M, INF)
+                for o in kinds[ax][w]:
+                    np.minimum(R, _shift(M, ax, o, INF), out=R)
+                M = R
+            np.minimum(best, M, out=best)
         new = np.where(best < INF, best + 1, INF).astype(np.int16)
         new = np.minimum(L, new)
         new[avoid] = INF
@@ -109,11 +107,11 @@ def reach_levels(steps, target, avoid, wins, max_iter=2000):
 class ReachGrid:
     """One reach controller (middle or gap): grid, input values per axis, windows, and the values per target."""
 
-    def __init__(self, name, lb, eta, steps, vals, T, avoid=None, keep=6, half=1):
-        self.name, self.half = name, int(half)
+    def __init__(self, name, lb, eta, steps, vals, T, avoid=None, keep=6, half=1, grow=0.0):
+        self.name, self.half, self.grow = name, int(half), float(grow)
         self.lb, self.eta, self.steps = np.asarray(lb, float), float(eta), np.asarray(steps, int)
         self.vals, self.T = np.asarray(vals, float), float(T)
-        self.win = _windows(self.vals, self.T, self.eta)
+        self.win = _windows(self.vals, self.T, self.eta, self.grow)
         self.avoid = np.zeros(tuple(self.steps), bool) if avoid is None else avoid
         self.cache, self.keep = {}, int(keep)
         self.seconds, self.syntheses = 0.0, 0
@@ -187,8 +185,14 @@ class ReachGrid:
 class JointReach:
     """The middle and gap reach controllers of both arms (one joint specification), on the relative controller's grid."""
 
-    def __init__(self, cfg, rel, P_ctrls, offsets, T=0.7, log=print):
+    def __init__(self, cfg, rel, P_ctrls, offsets, T=0.7, log=print, w=None, half=1):
         self.cfg, self.rel, self.T, self.off = cfg, rel, float(T), offsets
+        # the disturbance (SCOTS, robust reach): each tip p+ = p + T u + T w, |w| <= w_max per axis (model.w_max, the
+        # safety controllers' bound); the middle moves by T w too, the gap by 2 T w (both arms' errors, as relative.py)
+        self.w = float(cfg.model.w_max if w is None else w)
+        self.half = int(half)
+        g1, g2 = self.w * self.T, 2.0 * self.w * self.T
+        kw1, kw2 = dict(half=self.half, grow=g1), dict(half=self.half, grow=g2)
         um, eu = float(cfg.grid.u_max), float(cfg.grid.eta_u)
         n = int(round(um / eu))
         # each arm's own inputs are k eta_u, |.| <= u_max per axis: u_c in steps of eta_u / 2 up to u_max,
@@ -201,12 +205,12 @@ class JointReach:
         hi = np.array([ws.x[1], ws.y[1], ws.z[1]], float)
         e = float(rel.eta[0])
         steps_c = (np.floor((hi - lo) / e + 1e-9).astype(int) + 1)
-        self.mid = ReachGrid("middle", lo, e, steps_c, vals_c, self.T)
+        self.mid = ReachGrid("middle", lo, e, steps_c, vals_c, self.T, **kw1)
         dom = np.zeros(len(rel.bits), bool)
         for i in range(0, len(rel.bits), 200000):
             dom[i:i + 200000] = rel.bits[i:i + 200000].any(axis=1)
         avoid = ~dom.reshape(tuple(rel.steps), order="F")
-        self.gap = ReachGrid("gap", rel.lb, e, rel.steps, vals_d, self.T, avoid=avoid)
+        self.gap = ReachGrid("gap", rel.lb, e, rel.steps, vals_d, self.T, avoid=avoid, **kw2)
         # the gap while ONE arm stands (dwell, a hold, a stroke waiting for its hold): only the other arm moves it, at
         # most the plan's speed. Its reach stays in the cells where the relative safety controller certifies such a
         # move (2026-12-24, tube_cut: with the cells it certifies only at 10 mm/s, the gripper passing the standing
@@ -220,7 +224,7 @@ class JointReach:
         for i in range(0, len(rel.bits), 100000):
             dom1[i:i + 100000] = ((rel.bits[i:i + 100000][:, byte] >> sh) & 1).any(axis=1)
         self.gap1 = ReachGrid("gap (one arm standing)", rel.lb, e, rel.steps, vals_d[np.abs(vals_d) <= vmax + 1e-9],
-                              self.T, avoid=~dom1.reshape(tuple(rel.steps), order="F"))
+                              self.T, avoid=~dom1.reshape(tuple(rel.steps), order="F"), **kw2)
         # each arm's OWN reach controller (its target, avoiding what its own safety controller does not certify: its
         # keep-outs and reach limits), on its safety controller's grid in its base frame: the middle and the gap do not
         # see one arm's keep-outs (rope_cut: the joint reach drove the gripper up into its reach limit and stopped)
@@ -228,12 +232,17 @@ class JointReach:
         for a, ctrl in P_ctrls.items():
             av = ~ctrl.domain.reshape(tuple(ctrl.steps), order="F")
             self.own[a] = ReachGrid(a, ctrl.lb, float(ctrl.eta[0]), ctrl.steps, vals_d[np.abs(vals_d) <= um + 1e-9],
-                                    self.T, avoid=av)
+                                    self.T, avoid=av, **kw1)
         self.log = log
         self.use_middle = False
         self.stats = {"steps": 0, "no_joint_move": 0, "reach_moves": 0, "not_won": 0, "terminal": 0, "ik_refused": 0}
         log(f"  joint: middle grid {tuple(steps_c)} ({len(vals_c)} values per axis), gap grid {tuple(rel.steps)} "
-            f"({len(vals_d)} values per axis, {int(dom.sum())} cells in the relative safety domain), T {self.T} s")
+            f"({len(vals_d)} values per axis, {int(dom.sum())} cells in the relative safety domain), T {self.T} s, "
+            f"disturbance w {self.w:g} mm/s (posts grown {g1:.2f} mm, the gap {g2:.2f} mm), target +-{self.half} cells")
+
+    def tag(self):
+        """What the tables depend on besides the config: for the startup cache's file name."""
+        return f"w{self.w:g}_T{self.T:g}_h{self.half}"
 
     def grids(self):
         return {"middle": self.mid, "gap": self.gap, "gap1": self.gap1, **{f"own_{a}": g for a, g in self.own.items()}}
@@ -362,7 +371,7 @@ class JointReach:
         # the joint target: an arm that stands (dwell, rendezvous, a stroke waiting for its hold, finished) has its
         # target where it stands (2026-12-24, tube_cut: with the knife's cut end as its target while it waited, the
         # gap's target was the knife at the end of its cut and the gripper stopped 4 mm short of its hold)
-        goals = {a: (p[a].copy() if waiting[a] else goals[a]) for a in ARMS}
+        goals = {a: (P.stand_point(a, p) if waiting[a] else goals[a]) for a in ARMS}
         if any(not len(U[a]) for a in ARMS):
             return None
         one = any(waiting[a] for a in ARMS) and not all(waiting[a] for a in ARMS)

@@ -1,0 +1,20 @@
+  left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 151692 certified cells of 392084
+  left: cache (pfaces), 116580 certified cells of 392084
+2/5 online joint SCOTS: reach tables (built once, then loaded)
+  monitors: OFF (SCOTS alone)
+  online: built 28 tables (nominal run 117.9 s on the model), saved to tube_cut_5fb9cb6b3a55c5f3_w0_T0.7_h1.npz in 79.2 s
+3/5 online run (simulated arms, dry run)
+  streaming to the simulated arms: plan 243.0 s
+  online: the planner stopped: RuntimeError: coop: stuck at t 15.8 s with no arm able to make way (both waiting or in contact; knife at [286.00220711812347, 46.718181055438095, 76.15533162465005], gripper at [293.2824827286938, 147.69690659680361, 85.86025158839608])
+Traceback (most recent call last):
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 581, in <module>
+    main()
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 397, in main
+    run_one(cfg, args, p, ctrls, robot, out, info, (), online=online)
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 138, in run_one
+    p = online.executed_plan(ctrls)
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/online.py", line 163, in executed_plan
+    raise RuntimeError(f"online: no result ({self.error})")
+RuntimeError: online: no result (RuntimeError: coop: stuck at t 15.8 s with no arm able to make way (both waiting or in contact; knife at [286.00220711812347, 46.718181055438095, 76.15533162465005], gripper at [293.2824827286938, 147.69690659680361, 85.86025158839608]))

@@ -2,8 +2,8 @@
 ONLINE joint SCOTS (user 2026-12-24: "maybe we can run everything online right?"; "build it all in the start so it
 is fast"): no recorded plan. Every SCOTS step (timing.delta, 0.1 s) the collaborative planner's joint step
 (coop pairs: joint, nova2scots/joint.py) reads both MEASURED tips (delay-predicted, as the runtime's SCOTS filter
-sees them) and its certified move of both arms goes straight to the robots, through the same safety runtime (SCOTS
-filter, monitors, supervisor) as a playback.
+sees them) and its certified move of both arms goes straight to the robots, as it is (no tracking term: the next
+move is decided from where the tips are), through the runtime's SCOTS filter (monitors off unless --monitors).
 
 Startup: the reach controllers' tables (steps-to-go per target, joint.py) are built once and saved to
 results/cache/joint/<task>_<hash>.npz, so no step waits for one (a table built later, e.g. after the arms drifted
@@ -35,29 +35,28 @@ class OnlineDriver:
         if co.get("pairs") != "joint":
             raise ValueError(f"online: task {task_name} must plan with coop pairs: joint (it has {co.get('pairs')!r})")
         co["field_stride"] = 0                      # (the straight-line ranking: the joint step chooses the moves)
+        co.setdefault("target_tol", 0.5)            # mm per axis: an arm has arrived when its measured tip is in its
+                                                    # target point's box (SCOTS's target set)
         task["coop"] = co
         self.task = task
         self.dt = float(cfg.timing.delta)
         self.done, self.error, self.result, self.t_done = False, None, None, None
-        self.steps, self.wait_s, self.tips_log, self.planner = 0, [], [], None
+        self.steps, self.wait_s, self.tips_log, self.planner, self.w_log = 0, [], [], None, []
         self.u = {a: np.zeros(3) for a in ARMS}
         self._in, self._out = queue.Queue(), queue.Queue()
         self._thread, self._started, self._k = None, False, -1
-        self.gain = float(task.execute.gain)
-        self.deadband = float(co.get("track_deadband", 0.5))
-        self.corrections = 0
 
     # ------------------------------------------------------------------ startup
     def prepare(self):
         from .coop import CoopPlanner
         from .routes import build_routes
         CACHE.mkdir(parents=True, exist_ok=True)
-        path = CACHE / f"{self.task_name}_{plan_hash(self.cfg, self.task_name)[:16]}.npz"
         t0 = time.monotonic()
         CoopPlanner.joint_shared = None
         routes, _ = build_routes(self.cfg, self.task, self.ctrls)
         P = CoopPlanner(self.cfg, self.task, self.ctrls, routes, lambda *x: None)
         J = P.joint
+        path = CACHE / f"{self.task_name}_{plan_hash(self.cfg, self.task_name)[:16]}_{J.tag()}.npz"
         J.keep_all()
         self.starts = {a: P.R[a].seg_from.copy() for a in ARMS}
         self.q0 = {a: P.arm[a].ik(self.starts[a] + P.off[a], P.arm[a].q_start) for a in ARMS}
@@ -98,8 +97,8 @@ class OnlineDriver:
         return out
 
     # ------------------------------------------------------------------ the planner thread
-    def _feedback(self, t, u, p_from):
-        self._out.put(("u", (u, p_from)))
+    def _feedback(self, t, u):
+        self._out.put(("u", u))
         m = self._in.get()
         return m
 
@@ -132,7 +131,11 @@ class OnlineDriver:
             self._thread = threading.Thread(target=self._run, daemon=True)
             self._thread.start()
         elif self._thread.is_alive():
-            self.tips_log.append((now, {a: np.asarray(tips[a][0], float).copy() for a in ARMS}))
+            x = {a: np.asarray(tips[a][0], float).copy() for a in ARMS}
+            if self.tips_log:               # the disturbance of the last step: w = (x+ - x - dt u) / dt, per axis
+                x0 = self.tips_log[-1][1]
+                self.w_log.append([np.abs(x[a] - x0[a] - self.dt * self.u[a]).max() / self.dt for a in ARMS])
+            self.tips_log.append((now, x))
             self._in.put({a: (np.asarray(tips[a][0], float), np.asarray(tips[a][1], float)) for a in ARMS})
         t0 = time.monotonic()
         kind, u = self._out.get()
@@ -142,21 +145,16 @@ class OnlineDriver:
             self.u = {a: np.zeros(3) for a in ARMS}
         else:
             self.steps += 1
-            u, p_from = u
-            # tracking: SCOTS's moves are the reference (the model point this step's move starts at, p_from); a tip off it by more
-            # than track_deadband (per axis) gets K (p_from - p_hat) added, which the runtime's SCOTS filter puts on
-            # its certified input grid (as the playback's follower; 2026-12-24, tube online: without it a knife 0.75 mm
-            # short of its stop, after the lag at the stop, left the gripper no way past)
-            self.u = {}
-            for a in ARMS:
-                v = np.asarray(u[a], float).copy()
-                if p_from is not None:
-                    err = p_from[a] - np.asarray(tips[a][0], float)
-                    if np.abs(err).max() > self.deadband:
-                        v = v + self.gain * err
-                        self.corrections += 1
-                self.u[a] = v
+            self.u = {a: np.asarray(u[a], float).copy() for a in ARMS}     # SCOTS's move, as it is
         return self.u
+
+    def disturbance(self):
+        """Measured w per arm (mm/s, largest axis): median, p99, max over the steps."""
+        W = np.array(self.w_log).reshape(-1, len(ARMS))
+        if not len(W):
+            return None
+        return {a: {"median": round(float(np.median(W[:, i])), 2), "p99": round(float(np.percentile(W[:, i], 99)), 2),
+                    "max": round(float(W[:, i].max()), 2)} for i, a in enumerate(ARMS)}
 
     def executed_plan(self, controllers):
         """The moves the run decided (model points of each step), checked as a plan (plan.check), for the report."""
@@ -167,10 +165,11 @@ class OnlineDriver:
         checks, t, ref, joints = check(self.cfg, paths, controllers)
         w = np.array(self.wait_s) * 1000.0
         rep = dict(rep, checks=checks, task=self.task_name, backend="online joint SCOTS",
-                   online={"steps": self.steps, "prepare_s": self.prepare_s, "track_corrections": self.corrections,
+                   online={"steps": self.steps, "prepare_s": self.prepare_s,
                            "step_ms": {"median": round(float(np.median(w)), 2), "p99": round(float(np.percentile(w, 99)), 2),
                                        "max": round(float(w.max()), 2), "over_delta": int((w > 1000 * self.dt).sum())},
-                           "resyncs": rep.get("online_resyncs"), "late_tables": rep.get("joint_late_tables")})
+                           "late_tables": rep.get("joint_late_tables"),
+                           "disturbance_mm_s": self.disturbance()})
         data = {"t": t, "right": ref["right"], "left": ref["left"], "q_right": joints["right"],
                 "q_left": joints["left"], "right_nodes": paths["right"]["p"], "left_nodes": paths["left"]["p"],
                 "right_node_t": paths["right"]["t"], "left_node_t": paths["left"]["t"], "report": rep,

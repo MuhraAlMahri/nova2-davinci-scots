@@ -215,6 +215,9 @@ class CoopPlanner:
         self.cfg, self.task, self.log = cfg, task, log
         self.c = Params(cfg, task)
         self.dt = float(cfg.timing.delta)
+        self.tol = float(getattr(self.c, "target_tol", 0) or 0)     # (online: the target boxes, see near, at_wp)
+        self.stay_tol = float(getattr(self.c, "stay_tol", 0) or 0.5 * float(cfg.grid.eta_x))
+        self._arrived = {}
         self.ctrl = controllers
         self.arm = {a: Arm(cfg, a) for a in ARMS}
         self.off = {a: arm_offset(cfg, a) for a in ARMS}
@@ -243,7 +246,9 @@ class CoopPlanner:
                 self.joint.reset_stats()
             else:
                 self.joint = joint.JointReach(cfg, self.rel, controllers, self.off,
-                                              T=float(getattr(self.c, "joint_T", 0.7) or 0.7), log=log)
+                                              T=float(getattr(self.c, "joint_T", 0.7) or 0.7), log=log,
+                                              w=float(getattr(self.c, "joint_w", 0) or 0),
+                                              half=int(getattr(self.c, "joint_half", 1) or 1))
         self.shaft_th = float(cfg.monitors.shaft_min_distance)
         # user 2026-12-22: SCOTS keeps the clearances by itself; the runtime monitors are only the backup. The planner
         # does not call the monitors: from the limits above (the task's spec, also checked by the monitors) it keeps
@@ -622,7 +627,8 @@ class CoopPlanner:
             # (pressing = standing at its next support target point, also while an earlier target point at the same spot is
             # still open: 2026-12-01, the check started ~1 s late and the knife came 4 mm closer than meant)
             js = next((i for i in range(rg.i, len(rg.wps)) if rg.wps[i].support), None)
-            if js is None or not np.allclose(p[g], rg.wps[js].p) or remaining < 1.0:
+            if js is None or not (self.at_wp(g, p) if js == rg.i else self.near(p[g], rg.wps[js].p)) \
+                    or remaining < 1.0:
                 return
             nrep = js - rg.i + 2 + int(st["out"]) + len(later)   # up to the hold (all its holds) and the lift after it
             look = min(float(getattr(c, "support_look", 4.0)), remaining)
@@ -1203,10 +1209,43 @@ class CoopPlanner:
             out = min(out, tip, sh)
         return out
 
+    def near(self, x, pt):
+        """x at the target point pt: in its target box (coop.target_tol mm per axis, online: the measured tip, SCOTS's
+        target set), else exactly (the model's lattice)."""
+        if self.tol > 0:
+            return bool(np.abs(np.asarray(x, float) - np.asarray(pt, float)).max() <= self.tol + 1e-9)
+        return bool(np.allclose(x, pt))
+
+    def at_wp(self, a, p):
+        """Arm a at its current target point. Online (coop.target_tol > 0) reach, then stay (SCOTS): it arrives in the
+        target box (target_tol) and stays arrived while in the stay box (coop.stay_tol, half a cell): standing there
+        (dwell, hold, rendezvous) the measured tip settles after the stop and must not count as having left."""
+        r = self.R[a]
+        if r.done:
+            return False
+        if self.tol <= 0:
+            return bool(np.allclose(p[a], r.wp.p))
+        tol = self.stay_tol if self._arrived.get(a) == r.i else self.tol
+        ok = bool(np.abs(np.asarray(p[a], float) - r.wp.p).max() <= tol + 1e-9)
+        if ok:
+            self._arrived[a] = r.i
+        elif self._arrived.get(a) == r.i:
+            del self._arrived[a]
+        return ok
+
+    def stand_point(self, a, p):
+        """Where arm a stands: the target point it is at (in that point's box), else its tip (online: the reach
+        tables' targets stay the plan's points, not the measured tip's jitter)."""
+        r = self.R[a]
+        for pt in ([] if r.done else [r.wp.p]) + [r.seg_from] + ([r.wps[-1].p] if r.wps else []):
+            if (np.abs(p[a] - pt).max() <= self.stay_tol + 1e-9) if self.tol > 0 else np.allclose(p[a], pt):
+                return np.asarray(pt, float).copy()
+        return p[a].copy()
+
     def holding(self, a, p):
         """Arm a holds (supported strokes): at a point with `hold`, its jaws closed (dwell done)."""
         r = self.R[a]
-        return (not r.done) and r.wp.hold is not None and bool(np.allclose(p[a], r.wp.p)) and r.dwelt >= r.wp.dwell
+        return (not r.done) and r.wp.hold is not None and self.at_wp(a, p) and r.dwelt >= r.wp.dwell
 
     def trail_limit(self, a, p):
         """(TargetPoint.trail) How far along the cut arm a may go now, or None (no limit)."""
@@ -1314,7 +1353,7 @@ class CoopPlanner:
         kind, c, nxt = w.leave
         k = OTHER[a]
         rk, nxt = self.R[k], np.asarray(nxt, float)
-        j0 = rk.i + 1 if not rk.done and np.allclose(p[k], rk.wp.p) else rk.i     # (waiting at its stroke's end)
+        j0 = rk.i + 1 if not rk.done and self.at_wp(k, p) else rk.i     # (waiting at its stroke's end)
         rest = [] if rk.done else [x.p for x in rk.wps[j0:] if x.stroke == c]
         if kind == "done":      # the knife waits at its cut's end till this arm is up (mark / after), then leaves:
             return not rest     # this arm's way to the next hold is the pair controller's (SCOTS stops it short)
@@ -1394,13 +1433,13 @@ class CoopPlanner:
         R = self.R
         for a in ARMS:                                  # finished, then made way: back to its last point
             r = R[a]
-            if r.done and r.wps and not np.allclose(p[a], r.wps[-1].p):
+            if r.done and r.wps and not self.near(p[a], r.wps[-1].p):
                 r.i, r.dwelt = len(r.wps) - 1, r.wps[-1].dwell
                 r.seg_from = p[a].copy()
         for _ in range(2):
             for a in ARMS:
                 r, o = R[a], R[OTHER[a]]
-                while not r.done and np.allclose(p[a], r.wp.p):
+                while not r.done and self.at_wp(a, p):
                     w = r.wp
                     if w.sync:
                         r.reached.add(w.sync)
@@ -1416,17 +1455,11 @@ class CoopPlanner:
 
     # ------------------------------------------------------------------ the game
     def plan(self, feedback=None):
-        """feedback (online, nova2scots/online.py): called after every step with (time, {arm: input}, {arm: model point
-        the step's move starts at}); it sends the inputs to the robots, waits one step and returns {arm: (measured tip, task frame mm, measured joints)}, or None
-        to stop. A tip measured more than coop.online_resync (mm, per axis) from where the step took it in the model
-        is planned on from where it is (nearer: from the model's point; the robot's tracking error is covered by the
-        safety certificates' disturbance bound, and the runtime's SCOTS filter checks every move at the measured tip)."""
+        """feedback (online, nova2scots/online.py): called after every step with (time, {arm: input}); it sends the
+        inputs to the robots, waits one step and returns {arm: (measured tip, task frame mm, measured joints)}, or None
+        to stop. Online the state every step is the MEASURED tips (SCOTS's closed loop: each move from the cell the
+        tips are in; an arm has arrived when it is in its target point's box, coop.target_tol)."""
         c, dt, R = self.c, self.dt, self.R
-        # (2.5 mm = one SCOTS cell: the tracking error of a normal run, < 1.8 mm, is the robots' and the
-        # certificates' (w_max); 2026-12-24, tube online: a knife resynced 1.25 mm off its cut line as it stopped,
-        # where the measured tip lags, and the gripper could no longer pass it)
-        resync_mm = float(getattr(c, "online_resync", 2.5) or 2.5)
-        self.resyncs = {a: 0 for a in ARMS}
         max_steps = int(round(float(c.max_s) / dt))
         p = {a: R[a].seg_from.copy() for a in ARMS}
         q = {a: self.arm[a].ik(p[a] + self.off[a], self.arm[a].q_start) for a in ARMS}
@@ -1457,7 +1490,7 @@ class CoopPlanner:
                 self.advance(p)
             if all(R[a].done for a in ARMS):
                 break
-            at = {a: (not R[a].done) and bool(np.allclose(p[a], R[a].wp.p)) for a in ARMS}
+            at = {a: self.at_wp(a, p) for a in ARMS}
             waiting = {a: R[a].done or at[a] for a in ARMS}         # dwelling, at a rendezvous, or finished
             for a in ARMS:                                          # a supported stroke: only while the other holds
                 if not R[a].done and R[a].wp.stroke is not None and not self.holding(OTHER[a], p):
@@ -1473,7 +1506,7 @@ class CoopPlanner:
                 for a in ARMS:
                     w, o = R[a].wp, R[OTHER[a]]
                     if not R[a].done and w.after and w.after not in o.reached and not o.done:
-                        self._stay.setdefault((a, R[a].i), p[a].copy())
+                        self._stay.setdefault((a, R[a].i), self.stand_point(a, p))
                     else:
                         self._stay.pop((a, R[a].i), None)
             contact = {a: (not R[a].done) and R[a].wp.contact for a in ARMS}
@@ -1486,7 +1519,7 @@ class CoopPlanner:
                 events.append({"t": now, "event": "release", "leader": roles[0]})
                 if self.slide_back(roles[1], p) is None and self.rejoin(roles[1], p):
                     events.append({"t": now, "event": "rejoin", "arm": roles[1], "at": R[roles[1]].wp.p.tolist()})
-                    at = {a: (not R[a].done) and bool(np.allclose(p[a], R[a].wp.p)) for a in ARMS}
+                    at = {a: self.at_wp(a, p) for a in ARMS}
                     waiting = {a: R[a].done or at[a] for a in ARMS}
                     contact = {a: (not R[a].done) and R[a].wp.contact for a in ARMS}
                 roles, clear_t, stalled_dirs = None, None, []
@@ -1732,7 +1765,6 @@ class CoopPlanner:
                 leader_steps[roles[0]] += 1
             self.trace.append((now, {a: chosen[a][1].tolist() for a in ARMS}, roles and roles[:2],
                                {a: np.asarray(targets[a]).tolist() for a in ARMS}, round(m_tip, 1), round(m_sh, 1)))
-            p_from = {a: p[a].copy() for a in ARMS}          # (online: the model point this step's move starts at)
             for a in ARMS:
                 u, pn, qn, sn = chosen[a]
                 r = R[a]
@@ -1758,25 +1790,17 @@ class CoopPlanner:
                 nodes[a].append(pn.copy())
                 jaws[a].append(r.jaw)
             if feedback is not None:
-                meas = feedback(round(now + dt, 2), {a: chosen[a][0].copy() for a in ARMS},
-                                p_from)
+                meas = feedback(round(now + dt, 2), {a: chosen[a][0].copy() for a in ARMS})
                 if meas is None:
                     raise RuntimeError(f"coop online: stopped by the runtime at t {now + dt:.1f} s")
-                for a in ARMS:
+                for a in ARMS:                              # the next step starts from the measured tips
                     pm, qm = meas[a]
                     pm = np.asarray(pm, float)
-                    if np.abs(pm - p[a]).max() > resync_mm:
-                        # (on the plan's 0.25 mm lattice, the steps dt * k eta_u: target points stay reachable
-                        # exactly; 2026-12-24, rope online: a tip resynced 0.1 mm off never arrived and got stuck)
-                        lat = dt * float(self.cfg.grid.eta_u)
-                        pm = np.round(np.round(pm / lat) * lat, 6)
-                        qn = self.arm[a].ik(pm + self.off[a], np.asarray(qm, float))
-                        p[a] = pm
-                        q[a] = qn if qn is not None else np.asarray(qm, float)
-                        s[a] = self.shaft(a, q[a])
-                        nodes[a][-1] = p[a].copy()
-                        self.resyncs[a] += 1
-                        self.events.append({"t": round(now + dt, 2), "event": "resync", "arm": a})
+                    qn = self.arm[a].ik(pm + self.off[a], np.asarray(qm, float))
+                    p[a] = pm
+                    q[a] = qn if qn is not None else np.asarray(qm, float)
+                    s[a] = self.shaft(a, q[a])
+                    nodes[a][-1] = p[a].copy()
         else:
             raise RuntimeError(f"coop: not finished within {max_steps * dt:.0f} s (knife at target point "
                                f"{R['right'].i}/{len(R['right'].wps)} {p['right'].tolist()}, gripper at "
@@ -1798,8 +1822,6 @@ class CoopPlanner:
         if self.reach_on:
             report["reach"] = {"from_reach_controller": self.reach_stats[0], "from_safety_only": self.reach_stats[1],
                                "safety_to_go_around": self.reach_stats[2]}
-        if feedback is not None:
-            report["online_resyncs"] = dict(self.resyncs)
         if self.joint is not None:
             report["joint"] = dict(self.joint.stats, T=self.joint.T,
                                    gap_syntheses=self.joint.gap.syntheses + self.joint.gap1.syntheses,
