@@ -1313,6 +1313,24 @@ class CoopPlanner:
                 return False
             if self.rel is not None and not self.rel.in_domain(pr - pl):
                 return False
+        if self.joint is not None:
+            # (pairs: joint, user 2026-12-24: "never cutting without support"; the gripper lets go EARLIER) it leaves
+            # once SCOTS certifies its next hold with the knife standing where it is: standing there (the relative
+            # controller, both still, in the slow-escape cells) and the way there with the knife still (the gap
+            # reach for one arm standing reaches it from here)
+            def hold_ok(xk):
+                d_hold = xk - nxt if k == "right" else nxt - xk
+                d_now = xk - p[a] if k == "right" else p[a] - xk
+                if not bool(self.rel.pairs_ok(d_hold, np.zeros((1, 3)), np.zeros((1, 3)))[0, 0]):
+                    return False
+                g1 = self.joint.gap1
+                c = g1.cell(d_hold)
+                if c is None or g1.avoid[c]:            # (a hold in the slow-escape cells: the gap reach's own target)
+                    return False
+                return g1.here(d_hold, d_now) < 30000
+            # as soon as that holds (tube_cut: the knife ~36 mm past the next hold, y >= 86 for the hold at y 50): the
+            # knife has cut up to there under this hold and cuts the rest under the next one
+            return hold_ok(p[k])
         # and as late as possible: once the knife's next step along its cut would bring it within that gap of this
         # arm here (SCOTS would stop it there anyway): it has cut as far as it can, the most room at the next hold
         step_k = rk.wp.p - p[k]

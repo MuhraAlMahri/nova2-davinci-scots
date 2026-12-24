@@ -1,0 +1,6 @@
+  joint: middle grid (np.int64(77), np.int64(76), np.int64(67)) (17 values per axis), gap grid (np.int64(153), np.int64(152), np.int64(133)) (17 values per axis, 2730016 cells in the relative safety domain), T 0.7 s
+  joint: {'steps': 1196, 'no_joint_move': 0, 'reach_moves': 1036, 'not_won': 0, 'terminal': 71, 'ik_refused': 0, 'T': 0.7, 'gap_syntheses': 19, 'gap_seconds': 60.5, 'middle_syntheses': 12, 'middle_seconds': 1.5}
+plan s 119.6 wall 73.4 min tool gap 23.0 threshold 20.0
+joint {'steps': 1196, 'no_joint_move': 0, 'reach_moves': 1036, 'not_won': 0, 'terminal': 71, 'ik_refused': 0, 'T': 0.7, 'gap_syntheses': 19, 'gap_seconds': 60.5, 'middle_syntheses': 12, 'middle_seconds': 1.5}
+events []
+wax None
