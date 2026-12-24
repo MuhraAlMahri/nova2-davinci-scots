@@ -322,10 +322,12 @@ class HardwareRobot:
             self.motion_lost[arm] = True
 
     def theta(self, arm):
-        """Measured wrist angles (rad) from the fork's read-back; straight when there is none (the wrist_age monitor
-        then holds on the real path)."""
+        """Measured wrist angles (rad) from the fork's read-back; without one the angles the task holds at these joints
+        (Arm.wrist: theta_held, or the per-pose angles of a blade held under rcm, as the simulated arms; 2026-12-24,
+        wax_layers on the fake controllers: the straight wrist put the knife tip 20 mm off). On the real path the
+        wrist_age monitor then holds."""
         th = self.wrist.theta[arm] if (self.wrist is not None and self.wrist.available) else None
-        return self.arms[arm].theta_held.copy() if th is None else th.copy()
+        return self.arms[arm].wrist(np.asarray(self.q[arm], float)) if th is None else th.copy()
 
     def health_monitors(self, arm, now):
         """Real path: robot status and wrist read-back (shared with the live dry run); fake harness: none."""
