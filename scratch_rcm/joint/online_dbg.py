@@ -6,10 +6,11 @@ setup, task = sys.argv[1], sys.argv[2]
 cfg = config.for_task(config.load_setup(setup), task)
 ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
 D = online.OnlineDriver(cfg, task, ctrls); D.prepare(); p = D.start_plan()
-res = simrun.execute(cfg, p, ctrls, robot="sim", task_name=task, online=D, log=lambda *x: None)
+import os
+res = simrun.execute(cfg, p, ctrls, robot=os.environ.get("ROBOT", "sim"), task_name=task, online=D, log=lambda *x: None)
 P = D.planner
 print("error", D.error); print("steps", D.steps, "resyncs", P.resyncs, "late", D.joint.late())
-print("events", P.events[:12])
+print("events", [e for e in P.events if e["event"] in ("resync", "elect", "flip")][:40])
 tr = P.trace; tl = dict((round(t, 2), x) for t, x in D.tips_log)
 dev = []
 for now, pos, roles, tg, mt, ms in tr:

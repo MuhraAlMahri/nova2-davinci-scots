@@ -2,21 +2,18 @@
   right: cache (pfaces), 144019 certified cells of 392084
   left: cache (pfaces), 238444 certified cells of 392084
 2/5 online joint SCOTS: reach tables (built once, then loaded)
-  online: loaded 193 tables from wax_layers_89e74b086c9cdc87.npz in 4.7 s
+  monitors: OFF (SCOTS alone)
+  online: loaded 193 tables from wax_layers_89e74b086c9cdc87.npz in 4.6 s
 3/5 online run (fake Nova 2 controllers, dry run)
   streaming to the fake Nova 2 controllers in real time: plan 903.0 s
-  ERROR during streaming: RuntimeError: right: no IK for the reference tip
+  online: the planner stopped: RuntimeError: joint: the right tip [280.0, 181.25, 119.75] is outside its certified domain
 Traceback (most recent call last):
-  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 578, in <module>
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 581, in <module>
     main()
-  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 394, in main
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 397, in main
     run_one(cfg, args, p, ctrls, robot, out, info, (), online=online)
-  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 130, in run_one
-    result = simrun.execute(cfg, p, ctrls, robot=robot, task_name=args.task, faults=faults, confirmation=confirmation,
-  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/simrun.py", line 328, in execute
-    rt.tick(now)
-  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/runtime.py", line 238, in tick
-    self.robot.command(name, self.smoothed(a), self.dt, pivot_v=a.v if a.u is not None else None)
-  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/robot_io.py", line 370, in command
-    raise RuntimeError(f"{arm}: no IK for the reference tip")
-RuntimeError: right: no IK for the reference tip
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 138, in run_one
+    p = online.executed_plan(ctrls)
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/online.py", line 165, in executed_plan
+    raise RuntimeError(f"online: no result ({self.error})")
+RuntimeError: online: no result (RuntimeError: joint: the right tip [280.0, 181.25, 119.75] is outside its certified domain)

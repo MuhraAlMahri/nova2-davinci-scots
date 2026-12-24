@@ -1,0 +1,7 @@
+  online: loaded 193 tables from wax_layers_89e74b086c9cdc87.npz in 4.7 s
+error RuntimeError: joint: the right tip [280.0, 181.25, 119.75] is outside its certified domain
+steps 1 resyncs {'right': 1, 'left': 0} late {}
+events [{'t': 0.1, 'event': 'resync', 'arm': 'right'}]
+model-vs-measured mm: median 20.13 p95 20.13 max 20.13
+modes {'NOMINAL': 312} filter changed 50.0%
+monitor failures (ticks) {}
