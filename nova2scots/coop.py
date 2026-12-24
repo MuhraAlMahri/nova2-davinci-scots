@@ -1435,7 +1435,9 @@ class CoopPlanner:
                     over_t = float(route_t[a] @ t_) - lim
                     if over_t > 0.0:
                         route_t[a] = route_t[a] - over_t * t_
-                        if np.linalg.norm(p[a] - route_t[a]) < 1.5:
+                        if np.linalg.norm(p[a] - route_t[a]) < 1.5 and self.joint is None:
+                            # (pairs: joint: not fixed there; where it stands is SCOTS's, the joint reach. 2026-12-24
+                            # wax: its held-back spot and the knife's slice start are not certified together)
                             waiting[a] = True       # there (held back): it STANDS (else it rocked +-1.5 mm about
                                                     # it and the runtime's tracking turned that into 20 mm/s moves)
             tm = self.target_margin(route_t)                    # the targets themselves are no conflict
@@ -1711,7 +1713,8 @@ class CoopPlanner:
                                "safety_to_go_around": self.reach_stats[2]}
         if self.joint is not None:
             report["joint"] = dict(self.joint.stats, T=self.joint.T,
-                                   gap_syntheses=self.joint.gap.syntheses, gap_seconds=round(self.joint.gap.seconds, 1),
+                                   gap_syntheses=self.joint.gap.syntheses + self.joint.gap1.syntheses,
+                                   gap_seconds=round(self.joint.gap.seconds + self.joint.gap1.seconds, 1),
                                    middle_syntheses=self.joint.mid.syntheses,
                                    middle_seconds=round(self.joint.mid.seconds, 1))
             self.log(f"  joint: {report['joint']}")

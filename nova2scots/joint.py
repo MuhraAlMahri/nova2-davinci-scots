@@ -137,7 +137,10 @@ class ReachGrid:
         if not (tgt & ~self.avoid).any():       # target not in the certified domain: the nearest certified cells
             idx = np.argwhere(~self.avoid)
             dist = np.abs(idx - np.array(k)).max(1)
-            near = idx[dist == dist.min()]
+            r = int(dist.min())                 # (the nearest certified cells, at least a few dozen: one or two
+            while (dist <= r).sum() < 64:       # alone may lie in a pocket nothing reaches)
+                r += 1
+            near = idx[dist <= r]
             tgt[tuple(near.T)] = True
         t0 = time.monotonic()
         L, it = reach_levels(self.steps, tgt, self.avoid, [self.win] * 3)
@@ -201,6 +204,20 @@ class JointReach:
             dom[i:i + 200000] = rel.bits[i:i + 200000].any(axis=1)
         avoid = ~dom.reshape(tuple(rel.steps), order="F")
         self.gap = ReachGrid("gap", rel.lb, e, rel.steps, vals_d, self.T, avoid=avoid)
+        # the gap while ONE arm stands (dwell, a hold, a stroke waiting for its hold): only the other arm moves it, at
+        # most the plan's speed. Its reach stays in the cells where the relative safety controller certifies such a
+        # move (2026-12-24, tube_cut: with the cells it certifies only at 10 mm/s, the gripper passing the standing
+        # knife drove into a corner of the winning set where no move at 7.5 was certified and stopped)
+        vmax, v3 = float(cfg.coop_defaults.u_max), float(cfg.coop_defaults.speed_3d_max)
+        k = np.stack(np.unravel_index(np.arange(int(np.prod(rel.usteps))), tuple(rel.usteps), order="F"), axis=1)
+        V = rel.ulb + k * rel.ueta
+        slow = np.where(np.all(np.abs(V) <= vmax + 1e-9, axis=1) & (np.linalg.norm(V, axis=1) <= v3 + 1e-9))[0]
+        byte, sh = slow // 8, (7 - slow % 8).astype(np.uint8)
+        dom1 = np.zeros(len(rel.bits), bool)
+        for i in range(0, len(rel.bits), 100000):
+            dom1[i:i + 100000] = ((rel.bits[i:i + 100000][:, byte] >> sh) & 1).any(axis=1)
+        self.gap1 = ReachGrid("gap (one arm standing)", rel.lb, e, rel.steps, vals_d[np.abs(vals_d) <= vmax + 1e-9],
+                              self.T, avoid=~dom1.reshape(tuple(rel.steps), order="F"))
         # each arm's OWN reach controller (its target, avoiding what its own safety controller does not certify: its
         # keep-outs and reach limits), on its safety controller's grid in its base frame: the middle and the gap do not
         # see one arm's keep-outs (rope_cut: the joint reach drove the gripper up into its reach limit and stopped)
@@ -215,7 +232,7 @@ class JointReach:
         log(f"  joint: middle grid {tuple(steps_c)} ({len(vals_c)} values per axis), gap grid {tuple(rel.steps)} "
             f"({len(vals_d)} values per axis, {int(dom.sum())} cells in the relative safety domain), T {self.T} s")
 
-    def costs(self, goals, p, Ur, Ul):
+    def costs(self, goals, p, Ur, Ul, one=False):
         """(max, sum) of the two steps-to-go for every joint move (Ur[i], Ul[j]): arrays (nR, nL)."""
         cs = (goals["left"] + goals["right"]) / 2.0
         ds = goals["right"] - goals["left"]
@@ -225,11 +242,15 @@ class JointReach:
         C = ((Ur[:, None, :] + Ul[None, :, :]) / 2.0).reshape(-1, 3)
         uD, iD = np.unique(np.round(D, 6), axis=0, return_inverse=True)
         uC, iC = np.unique(np.round(C, 6), axis=0, return_inverse=True)
-        vd = self.gap.value(ds, d, uD)[iD.ravel()].reshape(len(Ur), len(Ul))
+        # (one arm standing: the slow-escape gap where it has the pair and the target, else the full one: the
+        # tube's holds lie at the edge of the relative domain, which the standing arm's pair keeps only with escapes
+        # at the cap, the wide pass)
+        G = self.gap1 if one and 0 < self.gap1.here(ds, d) < INF else self.gap
+        vd = G.value(ds, d, uD)[iD.ravel()].reshape(len(Ur), len(Ul))
         vc = self.mid.value(cs, c, uC)[iC.ravel()].reshape(len(Ur), len(Ul))
         vr = self.own["right"].value(goals["right"] + self.off["right"], p["right"] + self.off["right"], Ur)[:, None]
         vl = self.own["left"].value(goals["left"] + self.off["left"], p["left"] + self.off["left"], Ul)[None, :]
-        here = (self.gap.here(ds, d), self.mid.here(cs, c),
+        here = (G.here(ds, d), self.mid.here(cs, c),
                 self.own["right"].here(goals["right"] + self.off["right"], p["right"] + self.off["right"]),
                 self.own["left"].here(goals["left"] + self.off["left"], p["left"] + self.off["left"]))
         terms = [vd, vr, vl] + ([vc] if self.use_middle else [])
@@ -237,7 +258,7 @@ class JointReach:
         return mx, sum(np.broadcast_to(t, vd.shape) for t in terms), here
 
     # ------------------------------------------------------------------ the joint move of one planning step
-    def arm_moves(self, P, a, p, target, wp, hold_only):
+    def arm_moves(self, P, a, p, target, wp, hold_only, wide=False):
         """Arm a's moves its OWN SCOTS safety controller certifies at its tip, within what the task allows (its target
         point's speed, the 3D cap, a cut line, the blade plane, no uncut wax, trailing the blade). No ranking."""
         from .coop import OTHER, _seg_point
@@ -249,7 +270,10 @@ class JointReach:
         if hold_only:
             return safe[zero] if zero.any() else safe
         cap = float(wp.step / dt if wp is not None else c.u_max)
-        keep = np.all(np.abs(safe) <= cap + 1e-9, axis=1) & (np.linalg.norm(safe, axis=1) <= float(c.speed_3d_max) + 1e-9)
+        v3 = float(c.speed_3d_max)
+        if wide:            # (as the planner's _wide: up to the hardware cap where nothing slower is certified)
+            cap = v3 = float(P.cfg.safety.hardware_speed_cap)
+        keep = np.all(np.abs(safe) <= cap + 1e-9, axis=1) & (np.linalg.norm(safe, axis=1) <= v3 + 1e-9)
         if getattr(c, "planar", False):
             keep &= np.abs(safe[:, 2]) < 1e-9
         nxt = p[a] + dt * safe
@@ -278,35 +302,57 @@ class JointReach:
         return out
 
     def step(self, P, p, q, s, targets, waiting):
-        """The joint move {arm: (u, p_next, q_next, shaft_next)} of both arms, or None (no certified joint move)."""
+        """The joint move {arm: (u, p_next, q_next, shaft_next)} of both arms, or None (no certified joint move).
+        First at the plan's speeds; where SCOTS certifies no joint move there (or only both standing while one may
+        go), up to the hardware cap (the edge of the relative winning set: one arm standing, the other needs 10 mm/s
+        on one axis to be certified, see coop _wide)"""
+        from .coop import ARMS
+        self.stats["steps"] += 1
+        out = self._step(P, p, q, s, targets, waiting, False)
+        if out is None or (all(np.all(np.abs(out[a][0]) < 1e-9) for a in ARMS) and not all(waiting.values())):
+            wide = self._step(P, p, q, s, targets, waiting, True)
+            if wide is not None and (out is None or any(np.any(np.abs(wide[a][0]) > 1e-9) for a in ARMS)):
+                self.stats["wide"] = self.stats.get("wide", 0) + 1
+                out = wide
+        if out is None:
+            self.stats["no_joint_move"] += 1
+        return out
+
+    def _step(self, P, p, q, s, targets, waiting, wide):
         from .coop import ARMS
         dt = P.dt
-        self.stats["steps"] += 1
         goals = {a: np.asarray(targets[a], float) for a in ARMS}
-        U = {a: self.arm_moves(P, a, p, goals[a], None if P.R[a].done else P.R[a].wp, waiting[a]) for a in ARMS}
+        U = {a: self.arm_moves(P, a, p, goals[a], None if P.R[a].done else P.R[a].wp, waiting[a], wide) for a in ARMS}
+        # the joint target: an arm that stands (dwell, rendezvous, a stroke waiting for its hold, finished) has its
+        # target where it stands (2026-12-24, tube_cut: with the knife's cut end as its target while it waited, the
+        # gap's target was the knife at the end of its cut and the gripper stopped 4 mm short of its hold)
+        goals = {a: (p[a].copy() if waiting[a] else goals[a]) for a in ARMS}
         if any(not len(U[a]) for a in ARMS):
-            self.stats["no_joint_move"] += 1
             return None
-        here = self.costs(goals, p, np.zeros((1, 3)), np.zeros((1, 3)))[2]
+        one = any(waiting[a] for a in ARMS) and not all(waiting[a] for a in ARMS)
+        here = self.costs(goals, p, np.zeros((1, 3)), np.zeros((1, 3)), one)[2]
         here = here[:1] + here[2:] + (here[1:2] if self.use_middle else ())
-        for a in ARMS:      # terminal approach: in the target boxes (or within one cell of its point) each arm goes
+        own_here = {"right": here[1], "left": here[2]}
+        term = {a: np.zeros(len(U[a])) for a in ARMS}
+        for a in ARMS:      # terminal approach: in its own target box (or within 1.5 cells of its point) an arm goes
             err = goals[a] - p[a]       # straight for its exact point (the reach controllers' target is a box)
-            if not waiting[a] and (max(here) == 0 or np.abs(err).max() <= 1.5 * float(self.rel.eta[0])) \
+            if not waiting[a] and (own_here[a] == 0 or np.abs(err).max() <= 1.5 * float(self.rel.eta[0])) \
                     and np.abs(err).max() > 1e-9:
-                e = np.abs(goals[a] - (p[a] + dt * U[a])).max(axis=1)
-                U[a] = U[a][e <= e.min() + 1e-9]
-                self.stats["terminal"] += 1
+                e = np.linalg.norm(goals[a] - (p[a] + dt * U[a]), axis=1)    # (L2: with the largest axis error
+                # alone, a move that closes another axis first tied with standing, wax: the knife below its slice start)
+                term[a] = e - e.min()       # (first the certified pairs closest to its point: a hard restriction to
+                self.stats["terminal"] += 1  # the closest moves left none certified, wax: the knife at its slice)
         Ur, Ul = U["right"], U["left"]
         ok = self.rel.pairs_ok(p["right"] - p["left"], Ur, Ul)
         if not ok.any():
-            self.stats["no_joint_move"] += 1
             return None
-        mx, sm, _ = self.costs(goals, p, Ur, Ul)
+        mx, sm, _ = self.costs(goals, p, Ur, Ul, one)
         if max(here) >= int(INF):
             self.stats["not_won"] += 1
         smooth = (np.abs(Ur - P.u_prev["right"]).sum(1)[:, None] + np.abs(Ul - P.u_prev["left"]).sum(1)[None, :])
         effort = np.linalg.norm(Ur, axis=1)[:, None] + np.linalg.norm(Ul, axis=1)[None, :]
-        key = np.where(ok, mx.astype(float) * 1e6 + sm * 1e3 + smooth * 1e-1 + effort * 1e-3, np.inf)
+        key = np.where(ok, (term["right"][:, None] + term["left"][None, :]) * 1e9 + mx.astype(float) * 1e6
+                       + sm * 1e3 + smooth * 1e-1 + effort * 1e-3, np.inf)
         for _ in range(50):
             i = int(np.argmin(key))
             if not np.isfinite(key.flat[i]):
@@ -329,5 +375,4 @@ class JointReach:
                 return out
             self.stats["ik_refused"] += 1
             key[ir, il] = np.inf
-        self.stats["no_joint_move"] += 1
         return None
