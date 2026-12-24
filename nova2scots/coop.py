@@ -225,12 +225,19 @@ class CoopPlanner:
         # relative position (nova2scots/relative.py: the instruments kept tools.threshold + coop.tip_buffer apart),
         # besides each arm's own safety / reach controller; the tool-gap margin and the conflict election are not used.
         # Right of way only when nobody has moved for coop.flip_after_s (the stall rule below).
-        self.rel = None
-        if getattr(self.c, "pairs", None) == "scots":
+        self.rel = self.joint = None
+        if getattr(self.c, "pairs", None) in ("scots", "joint"):
             from . import relative
             self.rel = relative.load_or_synthesize(cfg, self.tip_th + float(self.c.tip_buffer),
                                                    float(getattr(self.c, "rel_eta", 2.5) or 2.5), log=log)
             self.rel_stats = {"pairs_certified": 0, "pairs_refused": 0}
+        # coop.pairs = "joint" (user 2026-12-24: "both their targets should be in the specs file and the relative safety
+        # distance between them should also be in the specs file"; the arms collaborate, leader / follower only when
+        # stuck): ONE joint move per step from the SCOTS reach controllers on the tips' middle and gap (joint.py), of
+        # the joint moves every SCOTS safety controller certifies (each arm's, the relative one). No pair ranking
+        if getattr(self.c, "pairs", None) == "joint":
+            from . import joint
+            self.joint = joint.JointReach(cfg, self.rel, controllers, self.off, T=float(getattr(self.c, "joint_T", 0.7) or 0.7), log=log)
         self.shaft_th = float(cfg.monitors.shaft_min_distance)
         # user 2026-12-22: SCOTS keeps the clearances by itself; the runtime monitors are only the backup. The planner
         # does not call the monitors: from the limits above (the task's spec, also checked by the monitors) it keeps
@@ -1457,7 +1464,7 @@ class CoopPlanner:
 
             # (pairs: scots) coop.elect_on_conflict (user 2026-12-23: "if they conflict or get stuck we assign leader
             # as the one closer to its target"): the right of way also on a predicted conflict, not only when stuck
-            elect_rel = self.rel is not None and bool(getattr(c, "elect_on_conflict", False))
+            elect_rel = self.rel is not None and bool(getattr(c, "elect_on_conflict", False)) and self.joint is None
             if roles is None and (self.rel is None or elect_rel) and conflict():
                 movers = [a for a in ARMS if not waiting[a]]
                 if any(contact[a] for a in movers):
@@ -1497,7 +1504,18 @@ class CoopPlanner:
             # (2026-12-24, plan at 7.5 mm/s per axis) each arm offers its best rel_candidates moves toward its target;
             # when no pair of those is certified (or only both standing while one may go): ALL of its SCOTS-certified
             # moves, up to the hardware cap (see candidates: _wide)
-            for wide in ((False, True) if self.rel is not None else (False,)):
+            chosen, widest = None, None
+            if self.joint is not None:                              # (pairs: joint) the joint SCOTS move
+                chosen = self.joint.step(self, p, q, s, targets, waiting)
+                if chosen is None:                                  # no certified joint move: both hold, if certified
+                    bad = [a for a in ARMS if not np.any(np.all(np.abs(
+                        self.ctrl[a].safe_inputs(p[a] + self.off[a])) < 1e-9, axis=1))]
+                    if bad:
+                        raise RuntimeError(f"coop: at t {now} s no certified joint move and no certified hold for "
+                                           f"the {NAMES[bad[0]]} at {p[bad[0]].tolist()}")
+                    held_steps += 1
+                    chosen = {a: (np.zeros(3), p[a].copy(), q[a], s[a]) for a in ARMS}
+            for wide in (() if self.joint is not None else (False, True) if self.rel is not None else (False,)):
                 self._wide = wide
                 cand = {}
                 for a in ARMS:
@@ -1691,6 +1709,12 @@ class CoopPlanner:
         if self.reach_on:
             report["reach"] = {"from_reach_controller": self.reach_stats[0], "from_safety_only": self.reach_stats[1],
                                "safety_to_go_around": self.reach_stats[2]}
+        if self.joint is not None:
+            report["joint"] = dict(self.joint.stats, T=self.joint.T,
+                                   gap_syntheses=self.joint.gap.syntheses, gap_seconds=round(self.joint.gap.seconds, 1),
+                                   middle_syntheses=self.joint.mid.syntheses,
+                                   middle_seconds=round(self.joint.mid.seconds, 1))
+            self.log(f"  joint: {report['joint']}")
         if self.rel is not None:
             report["elect_on_conflict"] = bool(getattr(self.c, "elect_on_conflict", False))
             report["relative"] = dict(self.rel_stats, **{k: self.rel.meta.get(k) for k in
