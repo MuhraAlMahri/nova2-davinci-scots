@@ -209,6 +209,7 @@ class Route:
 
 
 class CoopPlanner:
+    joint_shared = None         # pairs: joint, online (nova2scots/online.py): one JointReach with its prebuilt tables
     def __init__(self, cfg, task, controllers, routes, log=print):
         """routes: {arm: (start, [TargetPoint, ...], jaw at the start)}"""
         self.cfg, self.task, self.log = cfg, task, log
@@ -237,7 +238,12 @@ class CoopPlanner:
         # the joint moves every SCOTS safety controller certifies (each arm's, the relative one). No pair ranking
         if getattr(self.c, "pairs", None) == "joint":
             from . import joint
-            self.joint = joint.JointReach(cfg, self.rel, controllers, self.off, T=float(getattr(self.c, "joint_T", 0.7) or 0.7), log=log)
+            if CoopPlanner.joint_shared is not None:     # (online: the reach tables built once at startup, joint.py)
+                self.joint = CoopPlanner.joint_shared
+                self.joint.reset_stats()
+            else:
+                self.joint = joint.JointReach(cfg, self.rel, controllers, self.off,
+                                              T=float(getattr(self.c, "joint_T", 0.7) or 0.7), log=log)
         self.shaft_th = float(cfg.monitors.shaft_min_distance)
         # user 2026-12-22: SCOTS keeps the clearances by itself; the runtime monitors are only the backup. The planner
         # does not call the monitors: from the limits above (the task's spec, also checked by the monitors) it keeps
@@ -1409,8 +1415,14 @@ class CoopPlanner:
                     r.seg_from, r.i, r.dwelt, r.jaw_prev = w.p.copy(), r.i + 1, 0, r.jaw
 
     # ------------------------------------------------------------------ the game
-    def plan(self):
+    def plan(self, feedback=None):
+        """feedback (online, nova2scots/online.py): called after every step with (time, {arm: input}); it sends the
+        inputs to the robots, waits one step and returns {arm: (measured tip, task frame mm, measured joints)}, or None
+        to stop. A tip measured more than coop.online_resync (mm, per axis) from where the step took it in the model
+        is planned on from where it is (nearer: from the model's point, the robot's tracking error)."""
         c, dt, R = self.c, self.dt, self.R
+        resync_mm = float(getattr(c, "online_resync", 1.25) or 1.25)
+        self.resyncs = {a: 0 for a in ARMS}
         max_steps = int(round(float(c.max_s) / dt))
         p = {a: R[a].seg_from.copy() for a in ARMS}
         q = {a: self.arm[a].ik(p[a] + self.off[a], self.arm[a].q_start) for a in ARMS}
@@ -1740,6 +1752,24 @@ class CoopPlanner:
                     self.wax["inside_steps"][a] += 1
                 nodes[a].append(pn.copy())
                 jaws[a].append(r.jaw)
+            if feedback is not None:
+                meas = feedback(round(now + dt, 2), {a: chosen[a][0].copy() for a in ARMS})
+                if meas is None:
+                    raise RuntimeError(f"coop online: stopped by the runtime at t {now + dt:.1f} s")
+                for a in ARMS:
+                    pm, qm = meas[a]
+                    pm = np.asarray(pm, float)
+                    if np.abs(pm - p[a]).max() > resync_mm:
+                        # (on the plan's 0.25 mm lattice, the steps dt * k eta_u: target points stay reachable
+                        # exactly; 2026-12-24, rope online: a tip resynced 0.1 mm off never arrived and got stuck)
+                        lat = dt * float(self.cfg.grid.eta_u)
+                        pm = np.round(np.round(pm / lat) * lat, 6)
+                        qn = self.arm[a].ik(pm + self.off[a], np.asarray(qm, float))
+                        p[a] = pm
+                        q[a] = qn if qn is not None else np.asarray(qm, float)
+                        s[a] = self.shaft(a, q[a])
+                        nodes[a][-1] = p[a].copy()
+                        self.resyncs[a] += 1
         else:
             raise RuntimeError(f"coop: not finished within {max_steps * dt:.0f} s (knife at target point "
                                f"{R['right'].i}/{len(R['right'].wps)} {p['right'].tolist()}, gripper at "
@@ -1761,6 +1791,8 @@ class CoopPlanner:
         if self.reach_on:
             report["reach"] = {"from_reach_controller": self.reach_stats[0], "from_safety_only": self.reach_stats[1],
                                "safety_to_go_around": self.reach_stats[2]}
+        if feedback is not None:
+            report["online_resyncs"] = dict(self.resyncs)
         if self.joint is not None:
             report["joint"] = dict(self.joint.stats, T=self.joint.T,
                                    gap_syntheses=self.joint.gap.syntheses + self.joint.gap1.syntheses,

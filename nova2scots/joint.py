@@ -117,6 +117,7 @@ class ReachGrid:
         self.avoid = np.zeros(tuple(self.steps), bool) if avoid is None else avoid
         self.cache, self.keep = {}, int(keep)
         self.seconds, self.syntheses = 0.0, 0
+        self.frozen, self.late = False, []      # (online: after startup every table should be there already)
 
     def cell(self, x):
         k = np.floor((np.asarray(x, float) - self.lb) / self.eta + 0.5).astype(int)
@@ -146,8 +147,10 @@ class ReachGrid:
         L, it = reach_levels(self.steps, tgt, self.avoid, [self.win] * 3)
         self.seconds += time.monotonic() - t0
         self.syntheses += 1
+        if self.frozen:                         # (online: a table not built at startup, built now: a slow step)
+            self.late.append((k, round(time.monotonic() - t0, 2)))
         self.cache[k] = L
-        while len(self.cache) > self.keep:
+        while self.keep and len(self.cache) > self.keep:
             self.cache.pop(next(iter(self.cache)))
         return L
 
@@ -232,6 +235,39 @@ class JointReach:
         log(f"  joint: middle grid {tuple(steps_c)} ({len(vals_c)} values per axis), gap grid {tuple(rel.steps)} "
             f"({len(vals_d)} values per axis, {int(dom.sum())} cells in the relative safety domain), T {self.T} s")
 
+    def grids(self):
+        return {"middle": self.mid, "gap": self.gap, "gap1": self.gap1, **{f"own_{a}": g for a, g in self.own.items()}}
+
+    def reset_stats(self):
+        self.stats = {k: 0 for k in self.stats}
+
+    def keep_all(self):
+        """Online: keep every table (no eviction) so a table built at startup is never built again."""
+        for g in self.grids().values():
+            g.keep = 0
+
+    def freeze(self):
+        """Online: from now on a table that is not in memory is counted as late (see ReachGrid.late)."""
+        for g in self.grids().values():
+            g.frozen = True
+
+    def late(self):
+        return {n: list(g.late) for n, g in self.grids().items() if g.late}
+
+    def save(self, path):
+        """Every table in memory, int16, compressed: {grid}|{i}_{j}_{k} -> levels."""
+        out = {f"{n}|{k[0]}_{k[1]}_{k[2]}": L for n, g in self.grids().items() for k, L in g.cache.items()}
+        np.savez_compressed(path, **out)
+        return len(out)
+
+    def load(self, path):
+        d = np.load(path)
+        gs = self.grids()
+        for key in d.files:
+            n, k = key.split("|")
+            gs[n].cache[tuple(int(v) for v in k.split("_"))] = d[key]
+        return len(d.files)
+
     def costs(self, goals, p, Ur, Ul, one=False):
         """(max, sum) of the two steps-to-go for every joint move (Ur[i], Ul[j]): arrays (nR, nL)."""
         cs = (goals["left"] + goals["right"]) / 2.0
@@ -247,10 +283,10 @@ class JointReach:
         # at the cap, the wide pass)
         G = self.gap1 if one and 0 < self.gap1.here(ds, d) < INF else self.gap
         vd = G.value(ds, d, uD)[iD.ravel()].reshape(len(Ur), len(Ul))
-        vc = self.mid.value(cs, c, uC)[iC.ravel()].reshape(len(Ur), len(Ul))
+        vc = self.mid.value(cs, c, uC)[iC.ravel()].reshape(len(Ur), len(Ul)) if self.use_middle else None
         vr = self.own["right"].value(goals["right"] + self.off["right"], p["right"] + self.off["right"], Ur)[:, None]
         vl = self.own["left"].value(goals["left"] + self.off["left"], p["left"] + self.off["left"], Ul)[None, :]
-        here = (G.here(ds, d), self.mid.here(cs, c),
+        here = (G.here(ds, d), self.mid.here(cs, c) if self.use_middle else 0,
                 self.own["right"].here(goals["right"] + self.off["right"], p["right"] + self.off["right"]),
                 self.own["left"].here(goals["left"] + self.off["left"], p["left"] + self.off["left"]))
         terms = [vd, vr, vl] + ([vc] if self.use_middle else [])

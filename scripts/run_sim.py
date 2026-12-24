@@ -121,7 +121,7 @@ def merge_rows(rows):
     return [new[n] for n in fl.SCENARIOS if n in new]
 
 
-def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation=""):
+def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation="", online=None):
     """Execute (optionally with faults), evaluate, write the plot / video / summary. Returns the fault row, or
     (scene, traj, series) for a nominal run."""
     from nova2scots import playback
@@ -131,7 +131,17 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation=""):
                             goto=getattr(args, "goto_start", False), no_sponge_setup=getattr(args, "no_sponge_setup", False),
                             home_after=getattr(args, "home_after", False),
                             start_only=getattr(args, "start_only", False),
-                            disturbance=dist)
+                            disturbance=dist, online=online)
+    if online is not None:                                 # the moves the online run decided, checked as a plan
+        if online.error:
+            print(f"  online: the planner stopped: {online.error}")
+        p = online.executed_plan(ctrls)
+        result.t_plan, result.ref = np.asarray(p["t"]), {a: np.asarray(p[a]) for a in ARMS}   # (its own moves)
+        c = p["report"]["checks"]
+        info = dict(info, online=p["report"]["online"], coop=p["report"])
+        print(f"  online: {p['report']['online']}")
+        print(f"  online moves checked: {c['duration_s']:.1f} s; tips >= {c['min_tip_separation']:.1f} mm, shafts >= "
+              f"{c['min_shaft_distance']:.1f} mm, {c['uncertified_substeps']} of {c['substeps']} sub-steps uncertified")
     if result is None:                                     # --start-only: nothing was streamed, nothing to evaluate
         return None
     summary, series, traj = simrun.evaluate(cfg, p, result, args.task)
@@ -305,6 +315,9 @@ def main():
     ap.add_argument("--backend", choices=("auto", "pfaces", "numpy"), default="auto", help="synthesis backend")
     ap.add_argument("--no-viewer", action="store_true", help="do not open the MuJoCo window at the end")
     ap.add_argument("--no-video", action="store_true")
+    ap.add_argument("--online", action="store_true",
+                    help="online joint SCOTS (coop pairs: joint): every 0.1 s the move from the measured tips, no "
+                         "recorded plan; the reach tables are built at startup (simulated arms / fake controllers)")
     real = ap.add_mutually_exclusive_group()
     real.add_argument("--hardware", action="store_true",
                     help="stream the checked plan to the REAL arms (needs: tips verified, bases registered, arms enabled "
@@ -362,6 +375,25 @@ def main():
         extra = f", pFaces = numpy: {i['pfaces_equals_numpy']}" if "pfaces_equals_numpy" in i else ""
         print(f"  {a}: {i['source']}, {int(ctrls[a].domain.sum())} certified cells of {len(ctrls[a].domain)}{extra}")
 
+    online = None
+    if args.online:
+        if args.hardware or args.rehearse or args.inject or args.demo or args.first_run:
+            raise SystemExit("--online runs only on the simulated arms / fake controllers, without "
+                             "--inject / --demo / --first-run")
+        from nova2scots import online as online_mod
+        print("2/5 online joint SCOTS: reach tables (built once, then loaded)")
+        online = online_mod.OnlineDriver(cfg, args.task, ctrls)
+        online.prepare()
+        p = online.start_plan()
+        info = {"task": args.task, "controllers": "; ".join(srcs), "plan": "online (joint SCOTS every 0.1 s)"}
+        robot = args.robot
+        if robot == "fake" and not fake.available():
+            robot = "sim"
+        print(f"3/5 online run ({'fake Nova 2 controllers' if robot == 'fake' else 'simulated arms'}, dry run)")
+        out = config.ROOT / "results" / "sim" / (args.task + "_online")
+        run_one(cfg, args, p, ctrls, robot, out, info, (), online=online)
+        print(f"\n(total {time.monotonic() - t_all:.0f} s) outputs in {out}")
+        return
     print("2/5 two-arm plan + checks")
     try:
         p = planning.load_or_make_plan(cfg, ctrls, args.task, args.backend)

@@ -148,7 +148,7 @@ def time_scale(cfg, task_name, robot, plan=None):
 
 
 def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), log=print, confirmation="",
-            goto=False, no_sponge_setup=False, disturbance=None, home_after=False, start_only=False):
+            goto=False, no_sponge_setup=False, disturbance=None, home_after=False, start_only=False, online=None):
     """plan: {"t", "right", "left" (world refs, 50 Hz), "q_right", "q_left" (joints along the plan)}.
     robot: "sim" (simulated tip plants), "fake" (fake Nova 2 controllers, test harness), "hardware" (the REAL arms:
     every gate, the typed confirmation, live wrist read-back) or "rehearsal" (the real path on the fake controllers).
@@ -157,6 +157,8 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
     disturbance: nova2scots.disturbance.Disturbance (T4): hold on the first press, then resume on the moved scene.
     home_after: real-arm path only (hardware / rehearsal): when the task FINISHED, move both arms slowly back to the home
     pose (arms.<arm>.start_joints_deg, nova2's teleop start) along the model-checked goto path (user 2026-11-27)."""
+    if online is not None and robot not in ("sim", "fake"):
+        raise PermissionError("online joint SCOTS runs on the simulated arms and the fake controllers only")
     if faults and robot in ("hardware", "rehearsal"):
         raise PermissionError("fault injection is for the simulated arms and the fake controllers only")
     from . import faults as fl
@@ -210,7 +212,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                                arrived=settle_mm(cfg, task_name)) for a in ARMS}
         offsets = {a: arm_offset(cfg, a) for a in ARMS}
         clock = PlanClock(cfg, task)
-        unsupported, gripper_arm = support_gate(cfg, task, t, plan)
+        unsupported, gripper_arm = support_gate(cfg, task, t, plan) if online is None else (None, None)
         seq = {"n": 0}
         dev = {a: 0.0 for a in ARMS}
         from . import monitors as mon
@@ -225,6 +227,12 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                 time.sleep(stall)                           # a real slow tick (the runtime times its own ticks)
             states = rob.state()
             out = {}
+            if online is not None:          # online joint SCOTS: the move from the measured (delay-predicted) tips
+                tips = {a: (rt.arms[a].predictor.predict(states[a][0], now) - offsets[a], states[a][1]) for a in ARMS}
+                u_on = online.command(now, tips)
+                for a in ARMS:
+                    out[a] = SimpleNamespace(u=np.asarray(u_on[a], float).copy(), stamp=now, seq=seq["n"], ref=None)
+                return out          # (no keep_apart: the move is SCOTS's own, certified for both arms together)
             for a in ARMS:
                 ref = ops[a].reference(clock.s)[0]
                 dev[a] = float(np.linalg.norm(states[a][0] - ref))
@@ -242,12 +250,16 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
         rt.setup_checks = not no_sponge_setup
         t_last_fault = max((f.t1 for f in faults), default=0.0)
         max_s = max(t[-1] + ex.settle, t_last_fault) + 0.5 + (40.0 if faults else 6.0)   # 6 s of slack: a brief hold must not end the run before the task (and the way home) is done
+        if online is not None:
+            max_s = float(t[-1]) + 6.0
         steps = int(round(max_s * hz))
         dist, extra = disturbance, 0                        # T4: ticks added for the hold and the shift tail
         # 13 progress (ROB8501 L16 slide 38, "a filter can keep a robot stuck"): the shared plan clock has not advanced
         # for monitors.stuck_max_s while the task is unfinished (and no operator hold, T4) -> BACKUP for both arms:
         # retract up (certified inputs only), hold, and END the task instead of waiting forever
-        stuck_s = float(cfg.monitors.get("stuck_max_s") or 0.0)
+        stuck_s = float(cfg.monitors.get("stuck_max_s") or 0.0) if online is None else 0.0
+        # (online: no plan clock; the planner's own stuck rule elects the right of way, and a planner that gives up
+        # ends the run holding)
         plan_used = plan
         target = {"fake": "to the fake Nova 2 controllers in real time", "sim": "to the simulated arms",
                   "hardware": "to the REAL ARMS in real time", "rehearsal": "REHEARSAL of the real path, fake controllers"}
@@ -340,7 +352,9 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                 k_prev = k + 1
                 k += 1
                 recovered = all(rt.arms[a].supervisor.mode.value in ("NOMINAL", "DEGRADED") for a in ARMS)
-                finished = (all(op.done for op in ops.values()) and now >= t_last_fault and recovered
+                finished = (((online.done and now >= online.t_done + ex.settle) if online is not None
+                             else all(op.done for op in ops.values()))
+                            and now >= t_last_fault and recovered
                             and (dist is None or dist.state != "hold"))
                 finished_since = (finished_since if finished_since is not None else now) if finished else None
                 if finished and (not faults or now - finished_since >= END_DWELL):
@@ -356,6 +370,8 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                 raise
     finally:
         gc.enable()
+        if online is not None:
+            online.stop()
         if robot != "sim" and base is not None:
             base.stop()
         if instr is not None and not keep_wrists:          # wrists back to straight, jaws closed (arms stopped)
