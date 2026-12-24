@@ -1,100 +1,172 @@
 {
  "robot": "simulated tip plants (dry run)",
- "task_time_s": 481.72,
- "plan_duration_s": 479.9,
+ "task_time_s": 583.96,
+ "plan_duration_s": 582.1,
  "time_scale": 1.0,
- "executed_duration_s": 483.32,
+ "executed_duration_s": 586.88,
  "final_error_to_plan_end_mm": {
-  "right": 0.5,
-  "left": 0.3
+  "right": 0.2,
+  "left": 0.6
  },
  "final_error_to_task_goal_mm": {
-  "right": 0.5,
-  "left": 0.3
+  "right": 0.2,
+  "left": 0.6
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 12.8,
-  "left": 12.3
+  "right": 12.4,
+  "left": 13.3
  },
- "min_tip_tip_mm": 42.0,
+ "min_tip_tip_mm": 38.6,
  "tip_tip_threshold_mm": 28.0,
- "min_tool_gap_mm": 27.3,
+ "min_tool_gap_mm": 27.4,
  "tool_gap_threshold_mm": 20.0,
- "min_shaft_shaft_mm": 27.2,
- "min_shaft_pole_mm": 78.0,
- "min_shaft_camera_mm": 35.2,
- "min_housing_mm": 27.1,
+ "min_shaft_shaft_mm": 27.5,
+ "min_shaft_pole_mm": 74.2,
+ "min_shaft_camera_mm": 21.9,
+ "min_housing_mm": 15.7,
  "min_housing_pair": "right housing-camera",
- "min_shaft_obstacle_mm": 41.9,
+ "min_shaft_obstacle_mm": 39.2,
  "shaft_threshold_mm": 7.0,
  "obstacle_threshold_mm": 10.0,
  "min_keepout_margin_mm": {
   "right": {
-   "camera pole": 132.0,
+   "camera pole": 130.8,
    "camera": 222.8,
-   "plate": 45.9,
-   "wax stand": 21.9,
-   "depth limit": 35.9
+   "plate": 43.2,
+   "wax stand": 19.2,
+   "depth limit": 33.2
   },
   "left": {
-   "camera pole": 170.4,
-   "camera": 264.5,
-   "plate": 47.9,
-   "wax stand": 23.9,
-   "depth limit": 37.9
+   "camera pole": 170.0,
+   "camera": 249.7,
+   "plate": 45.3,
+   "wax stand": 25.5,
+   "depth limit": 35.3
   }
  },
  "modes": [
+  "BACKUP_HOLD",
   "DEGRADED",
-  "NOMINAL"
+  "NOMINAL",
+  "RECOVERY"
  ],
  "supervisor_events": [
   {
-   "t": 15.64,
+   "t": 390.7,
+   "arm": "right",
+   "event": "NOMINAL -> BACKUP_HOLD",
+   "reason": "rcm_lateral (outside the certified offsets)"
+  },
+  {
+   "t": 391.22,
+   "arm": "right",
+   "event": "BACKUP_HOLD -> RECOVERY",
+   "reason": "monitors clear"
+  },
+  {
+   "t": 391.24,
+   "arm": "right",
+   "event": "RECOVERY -> NOMINAL",
+   "reason": "new operator command"
+  },
+  {
+   "t": 439.54,
    "arm": "right",
    "event": "NOMINAL -> DEGRADED",
    "reason": "schedule (behind / off the plan)"
   },
   {
-   "t": 16.0,
+   "t": 439.76,
    "arm": "right",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
   },
   {
-   "t": 144.78,
+   "t": 124.48,
    "arm": "left",
    "event": "NOMINAL -> DEGRADED",
    "reason": "schedule (behind / off the plan)"
   },
   {
-   "t": 145.0,
+   "t": 124.72,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 125.04,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "schedule (behind / off the plan)"
+  },
+  {
+   "t": 125.5,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 125.64,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "schedule (behind / off the plan)"
+  },
+  {
+   "t": 126.64,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 331.46,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "schedule (behind / off the plan)"
+  },
+  {
+   "t": 331.86,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 332.1,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "schedule (behind / off the plan)"
+  },
+  {
+   "t": 332.2,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
   }
  ],
  "monitor_failures": {
+  "right: rcm_lateral": {
+   "first_t": 390.7,
+   "ticks": 1
+  },
   "right: schedule": {
-   "first_t": 15.64,
-   "ticks": 18
+   "first_t": 439.54,
+   "ticks": 11
   },
   "left: schedule": {
-   "first_t": 144.78,
-   "ticks": 11
+   "first_t": 124.48,
+   "ticks": 110
   }
  },
- "filter_modified_fraction": 0.165,
- "servoj_commands_streamed": 48334,
+ "filter_modified_fraction": 0.177,
+ "servoj_commands_streamed": 58663,
  "controller_replies": {},
  "controller_rejections": {},
  "late_ticks": 0,
  "no_sponge_setup": false,
  "rcm": {
   "max_lateral_mm": {
-   "right": 1.867,
-   "left": 1.979
+   "right": 2.049,
+   "left": 1.823
   },
   "limit_mm": 5.0,
   "pivot_world_mm": {
@@ -111,23 +183,23 @@
   }
  },
  "task": "wax_layers",
- "controllers": "right synthesized (pfaces); left cache (pfaces)",
+ "controllers": "right cache (pfaces); left cache (pfaces)",
  "plan": "planned (coop (pairs chosen by the relative SCOTS controller, right of way when stuck or a conflict is predicted; certified by plan.check))",
  "reach_margin": null,
  "coop": {
   "events": [
    {
-    "t": 51.8,
+    "t": 55.5,
     "event": "elect",
     "leader": "right",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 6.4,
-     "left": 107.5
+     "right": 1.0,
+     "left": 108.5
     }
    },
    {
-    "t": 51.9,
+    "t": 55.6,
     "event": "make_way",
     "arm": "left",
     "target": [
@@ -138,22 +210,48 @@
     "how": "back where it waits"
    },
    {
-    "t": 53.1,
+    "t": 55.8,
     "event": "release",
     "leader": "right"
    },
    {
-    "t": 95.7,
+    "t": 75.1,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 93.6,
+     "left": 18.8
+    }
+   },
+   {
+    "t": 75.2,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 80.6,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 102.0,
     "event": "elect",
     "leader": "right",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 5.8,
-     "left": 107.2
+     "right": 0.5,
+     "left": 109.0
     }
    },
    {
-    "t": 95.8,
+    "t": 102.1,
     "event": "make_way",
     "arm": "left",
     "target": [
@@ -164,22 +262,48 @@
     "how": "back where it waits"
    },
    {
-    "t": 97.2,
+    "t": 102.2,
     "event": "release",
     "leader": "right"
    },
    {
-    "t": 137.2,
+    "t": 121.4,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 94.9,
+     "left": 18.2
+    }
+   },
+   {
+    "t": 121.5,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 126.1,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 146.7,
     "event": "elect",
     "leader": "right",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 13.9,
-     "left": 92.5
+     "right": 1.0,
+     "left": 93.5
     }
    },
    {
-    "t": 137.3,
+    "t": 146.8,
     "event": "make_way",
     "arm": "left",
     "target": [
@@ -190,22 +314,64 @@
     "how": "back where it waits"
    },
    {
-    "t": 139.8,
+    "t": 147.0,
     "event": "release",
     "leader": "right"
    },
    {
-    "t": 174.1,
+    "t": 163.3,
     "event": "elect",
-    "leader": "right",
+    "leader": "left",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 1.3,
-     "left": 92.5
+     "right": 105.0,
+     "left": 14.5
     }
    },
    {
-    "t": 174.2,
+    "t": 163.4,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 166.5,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 179.9,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 105.2,
+     "left": 82.2
+    }
+   },
+   {
+    "t": 180.0,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 197.9,
+    "event": "flip",
+    "leader": "right"
+   },
+   {
+    "t": 198.0,
     "event": "make_way",
     "arm": "left",
     "target": [
@@ -216,22 +382,48 @@
     "how": "back where it waits"
    },
    {
-    "t": 174.7,
+    "t": 215.9,
     "event": "release",
     "leader": "right"
    },
    {
-    "t": 209.3,
+    "t": 238.2,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 74.8,
+     "left": 34.0
+    }
+   },
+   {
+    "t": 238.3,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 244.3,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 263.6,
     "event": "elect",
     "leader": "right",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 5.8,
-     "left": 107.2
+     "right": 1.0,
+     "left": 108.5
     }
    },
    {
-    "t": 209.4,
+    "t": 263.7,
     "event": "make_way",
     "arm": "left",
     "target": [
@@ -242,22 +434,48 @@
     "how": "back where it waits"
    },
    {
-    "t": 210.5,
+    "t": 263.9,
     "event": "release",
     "leader": "right"
    },
    {
-    "t": 251.6,
+    "t": 281.6,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 93.5,
+     "left": 20.6
+    }
+   },
+   {
+    "t": 281.7,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 288.1,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 309.6,
     "event": "elect",
     "leader": "right",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 6.6,
-     "left": 107.2
+     "right": 1.0,
+     "left": 108.5
     }
    },
    {
-    "t": 251.7,
+    "t": 309.7,
     "event": "make_way",
     "arm": "left",
     "target": [
@@ -268,22 +486,48 @@
     "how": "back where it waits"
    },
    {
-    "t": 252.7,
+    "t": 309.9,
     "event": "release",
     "leader": "right"
    },
    {
-    "t": 294.9,
+    "t": 327.6,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 94.3,
+     "left": 19.6
+    }
+   },
+   {
+    "t": 327.7,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 333.0,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 354.3,
     "event": "elect",
     "leader": "right",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 1.6,
-     "left": 92.5
+     "right": 1.0,
+     "left": 93.5
     }
    },
    {
-    "t": 295.0,
+    "t": 354.4,
     "event": "make_way",
     "arm": "left",
     "target": [
@@ -294,22 +538,64 @@
     "how": "back where it waits"
    },
    {
-    "t": 295.5,
+    "t": 354.6,
     "event": "release",
     "leader": "right"
    },
    {
-    "t": 328.9,
+    "t": 370.9,
     "event": "elect",
-    "leader": "right",
+    "leader": "left",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 1.5,
-     "left": 92.5
+     "right": 105.0,
+     "left": 15.0
     }
    },
    {
-    "t": 329.0,
+    "t": 371.0,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 374.6,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 383.5,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 105.3,
+     "left": 94.0
+    }
+   },
+   {
+    "t": 383.6,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 401.8,
+    "event": "flip",
+    "leader": "right"
+   },
+   {
+    "t": 401.9,
     "event": "make_way",
     "arm": "left",
     "target": [
@@ -320,22 +606,48 @@
     "how": "back where it waits"
    },
    {
-    "t": 329.4,
+    "t": 419.2,
     "event": "release",
     "leader": "right"
    },
    {
-    "t": 364.3,
+    "t": 441.2,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 74.0,
+     "left": 33.8
+    }
+   },
+   {
+    "t": 441.3,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 447.2,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 466.6,
     "event": "elect",
     "leader": "right",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 6.8,
-     "left": 107.3
+     "right": 0.5,
+     "left": 109.0
     }
    },
    {
-    "t": 364.4,
+    "t": 466.7,
     "event": "make_way",
     "arm": "left",
     "target": [
@@ -346,22 +658,48 @@
     "how": "back where it waits"
    },
    {
-    "t": 365.8,
+    "t": 466.8,
     "event": "release",
     "leader": "right"
    },
    {
-    "t": 409.0,
+    "t": 484.0,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 93.2,
+     "left": 24.5
+    }
+   },
+   {
+    "t": 484.1,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 490.4,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 512.1,
     "event": "elect",
     "leader": "right",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 6.6,
-     "left": 107.3
+     "right": 1.0,
+     "left": 108.5
     }
    },
    {
-    "t": 409.1,
+    "t": 512.2,
     "event": "make_way",
     "arm": "left",
     "target": [
@@ -372,22 +710,48 @@
     "how": "back where it waits"
    },
    {
-    "t": 410.3,
+    "t": 512.4,
     "event": "release",
     "leader": "right"
    },
    {
-    "t": 454.6,
+    "t": 530.1,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 92.1,
+     "left": 19.6
+    }
+   },
+   {
+    "t": 530.2,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 535.1,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 555.6,
     "event": "elect",
     "leader": "right",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 2.0,
-     "left": 92.3
+     "right": 1.0,
+     "left": 93.5
     }
    },
    {
-    "t": 454.7,
+    "t": 555.7,
     "event": "make_way",
     "arm": "left",
     "target": [
@@ -398,31 +762,43 @@
     "how": "back where it waits"
    },
    {
-    "t": 455.1,
+    "t": 555.9,
     "event": "release",
     "leader": "right"
    }
   ],
-  "steps": 4799,
-  "duration_s": 479.9,
+  "steps": 5821,
+  "duration_s": 582.1,
   "left_tool": "nozzle",
-  "both_moving_s": 389.2,
-  "both_held_s": 9.3,
+  "both_moving_s": 509.5,
+  "both_held_s": 0.9,
   "leader_s": {
-   "right": 12.7,
-   "left": 0.0
+   "right": 37.9,
+   "left": 88.8
   },
   "leaders_elected": [
    "right",
+   "left",
    "right",
+   "left",
    "right",
+   "left",
+   "left",
    "right",
+   "left",
    "right",
+   "left",
    "right",
+   "left",
    "right",
+   "left",
+   "left",
    "right",
+   "left",
    "right",
+   "left",
    "right",
+   "left",
    "right"
   ],
   "wax_solid": {
@@ -431,10 +807,24 @@
     "left": 0
    }
   },
+  "joint": {
+   "steps": 5821,
+   "no_joint_move": 9,
+   "reach_moves": 4890,
+   "not_won": 26,
+   "terminal": 1955,
+   "ik_refused": 0,
+   "wide": 5,
+   "T": 0.7,
+   "gap_syntheses": 212,
+   "gap_seconds": 509.3,
+   "middle_syntheses": 154,
+   "middle_seconds": 17.5
+  },
   "elect_on_conflict": true,
   "relative": {
-   "pairs_certified": 6210925,
-   "pairs_refused": 7170733,
+   "pairs_certified": 0,
+   "pairs_refused": 0,
    "gap_min": 20.0,
    "eta": 2.5,
    "domain_cells": 2743470,
@@ -601,7 +991,6 @@
   "sweep": "trail",
   "strip_axis": 0,
   "trail_rule": true,
-  "ranking": "cost-to-go fields (around the other arm)",
-  "first_try": "straight-line ranking: coop: not finished within 900 s (knife at target point 2/25 [304.75, 181.75, 135.25], gripper at 2/25 [361.75, 70.5, 115.0])"
+  "ranking": "straight line to the target"
  }
 }
