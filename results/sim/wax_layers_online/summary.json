@@ -1,0 +1,864 @@
+{
+ "robot": "simulated tip plants (dry run)",
+ "task_time_s": 580.04,
+ "plan_duration_s": 580.1,
+ "time_scale": 1.0,
+ "executed_duration_s": 583.1,
+ "final_error_to_plan_end_mm": {
+  "right": 0.7,
+  "left": 0.5
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 0.7,
+  "left": 0.5
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 3.8,
+  "left": 3.9
+ },
+ "min_tip_tip_mm": 31.9,
+ "tip_tip_threshold_mm": 28.0,
+ "min_tool_gap_mm": 22.3,
+ "tool_gap_threshold_mm": 20.0,
+ "min_shaft_shaft_mm": 22.4,
+ "min_shaft_pole_mm": 78.1,
+ "min_shaft_camera_mm": 26.6,
+ "min_housing_mm": 17.9,
+ "min_housing_pair": "right housing-camera",
+ "min_shaft_obstacle_mm": 39.7,
+ "shaft_threshold_mm": 7.0,
+ "obstacle_threshold_mm": 10.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "camera pole": 133.6,
+   "camera": 223.1,
+   "plate": 46.6,
+   "wax stand": 22.6,
+   "depth limit": 36.6
+  },
+  "left": {
+   "camera pole": 166.4,
+   "camera": 252.2,
+   "plate": 43.7,
+   "wax stand": 19.7,
+   "depth limit": 33.7
+  }
+ },
+ "modes": [
+  "BACKUP_HOLD",
+  "NOMINAL",
+  "RECOVERY"
+ ],
+ "supervisor_events": [
+  {
+   "t": 390.7,
+   "arm": "right",
+   "event": "NOMINAL -> BACKUP_HOLD",
+   "reason": "rcm_lateral (outside the certified offsets)"
+  },
+  {
+   "t": 391.22,
+   "arm": "right",
+   "event": "BACKUP_HOLD -> RECOVERY",
+   "reason": "monitors clear"
+  },
+  {
+   "t": 391.24,
+   "arm": "right",
+   "event": "RECOVERY -> NOMINAL",
+   "reason": "new operator command"
+  }
+ ],
+ "monitor_failures": {
+  "right: rcm_lateral": {
+   "first_t": 390.7,
+   "ticks": 1
+  }
+ },
+ "filter_modified_fraction": 0.009,
+ "servoj_commands_streamed": 58285,
+ "controller_replies": {},
+ "controller_rejections": {},
+ "late_ticks": 0,
+ "no_sponge_setup": false,
+ "rcm": {
+  "max_lateral_mm": {
+   "right": 2.049,
+   "left": 1.823
+  },
+  "limit_mm": 5.0,
+  "pivot_world_mm": {
+   "right": [
+    240.0,
+    260.0,
+    240.0
+   ],
+   "left": [
+    480.0,
+    140.0,
+    280.0
+   ]
+  }
+ },
+ "task": "wax_layers",
+ "controllers": "right cache (pfaces); left cache (pfaces)",
+ "plan": "online (joint SCOTS every 0.1 s)",
+ "online": {
+  "steps": 5801,
+  "prepare_s": 209.8,
+  "track_corrections": 3425,
+  "step_ms": {
+   "median": 14.82,
+   "p99": 23.39,
+   "max": 41.25,
+   "over_delta": 0
+  },
+  "resyncs": {
+   "right": 1,
+   "left": 0
+  },
+  "late_tables": {}
+ },
+ "coop": {
+  "events": [
+   {
+    "t": 39.8,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 94.6,
+     "left": 2.0
+    }
+   },
+   {
+    "t": 39.9,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 40.3,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 76.8,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 94.1,
+     "left": 19.8
+    }
+   },
+   {
+    "t": 76.9,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 82.0,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 119.9,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 94.1,
+     "left": 19.7
+    }
+   },
+   {
+    "t": 120.0,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 125.1,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 162.0,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 110.3,
+     "left": 2.0
+    }
+   },
+   {
+    "t": 162.1,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 162.5,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 168.3,
+    "event": "elect",
+    "leader": "right",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 105.2,
+     "left": 105.4
+    }
+   },
+   {
+    "t": 168.4,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     420.0,
+     100.0,
+     125.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 180.7,
+    "event": "flip",
+    "leader": "left"
+   },
+   {
+    "t": 180.8,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 183.7,
+    "event": "flip",
+    "leader": "right"
+   },
+   {
+    "t": 183.8,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     420.0,
+     100.0,
+     125.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 186.9,
+    "event": "flip",
+    "leader": "left"
+   },
+   {
+    "t": 187.0,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 207.1,
+    "event": "flip",
+    "leader": "right"
+   },
+   {
+    "t": 207.2,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     420.0,
+     100.0,
+     125.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 224.6,
+    "event": "release",
+    "leader": "right"
+   },
+   {
+    "t": 249.3,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 94.4,
+     "left": 1.9
+    }
+   },
+   {
+    "t": 249.4,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 249.9,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 286.1,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 94.1,
+     "left": 19.7
+    }
+   },
+   {
+    "t": 286.2,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 291.3,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 326.5,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 94.9,
+     "left": 17.5
+    }
+   },
+   {
+    "t": 326.6,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 331.2,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 366.8,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 110.1,
+     "left": 1.9
+    }
+   },
+   {
+    "t": 366.9,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 367.3,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 373.1,
+    "event": "elect",
+    "leader": "right",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 105.2,
+     "left": 105.4
+    }
+   },
+   {
+    "t": 373.2,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     420.0,
+     100.0,
+     125.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 385.3,
+    "event": "flip",
+    "leader": "left"
+   },
+   {
+    "t": 385.4,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 388.3,
+    "event": "flip",
+    "leader": "right"
+   },
+   {
+    "t": 388.4,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     420.0,
+     100.0,
+     125.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 391.2,
+    "event": "resync",
+    "arm": "right"
+   },
+   {
+    "t": 391.4,
+    "event": "flip",
+    "leader": "left"
+   },
+   {
+    "t": 391.5,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 412.0,
+    "event": "flip",
+    "leader": "right"
+   },
+   {
+    "t": 412.1,
+    "event": "make_way",
+    "arm": "left",
+    "target": [
+     420.0,
+     100.0,
+     125.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 429.7,
+    "event": "release",
+    "leader": "right"
+   },
+   {
+    "t": 454.8,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 94.4,
+     "left": 1.9
+    }
+   },
+   {
+    "t": 454.9,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 455.4,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 490.6,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 94.9,
+     "left": 17.5
+    }
+   },
+   {
+    "t": 490.7,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 496.2,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 530.6,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 94.6,
+     "left": 19.0
+    }
+   },
+   {
+    "t": 530.7,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 536.0,
+    "event": "release",
+    "leader": "left"
+   }
+  ],
+  "steps": 5801,
+  "duration_s": 580.1,
+  "left_tool": "nozzle",
+  "both_moving_s": 529.9,
+  "both_held_s": 0.0,
+  "leader_s": {
+   "right": 66.1,
+   "left": 80.8
+  },
+  "leaders_elected": [
+   "left",
+   "left",
+   "left",
+   "left",
+   "right",
+   "left",
+   "right",
+   "left",
+   "right",
+   "left",
+   "left",
+   "left",
+   "left",
+   "right",
+   "left",
+   "right",
+   "left",
+   "right",
+   "left",
+   "left",
+   "left"
+  ],
+  "wax_solid": {
+   "steps_in_uncut_wax": {
+    "right": 0,
+    "left": 0
+   }
+  },
+  "online_resyncs": {
+   "right": 1,
+   "left": 0
+  },
+  "joint": {
+   "steps": 5801,
+   "no_joint_move": 0,
+   "reach_moves": 5011,
+   "not_won": 24,
+   "terminal": 1217,
+   "ik_refused": 0,
+   "T": 0.7,
+   "gap_syntheses": 37,
+   "gap_seconds": 91.6,
+   "middle_syntheses": 0,
+   "middle_seconds": 0.0
+  },
+  "elect_on_conflict": true,
+  "relative": {
+   "pairs_certified": 0,
+   "pairs_refused": 0,
+   "gap_min": 20.0,
+   "eta": 2.5,
+   "domain_cells": 2743470,
+   "cells": 3093048,
+   "backend": "numpy",
+   "pfaces_equals_numpy": null
+  },
+  "route": "wax_layers",
+  "layers": [
+   [
+    104.0,
+    106.0
+   ],
+   [
+    102.0,
+    104.0
+   ],
+   [
+    100.0,
+    102.0
+   ]
+  ],
+  "strips": [
+   [
+    290.0,
+    310.0
+   ],
+   [
+    310.0,
+    330.0
+   ],
+   [
+    330.0,
+    350.0
+   ],
+   [
+    350.0,
+    370.0
+   ]
+  ],
+  "phases": [
+   [
+    [
+     0,
+     0
+    ],
+    [
+     0,
+     0
+    ]
+   ],
+   [
+    [
+     0,
+     1
+    ],
+    [
+     0,
+     1
+    ]
+   ],
+   [
+    [
+     0,
+     2
+    ],
+    [
+     0,
+     2
+    ]
+   ],
+   [
+    [
+     0,
+     3
+    ],
+    [
+     0,
+     3
+    ]
+   ],
+   [
+    [
+     1,
+     0
+    ],
+    [
+     1,
+     0
+    ]
+   ],
+   [
+    [
+     1,
+     1
+    ],
+    [
+     1,
+     1
+    ]
+   ],
+   [
+    [
+     1,
+     2
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   [
+    [
+     1,
+     3
+    ],
+    [
+     1,
+     3
+    ]
+   ],
+   [
+    [
+     2,
+     0
+    ],
+    [
+     2,
+     0
+    ]
+   ],
+   [
+    [
+     2,
+     1
+    ],
+    [
+     2,
+     1
+    ]
+   ],
+   [
+    [
+     2,
+     2
+    ],
+    [
+     2,
+     2
+    ]
+   ],
+   [
+    [
+     2,
+     3
+    ],
+    [
+     2,
+     3
+    ]
+   ]
+  ],
+  "knife": "right",
+  "sweep": "trail",
+  "strip_axis": 0,
+  "trail_rule": true,
+  "ranking": "online joint SCOTS",
+  "joint_late_tables": {},
+  "checks": {
+   "duration_s": 580.1,
+   "min_tip_separation": 23.082576864625683,
+   "tip_separation_threshold": 20.0,
+   "ik_failures": 0,
+   "rcm_max_lateral_mm": {
+    "right": 0.0004,
+    "left": 0.0011
+   },
+   "rcm_lateral_limit_mm": 5.0,
+   "min_shaft_distance": 15.352316504776418,
+   "shaft_threshold": 7.0,
+   "joint_limit_margin_deg": 28.159796279364656,
+   "peak_joint_speed_deg_s": 12.952960834397942,
+   "min_keepout_margin": 8.0,
+   "uncertified_substeps": 0,
+   "substeps": 11602,
+   "min_obstacle_distance": 20.25,
+   "obstacle_threshold": 10.0,
+   "ok": true
+  },
+  "task": "wax_layers",
+  "backend": "online joint SCOTS",
+  "online": {
+   "steps": 5801,
+   "prepare_s": 209.8,
+   "track_corrections": 3425,
+   "step_ms": {
+    "median": 14.82,
+    "p99": 23.39,
+    "max": 41.25,
+    "over_delta": 0
+   },
+   "resyncs": {
+    "right": 1,
+    "left": 0
+   },
+   "late_tables": {}
+  }
+ }
+}
