@@ -1446,6 +1446,20 @@ class CoopPlanner:
             for a in ARMS:                                          # a supported stroke: only while the other holds
                 if not R[a].done and R[a].wp.stroke is not None and not self.holding(OTHER[a], p):
                     waiting[a] = True
+            if getattr(c, "after_where_it_is", False):
+                # (coop.after_where_it_is, user 2026-12-24, wax_layers: "the knife stays at the end of its cut until
+                # the nozzle has cleaned that strip") a target point with `after` is not headed for until the other
+                # arm has reached its mark: the arm stands where it is (the end of its last cut), not at that point
+                # (on its way there the knife ran into the nozzle's sweep, and the right of way sent it back)
+                # Not held still: its target is that spot, and the joint SCOTS move may take it off it to make room
+                # (the nozzle's strip end, 30 mm from the knife standing at its cut's end, was not certified)
+                self._stay = getattr(self, "_stay", {})
+                for a in ARMS:
+                    w, o = R[a].wp, R[OTHER[a]]
+                    if not R[a].done and w.after and w.after not in o.reached and not o.done:
+                        self._stay.setdefault((a, R[a].i), p[a].copy())
+                    else:
+                        self._stay.pop((a, R[a].i), None)
             contact = {a: (not R[a].done) and R[a].wp.contact for a in ARMS}
             m_tip, m_sh = self.margins(p, s)
             margin = min(m_tip, m_sh)
@@ -1461,6 +1475,9 @@ class CoopPlanner:
                     contact = {a: (not R[a].done) and R[a].wp.contact for a in ARMS}
                 roles, clear_t, stalled_dirs = None, None, []
             route_t = {a: R[a].target(p[a]) for a in ARMS}
+            for (a, i), x in getattr(self, "_stay", {}).items():   # (coop.after_where_it_is)
+                if R[a].i == i:
+                    route_t[a] = x.copy()
             for a in ARMS:                      # trailing: the target pulled back along the cut to the blade
                 lim = self.trail_limit(a, p)
                 if lim is not None:

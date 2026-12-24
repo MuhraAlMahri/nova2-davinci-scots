@@ -2,4 +2,4 @@
 include: [../../task_setups/wax_layers/params_wax_layers.yaml]
 tasks:
   wax_layers:
-    coop: {pairs: joint, field_strides: [0]}
+    coop: {pairs: joint, field_strides: [0], after_where_it_is: true}
