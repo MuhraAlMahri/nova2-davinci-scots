@@ -1,0 +1,5 @@
+# pairs: joint (nova2scots/joint.py) over the wax_layers setup (branch joint-middle-gap, 2026-12-24)
+include: [../../task_setups/wax_layers/params_wax_layers.yaml]
+tasks:
+  wax_layers:
+    coop: {pairs: joint, field_strides: [0]}

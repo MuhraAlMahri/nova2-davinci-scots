@@ -1,0 +1,5 @@
+# pairs: joint (nova2scots/joint.py) over the tube_cut setup (branch joint-middle-gap, 2026-12-24)
+include: [../../task_setups/tube_cut/params_tube_cut.yaml]
+tasks:
+  tube_cut:
+    coop: {pairs: joint, field_strides: [0]}

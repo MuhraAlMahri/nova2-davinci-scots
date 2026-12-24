@@ -1,46 +1,46 @@
 {
  "robot": "simulated tip plants (dry run)",
- "task_time_s": 110.16,
- "plan_duration_s": 111.5,
+ "task_time_s": 118.94,
+ "plan_duration_s": 119.6,
  "time_scale": 1.0,
- "executed_duration_s": 114.52,
+ "executed_duration_s": 123.3,
  "final_error_to_plan_end_mm": {
   "right": 0.2,
-  "left": 0.4
+  "left": 0.3
  },
  "final_error_to_task_goal_mm": {
   "right": 0.2,
-  "left": 0.4
+  "left": 0.3
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 5.6,
-  "left": 12.2
+  "right": 6.4,
+  "left": 13.9
  },
- "min_tip_tip_mm": 41.7,
+ "min_tip_tip_mm": 39.2,
  "tip_tip_threshold_mm": 28.0,
- "min_tool_gap_mm": 26.5,
+ "min_tool_gap_mm": 26.3,
  "tool_gap_threshold_mm": 20.0,
- "min_shaft_shaft_mm": 26.5,
- "min_shaft_pole_mm": 107.5,
- "min_shaft_camera_mm": 41.8,
- "min_housing_mm": 17.4,
+ "min_shaft_shaft_mm": 26.2,
+ "min_shaft_pole_mm": 104.7,
+ "min_shaft_camera_mm": 41.3,
+ "min_housing_mm": 15.9,
  "min_housing_pair": "right housing-camera",
- "min_shaft_obstacle_mm": 17.1,
+ "min_shaft_obstacle_mm": 17.0,
  "shaft_threshold_mm": 7.0,
  "obstacle_threshold_mm": 10.0,
  "min_keepout_margin_mm": {
   "right": {
-   "camera pole": 180.9,
+   "camera pole": 181.1,
    "camera": 273.7,
-   "plate": 21.1,
-   "depth limit": 10.1
+   "plate": 21.0,
+   "depth limit": 10.0
   },
   "left": {
-   "camera pole": 186.0,
-   "camera": 230.2,
-   "plate": 30.3,
-   "depth limit": 19.3
+   "camera pole": 186.2,
+   "camera": 230.1,
+   "plate": 21.3,
+   "depth limit": 10.3
   }
  },
  "modes": [
@@ -49,13 +49,49 @@
  ],
  "supervisor_events": [
   {
-   "t": 31.06,
+   "t": 36.66,
    "arm": "left",
    "event": "NOMINAL -> DEGRADED",
    "reason": "schedule (behind / off the plan)"
   },
   {
-   "t": 31.3,
+   "t": 37.44,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 83.86,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "schedule (behind / off the plan)"
+  },
+  {
+   "t": 87.3,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 88.66,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "schedule (behind / off the plan)"
+  },
+  {
+   "t": 88.8,
+   "arm": "left",
+   "event": "DEGRADED -> NOMINAL",
+   "reason": "clear"
+  },
+  {
+   "t": 88.92,
+   "arm": "left",
+   "event": "NOMINAL -> DEGRADED",
+   "reason": "schedule (behind / off the plan)"
+  },
+  {
+   "t": 93.78,
    "arm": "left",
    "event": "DEGRADED -> NOMINAL",
    "reason": "clear"
@@ -63,12 +99,12 @@
  ],
  "monitor_failures": {
   "left: schedule": {
-   "first_t": 31.06,
-   "ticks": 12
+   "first_t": 36.66,
+   "ticks": 461
   }
  },
- "filter_modified_fraction": 0.092,
- "servoj_commands_streamed": 11454,
+ "filter_modified_fraction": 0.042,
+ "servoj_commands_streamed": 12332,
  "controller_replies": {},
  "controller_rejections": {},
  "late_ticks": 0,
@@ -76,7 +112,7 @@
  "rcm": {
   "max_lateral_mm": {
    "right": 1.804,
-   "left": 1.818
+   "left": 1.65
   },
   "limit_mm": 5.0,
   "pivot_world_mm": {
@@ -98,20 +134,33 @@
  "reach_margin": null,
  "coop": {
   "events": [],
-  "steps": 1115,
-  "duration_s": 111.5,
+  "steps": 1196,
+  "duration_s": 119.6,
   "left_tool": "gripper",
-  "both_moving_s": 22.4,
+  "both_moving_s": 24.4,
   "both_held_s": 0.0,
   "leader_s": {
    "right": 0.0,
    "left": 0.0
   },
   "leaders_elected": [],
+  "joint": {
+   "steps": 1196,
+   "no_joint_move": 0,
+   "reach_moves": 1036,
+   "not_won": 0,
+   "terminal": 71,
+   "ik_refused": 0,
+   "T": 0.7,
+   "gap_syntheses": 19,
+   "gap_seconds": 58.3,
+   "middle_syntheses": 12,
+   "middle_seconds": 1.6
+  },
   "elect_on_conflict": true,
   "relative": {
-   "pairs_certified": 408138,
-   "pairs_refused": 2114,
+   "pairs_certified": 0,
+   "pairs_refused": 0,
    "gap_min": 20.0,
    "eta": 2.5,
    "domain_cells": 2730016,
@@ -160,7 +209,6 @@
     76.0
    ]
   ],
-  "ranking": "cost-to-go fields (around the other arm)",
-  "first_try": "straight-line ranking: coop: stuck at t 24.2 s with no arm able to make way (both waiting or in contact; knife at [286.0, 102.0, 76.0], gripper at [294.0, 145.25, 84.0])"
+  "ranking": "straight line to the target"
  }
 }

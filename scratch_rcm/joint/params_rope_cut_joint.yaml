@@ -1,0 +1,5 @@
+# pairs: joint (nova2scots/joint.py) over the rope_cut setup (branch joint-middle-gap, 2026-12-24)
+include: [../../task_setups/rope_cut/params_rope_cut.yaml]
+tasks:
+  rope_cut:
+    coop: {pairs: joint, field_strides: [0]}
