@@ -248,7 +248,8 @@ class CoopPlanner:
                 self.joint = joint.JointReach(cfg, self.rel, controllers, self.off,
                                               T=float(getattr(self.c, "joint_T", 0.7) or 0.7), log=log,
                                               w=float(getattr(self.c, "joint_w", 0) or 0),
-                                              half=int(getattr(self.c, "joint_half", 1) or 1))
+                                              half=int(getattr(self.c, "joint_half", 1) or 1),
+                                              gap_half=int(getattr(self.c, "joint_gap_half", 0) or 0))
         self.shaft_th = float(cfg.monitors.shaft_min_distance)
         # user 2026-12-22: SCOTS keeps the clearances by itself; the runtime monitors are only the backup. The planner
         # does not call the monitors: from the limits above (the task's spec, also checked by the monitors) it keeps
@@ -1433,7 +1434,8 @@ class CoopPlanner:
         R = self.R
         for a in ARMS:                                  # finished, then made way: back to its last point
             r = R[a]
-            if r.done and r.wps and not self.near(p[a], r.wps[-1].p):
+            if r.done and r.wps and not (np.abs(p[a] - r.wps[-1].p).max() <= self.stay_tol + 1e-9 if self.tol > 0
+                                         else self.near(p[a], r.wps[-1].p)):     # (online: its stay box)
                 r.i, r.dwelt = len(r.wps) - 1, r.wps[-1].dwell
                 r.seg_from = p[a].copy()
         for _ in range(2):

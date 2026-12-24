@@ -35,6 +35,7 @@ class OnlineDriver:
         if co.get("pairs") != "joint":
             raise ValueError(f"online: task {task_name} must plan with coop pairs: joint (it has {co.get('pairs')!r})")
         co["field_stride"] = 0                      # (the straight-line ranking: the joint step chooses the moves)
+        co.setdefault("joint_gap_half", 2)          # the gap's target rectangle, +-2 cells (joint.py)
         co.setdefault("target_tol", 0.5)            # mm per axis: an arm has arrived when its measured tip is in its
                                                     # target point's box (SCOTS's target set)
         task["coop"] = co

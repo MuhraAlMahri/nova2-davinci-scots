@@ -185,14 +185,17 @@ class ReachGrid:
 class JointReach:
     """The middle and gap reach controllers of both arms (one joint specification), on the relative controller's grid."""
 
-    def __init__(self, cfg, rel, P_ctrls, offsets, T=0.7, log=print, w=None, half=1):
+    def __init__(self, cfg, rel, P_ctrls, offsets, T=0.7, log=print, w=0.0, half=1, gap_half=None):
         self.cfg, self.rel, self.T, self.off = cfg, rel, float(T), offsets
         # the disturbance (SCOTS, robust reach): each tip p+ = p + T u + T w, |w| <= w_max per axis (model.w_max, the
         # safety controllers' bound); the middle moves by T w too, the gap by 2 T w (both arms' errors, as relative.py)
-        self.w = float(cfg.model.w_max if w is None else w)
+        self.w = float(w or 0.0)        # (0: nominal, as the Franka reach specs, growth 0)
         self.half = int(half)
+        # the gap's target rectangle (as the Franka specs': half-width 1.4 cells = +-2 cells; with +-1 a standing
+        # arm's measured spot put the box in a pocket of the one-arm-standing domain, tube_cut online)
+        self.gap_half = int(gap_half or half)
         g1, g2 = self.w * self.T, 2.0 * self.w * self.T
-        kw1, kw2 = dict(half=self.half, grow=g1), dict(half=self.half, grow=g2)
+        kw1, kw2 = dict(half=self.half, grow=g1), dict(half=self.gap_half, grow=g2)
         um, eu = float(cfg.grid.u_max), float(cfg.grid.eta_u)
         n = int(round(um / eu))
         # each arm's own inputs are k eta_u, |.| <= u_max per axis: u_c in steps of eta_u / 2 up to u_max,
@@ -238,11 +241,11 @@ class JointReach:
         self.stats = {"steps": 0, "no_joint_move": 0, "reach_moves": 0, "not_won": 0, "terminal": 0, "ik_refused": 0}
         log(f"  joint: middle grid {tuple(steps_c)} ({len(vals_c)} values per axis), gap grid {tuple(rel.steps)} "
             f"({len(vals_d)} values per axis, {int(dom.sum())} cells in the relative safety domain), T {self.T} s, "
-            f"disturbance w {self.w:g} mm/s (posts grown {g1:.2f} mm, the gap {g2:.2f} mm), target +-{self.half} cells")
+            f"disturbance w {self.w:g} mm/s (posts grown {g1:.2f} mm, the gap {g2:.2f} mm), target +-{self.half} cells (gap +-{self.gap_half})")
 
     def tag(self):
         """What the tables depend on besides the config: for the startup cache's file name."""
-        return f"w{self.w:g}_T{self.T:g}_h{self.half}"
+        return f"w{self.w:g}_T{self.T:g}_h{self.half}_g{self.gap_half}"
 
     def grids(self):
         return {"middle": self.mid, "gap": self.gap, "gap1": self.gap1, **{f"own_{a}": g for a, g in self.own.items()}}

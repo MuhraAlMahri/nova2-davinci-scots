@@ -227,8 +227,10 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                 time.sleep(stall)                           # a real slow tick (the runtime times its own ticks)
             states = rob.state()
             out = {}
-            if online is not None:          # online joint SCOTS: the move from the measured (delay-predicted) tips
-                tips = {a: (rt.arms[a].predictor.predict(states[a][0], now) - offsets[a], states[a][1]) for a in ARMS}
+            if online is not None:          # online joint SCOTS: the move from the MEASURED tips (SCOTS's closed
+                # loop reads the state; the delay-predicted tip runs ahead by u (timing.tau - the arm's real delay),
+                # ~1 mm at 7.5 mm/s, and an arm "arrived" that far short of its point, tube_cut online)
+                tips = {a: (np.asarray(states[a][0], float) - offsets[a], states[a][1]) for a in ARMS}
                 u_on = online.command(now, tips)
                 for a in ARMS:
                     out[a] = SimpleNamespace(u=np.asarray(u_on[a], float).copy(), stamp=now, seq=seq["n"], ref=None)
