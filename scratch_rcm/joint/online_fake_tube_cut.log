@@ -1,0 +1,19 @@
+  left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 151692 certified cells of 392084
+  left: cache (pfaces), 116580 certified cells of 392084
+2/5 online joint SCOTS: reach tables (built once, then loaded)
+  online: loaded 28 tables from tube_cut_f1c325aaafbb5596.npz in 4.5 s
+3/5 online run (fake Nova 2 controllers, dry run)
+  streaming to the fake Nova 2 controllers in real time: plan 243.0 s
+  online: the planner stopped: RuntimeError: coop: not finished within 240 s (knife at target point 0/4 [250.0, 115.0, 115.0], gripper at 0/13 [338.0, 130.0, 120.0])
+Traceback (most recent call last):
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 578, in <module>
+    main()
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 394, in main
+    run_one(cfg, args, p, ctrls, robot, out, info, (), online=online)
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 138, in run_one
+    p = online.executed_plan(ctrls)
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/online.py", line 165, in executed_plan
+    raise RuntimeError(f"online: no result ({self.error})")
+RuntimeError: online: no result (RuntimeError: coop: not finished within 240 s (knife at target point 0/4 [250.0, 115.0, 115.0], gripper at 0/13 [338.0, 130.0, 120.0]))
