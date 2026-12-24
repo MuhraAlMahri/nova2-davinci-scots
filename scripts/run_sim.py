@@ -315,6 +315,7 @@ def main():
     ap.add_argument("--backend", choices=("auto", "pfaces", "numpy"), default="auto", help="synthesis backend")
     ap.add_argument("--no-viewer", action="store_true", help="do not open the MuJoCo window at the end")
     ap.add_argument("--no-video", action="store_true")
+    ap.add_argument("--monitors", action="store_true", help="--online: keep the runtime monitors on (default off)")
     ap.add_argument("--online", action="store_true",
                     help="online joint SCOTS (coop pairs: joint): every 0.1 s the move from the measured tips, no "
                          "recorded plan; the reach tables are built at startup (simulated arms / fake controllers)")
@@ -383,6 +384,8 @@ def main():
         from nova2scots import online as online_mod
         print("2/5 online joint SCOTS: reach tables (built once, then loaded)")
         online = online_mod.OnlineDriver(cfg, args.task, ctrls)
+        online.monitors = bool(args.monitors)
+        print(f"  monitors: {'ON (backup)' if online.monitors else 'OFF (SCOTS alone)'}")
         online.prepare()
         p = online.start_plan()
         info = {"task": args.task, "controllers": "; ".join(srcs), "plan": "online (joint SCOTS every 0.1 s)"}

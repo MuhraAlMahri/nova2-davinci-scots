@@ -112,6 +112,9 @@ class Runtime:
         # --no-sponge-setup (the very first motion, sponge setup removed): the setup's sensor checks (load-cell force, camera /
         # sponge drift) are off for that run only; every keep-out and every other monitor stays on
         self.setup_checks = True
+        # no monitors (online joint SCOTS, user 2026-12-24: "remove the monitors"): no monitor result reaches the
+        # supervisor and no two-arm gate; what reaches the robots is SCOTS's move through the SCOTS filter alone
+        self.monitors_off = False
 
     def tick(self, now):
         t_start = time.perf_counter()
@@ -171,6 +174,8 @@ class Runtime:
                 retract_done = p_hat[2] >= self.retract_z or blocked or now - a.retract_since > RETRACT_TIMEOUT
             else:
                 a.retract_since = None
+            if self.monitors_off:
+                results = []                # (online joint SCOTS, user 2026-12-24: "remove the monitors")
             before = a.supervisor.mode
             d = a.supervisor.update(now, results, sample.seq if sample else None, in_slow, retract_done)
             changed = d.mode != before
@@ -216,7 +221,7 @@ class Runtime:
                 a.v = (self.lateral.filter(self.lateral_allowed, l_hat, -self.lateral_gain * l_hat)
                        if a.u is not None else None)
             pending.append((name, a, d, decision, sample, p_meas, p_hat, results))
-        if len(self.arms) == 2:
+        if len(self.arms) == 2 and not self.monitors_off:
             # Predictive gate: check the two-arm monitors WITH the commands about to be sent. Without it
             # the first command after a recovery is sent before any monitor sees it, and repeated
             # recoveries ratchet the tips together.

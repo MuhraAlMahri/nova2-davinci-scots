@@ -247,6 +247,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
         rt = Runtime(cfg, controllers, rob, nominal,
                      norm_cap=float(cfg.safety.hardware_speed_cap))   # every robot, sim included (user 2026-12-21)
         rt.simulated_time = robot == "sim"
+        rt.monitors_off = online is not None and not getattr(online, "monitors", False)
         rt.setup_checks = not no_sponge_setup
         t_last_fault = max((f.t1 for f in faults), default=0.0)
         max_s = max(t[-1] + ex.settle, t_last_fault) + 0.5 + (40.0 if faults else 6.0)   # 6 s of slack: a brief hold must not end the run before the task (and the way home) is done
