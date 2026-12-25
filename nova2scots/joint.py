@@ -416,8 +416,16 @@ class JointReach:
             self.stats["not_won"] += 1
         smooth = (np.abs(Ur - P.u_prev["right"]).sum(1)[:, None] + np.abs(Ul - P.u_prev["left"]).sum(1)[None, :])
         effort = np.linalg.norm(Ur, axis=1)[:, None] + np.linalg.norm(Ul, axis=1)[None, :]
+        # (coop.tie_direct, 2026-12-26, wax free_cut: a sideways drift off the slice's line is an exact tie in the
+        # tables, the per-axis time, and the smoothness tie-break kept the knife's arrival drift going for 17 mm:
+        # among equal table values, first the moves that end nearest the targets in a straight line)
+        direct = 0.0
+        if getattr(P.c, "tie_direct", False):
+            direct = (np.linalg.norm(goals["right"] - (p["right"] + dt * Ur), axis=1)[:, None]
+                      + np.linalg.norm(goals["left"] - (p["left"] + dt * Ul), axis=1)[None, :])
+            direct = (direct - direct[ok].min()) * 1e1
         key = np.where(ok, (term["right"][:, None] + term["left"][None, :]) * 1e9 + mx.astype(float) * 1e6
-                       + sm * 1e3 + smooth * 1e-1 + effort * 1e-3, np.inf)
+                       + sm * 1e3 + direct + smooth * 1e-1 + effort * 1e-3, np.inf)
         for _ in range(50):
             i = int(np.argmin(key))
             if not np.isfinite(key.flat[i]):

@@ -5,7 +5,7 @@ from nova2scots.routes import build_routes
 setup, task = sys.argv[1], sys.argv[2]
 cfg = config.for_task(config.load_setup(setup), task)
 ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
-t = copy.deepcopy(cfg.tasks[task]); t["coop"] = dict(t["coop"], field_stride=0, joint_gap_half=2)
+t = copy.deepcopy(cfg.tasks[task]); t["coop"] = dict(t["coop"], field_stride=0, joint_gap_half=2, tie_direct="direct" in sys.argv)
 routes, _ = build_routes(cfg, t, ctrls)
 P = coop.CoopPlanner(cfg, t, ctrls, routes, lambda *x: None); P.joint.keep_all()
 adv = P.advance; dev = {}; vec = {}
