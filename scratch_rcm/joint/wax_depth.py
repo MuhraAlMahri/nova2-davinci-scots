@@ -6,7 +6,7 @@ cfg = config.for_task(config.load_setup(setup), task)
 ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
 D = online.OnlineDriver(cfg, task, ctrls); D.prepare(); p = D.start_plan()
 P = D.planner; W = P.wax; m0 = dict(W["m"]); print("margins", m0, flush=True)
-cuts = (2.0, 2.25, 2.5, 3.0, 4.0); cnt = {a: {c: 0 for c in cuts} for a in m0}; n = [0]; deep = []; adv = P.advance
+cuts = (0.0, 1.0, 2.0, 2.5, 3.0); cnt = {a: {c: 0 for c in cuts} for a in m0}; n = [0]; deep = []; adv = P.advance
 def advance(pp):
     adv(pp); n[0] += 1
     if n[0] % 2: return                     # (advance runs twice a step)

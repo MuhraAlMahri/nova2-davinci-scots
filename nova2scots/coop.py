@@ -402,16 +402,26 @@ class CoopPlanner:
         on = None if rk.done or not rk.wp.contact else rk.wp.piece
         return cut, on
 
-    def wax_depth(self, a, pts, step=0.25, most=4.0):
-        """How far (mm, in steps) arm a's tool at each of pts is inside the uncut wax's margin band (0: outside)."""
-        pts = np.atleast_2d(np.asarray(pts, float))
-        d = np.zeros(len(pts))
-        for c in np.arange(0.0, most + 1e-9, step):
-            h = self.wax_hit(a, pts, shrink=c)
-            if not h.any():
-                break
-            d[h] = c + step
-        return d
+    def wax_avoid(self, a):
+        """(coop.free_cut, user 2026-12-25: "it should only take the first and last points of each strip as targets,
+        and SCOTS plans the cut") the uncut wax as an avoid set of the knife's OWN reach table: (name of the wax
+        state, the cells of its grid in the wax), or None. On a slice a cell is avoided only when all of it is in
+        the wax (the cut plane is a face between two layers, thinner than a cell)."""
+        W = self.wax
+        if W is None or self.joint is None or a != W["knife"] or not getattr(self.c, "free_cut", False):
+            return None
+        cut, on = self.wax_state()
+        name = f"c{cut}o{'' if on is None else on}"
+        key = (a, name)
+        if key not in self.joint.masks:
+            G = self.joint.own[a]
+            idx = np.stack(np.meshgrid(*[np.arange(n) for n in G.steps], indexing="ij"), axis=-1).reshape(-1, 3)
+            pts = G.lb + idx * G.eta - self.off[a]
+            hit = np.zeros(len(pts), bool)
+            for i in range(0, len(pts), 50000):
+                hit[i:i + 50000] = self.wax_hit(a, pts[i:i + 50000], shrink=0.0 if on is None else 0.5 * G.eta)
+            self.joint.masks[key] = hit.reshape(tuple(G.steps))
+        return name, self.joint.masks[key]
 
     def wax_hit(self, a, pts, shrink=0.0):
         """Which of arm a's tip positions pts would put its tool into the wax not yet cut (layers.wax_solid)."""
@@ -419,17 +429,22 @@ class CoopPlanner:
         pts = np.atleast_2d(np.asarray(pts, float))
         rk = self.R[W["knife"]]
         on = None if rk.done or not rk.wp.contact else rk.wp.piece
-        if a == W["knife"] and on is not None:
+        free = a == W["knife"] and on is not None and bool(getattr(self.c, "free_cut", False))
+        if a == W["knife"] and on is not None and not free:
             # the knife on its slice: the task's own straight cut. (Its blade's tip is ~3 mm past the strip: it runs
             # along the next strip's lower face, the same cut plane; 2026-12-22 the margin there stopped it at y 98)
             return np.zeros(len(pts), bool)
         X = (pts[:, None, :] + W["blade"][None]).reshape(-1, 3) if a == W["knife"] else pts
-        m = W["m"][a] - float(shrink)
+        # (free_cut, the knife on a slice: its piece is free, the other uncut wax solid by itself, no margin: the
+        # cut plane is the face between its layer and the wax below / the next strip)
+        m = (-float(getattr(self.c, "cut_margin", 0.5)) if free else W["m"][a]) - float(shrink)
         inside = np.hypot(X[:, 0] - W["C"][0], X[:, 1] - W["C"][1]) <= W["R"] + m
         hit = np.zeros(len(X), bool)
         for j, (i, k) in enumerate(W["pieces"]):
             if rk.done or rk.i > W["slice_i"][j]:
                 continue                                            # cut
+            if free and on == j:
+                continue                                            # the piece it is slicing
             (z0, z1), (lo, hi) = W["layers"][i], W["strips"][k]
             h = inside & (X[:, 2] >= z0 - m) & (X[:, 2] <= z1 + m) & (X[:, W["ax"]] >= lo - m) & (X[:, W["ax"]] <= hi + m)
             if on == j:                                             # being sliced: cut behind the blade's edge

@@ -121,20 +121,23 @@ class ReachGrid:
         k = np.floor((np.asarray(x, float) - self.lb) / self.eta + 0.5).astype(int)
         return None if (np.any(k < 0) or np.any(k >= self.steps)) else tuple(int(v) for v in k)
 
-    def levels(self, goal):
+    def levels(self, goal, extra=None):
+        """extra (name, mask): more cells to avoid for this table (e.g. the wax not yet cut, coop.free_cut)."""
         k = self.cell(goal)
         if k is None:
             raise RuntimeError(f"joint {self.name}: target {np.round(goal, 2).tolist()} outside the grid")
-        if k in self.cache:
-            self.cache[k] = self.cache.pop(k)
-            return self.cache[k]
+        key = k if extra is None else (k, extra[0])
+        avoid = self.avoid if extra is None else (self.avoid | extra[1])
+        if key in self.cache:
+            self.cache[key] = self.cache.pop(key)
+            return self.cache[key]
         # the target: the cells within `half` cells of the goal's (a post covers two cells per moving axis, so a
         # one-cell target is never won; the last mm are the terminal approach, JointReach.terminal)
         tgt = np.zeros(tuple(self.steps), bool)
         h = self.half
         tgt[tuple(slice(max(0, k[ax] - h), k[ax] + h + 1) for ax in range(3))] = True
-        if not (tgt & ~self.avoid).any():       # target not in the certified domain: the nearest certified cells
-            idx = np.argwhere(~self.avoid)
+        if not (tgt & ~avoid).any():       # target not in the certified domain: the nearest certified cells
+            idx = np.argwhere(~avoid)
             dist = np.abs(idx - np.array(k)).max(1)
             r = int(dist.min())                 # (the nearest certified cells, at least a few dozen: one or two
             while (dist <= r).sum() < 64:       # alone may lie in a pocket nothing reaches)
@@ -142,23 +145,23 @@ class ReachGrid:
             near = idx[dist <= r]
             tgt[tuple(near.T)] = True
         t0 = time.monotonic()
-        L, it = reach_levels(self.steps, tgt, self.avoid, [self.win] * 3)
+        L, it = reach_levels(self.steps, tgt, avoid, [self.win] * 3)
         self.seconds += time.monotonic() - t0
         self.syntheses += 1
         if self.frozen:                         # (online: a table not built at startup, built now: a slow step)
-            self.late.append((k, round(time.monotonic() - t0, 2)))
-        self.cache[k] = L
+            self.late.append((key, round(time.monotonic() - t0, 2)))
+        self.cache[key] = L
         while self.keep and len(self.cache) > self.keep:
             self.cache.pop(next(iter(self.cache)))
         return L
 
-    def value(self, goal, x, U):
+    def value(self, goal, x, U, extra=None):
         """SCOTS steps-to-go of where each input of U (n, 3) takes the tip in one reach step T from x (nominal model),
         interpolated between the cell centres (trilinear; INF where a corner is not won or outside the grid).
         (2026-12-24: the largest value over the post of x's CELL, and then the value of the one cell x + T u lies in,
         tied standing still with every slow move inside a 2.5 mm cell: the knife stood still on its straight leg in
         rope_cut, the ties going to the slowest move)"""
-        L = self.levels(goal)
+        L = self.levels(goal, extra)
         X = (np.asarray(x, float)[None, :] + self.T * np.asarray(U, float) - self.lb) / self.eta
         k0 = np.floor(X).astype(int)
         f = X - k0
@@ -177,9 +180,9 @@ class ReachGrid:
         out[bad] = float(INF)
         return out
 
-    def here(self, goal, x):
+    def here(self, goal, x, extra=None):
         k = self.cell(x)
-        return int(INF) if k is None else int(self.levels(goal)[k])
+        return int(INF) if k is None else int(self.levels(goal, extra)[k])
 
 
 class JointReach:
@@ -238,6 +241,7 @@ class JointReach:
                                     self.T, avoid=av, **kw1)
         self.log = log
         self.use_middle = False
+        self.masks = {}                 # (coop.wax_avoid: per arm and wax state, the cells in the uncut wax)
         self.stats = {"steps": 0, "no_joint_move": 0, "reach_moves": 0, "not_won": 0, "terminal": 0, "ik_refused": 0}
         log(f"  joint: middle grid {tuple(steps_c)} ({len(vals_c)} values per axis), gap grid {tuple(rel.steps)} "
             f"({len(vals_d)} values per axis, {int(dom.sum())} cells in the relative safety domain), T {self.T} s, "
@@ -268,7 +272,11 @@ class JointReach:
 
     def save(self, path):
         """Every table in memory, int16, compressed: {grid}|{i}_{j}_{k} -> levels."""
-        out = {f"{n}|{k[0]}_{k[1]}_{k[2]}": L for n, g in self.grids().items() for k, L in g.cache.items()}
+        out = {}
+        for n, g in self.grids().items():
+            for k, L in g.cache.items():
+                k, x = (k, "") if len(k) == 3 else (k[0], "|" + k[1])
+                out[f"{n}|{k[0]}_{k[1]}_{k[2]}{x}"] = L
         np.savez_compressed(path, **out)
         return len(out)
 
@@ -276,11 +284,12 @@ class JointReach:
         d = np.load(path)
         gs = self.grids()
         for key in d.files:
-            n, k = key.split("|")
-            gs[n].cache[tuple(int(v) for v in k.split("_"))] = d[key]
+            n, k, *x = key.split("|")
+            k = tuple(int(v) for v in k.split("_"))
+            gs[n].cache[(k, x[0]) if x else k] = d[key]
         return len(d.files)
 
-    def costs(self, goals, p, Ur, Ul, one=False):
+    def costs(self, goals, p, Ur, Ul, one=False, ex=None):
         """(max, sum) of the two steps-to-go for every joint move (Ur[i], Ul[j]): arrays (nR, nL)."""
         cs = (goals["left"] + goals["right"]) / 2.0
         ds = goals["right"] - goals["left"]
@@ -296,11 +305,15 @@ class JointReach:
         G = self.gap1 if one and 0 < self.gap1.here(ds, d) < INF else self.gap
         vd = G.value(ds, d, uD)[iD.ravel()].reshape(len(Ur), len(Ul))
         vc = self.mid.value(cs, c, uC)[iC.ravel()].reshape(len(Ur), len(Ul)) if self.use_middle else None
-        vr = self.own["right"].value(goals["right"] + self.off["right"], p["right"] + self.off["right"], Ur)[:, None]
-        vl = self.own["left"].value(goals["left"] + self.off["left"], p["left"] + self.off["left"], Ul)[None, :]
+        ex = ex or {}
+        vr = self.own["right"].value(goals["right"] + self.off["right"], p["right"] + self.off["right"], Ur,
+                                     ex.get("right"))[:, None]
+        vl = self.own["left"].value(goals["left"] + self.off["left"], p["left"] + self.off["left"], Ul,
+                                    ex.get("left"))[None, :]
         here = (G.here(ds, d), self.mid.here(cs, c) if self.use_middle else 0,
-                self.own["right"].here(goals["right"] + self.off["right"], p["right"] + self.off["right"]),
-                self.own["left"].here(goals["left"] + self.off["left"], p["left"] + self.off["left"]))
+                self.own["right"].here(goals["right"] + self.off["right"], p["right"] + self.off["right"],
+                                       ex.get("right")),
+                self.own["left"].here(goals["left"] + self.off["left"], p["left"] + self.off["left"], ex.get("left")))
         terms = [vd, vr, vl] + ([vc] if self.use_middle else [])
         mx = np.maximum.reduce([np.broadcast_to(t, vd.shape) for t in terms])
         return mx, sum(np.broadcast_to(t, vd.shape) for t in terms), here
@@ -325,7 +338,9 @@ class JointReach:
         if getattr(c, "planar", False):
             keep &= np.abs(safe[:, 2]) < 1e-9
         nxt = p[a] + dt * safe
-        if wp is not None and wp.straight and np.allclose(target, wp.p):
+        free = bool(getattr(c, "free_cut", False)) and wp is not None and wp.contact and \
+            getattr(wp, "piece", None) is not None      # (a wax slice: only its two ends are given, the cut is SCOTS's)
+        if wp is not None and wp.straight and np.allclose(target, wp.p) and not free:
             if _seg_point(P.R[a].seg_from, wp.p, p[a]) <= 1.01:           # on its cut line: stays on it
                 keep &= np.array([_seg_point(P.R[a].seg_from, wp.p, x) for x in nxt]) <= 1.01
         n = P.blade_n[a]
@@ -336,14 +351,6 @@ class JointReach:
         if P.wax is not None:
             if not P.wax_hit(a, p[a])[0]:
                 keep &= ~P.wax_hit(a, nxt)                                 # not into the uncut wax
-            elif P.tol > 0:
-                # (online) a measured tip inside its margin band (e.g. arrived 0.5 mm before the slice's end, still
-                # inside): only moves out of it or shallower. Without this the rule was off there and the knife went
-                # back along its cut through the next strip (wax_layers online, 2026-12-25)
-                d0, d1 = float(P.wax_depth(a, p[a])[0]), P.wax_depth(a, nxt)
-                out = (d1 <= 0) | (d1 < d0)
-                if (keep & out).any():
-                    keep &= out
         lim = P.trail_limit(a, p)
         if lim is not None:                                                # never ahead of the blade along the cut
             t_ = np.asarray(P.R[a].wp.trail[0], float)
@@ -387,7 +394,8 @@ class JointReach:
         if any(not len(U[a]) for a in ARMS):
             return None
         one = any(waiting[a] for a in ARMS) and not all(waiting[a] for a in ARMS)
-        here = self.costs(goals, p, np.zeros((1, 3)), np.zeros((1, 3)), one)[2]
+        ex = {a: P.wax_avoid(a) for a in ARMS}       # (coop.free_cut: the uncut wax in the arm's own table)
+        here = self.costs(goals, p, np.zeros((1, 3)), np.zeros((1, 3)), one, ex)[2]
         here = here[:1] + here[2:] + (here[1:2] if self.use_middle else ())
         own_here = {"right": here[1], "left": here[2]}
         term = {a: np.zeros(len(U[a])) for a in ARMS}
@@ -403,7 +411,7 @@ class JointReach:
         ok = self.rel.pairs_ok(p["right"] - p["left"], Ur, Ul)
         if not ok.any():
             return None
-        mx, sm, _ = self.costs(goals, p, Ur, Ul, one)
+        mx, sm, _ = self.costs(goals, p, Ur, Ul, one, ex)
         if max(here) >= int(INF):
             self.stats["not_won"] += 1
         smooth = (np.abs(Ur - P.u_prev["right"]).sum(1)[:, None] + np.abs(Ul - P.u_prev["left"]).sum(1)[None, :])
