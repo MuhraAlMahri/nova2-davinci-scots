@@ -333,8 +333,17 @@ class JointReach:
             touch = P.in_sponge(p[a])[0] | P.in_sponge(nxt)
             ref = P.anchor[a] if P.anchor[a] is not None else p[a]
             keep &= ~touch | (np.abs((nxt - ref) @ n) <= P.blade_tol + 1e-9)
-        if P.wax is not None and not P.wax_hit(a, p[a])[0]:
-            keep &= ~P.wax_hit(a, nxt)                                     # not into the uncut wax
+        if P.wax is not None:
+            if not P.wax_hit(a, p[a])[0]:
+                keep &= ~P.wax_hit(a, nxt)                                 # not into the uncut wax
+            elif P.tol > 0:
+                # (online) a measured tip inside its margin band (e.g. arrived 0.5 mm before the slice's end, still
+                # inside): only moves out of it or shallower. Without this the rule was off there and the knife went
+                # back along its cut through the next strip (wax_layers online, 2026-12-25)
+                d0, d1 = float(P.wax_depth(a, p[a])[0]), P.wax_depth(a, nxt)
+                out = (d1 <= 0) | (d1 < d0)
+                if (keep & out).any():
+                    keep &= out
         lim = P.trail_limit(a, p)
         if lim is not None:                                                # never ahead of the blade along the cut
             t_ = np.asarray(P.R[a].wp.trail[0], float)

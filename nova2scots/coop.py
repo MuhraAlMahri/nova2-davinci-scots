@@ -402,7 +402,18 @@ class CoopPlanner:
         on = None if rk.done or not rk.wp.contact else rk.wp.piece
         return cut, on
 
-    def wax_hit(self, a, pts):
+    def wax_depth(self, a, pts, step=0.25, most=4.0):
+        """How far (mm, in steps) arm a's tool at each of pts is inside the uncut wax's margin band (0: outside)."""
+        pts = np.atleast_2d(np.asarray(pts, float))
+        d = np.zeros(len(pts))
+        for c in np.arange(0.0, most + 1e-9, step):
+            h = self.wax_hit(a, pts, shrink=c)
+            if not h.any():
+                break
+            d[h] = c + step
+        return d
+
+    def wax_hit(self, a, pts, shrink=0.0):
         """Which of arm a's tip positions pts would put its tool into the wax not yet cut (layers.wax_solid)."""
         W = self.wax
         pts = np.atleast_2d(np.asarray(pts, float))
@@ -413,7 +424,7 @@ class CoopPlanner:
             # along the next strip's lower face, the same cut plane; 2026-12-22 the margin there stopped it at y 98)
             return np.zeros(len(pts), bool)
         X = (pts[:, None, :] + W["blade"][None]).reshape(-1, 3) if a == W["knife"] else pts
-        m = W["m"][a]
+        m = W["m"][a] - float(shrink)
         inside = np.hypot(X[:, 0] - W["C"][0], X[:, 1] - W["C"][1]) <= W["R"] + m
         hit = np.zeros(len(X), bool)
         for j, (i, k) in enumerate(W["pieces"]):
