@@ -6,7 +6,7 @@ from nova2scots.routes import build_routes
 setup, task = sys.argv[1], sys.argv[2]
 cfg = config.for_task(config.load_setup(setup), task)
 ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
-t = copy.deepcopy(cfg.tasks[task]); t["coop"] = dict(t["coop"], field_stride=0, joint_gap_half=2)
+t = copy.deepcopy(cfg.tasks[task]); t["coop"] = dict(t["coop"], field_stride=0, joint_gap_half=2, tie_direct=True)
 routes, _ = build_routes(cfg, t, ctrls)
 P = coop.CoopPlanner(cfg, t, ctrls, routes, lambda *x: None); J = P.joint; J.keep_all()
 cap = {}
@@ -27,7 +27,7 @@ s0 = J._step; n = [0]; seen = [False]; tot = dict(steps=0, drift=0, tie=0, strai
 def _step(P_, p, q, s, targets, waiting, wide):
     out = s0(P_, p, q, s, targets, waiting, wide)
     r = P.R["right"]
-    on = (not r.done) and r.wp.contact and r.wp.piece == 1
+    on = (not r.done) and r.wp.contact and r.wp.piece == int(sys.argv[3])
     if on: seen[0] = True
     elif seen[0]: raise Done()
     if on and out is not None and "ok" in cap and cap["mx"].shape == cap["ok"].shape:

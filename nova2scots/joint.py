@@ -423,7 +423,7 @@ class JointReach:
         if getattr(P.c, "tie_direct", False):
             direct = (np.linalg.norm(goals["right"] - (p["right"] + dt * Ur), axis=1)[:, None]
                       + np.linalg.norm(goals["left"] - (p["left"] + dt * Ul), axis=1)[None, :])
-            direct = (direct - direct[ok].min()) * 1e1
+            direct = (direct - direct[ok].min()) * 1e2
         key = np.where(ok, (term["right"][:, None] + term["left"][None, :]) * 1e9 + mx.astype(float) * 1e6
                        + sm * 1e3 + direct + smooth * 1e-1 + effort * 1e-3, np.inf)
         for _ in range(50):
