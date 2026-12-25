@@ -443,8 +443,8 @@ class CoopPlanner:
         for j, (i, k) in enumerate(W["pieces"]):
             if rk.done or rk.i > W["slice_i"][j]:
                 continue                                            # cut
-            if free and on == j:
-                continue                                            # the piece it is slicing
+            if free and (on == j or W["layers"][i][1] > W["layers"][W["pieces"][on][0]][0] + 1e-6):
+                continue        # the piece it is slicing; (user 2026-12-25) and all but the wax UNDER its layer
             (z0, z1), (lo, hi) = W["layers"][i], W["strips"][k]
             h = inside & (X[:, 2] >= z0 - m) & (X[:, 2] <= z1 + m) & (X[:, W["ax"]] >= lo - m) & (X[:, W["ax"]] <= hi + m)
             if on == j:                                             # being sliced: cut behind the blade's edge
