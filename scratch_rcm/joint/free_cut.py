@@ -9,8 +9,11 @@ t = copy.deepcopy(cfg.tasks[task]); t["coop"] = dict(t["coop"], field_stride=0, 
 routes, _ = build_routes(cfg, t, ctrls)
 P = coop.CoopPlanner(cfg, t, ctrls, routes, lambda *x: None); P.joint.keep_all()
 adv = P.advance; dev = {}; vec = {}
+trace = []
 def advance(p):
     adv(p); r = P.R["right"]
+    on = (not r.done) and r.wp.contact and r.wp.piece is not None
+    trace.append(np.concatenate([p["right"], p["left"], [r.wp.piece if on else -1], r.seg_from if on else [0, 0, 0], r.wp.p if on else [0, 0, 0], [P.wax_state()[0]]]))
     if not r.done and r.wp.contact and r.wp.piece is not None:
         a, b = r.seg_from, r.wp.p; e = (b - a) / np.linalg.norm(b - a); d = p["right"] - a
         v = d - (d @ e) * e; n = float(np.linalg.norm(v))
@@ -25,3 +28,7 @@ except Exception as ex:
 print("wall", round(time.time() - t0), "s; own tables", {n: len(g.cache) for n, g in P.joint.grids().items()}, "masks", len(P.joint.masks))
 print("knife off its straight cut, mm per piece:", {k: round(v, 2) for k, v in sorted(dev.items())})
 for k in sorted(vec): print("piece", k, "off-line (x,y,z)", vec[k][0], "at", vec[k][1], "of", vec[k][2], "mm; nozzle", vec[k][3], "knife", vec[k][4])
+
+if len(sys.argv) > 3:
+    W = P.wax
+    np.savez(sys.argv[3], trace=np.array(trace), C=W["C"], R=W["R"], ax=W["ax"], layers=np.array(W["layers"]), strips=np.array(W["strips"]), pieces=np.array(W["pieces"]))
