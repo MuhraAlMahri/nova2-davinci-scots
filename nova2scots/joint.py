@@ -430,7 +430,9 @@ class JointReach:
         if getattr(P.c, "tie_direct", False):
             # ("cut": only for an arm on a cut, a target point in contact; on its way between cuts the smoothest of
             # the equal moves, as before: there the direct pick reversed an axis on 5 - 13 % of the steps)
-            on = {a: P.c.tie_direct != "cut" or (not P.R[a].done and P.R[a].wp.contact) for a in ARMS}
+            on = {a: P.c.tie_direct != "cut" or (not P.R[a].done and (P.R[a].wp.contact or P.R[a].wp.keep))
+                  for a in ARMS}      # (keep: work points, the nozzle's sweep rows: with the smooth pick it drifted
+                                      # 3 mm under its row into the wax's margin, 2026-12-26)
             direct = (on["right"] * np.linalg.norm(goals["right"] - (p["right"] + dt * Ur), axis=1)[:, None]
                       + on["left"] * np.linalg.norm(goals["left"] - (p["left"] + dt * Ul), axis=1)[None, :])
             direct = (direct - direct[ok].min()) * 1e2
