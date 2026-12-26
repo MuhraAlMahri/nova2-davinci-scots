@@ -251,7 +251,9 @@ class CoopPlanner:
                                               T=float(getattr(self.c, "joint_T", 0.7) or 0.7), log=log,
                                               w=float(getattr(self.c, "joint_w", 0) or 0),
                                               half=int(getattr(self.c, "joint_half", 1) or 1),
-                                              gap_half=int(getattr(self.c, "joint_gap_half", 0) or 0))
+                                              gap_half=int(getattr(self.c, "joint_gap_half", 0) or 0),
+                                              w_own=getattr(self.c, "joint_w_own", None),
+                                              own_half=getattr(self.c, "joint_own_half", None))
         self.shaft_th = float(cfg.monitors.shaft_min_distance)
         # user 2026-12-22: SCOTS keeps the clearances by itself; the runtime monitors are only the backup. The planner
         # does not call the monitors: from the limits above (the task's spec, also checked by the monitors) it keeps

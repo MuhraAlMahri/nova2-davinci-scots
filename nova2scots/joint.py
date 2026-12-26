@@ -201,7 +201,8 @@ class ReachGrid:
 class JointReach:
     """The middle and gap reach controllers of both arms (one joint specification), on the relative controller's grid."""
 
-    def __init__(self, cfg, rel, P_ctrls, offsets, T=0.7, log=print, w=0.0, half=1, gap_half=None):
+    def __init__(self, cfg, rel, P_ctrls, offsets, T=0.7, log=print, w=0.0, half=1, gap_half=None, w_own=None,
+                 own_half=None):
         self.cfg, self.rel, self.T, self.off = cfg, rel, float(T), offsets
         # the disturbance (SCOTS, robust reach): each tip p+ = p + T u + T w, |w| <= w_max per axis (model.w_max, the
         # safety controllers' bound); the middle moves by T w too, the gap by 2 T w (both arms' errors, as relative.py)
@@ -212,6 +213,11 @@ class JointReach:
         self.gap_half = int(gap_half or half)
         g1, g2 = self.w * self.T, 2.0 * self.w * self.T
         kw1, kw2 = dict(half=self.half, grow=g1), dict(half=self.gap_half, grow=g2)
+        # (2026-12-26, user: the disturbance, SCOTS's own way, so a tip's tracking error does not put it in a
+        # keep-out) each arm's OWN table alone with its disturbance w_own (the gap's tables win nothing with one)
+        self.w_own = self.w if w_own is None else float(w_own)
+        self.own_half = self.half if own_half is None else int(own_half)
+        kwo = dict(half=self.own_half, grow=self.w_own * self.T)
         um, eu = float(cfg.grid.u_max), float(cfg.grid.eta_u)
         n = int(round(um / eu))
         # each arm's own inputs are k eta_u, |.| <= u_max per axis: u_c in steps of eta_u / 2 up to u_max,
@@ -251,7 +257,7 @@ class JointReach:
         for a, ctrl in P_ctrls.items():
             av = ~ctrl.domain.reshape(tuple(ctrl.steps), order="F")
             self.own[a] = ReachGrid(a, ctrl.lb, float(ctrl.eta[0]), ctrl.steps, vals_d[np.abs(vals_d) <= um + 1e-9],
-                                    self.T, avoid=av, **kw1)
+                                    self.T, avoid=av, **kwo)
         self.log = log
         self.use_middle = False
         self.masks = {}                 # (coop.wax_avoid: per arm and wax state, the cells in the uncut wax)
@@ -262,7 +268,8 @@ class JointReach:
 
     def tag(self):
         """What the tables depend on besides the config: for the startup cache's file name."""
-        return f"w{self.w:g}_T{self.T:g}_h{self.half}_g{self.gap_half}"
+        return f"w{self.w:g}_T{self.T:g}_h{self.half}_g{self.gap_half}" + (
+            "" if (self.w_own, self.own_half) == (self.w, self.half) else f"_wo{self.w_own:g}_ho{self.own_half}")
 
     def grids(self):
         return {"middle": self.mid, "gap": self.gap, "gap1": self.gap1, **{f"own_{a}": g for a, g in self.own.items()}}

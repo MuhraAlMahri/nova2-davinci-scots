@@ -5,7 +5,7 @@ from nova2scots.routes import build_routes
 setup, task = sys.argv[1], sys.argv[2]
 cfg = config.for_task(config.load_setup(setup), task)
 ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
-t = copy.deepcopy(cfg.tasks[task]); t["coop"] = dict(t["coop"], field_stride=0, joint_gap_half=2, tie_direct="direct" in sys.argv)
+t = copy.deepcopy(cfg.tasks[task]); t["coop"] = dict(t["coop"], field_stride=0, joint_gap_half=2, tie_direct="cut", **{k: float(v) if "." in v else int(v) for k, v in (x.split("=") for x in sys.argv[4:] if "=" in x)})
 routes, _ = build_routes(cfg, t, ctrls)
 P = coop.CoopPlanner(cfg, t, ctrls, routes, lambda *x: None); P.joint.keep_all()
 adv = P.advance; dev = {}; vec = {}
@@ -26,6 +26,8 @@ try:
 except Exception as ex:
     print("FAILED", ex, P.joint.stats)
 print("wall", round(time.time() - t0), "s; own tables", {n: len(g.cache) for n, g in P.joint.grids().items()}, "masks", len(P.joint.masks))
+T_ = np.array(trace); on_ = T_[:, 6] >= 0
+print("knife z minus its slice line z while slicing: min %.2f median %.2f max %.2f" % tuple(f(T_[on_, 2] - T_[on_, 12]) for f in (np.min, np.median, np.max)))
 print("knife off its straight cut, mm per piece:", {k: round(v, 2) for k, v in sorted(dev.items())})
 for k in sorted(vec): print("piece", k, "off-line (x,y,z)", vec[k][0], "at", vec[k][1], "of", vec[k][2], "mm; nozzle", vec[k][3], "knife", vec[k][4])
 
