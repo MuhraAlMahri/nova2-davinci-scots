@@ -428,8 +428,11 @@ class JointReach:
         # among equal table values, first the moves that end nearest the targets in a straight line)
         direct = 0.0
         if getattr(P.c, "tie_direct", False):
-            direct = (np.linalg.norm(goals["right"] - (p["right"] + dt * Ur), axis=1)[:, None]
-                      + np.linalg.norm(goals["left"] - (p["left"] + dt * Ul), axis=1)[None, :])
+            # ("cut": only for an arm on a cut, a target point in contact; on its way between cuts the smoothest of
+            # the equal moves, as before: there the direct pick reversed an axis on 5 - 13 % of the steps)
+            on = {a: P.c.tie_direct != "cut" or (not P.R[a].done and P.R[a].wp.contact) for a in ARMS}
+            direct = (on["right"] * np.linalg.norm(goals["right"] - (p["right"] + dt * Ur), axis=1)[:, None]
+                      + on["left"] * np.linalg.norm(goals["left"] - (p["left"] + dt * Ul), axis=1)[None, :])
             direct = (direct - direct[ok].min()) * 1e2
         key = np.where(ok, (term["right"][:, None] + term["left"][None, :]) * 1e9 + mx.astype(float) * 1e6
                        + sm * 1e3 + direct + smooth * 1e-1 + effort * 1e-3, np.inf)

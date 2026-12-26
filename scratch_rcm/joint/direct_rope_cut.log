@@ -4,19 +4,19 @@
   left: cache (pfaces), 116580 certified cells of 392084
 2/5 online joint SCOTS: reach tables (built once, then loaded)
   monitors: OFF (SCOTS alone)
-  online: built 8 tables (nominal run 28.3 s on the model), saved to rope_cut_34a90342dd3fbb57_w0_T0.7_h1_g2.npz in 22.0 s
+  online: built 8 tables (nominal run 28.3 s on the model), saved to rope_cut_a9bde1656f5123a0_w0_T0.7_h1_g2.npz in 20.3 s
 3/5 online run (simulated arms, dry run)
   streaming to the simulated arms: plan 243.0 s
-  joint: {'steps': 288, 'no_joint_move': 0, 'reach_moves': 247, 'not_won': 0, 'terminal': 25, 'ik_refused': 0, 'T': 0.7, 'gap_syntheses': 4, 'gap_seconds': 13.1, 'middle_syntheses': 0, 'middle_seconds': 0.0}
-  online: {'steps': 288, 'prepare_s': 22.0, 'step_ms': {'median': 3.44, 'p99': 20.85, 'max': 42.23, 'over_delta': 0}, 'late_tables': {}, 'disturbance_mm_s': {'right': {'median': 2.64, 'p99': 5.93, 'max': 6.96}, 'left': {'median': 2.19, 'p99': 5.92, 'max': 6.84}}}
+  joint: {'steps': 288, 'no_joint_move': 0, 'reach_moves': 247, 'not_won': 0, 'terminal': 25, 'ik_refused': 0, 'T': 0.7, 'gap_syntheses': 4, 'gap_seconds': 11.8, 'middle_syntheses': 0, 'middle_seconds': 0.0}
+  online: {'steps': 288, 'prepare_s': 20.3, 'step_ms': {'median': 3.19, 'p99': 19.07, 'max': 37.7, 'over_delta': 0}, 'late_tables': {}, 'disturbance_mm_s': {'right': {'median': 2.64, 'p99': 5.93, 'max': 6.96}, 'left': {'median': 2.19, 'p99': 5.92, 'max': 6.84}}}
   online moves checked: 28.8 s; tips >= 30.9 mm, shafts >= 15.1 mm, 0 of 576 sub-steps uncertified
 4/5 video, plot, summary
     video  10.0 / 31.8 s
     video  20.0 / 31.8 s
     video  30.0 / 31.8 s
-  video: 796 frames 1520x720 in 12 s -> /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/rope_cut_online/video.mp4
+  video: 796 frames 1520x720 in 11 s -> /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/rope_cut_online/video.mp4
 
-# Simulation: task rope_cut (2026-12-26 02:37)
+# Simulation: task rope_cut (2026-12-26 08:49)
 
 - Robot: simulated tip plants (dry run); nothing was sent to a real arm.
 - Controllers: right cache (pfaces); left cache (pfaces); plan: online (joint SCOTS every 0.1 s).
@@ -64,4 +64,4 @@ Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED box
 
 Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.
 
-(total 45 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/rope_cut_online
+(total 41 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/rope_cut_online

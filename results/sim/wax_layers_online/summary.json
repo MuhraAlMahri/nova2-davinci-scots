@@ -1,48 +1,48 @@
 {
  "robot": "simulated tip plants (dry run)",
- "task_time_s": 443.94,
- "plan_duration_s": 442.0,
+ "task_time_s": 474.26,
+ "plan_duration_s": 474.4,
  "time_scale": 1.0,
- "executed_duration_s": 445.0,
+ "executed_duration_s": 477.4,
  "final_error_to_plan_end_mm": {
-  "right": 0.2,
-  "left": 1.1
+  "right": 0.4,
+  "left": 0.7
  },
  "final_error_to_task_goal_mm": {
   "right": 0.7,
-  "left": 0.9
+  "left": 0.7
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 0.8,
-  "left": 1.2
+  "right": 0.5,
+  "left": 1.0
  },
- "min_tip_tip_mm": 31.4,
+ "min_tip_tip_mm": 32.2,
  "tip_tip_threshold_mm": 28.0,
- "min_tool_gap_mm": 22.7,
+ "min_tool_gap_mm": 22.8,
  "tool_gap_threshold_mm": 20.0,
- "min_shaft_shaft_mm": 22.9,
- "min_shaft_pole_mm": 86.5,
- "min_shaft_camera_mm": 38.6,
- "min_housing_mm": 26.4,
+ "min_shaft_shaft_mm": 23.0,
+ "min_shaft_pole_mm": 84.6,
+ "min_shaft_camera_mm": 36.0,
+ "min_housing_mm": 26.3,
  "min_housing_pair": "right housing-camera",
- "min_shaft_obstacle_mm": 42.6,
+ "min_shaft_obstacle_mm": 39.7,
  "shaft_threshold_mm": 7.0,
  "obstacle_threshold_mm": 10.0,
  "min_keepout_margin_mm": {
   "right": {
-   "camera pole": 134.4,
-   "camera": 222.9,
-   "plate": 46.6,
-   "wax stand": 22.6,
-   "depth limit": 36.6
+   "camera pole": 134.1,
+   "camera": 222.8,
+   "plate": 46.1,
+   "wax stand": 22.3,
+   "depth limit": 36.1
   },
   "left": {
    "camera pole": 165.3,
-   "camera": 261.4,
-   "plate": 49.4,
-   "wax stand": 25.4,
-   "depth limit": 39.4
+   "camera": 251.0,
+   "plate": 43.7,
+   "wax stand": 20.6,
+   "depth limit": 33.7
   }
  },
  "modes": [
@@ -51,7 +51,7 @@
  "supervisor_events": [],
  "monitor_failures": {},
  "filter_modified_fraction": 0.0,
- "servoj_commands_streamed": 44502,
+ "servoj_commands_streamed": 47742,
  "controller_replies": {},
  "controller_rejections": {},
  "late_ticks": 0,
@@ -79,13 +79,13 @@
  "controllers": "right cache (pfaces); left cache (pfaces)",
  "plan": "online (joint SCOTS every 0.1 s)",
  "online": {
-  "steps": 4420,
-  "prepare_s": 203.7,
+  "steps": 4744,
+  "prepare_s": 188.0,
   "step_ms": {
-   "median": 17.35,
-   "p99": 23.92,
-   "max": 2637.85,
-   "over_delta": 15
+   "median": 17.94,
+   "p99": 22.29,
+   "max": 2822.55,
+   "over_delta": 1
   },
   "late_tables": {
    "gap": [
@@ -95,151 +95,47 @@
       113,
       64
      ],
-     2.61
+     2.65
     ]
    ],
    "own_left": [
     [
      [
-      40,
-      26,
+      24,
+      19,
       20
      ],
-     0.12
-    ],
-    [
-     [
-      40,
-      27,
-      20
-     ],
-     0.12
-    ],
-    [
-     [
-      40,
-      28,
-      20
-     ],
-     0.12
-    ],
-    [
-     [
-      40,
-      29,
-      20
-     ],
-     0.12
-    ],
-    [
-     [
-      40,
-      30,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      31,
-      20
-     ],
-     0.12
-    ],
-    [
-     [
-      40,
-      32,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      33,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      34,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      35,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      36,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      37,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      38,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      39,
-      20
-     ],
-     0.11
+     0.14
     ]
    ]
   },
   "disturbance_mm_s": {
    "right": {
-    "median": 3.11,
-    "p99": 8.56,
-    "max": 11.61
+    "median": 3.05,
+    "p99": 8.23,
+    "max": 12.81
    },
    "left": {
-    "median": 3.19,
-    "p99": 9.39,
-    "max": 12.46
+    "median": 3.01,
+    "p99": 8.8,
+    "max": 13.34
    }
   }
  },
  "coop": {
   "events": [
    {
-    "t": 64.9,
+    "t": 70.2,
     "event": "elect",
     "leader": "left",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
      "right": 94.2,
-     "left": 18.4
+     "left": 19.1
     }
    },
    {
-    "t": 65.0,
+    "t": 70.3,
     "event": "make_way",
     "arm": "right",
     "target": [
@@ -250,22 +146,22 @@
     "how": "back where it waits"
    },
    {
-    "t": 70.2,
+    "t": 75.8,
     "event": "release",
     "leader": "left"
    },
    {
-    "t": 105.5,
+    "t": 115.8,
     "event": "elect",
     "leader": "left",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 94.0,
-     "left": 17.8
+     "right": 94.5,
+     "left": 20.6
     }
    },
    {
-    "t": 105.6,
+    "t": 115.9,
     "event": "make_way",
     "arm": "right",
     "target": [
@@ -276,22 +172,74 @@
     "how": "back where it waits"
    },
    {
-    "t": 110.8,
+    "t": 122.0,
     "event": "release",
     "leader": "left"
    },
    {
-    "t": 144.6,
+    "t": 227.8,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 94.1,
+     "left": 19.7
+    }
+   },
+   {
+    "t": 227.9,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 233.0,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 267.9,
+    "event": "elect",
+    "leader": "left",
+    "rule": "stuck: closest to its goal",
+    "to_goal_mm": {
+     "right": 94.2,
+     "left": 19.5
+    }
+   },
+   {
+    "t": 268.0,
+    "event": "make_way",
+    "arm": "right",
+    "target": [
+     300.0,
+     200.0,
+     140.0
+    ],
+    "how": "back where it waits"
+   },
+   {
+    "t": 273.8,
+    "event": "release",
+    "leader": "left"
+   },
+   {
+    "t": 311.0,
     "event": "elect",
     "leader": "left",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
      "right": 111.0,
-     "left": 1.5
+     "left": 1.9
     }
    },
    {
-    "t": 144.7,
+    "t": 311.1,
     "event": "make_way",
     "arm": "right",
     "target": [
@@ -302,48 +250,22 @@
     "how": "back where it waits"
    },
    {
-    "t": 145.1,
+    "t": 311.5,
     "event": "release",
     "leader": "left"
    },
    {
-    "t": 205.9,
+    "t": 379.5,
     "event": "elect",
     "leader": "left",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 94.2,
-     "left": 17.5
-    }
-   },
-   {
-    "t": 206.0,
-    "event": "make_way",
-    "arm": "right",
-    "target": [
-     300.0,
-     200.0,
-     140.0
-    ],
-    "how": "back where it waits"
-   },
-   {
-    "t": 211.7,
-    "event": "release",
-    "leader": "left"
-   },
-   {
-    "t": 249.0,
-    "event": "elect",
-    "leader": "left",
-    "rule": "stuck: closest to its goal",
-    "to_goal_mm": {
-     "right": 94.8,
+     "right": 94.4,
      "left": 17.8
     }
    },
    {
-    "t": 249.1,
+    "t": 379.6,
     "event": "make_way",
     "arm": "right",
     "target": [
@@ -354,22 +276,22 @@
     "how": "back where it waits"
    },
    {
-    "t": 254.3,
+    "t": 385.3,
     "event": "release",
     "leader": "left"
    },
    {
-    "t": 288.9,
+    "t": 422.2,
     "event": "elect",
     "leader": "left",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 110.9,
-     "left": 1.8
+     "right": 93.8,
+     "left": 20.9
     }
    },
    {
-    "t": 289.0,
+    "t": 422.3,
     "event": "make_way",
     "arm": "right",
     "target": [
@@ -380,74 +302,21 @@
     "how": "back where it waits"
    },
    {
-    "t": 289.5,
-    "event": "release",
-    "leader": "left"
-   },
-   {
-    "t": 352.3,
-    "event": "elect",
-    "leader": "left",
-    "rule": "stuck: closest to its goal",
-    "to_goal_mm": {
-     "right": 94.0,
-     "left": 17.4
-    }
-   },
-   {
-    "t": 352.4,
-    "event": "make_way",
-    "arm": "right",
-    "target": [
-     300.0,
-     200.0,
-     140.0
-    ],
-    "how": "back where it waits"
-   },
-   {
-    "t": 357.6,
-    "event": "release",
-    "leader": "left"
-   },
-   {
-    "t": 394.5,
-    "event": "elect",
-    "leader": "left",
-    "rule": "stuck: closest to its goal",
-    "to_goal_mm": {
-     "right": 94.9,
-     "left": 17.7
-    }
-   },
-   {
-    "t": 394.6,
-    "event": "make_way",
-    "arm": "right",
-    "target": [
-     300.0,
-     200.0,
-     140.0
-    ],
-    "how": "back where it waits"
-   },
-   {
-    "t": 399.3,
+    "t": 427.6,
     "event": "release",
     "leader": "left"
    }
   ],
-  "steps": 4420,
-  "duration_s": 442.0,
+  "steps": 4744,
+  "duration_s": 474.4,
   "left_tool": "nozzle",
-  "both_moving_s": 440.4,
+  "both_moving_s": 471.3,
   "both_held_s": 0.0,
   "leader_s": {
    "right": 0.0,
-   "left": 32.9
+   "left": 34.6
   },
   "leaders_elected": [
-   "left",
    "left",
    "left",
    "left",
@@ -458,20 +327,20 @@
   ],
   "wax_solid": {
    "steps_in_uncut_wax": {
-    "right": 134,
-    "left": 0
+    "right": 111,
+    "left": 115
    }
   },
   "joint": {
-   "steps": 4420,
+   "steps": 4744,
    "no_joint_move": 0,
-   "reach_moves": 3865,
-   "not_won": 44,
-   "terminal": 1131,
+   "reach_moves": 4144,
+   "not_won": 41,
+   "terminal": 1298,
    "ik_refused": 0,
    "T": 0.7,
-   "gap_syntheses": 42,
-   "gap_seconds": 103.1,
+   "gap_syntheses": 35,
+   "gap_seconds": 85.1,
    "middle_syntheses": 0,
    "middle_seconds": 0.0
   },
@@ -654,155 +523,51 @@
       113,
       64
      ],
-     2.61
+     2.65
     ]
    ],
    "own_left": [
     [
      [
-      40,
-      26,
+      24,
+      19,
       20
      ],
-     0.12
-    ],
-    [
-     [
-      40,
-      27,
-      20
-     ],
-     0.12
-    ],
-    [
-     [
-      40,
-      28,
-      20
-     ],
-     0.12
-    ],
-    [
-     [
-      40,
-      29,
-      20
-     ],
-     0.12
-    ],
-    [
-     [
-      40,
-      30,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      31,
-      20
-     ],
-     0.12
-    ],
-    [
-     [
-      40,
-      32,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      33,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      34,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      35,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      36,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      37,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      38,
-      20
-     ],
-     0.11
-    ],
-    [
-     [
-      40,
-      39,
-      20
-     ],
-     0.11
+     0.14
     ]
    ]
   },
   "checks": {
-   "duration_s": 442.0,
-   "min_tip_separation": 22.775473337199422,
+   "duration_s": 474.40000000000003,
+   "min_tip_separation": 22.84253781591603,
    "tip_separation_threshold": 20.0,
    "ik_failures": 0,
    "rcm_max_lateral_mm": {
     "right": 0.0008,
-    "left": 0.002
+    "left": 0.0018
    },
    "rcm_lateral_limit_mm": 5.0,
-   "min_shaft_distance": 22.98265184046303,
+   "min_shaft_distance": 22.989764799368306,
    "shaft_threshold": 7.0,
-   "joint_limit_margin_deg": 31.59974550545971,
-   "peak_joint_speed_deg_s": 12.46796132494623,
-   "min_keepout_margin": 16.07518559709927,
+   "joint_limit_margin_deg": 28.280185497439135,
+   "peak_joint_speed_deg_s": 12.345013381812109,
+   "min_keepout_margin": 16.290295471876753,
    "uncertified_substeps": 0,
-   "substeps": 8840,
-   "min_obstacle_distance": 22.586252743080763,
+   "substeps": 9488,
+   "min_obstacle_distance": 20.62973252013645,
    "obstacle_threshold": 10.0,
    "ok": true
   },
   "task": "wax_layers",
   "backend": "online joint SCOTS",
   "online": {
-   "steps": 4420,
-   "prepare_s": 203.7,
+   "steps": 4744,
+   "prepare_s": 188.0,
    "step_ms": {
-    "median": 17.35,
-    "p99": 23.92,
-    "max": 2637.85,
-    "over_delta": 15
+    "median": 17.94,
+    "p99": 22.29,
+    "max": 2822.55,
+    "over_delta": 1
    },
    "late_tables": {
     "gap": [
@@ -812,134 +577,30 @@
        113,
        64
       ],
-      2.61
+      2.65
      ]
     ],
     "own_left": [
      [
       [
-       40,
-       26,
+       24,
+       19,
        20
       ],
-      0.12
-     ],
-     [
-      [
-       40,
-       27,
-       20
-      ],
-      0.12
-     ],
-     [
-      [
-       40,
-       28,
-       20
-      ],
-      0.12
-     ],
-     [
-      [
-       40,
-       29,
-       20
-      ],
-      0.12
-     ],
-     [
-      [
-       40,
-       30,
-       20
-      ],
-      0.11
-     ],
-     [
-      [
-       40,
-       31,
-       20
-      ],
-      0.12
-     ],
-     [
-      [
-       40,
-       32,
-       20
-      ],
-      0.11
-     ],
-     [
-      [
-       40,
-       33,
-       20
-      ],
-      0.11
-     ],
-     [
-      [
-       40,
-       34,
-       20
-      ],
-      0.11
-     ],
-     [
-      [
-       40,
-       35,
-       20
-      ],
-      0.11
-     ],
-     [
-      [
-       40,
-       36,
-       20
-      ],
-      0.11
-     ],
-     [
-      [
-       40,
-       37,
-       20
-      ],
-      0.11
-     ],
-     [
-      [
-       40,
-       38,
-       20
-      ],
-      0.11
-     ],
-     [
-      [
-       40,
-       39,
-       20
-      ],
-      0.11
+      0.14
      ]
     ]
    },
    "disturbance_mm_s": {
     "right": {
-     "median": 3.11,
-     "p99": 8.56,
-     "max": 11.61
+     "median": 3.05,
+     "p99": 8.23,
+     "max": 12.81
     },
     "left": {
-     "median": 3.19,
-     "p99": 9.39,
-     "max": 12.46
+     "median": 3.01,
+     "p99": 8.8,
+     "max": 13.34
     }
    }
   }
