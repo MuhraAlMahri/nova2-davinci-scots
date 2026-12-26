@@ -138,7 +138,7 @@ class ReachGrid:
             # 1) holds this cell too. Only tables built for their own cell (no chains)
             near = [c for c in self.cache if c not in self.alias and (len(c) == 2) == (extra is not None) and
                     (extra is None or c[1] == extra[0]) and
-                    max(abs(a_ - b_) for a_, b_ in zip(c if extra is None else c[0], k)) <= min(1, self.half)]
+                    max(abs(a_ - b_) for a_, b_ in zip(c if extra is None else c[0], k)) <= self.half]
             if near:
                 c = min(near, key=lambda c: sum(abs(a_ - b_) for a_, b_ in zip(c if extra is None else c[0], k)))
                 self.alias[key] = c
