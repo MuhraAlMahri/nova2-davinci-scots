@@ -110,6 +110,7 @@ class OnlineDriver:
             paths, rep = P.plan(feedback=self._feedback)
             rep.update(self.route_info, ranking="online joint SCOTS")
             rep["joint_late_tables"] = self.joint.late()
+            rep["joint_reused_tables"] = self.joint.reused()
             self.result = (paths, rep)
         except Exception as e:                       # (reported; the arms hold)
             self.error = f"{type(e).__name__}: {e}"
@@ -170,7 +171,7 @@ class OnlineDriver:
                    online={"steps": self.steps, "prepare_s": self.prepare_s,
                            "step_ms": {"median": round(float(np.median(w)), 2), "p99": round(float(np.percentile(w, 99)), 2),
                                        "max": round(float(w.max()), 2), "over_delta": int((w > 1000 * self.dt).sum())},
-                           "late_tables": rep.get("joint_late_tables"),
+                           "late_tables": rep.get("joint_late_tables"), "reused_tables": rep.get("joint_reused_tables"),
                            "disturbance_mm_s": self.disturbance()})
         data = {"t": t, "right": ref["right"], "left": ref["left"], "q_right": joints["right"],
                 "q_left": joints["left"], "right_nodes": paths["right"]["p"], "left_nodes": paths["left"]["p"],

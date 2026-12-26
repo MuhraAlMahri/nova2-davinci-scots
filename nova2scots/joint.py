@@ -116,6 +116,7 @@ class ReachGrid:
         self.cache, self.keep = {}, int(keep)
         self.seconds, self.syntheses = 0.0, 0
         self.frozen, self.late = False, []      # (online: after startup every table should be there already)
+        self.alias = {}                         # (online: a target cell served by its neighbour's table)
 
     def cell(self, x):
         k = np.floor((np.asarray(x, float) - self.lb) / self.eta + 0.5).astype(int)
@@ -131,6 +132,18 @@ class ReachGrid:
         if key in self.cache:
             self.cache[key] = self.cache.pop(key)
             return self.cache[key]
+        if self.frozen:
+            # (online, 2026-12-26: 2 - 11 s pauses for tables built in the run) an arm that stops a cell beside where
+            # the startup run had it: the table of that neighbouring target, whose target box (+-half cells, half >=
+            # 1) holds this cell too. Only tables built for their own cell (no chains)
+            near = [c for c in self.cache if c not in self.alias and (len(c) == 2) == (extra is not None) and
+                    (extra is None or c[1] == extra[0]) and
+                    max(abs(a_ - b_) for a_, b_ in zip(c if extra is None else c[0], k)) <= min(1, self.half)]
+            if near:
+                c = min(near, key=lambda c: sum(abs(a_ - b_) for a_, b_ in zip(c if extra is None else c[0], k)))
+                self.alias[key] = c
+                self.cache[key] = self.cache[c]
+                return self.cache[key]
         # the target: the cells within `half` cells of the goal's (a post covers two cells per moving axis, so a
         # one-cell target is never won; the last mm are the terminal approach, JointReach.terminal)
         tgt = np.zeros(tuple(self.steps), bool)
@@ -269,6 +282,9 @@ class JointReach:
 
     def late(self):
         return {n: list(g.late) for n, g in self.grids().items() if g.late}
+
+    def reused(self):
+        return {n: len(g.alias) for n, g in self.grids().items() if g.alias}
 
     def save(self, path):
         """Every table in memory, int16, compressed: {grid}|{i}_{j}_{k} -> levels."""
