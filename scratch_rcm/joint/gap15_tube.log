@@ -1,0 +1,8 @@
+  relative (both arms): safety controller on d = right - left (3093048 cells x 4913 inputs, 7163 obstacle boxes, tools >= 15.0 mm apart) ...
+  relative: 2777209 of 3093048 cells certified (numpy)
+  joint: middle grid (np.int64(77), np.int64(76), np.int64(67)) (17 values per axis), gap grid (np.int64(153), np.int64(152), np.int64(133)) (17 values per axis, 2777209 cells in the relative safety domain), T 0.7 s, disturbance w 0 mm/s (posts grown 0.00 mm, the gap 0.00 mm), target +-1 cells (gap +-2)
+  block_keepout: steps inside the solid silicone: {'right': 0, 'left': 0}
+  joint: {'steps': 1345, 'no_joint_move': 0, 'reach_moves': 983, 'not_won': 0, 'terminal': 61, 'ik_refused': 0, 'wide': 1, 'T': 0.7, 'gap_syntheses': 20, 'gap_seconds': 60.3, 'middle_syntheses': 0, 'middle_seconds': 0.0}
+duration 134.5 {'steps_in_solid_silicone': {'right': 0, 'left': 0}} elected 1
+legs {1: (array([286.,  46.,  76.]), array([286., 152.,  76.])), 3: (array([302.,  46.,  76.]), array([302., 152.,  76.]))} box [276.5  40.   41. ] [311.5 158.   82. ]
+{'steps': 1345, 'no_joint_move': 0, 'reach_moves': 983, 'not_won': 0, 'terminal': 61, 'ik_refused': 0, 'wide': 1} masks ['blk', 'blk0', 'blk0cut', 'blk1', 'blk1cut', 'blk2']

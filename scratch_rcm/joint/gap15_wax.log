@@ -1,0 +1,7 @@
+duration 395.1 wax {'steps_in_uncut_wax': {'right': 0, 'left': 0}} elected 6 {'steps': 3951, 'no_joint_move': 0, 'reach_moves': 3525, 'not_won': 43, 'terminal': 610, 'ik_refused': 0}
+wall 166 s; own tables {'middle': 0, 'gap': 32, 'gap1': 0, 'own_right': 42, 'own_left': 145} masks 25
+knife z minus its slice line z while slicing: min -1.00 median 0.00 max 0.75
+knife off its straight cut, mm per piece: {0: 1.03, 3: 1.0, 5: 1.0}
+piece 0 off-line (x,y,z) [-0.2, 0.0, -1.0] at 2.8 of 92.0 mm; nozzle [302.2, 66.2, 109.5] knife [312.8, 93.8, 103.0]
+piece 3 off-line (x,y,z) [0.0, 0.0, -1.0] at 2.5 of 92.0 mm; nozzle [360.0, 65.8, 108.0] knife [373.0, 93.5, 103.0]
+piece 5 off-line (x,y,z) [0.0, 0.0, -1.0] at 3.0 of 92.0 mm; nozzle [320.0, 66.0, 106.0] knife [333.0, 94.0, 101.0]

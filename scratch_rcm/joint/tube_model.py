@@ -3,7 +3,10 @@ import sys, copy, numpy as np
 from nova2scots import config, synthesis, coop
 from nova2scots.routes import build_routes
 setup, task = sys.argv[1], sys.argv[2]
-cfg = config.for_task(config.load_setup(setup), task)
+import os
+cfg = config.load_setup(setup)
+if os.environ.get("TOOL_TIP_ERROR"): cfg.tasks[task]["tool_tip_error"] = float(os.environ["TOOL_TIP_ERROR"])   # 15 mm gap: 5.5
+cfg = config.for_task(cfg, task)
 ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
 t = copy.deepcopy(cfg.tasks[task]); t["coop"] = dict(t["coop"], field_stride=0, joint_gap_half=2, target_tol=0.5, tie_direct=True)
 routes, _ = build_routes(cfg, t, ctrls)
