@@ -1,0 +1,26 @@
+# tube_cut on the model (no robot) with the online defaults: duration, steps in the solid silicone, a coarse trace
+import sys, copy, numpy as np
+from nova2scots import config, synthesis, coop
+from nova2scots.routes import build_routes
+setup, task = sys.argv[1], sys.argv[2]
+cfg = config.for_task(config.load_setup(setup), task)
+ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+t = copy.deepcopy(cfg.tasks[task]); t["coop"] = dict(t["coop"], field_stride=0, joint_gap_half=2, target_tol=0.5, tie_direct=True)
+routes, _ = build_routes(cfg, t, ctrls)
+P = coop.CoopPlanner(cfg, t, ctrls, routes, print); P.joint.keep_all()
+adv = P.advance; log = []; n = [0]
+def advance(p):
+    adv(p); n[0] += 1; k = P.blk["knife"]; r = P.R[k]
+    for a in ("right", "left"):
+        if P.blk_hit(a, p[a])[0] and (not log or log[-1][1] != a or n[0] - log[-1][0] > 20):
+            log.append((n[0], a, np.round(p[a], 2).tolist(), "i", P.R[a].i, "state", P.blk_state(), "prog", dict(P.blk["prog"])))
+P.advance = advance
+try:
+    paths, rep = P.plan(); print("duration", rep["duration_s"], rep.get("block_keepout"), "elected", len(rep["leaders_elected"]))
+except Exception as ex:
+    print("FAILED", ex)
+for x in log[:25]: print("IN", x)
+print("legs", P.blk["legs"], "box", P.blk["lo"], P.blk["hi"])
+for now, pos, roles, tg, mt, ms in P.trace[::int(sys.argv[3]) if len(sys.argv) > 3 else 30][:0]:
+    print(now, {a: np.round(pos[a], 1).tolist() for a in pos}, roles, {a: np.round(tg[a], 1).tolist() for a in tg}, P.R["right"].i if False else "")
+print(P.joint.stats, "masks", sorted(k[1] for k in P.joint.masks))

@@ -89,8 +89,10 @@ class Params:
 
 class TargetPoint:
     def __init__(self, p, step=2.0, straight=False, jaw=None, dwell=0, sync=None, contact=False, keep=False,
-                 mark=None, after=None, stroke=None, hold=None, leave=None, trail=None, piece=None):
+                 mark=None, after=None, stroke=None, hold=None, leave=None, trail=None, piece=None,
+                 cut=False):
         self.p = np.round(np.asarray(p, float))
+        self.cut = bool(cut)                # (coop.block_keepout) a leg through the silicone: in, along the cut, out
         self.step, self.straight, self.jaw, self.dwell = float(step), bool(straight), jaw, int(dwell)
         self.sync, self.contact = sync, bool(contact)
         self.keep = bool(keep)              # work to do here (a sweep row): never skipped after making way
@@ -359,10 +361,107 @@ class CoopPlanner:
                 wk[j].p = self.exit_point(wk[j - 1].p)
                 wk.insert(j + 1, up)
 
+        self.blk = None
+        if getattr(self.c, "block_keepout", False):
+            self._blk_setup()
         self.wax = None
         lay = task.get("layers") or {}
         if lay.get("wax_solid", False) and self.cfg.task.get("wax"):
             self._wax_setup(lay)
+
+    # ------------------------------------------------------------------ the silicone block (coop.block_keepout)
+    def _blk_setup(self):
+        """coop.block_keepout (tube_cut, user 2026-12-26: "treat the silicone as a keep-out"): the block is solid for
+        both tips, in the arm's OWN reach table (an avoid set per state) and for its moves (none into it from outside).
+        The knife's target points stay the cuts' starts and ends (user: "just directly have 1 start and 1 end"). On a
+        cut (its supported stroke) the block is free above the cut depth (the way is SCOTS's), the silicone below it
+        stays solid. Off a cut, and when the knife makes way in the middle of one, only the slots it has cut are free
+        (the vertical plane over each cut, as far as it got), and, on its way to a cut's start, the opening straight
+        above that start (coop.entry_r): the start lies in the silicone, there is no other way to it."""
+        knife = next((a for a in ARMS if any(w.stroke is not None and w.contact for w in self.R[a].wps)), None)
+        if knife is None:
+            raise ValueError("coop.block_keepout: no cuts (the knife's supported strokes)")
+        r = self.R[knife]
+        legs = {}
+        for n, w in enumerate(r.wps):
+            if w.stroke is not None and w.contact and n:
+                w.cut = True
+                legs[n] = (np.asarray(r.wps[n - 1].p, float), np.asarray(w.p, float))
+        rb = self.cfg.task.rope_box                 # the silicone block (task.rope_box: center_xy, size_xy, z)
+        c, h = np.asarray(rb.center_xy, float), np.asarray(rb.size_xy, float) / 2
+        self.blk = {"knife": knife, "legs": legs,
+                    "lo": np.array([c[0] - h[0], c[1] - h[1], float(rb.z[0])]),
+                    "hi": np.array([c[0] + h[0], c[1] + h[1], float(rb.z[1])]), "prog": {n: 0.0 for n in legs},
+                    "z_cut": min(float(b[2]) for _, b in legs.values()),
+                    "m": float(getattr(self.c, "block_margin", 0.0)), "r": float(getattr(self.c, "slot_r", 1.5)),
+                    "below": float(getattr(self.c, "cut_below", 1.0)), "yield": False,
+                    "entry_r": float(getattr(self.c, "entry_r", 4.0)),
+                    "inside_steps": {a: 0 for a in ARMS}}
+
+    def blk_state(self):
+        """(legs finished, the leg the knife is on or None, making way in it): what of the block is free."""
+        B, rk = self.blk, self.R[self.blk["knife"]]
+        done = sum(1 for n in B["legs"] if rk.done or rk.i > n)
+        on = None if rk.done or rk.i not in B["legs"] else rk.i
+        if on is not None and not B["yield"]:                      # how far it got along its leg
+            frm, to = B["legs"][on]
+            e = (to - frm) / max(float(np.linalg.norm(to - frm)), 1e-9)
+            B["prog"][on] = max(B["prog"][on], float((self.p_now[B["knife"]] - frm) @ e))
+        return done, on, bool(B["yield"]) and on is not None
+
+    def blk_hit(self, a, pts, shrink=0.0):
+        """Which of arm a's tip positions pts are in the solid silicone (see _blk_setup). shrink (the table's cells):
+        the solid smaller, the slots wider by it."""
+        B = self.blk
+        X = np.atleast_2d(np.asarray(pts, float))
+        m = B["m"] - float(shrink)
+        inside = np.all((X >= B["lo"] - m) & (X <= B["hi"] + m), axis=1)
+        if a != B["knife"]:
+            return inside
+        done, on, giving = self.blk_state()
+        if on is not None and not giving:
+            return inside & (X[:, 2] < B["z_cut"] - B["below"] - float(shrink))
+        free = np.zeros(len(X), bool)
+        for n, (frm, to) in B["legs"].items():
+            full = self.R[a].done or self.R[a].i > n
+            if not full and self.R[a].i == n - 1:                   # on its way to this cut's start: the opening
+                free |= (np.linalg.norm(X[:, :2] - frm[:2], axis=1) <= B["entry_r"] + float(shrink)) & \
+                    (X[:, 2] >= frm[2] - B["r"] - float(shrink))                                        # above it
+            if not full and n != on:
+                continue
+            L = float(np.linalg.norm(to - frm))
+            e = (to - frm) / max(L, 1e-9)
+            end = frm + e * (L if full else min(max(B["prog"][n], 0.0), L))
+            ab = (end - frm)[:2]
+            t = np.clip(((X[:, :2] - frm[:2]) @ ab) / max(float(ab @ ab), 1e-9), 0.0, 1.0)
+            dxy = np.linalg.norm(X[:, :2] - (frm[:2] + t[:, None] * ab), axis=1)
+            rr = B["r"] + float(shrink)
+            free |= (dxy <= rr) & (X[:, 2] >= min(frm[2], end[2]) - rr)
+        return inside & ~free
+
+    def blk_avoid(self, a):
+        """(name of the block's state, the cells of arm a's own grid in the solid silicone)."""
+        B = self.blk
+        if a != B["knife"]:
+            name = "blk"
+        else:
+            done, on, giving = self.blk_state()
+            name = f"blk{done}" + ("" if on is None else f"g{on}_{int(B['prog'][on] // 5)}" if giving else "cut")
+        key = (a, name)
+        if key not in self.joint.masks:
+            G = self.joint.own[a]
+            idx = np.stack(np.meshgrid(*[np.arange(n) for n in G.steps], indexing="ij"), axis=-1).reshape(-1, 3)
+            self.joint.masks[key] = self.blk_hit(a, G.lb + idx * G.eta - self.off[a],
+                                                 shrink=0.5 * float(np.max(G.eta))).reshape(tuple(G.steps))
+        return name, self.joint.masks[key]
+
+    def solid_avoid(self, a):
+        """The avoid set of arm a's own reach table for the task's solid material: (name, mask) or None."""
+        if self.joint is None:
+            return None
+        if self.blk is not None:
+            return self.blk_avoid(a)
+        return self.wax_avoid(a)
 
     # ------------------------------------------------------------------ the uncut wax (layers.wax_solid)
     def _wax_setup(self, lay):
@@ -1818,6 +1917,8 @@ class CoopPlanner:
                 p[a], q[a], s[a] = pn, qn, sn
                 if self.wax is not None and self.wax_hit(a, pn)[0]:
                     self.wax["inside_steps"][a] += 1
+                if self.blk is not None and self.blk_hit(a, pn)[0]:
+                    self.blk["inside_steps"][a] += 1
                 nodes[a].append(pn.copy())
                 jaws[a].append(r.jaw)
             if feedback is not None:
@@ -1847,6 +1948,9 @@ class CoopPlanner:
                   "both_moving_s": round(both_moving * dt, 1), "both_held_s": round(held_steps * dt, 1),
                   "leader_s": {a: round(v * dt, 1) for a, v in leader_steps.items()},
                   "leaders_elected": [e["leader"] for e in events if e["event"] in ("elect", "flip")]}
+        if self.blk is not None:
+            report["block_keepout"] = {"steps_in_solid_silicone": dict(self.blk["inside_steps"])}
+            self.log(f"  block_keepout: steps inside the solid silicone: {self.blk['inside_steps']}")
         if self.wax is not None:
             report["wax_solid"] = {"steps_in_uncut_wax": dict(self.wax["inside_steps"])}
             self.log(f"  wax_solid: steps inside the uncut wax: {self.wax['inside_steps']}")

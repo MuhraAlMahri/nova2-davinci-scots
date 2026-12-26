@@ -1,5 +1,7 @@
 # pairs: joint (nova2scots/joint.py) over the tube_cut setup (branch joint-middle-gap, 2026-12-24)
+# 2026-12-26 (user): the silicone block is a keep-out; the knife s targets stay each cut s start and end; it gets to a start
+# through the opening straight above it (coop.entry_r); the block is free only on a cut
 include: [../../task_setups/tube_cut/params_tube_cut.yaml]
 tasks:
   tube_cut:
-    coop: {pairs: joint, field_strides: [0]}
+    coop: {pairs: joint, field_strides: [0], block_keepout: true}

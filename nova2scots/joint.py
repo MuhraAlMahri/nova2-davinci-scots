@@ -338,8 +338,10 @@ class JointReach:
         if getattr(c, "planar", False):
             keep &= np.abs(safe[:, 2]) < 1e-9
         nxt = p[a] + dt * safe
-        free = bool(getattr(c, "free_cut", False)) and wp is not None and wp.contact and \
-            getattr(wp, "piece", None) is not None      # (a wax slice: only its two ends are given, the cut is SCOTS's)
+        free = wp is not None and wp.contact and (
+            (bool(getattr(c, "free_cut", False)) and getattr(wp, "piece", None) is not None) or
+            (P.blk is not None and getattr(wp, "cut", False)))   # (a wax slice, a leg through the silicone: only its
+                                                                 # two ends are given, the cut is SCOTS's)
         if wp is not None and wp.straight and np.allclose(target, wp.p) and not free:
             if _seg_point(P.R[a].seg_from, wp.p, p[a]) <= 1.01:           # on its cut line: stays on it
                 keep &= np.array([_seg_point(P.R[a].seg_from, wp.p, x) for x in nxt]) <= 1.01
@@ -351,6 +353,8 @@ class JointReach:
         if P.wax is not None:
             if not P.wax_hit(a, p[a])[0]:
                 keep &= ~P.wax_hit(a, nxt)                                 # not into the uncut wax
+        if P.blk is not None and not P.blk_hit(a, p[a])[0]:
+            keep &= ~P.blk_hit(a, nxt)                                     # not into the solid silicone
         lim = P.trail_limit(a, p)
         if lim is not None:                                                # never ahead of the blade along the cut
             t_ = np.asarray(P.R[a].wp.trail[0], float)
@@ -386,6 +390,9 @@ class JointReach:
         from .coop import ARMS
         dt = P.dt
         goals = {a: np.asarray(targets[a], float) for a in ARMS}
+        if P.blk is not None:           # (coop.block_keepout) the knife making way in the middle of a cut leg
+            k = P.blk["knife"]
+            P.blk["yield"] = (not P.R[k].done) and not waiting[k] and not np.allclose(goals[k], P.R[k].wp.p)
         U = {a: self.arm_moves(P, a, p, goals[a], None if P.R[a].done else P.R[a].wp, waiting[a], wide) for a in ARMS}
         # the joint target: an arm that stands (dwell, rendezvous, a stroke waiting for its hold, finished) has its
         # target where it stands (2026-12-24, tube_cut: with the knife's cut end as its target while it waited, the
@@ -394,7 +401,7 @@ class JointReach:
         if any(not len(U[a]) for a in ARMS):
             return None
         one = any(waiting[a] for a in ARMS) and not all(waiting[a] for a in ARMS)
-        ex = {a: P.wax_avoid(a) for a in ARMS}       # (coop.free_cut: the uncut wax in the arm's own table)
+        ex = {a: P.solid_avoid(a) for a in ARMS}       # (coop.free_cut: the uncut wax in the arm's own table)
         here = self.costs(goals, p, np.zeros((1, 3)), np.zeros((1, 3)), one, ex)[2]
         here = here[:1] + here[2:] + (here[1:2] if self.use_middle else ())
         own_here = {"right": here[1], "left": here[2]}
