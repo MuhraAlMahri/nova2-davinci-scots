@@ -1551,6 +1551,9 @@ class CoopPlanner:
                     waiting = {a: R[a].done or at[a] for a in ARMS}
                     contact = {a: (not R[a].done) and R[a].wp.contact for a in ARMS}
                 roles, clear_t, stalled_dirs = None, None, []
+                # (2026-12-26, tube_cut: the knife, back from making way, was "stuck" while it moved toward its
+                # target, still further from it than before it made way) the stuck test starts fresh
+                best, still = {}, 0
             route_t = {a: R[a].target(p[a]) for a in ARMS}
             for (a, i), x in getattr(self, "_stay", {}).items():   # (coop.after_where_it_is)
                 if R[a].i == i:

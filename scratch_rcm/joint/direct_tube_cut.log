@@ -4,13 +4,79 @@
   left: cache (pfaces), 116580 certified cells of 392084
 2/5 online joint SCOTS: reach tables (built once, then loaded)
   monitors: OFF (SCOTS alone)
-Traceback (most recent call last):
-  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 581, in <module>
-    main()
-  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 389, in main
-    online.prepare()
-  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/online.py", line 73, in prepare
-    _, rep = CoopPlanner(self.cfg, self.task, self.ctrls, routes, lambda *x: None).plan()
-  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/coop.py", line 1767, in plan
-    raise RuntimeError(f"coop: stuck at t {now} s with no arm able to make way (both waiting or "
-RuntimeError: coop: stuck at t 79.5 s with no arm able to make way (both waiting or in contact; knife at [261.75, 87.75, 113.0], gripper at [294.0, 147.75, 85.0])
+  online: built 30 tables (nominal run 143.1 s on the model), saved to tube_cut_c3544ff733a08cd6_w0_T0.7_h1_g2.npz in 83.5 s
+3/5 online run (simulated arms, dry run)
+  streaming to the simulated arms: plan 243.0 s
+  joint: {'steps': 1522, 'no_joint_move': 0, 'reach_moves': 1206, 'not_won': 0, 'terminal': 69, 'ik_refused': 0, 'wide': 0, 'T': 0.7, 'gap_syntheses': 27, 'gap_seconds': 89.3, 'middle_syntheses': 0, 'middle_seconds': 0.0}
+  online: {'steps': 1522, 'prepare_s': 83.5, 'step_ms': {'median': 3.49, 'p99': 20.36, 'max': 6177.35, 'over_delta': 7}, 'late_tables': {'gap': [((72, 49, 62), 2.57), ((73, 50, 62), 2.54), ((79, 49, 62), 2.52), ((79, 50, 62), 5.75), ((79, 89, 62), 3.1)], 'gap1': [((72, 89, 62), 3.53), ((79, 89, 62), 3.51)], 'own_right': [((18, 16, 7), 0.15), ((18, 17, 7), 0.14), ((25, 16, 7), 0.14), ((25, 17, 7), 0.14)]}, 'disturbance_mm_s': {'right': {'median': 2.25, 'p99': 8.65, 'max': 10.74}, 'left': {'median': 2.52, 'p99': 9.07, 'max': 12.09}}}
+  online moves checked: 152.2 s; tips >= 2.8 mm, shafts >= 2.3 mm, 0 of 3044 sub-steps uncertified
+4/5 video, plot, summary
+    video  10.0 / 155.2 s
+    video  20.0 / 155.2 s
+    video  30.0 / 155.2 s
+    video  40.0 / 155.2 s
+    video  50.0 / 155.2 s
+    video  60.0 / 155.2 s
+    video  70.0 / 155.2 s
+    video  80.0 / 155.2 s
+    video  90.0 / 155.2 s
+    video 100.0 / 155.2 s
+    video 110.0 / 155.2 s
+    video 120.0 / 155.2 s
+    video 130.0 / 155.2 s
+    video 140.0 / 155.2 s
+    video 150.0 / 155.2 s
+  video: 3881 frames 1520x720 in 51 s -> /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/tube_cut_online/video.mp4
+
+# Simulation: task tube_cut (2026-12-26 07:45)
+
+- Robot: simulated tip plants (dry run); nothing was sent to a real arm.
+- Controllers: right cache (pfaces); left cache (pfaces); plan: online (joint SCOTS every 0.1 s).
+- **Task time: 151.12 s** (both tips settled within 1.1 mm of the plan's end); plan 152.2 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
+- Final error to the plan end: right 0.0 mm, left 0.5 mm (to the task goal: right 0.7 / left 0.5 mm; the plan ends inside the 10 mm goal box).
+- Max deviation from the schedule: right 0.2 mm, left 0.9 mm.
+
+- Shaft offset sideways at the pivot (rcm): right 1.804 mm, left 1.755 mm at most (specification <= 5 mm).
+
+## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way when stuck or a conflict is predicted)
+
+- Plan 152.2 s, both arms moving 45.6 s; right of way held: knife (right) 0.0 s, gripper (left) 19.4 s.
+- Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 20.0 mm apart; 2.5 mm cells; 2730016 of 3093048 cells certified; numpy, pFaces = numpy: None): 0 pairs certified, 0 refused.
+
+- plan t 64.8 s: right of way to the **gripper (left)** (stuck: closest to its goal)
+- plan t 64.9 s: knife (right) makes way toward [250, 115, 115] (back where it waits)
+- plan t 84.2 s: gripper (left) at its goal, roles released
+
+## Clearances (minimum over the run)
+
+| between | min (mm) | threshold (mm) |
+|---|---|---|
+| instruments, nearest surfaces | 2.6 | 20 |
+| tip - tip (centres) | 32.3 | 28 |
+| shaft - shaft (surface) | 1.7 | 7 |
+| shaft - camera pole | 105.3 | 10 |
+| shaft - camera | 41.0 | 10 |
+| instrument housing, nearest (right housing-camera) | 17.0 | 10 |
+| shaft - obstacle (pencil) | 17.0 | 10 |
+
+Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes; obstacles >= 10 mm, the depth limit > 0):
+
+| keep-out | right (knife) tip | left (gripper) tip |
+|---|---|---|
+| camera pole | 181.4 | 186.8 |
+| camera | 273.6 | 230.4 |
+| plate | 21.0 | 22.5 |
+| depth limit | 10.0 | 11.5 |
+
+## Monitor and supervisor events
+
+- Modes seen: NOMINAL.
+- Supervisor transitions: 0
+- Monitor failures: 0
+- SCOTS filter changed 0.7 % of the nominal commands.
+- ServoJ commands streamed: 15522; late control ticks: 0.
+- Controller replies read: -; rejected commands: -.
+
+Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.
+
+(total 206 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/tube_cut_online
