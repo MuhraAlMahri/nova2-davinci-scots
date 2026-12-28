@@ -1856,7 +1856,16 @@ class CoopPlanner:
                 # (pairs: scots) stuck = nobody gets closer to its target: two arms each giving way by a cell and
                 # coming back (a 1 mm jitter, 2026-12-19) are stuck too, though both move
                 gain = dwelling
-                for a in ARMS:
+                if getattr(c, "stuck_sum", False):
+                    # 2026-12-28 (tube_cut, the knife and the gripper swapping ends along the block): progress counts
+                    # for both arms together (the sum of their distances to their targets), so one arm closing in
+                    # while it pushes the other back from its target is stuck too
+                    key = tuple((R[a].i, tuple(np.round(np.asarray(targets[a], float), 1))) for a in ARMS)
+                    d = sum(float(np.linalg.norm(chosen[a][1] - np.asarray(targets[a], float))) for a in ARMS)
+                    if key not in best.get("sum", {}) or d < best["sum"][key] - 0.5:
+                        best.setdefault("sum", {})[key] = d
+                        gain = True
+                for a in ARMS if not getattr(c, "stuck_sum", False) else ():
                     key = (R[a].i, tuple(np.round(np.asarray(targets[a], float), 1)))
                     d = float(np.linalg.norm(chosen[a][1] - np.asarray(targets[a], float)))
                     if key not in best.get(a, {}) or d < best[a][key] - 0.5:

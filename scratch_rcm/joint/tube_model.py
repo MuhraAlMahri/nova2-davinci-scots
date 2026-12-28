@@ -8,7 +8,7 @@ cfg = config.load_setup(setup)
 if os.environ.get("TOOL_TIP_ERROR"): cfg.tasks[task]["tool_tip_error"] = float(os.environ["TOOL_TIP_ERROR"])   # 15 mm gap: 5.5
 cfg = config.for_task(cfg, task)
 ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
-t = copy.deepcopy(cfg.tasks[task]); t["coop"] = dict(t["coop"], field_stride=0, joint_gap_half=2, target_tol=0.5, tie_direct=True)
+t = copy.deepcopy(cfg.tasks[task]); t["coop"] = dict(t["coop"], field_stride=0, joint_gap_half=2, target_tol=0.5, tie_direct="cut", **{k: (v == "1") if v in ("0", "1") else float(v) for k, v in (x.split("=") for x in sys.argv[3:] if "=" in x)})
 routes, _ = build_routes(cfg, t, ctrls)
 P = coop.CoopPlanner(cfg, t, ctrls, routes, print); P.joint.keep_all()
 adv = P.advance; log = []; n = [0]
@@ -24,6 +24,6 @@ except Exception as ex:
     print("FAILED", ex)
 for x in log[:25]: print("IN", x)
 print("legs", P.blk["legs"], "box", P.blk["lo"], P.blk["hi"])
-for now, pos, roles, tg, mt, ms in P.trace[::int(sys.argv[3]) if len(sys.argv) > 3 else 30][:0]:
+for now, pos, roles, tg, mt, ms in P.trace[::int(sys.argv[3]) if len(sys.argv) > 3 and "=" not in sys.argv[3] else 30][:0]:
     print(now, {a: np.round(pos[a], 1).tolist() for a in pos}, roles, {a: np.round(tg[a], 1).tolist() for a in tg}, P.R["right"].i if False else "")
 print(P.joint.stats, "masks", sorted(k[1] for k in P.joint.masks))
