@@ -101,29 +101,39 @@ static int in_dom(const dom_t *D, const double *p) {
 
 typedef struct {
     const chain_t *R, *L; const dom_t *DR, *DL;
-    double thr, r2, kj, kl, ecell, half_e, hmin;
+    double thr, r2, kj, kl, leaf;
     long evals;
 } ctx_t;
 
-/* 1: some pose in this box (right tip in c +- h, d in its cell) may be closer than thr */
-static int unsafe_box(ctx_t *X, const double *c, const double *h, const double *dc) {
+/* 1: some pose may be closer than thr with the right tip in c +- h and right - left in dc +- hd. The gap at the
+ * centres bounds it over the boxes by kj |h| + kl |hd|; the box with the larger share is halved (8 children) until
+ * that bound is below `leaf` mm, where an undecided pair of boxes counts as unsafe. */
+static int unsafe_box(ctx_t *X, const double *c, const double *h, const double *dc, const double *hd) {
     double lo[3], hi[3], pl[3];
     for (int i = 0; i < 3; i++) { lo[i] = c[i] - h[i]; hi[i] = c[i] + h[i]; }
     if (!box_hits(X->DR, lo, hi)) return 0;
-    for (int i = 0; i < 3; i++) { lo[i] -= dc[i] + X->half_e; hi[i] -= dc[i] - X->half_e; pl[i] = c[i] - dc[i]; }
+    for (int i = 0; i < 3; i++) { lo[i] -= dc[i] + hd[i]; hi[i] -= dc[i] - hd[i]; pl[i] = c[i] - dc[i]; }
     if (!box_hits(X->DL, lo, hi)) return 0;
     double g = gap(X->R, X->L, c, pl, X->r2);
     X->evals++;
-    double hn = sqrt(h[0] * h[0] + h[1] * h[1] + h[2] * h[2]);
-    if (g >= X->thr + X->kj * hn + X->kl * X->ecell) return 0;
+    double mj = X->kj * sqrt(h[0] * h[0] + h[1] * h[1] + h[2] * h[2]);
+    double ml = X->kl * sqrt(hd[0] * hd[0] + hd[1] * hd[1] + hd[2] * hd[2]);
+    if (g >= X->thr + mj + ml) return 0;
     if (g < X->thr && in_dom(X->DR, c) && in_dom(X->DL, pl)) return 1;      /* a real pose too close */
-    if (hn <= X->hmin) return 1;                                            /* undecided at the finest box */
-    double hh[3] = {h[0] / 2, h[1] / 2, h[2] / 2}, cc[3];
-    for (int m = 0; m < 8; m++) {
-        cc[0] = c[0] + ((m & 1) ? hh[0] : -hh[0]);
-        cc[1] = c[1] + ((m & 2) ? hh[1] : -hh[1]);
-        cc[2] = c[2] + ((m & 4) ? hh[2] : -hh[2]);
-        if (unsafe_box(X, cc, hh, dc)) return 1;
+    if (mj + ml <= X->leaf) return 1;                                       /* undecided at the finest boxes */
+    double cc[3], hh[3];
+    if (mj >= ml) {
+        for (int i = 0; i < 3; i++) hh[i] = h[i] / 2;
+        for (int m = 0; m < 8; m++) {
+            for (int i = 0; i < 3; i++) cc[i] = c[i] + ((m >> i) & 1 ? hh[i] : -hh[i]);
+            if (unsafe_box(X, cc, hh, dc, hd)) return 1;
+        }
+    } else {
+        for (int i = 0; i < 3; i++) hh[i] = hd[i] / 2;
+        for (int m = 0; m < 8; m++) {
+            for (int i = 0; i < 3; i++) cc[i] = dc[i] + ((m >> i) & 1 ? hh[i] : -hh[i]);
+            if (unsafe_box(X, c, h, cc, hh)) return 1;
+        }
     }
     return 0;
 }
@@ -145,7 +155,7 @@ static void dom_from(dom_t *D, const int32_t *I, const uint8_t *dom, const doubl
 long zone_free(const double *zlo, const double *zhi, const double *dlb, double deta, const int32_t *dsteps,
                const double *chR, const double *chL, const int32_t *IR, const uint8_t *domR, const double *dvR,
                const int32_t *sR, const int32_t *IL, const uint8_t *domL, const double *dvL, const int32_t *sL,
-               const double *par /* thr, r2, kj, kl, hmin */, uint8_t *out, int threads) {
+               const double *par /* thr, r2, kj, kl, leaf */, uint8_t *out, int threads) {
     chain_t R, L; dom_t DR, DL;
     chain_from(&R, chR); chain_from(&L, chL);
     dom_from(&DR, IR, domR, dvR, sR); dom_from(&DL, IL, domL, dvL, sL);
@@ -155,12 +165,13 @@ long zone_free(const double *zlo, const double *zhi, const double *dlb, double d
     omp_set_num_threads(threads);
 #pragma omp parallel reduction(+:total)
     {
-        ctx_t X = {&R, &L, &DR, &DL, par[0], par[1], par[2], par[3], deta * sqrt(3.0) / 2.0, deta / 2.0, par[4], 0};
+        ctx_t X = {&R, &L, &DR, &DL, par[0], par[1], par[2], par[3], par[4], 0};
+        double hd[3] = {deta / 2, deta / 2, deta / 2};
 #pragma omp for schedule(dynamic, 4096)
         for (long q = 0; q < n; q++) {
             long i = q % dsteps[0], j = (q / dsteps[0]) % dsteps[1], k = q / ((long)dsteps[0] * dsteps[1]);
             double dc[3] = {dlb[0] + i * deta, dlb[1] + j * deta, dlb[2] + k * deta};
-            out[q] = !unsafe_box(&X, c, h, dc);
+            out[q] = !unsafe_box(&X, c, h, dc, hd);
         }
         total += X.evals;
     }

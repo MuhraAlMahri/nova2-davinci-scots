@@ -231,11 +231,27 @@ class CoopPlanner:
         # relative position (nova2scots/relative.py: the instruments kept tools.threshold + coop.tip_buffer apart),
         # besides each arm's own safety / reach controller; the tool-gap margin and the conflict election are not used.
         # Right of way only when nobody has moved for coop.flip_after_s (the stall rule below).
-        self.rel = self.joint = None
+        self.rel = self.joint = self.zrel = None
         if getattr(self.c, "pairs", None) in ("scots", "joint"):
             from . import relative
-            self.rel = relative.load_or_synthesize(cfg, self.tip_th + float(self.c.tip_buffer),
-                                                   float(getattr(self.c, "rel_eta", 2.5) or 2.5), log=log)
+            gmin, reta = self.tip_th + float(self.c.tip_buffer), float(getattr(self.c, "rel_eta", 2.5) or 2.5)
+            if getattr(self.c, "shaft_zones", False):
+                # (coop.shaft_zones, user 2026-12-28: the shafts' real positions, pure SCOTS, real time) a relative
+                # SCOTS controller per zone of the right tip, from the instruments' real chains (zoned.py); the one
+                # relative controller below then only ranks (the cells some zone certifies), the zones certify
+                from . import zoned
+                from .chains import Chains
+                self.zrel = zoned.ZonedRelative(
+                    cfg, gmin, reta, controllers, self.off, Chains(cfg, self.arm),
+                    zone_mm=float(getattr(self.c, "shaft_zone_mm", 10.0) or 10.0),
+                    lip=tuple(getattr(self.c, "shaft_zone_lip", None) or (1.0, 1.1)),
+                    hmin=float(getattr(self.c, "shaft_zone_leaf", 1.0) or 1.0),
+                    threads=int(getattr(self.c, "shaft_zone_threads", 8) or 8),
+                    overlap=float(getattr(self.c, "shaft_zone_overlap", 1.0) or 1.0), log=log)
+                self.rel = relative.load_or_synthesize(cfg, gmin, reta, log=log, unsafe=~self.zrel.union_domain(),
+                                                       tag="zones:" + self.zrel.path.stem)
+            else:
+                self.rel = relative.load_or_synthesize(cfg, gmin, reta, log=log)
             self.rel_stats = {"pairs_certified": 0, "pairs_refused": 0}
         # coop.pairs = "joint" (user 2026-12-24: "both their targets should be in the specs file and the relative safety
         # distance between them should also be in the specs file"; the arms collaborate, leader / follower only when
@@ -1486,7 +1502,7 @@ class CoopPlanner:
                 for wk in way:
                     d = wk - x if a == "left" else x - wk
                     c = g1.cell(d)
-                    if c is None or g1.avoid[c] or not bool(self.rel.pairs_ok(d, np.zeros((1, 3)), np.zeros((1, 3)))[0, 0]):
+                    if c is None or g1.avoid[c] or not bool(self.rel_ok(wk if a == "left" else x, d, np.zeros((1, 3)), np.zeros((1, 3)))[0, 0]):
                         return False
                 return True
             for _ in range(200):
@@ -1496,6 +1512,15 @@ class CoopPlanner:
             x = np.round(x * 4.0) / 4.0     # (on the 0.25 mm grid the tips move on, so the arm can be there exactly)
             self._trail_cache[key] = float(x @ t_)
         return self._trail_cache[key]
+
+    def rel_ok(self, p_right, d, Ur, Ul):
+        """The relative SCOTS controller's pairs at gap d (coop.shaft_zones: that of the zone of the right tip)."""
+        if self.zrel is not None:
+            return self.zrel.pairs_ok(p_right, d, Ur, Ul)
+        return self.rel.pairs_ok(d, Ur, Ul)
+
+    def rel_in(self, p_right, d):
+        return self.zrel.in_domain(p_right, d) if self.zrel is not None else self.rel.in_domain(d)
 
     def knife_blocked(self, k, a, p, e):
         """(2026-12-23, 10 mm/s) Arm k (the knife) has no move along its cut (direction e) that its safety controller
@@ -1512,7 +1537,7 @@ class CoopPlanner:
             return True
         d = p["right"] - p["left"]
         Z = np.zeros((1, 3))
-        ok = self.rel.pairs_ok(d, U, Z) if k == "right" else self.rel.pairs_ok(d, Z, U)
+        ok = self.rel_ok(p["right"], d, U, Z) if k == "right" else self.rel_ok(p["right"], d, Z, U)
         return not bool(ok.any())
 
     def can_escape(self, a, p):
@@ -1531,7 +1556,7 @@ class CoopPlanner:
             return False
         d = p["right"] - p["left"]
         Z = np.zeros((1, 3))
-        ok = self.rel.pairs_ok(d, U, Z) if a == "right" else self.rel.pairs_ok(d, Z, U)
+        ok = self.rel_ok(p["right"], d, U, Z) if a == "right" else self.rel_ok(p["right"], d, Z, U)
         return bool(ok.any())
 
     def clear_to_leave(self, a, p, w):
@@ -1558,7 +1583,7 @@ class CoopPlanner:
             pr, pl = (x, nxt) if k == "right" else (nxt, x)
             if tools.gap(self.cfg, pr, pl) < need:
                 return False
-            if self.rel is not None and not self.rel.in_domain(pr - pl):
+            if self.rel is not None and not self.rel_in(pr, pr - pl):
                 return False
         if self.joint is not None:
             # (pairs: joint, user 2026-12-24: "never cutting without support"; the gripper lets go EARLIER) it leaves
@@ -1568,7 +1593,7 @@ class CoopPlanner:
             def hold_ok(xk):
                 d_hold = xk - nxt if k == "right" else nxt - xk
                 d_now = xk - p[a] if k == "right" else p[a] - xk
-                if not bool(self.rel.pairs_ok(d_hold, np.zeros((1, 3)), np.zeros((1, 3)))[0, 0]):
+                if not bool(self.rel_ok(xk if k == "right" else nxt, d_hold, np.zeros((1, 3)), np.zeros((1, 3)))[0, 0]):
                     return False
                 g1 = self.joint.gap1
                 c = g1.cell(d_hold)
@@ -1611,7 +1636,7 @@ class CoopPlanner:
                     q = x0 + (x1 - x0) * t
                     d = p[k] - q if k == "right" else q - p[k]
                     Ur, Ul = (np.zeros((1, 3)), U) if k == "right" else (U, np.zeros((1, 3)))
-                    if not self.rel.pairs_ok(d, Ur, Ul).any():
+                    if not self.rel_ok(p[k] if k == "right" else q, d, Ur, Ul).any():
                         return False
         return True
 

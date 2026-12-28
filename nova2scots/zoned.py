@@ -7,21 +7,26 @@ Why zones. The relative controller (relative.py) has the tips' gap d = p_right -
 from its tip to its own port, so the two shafts' distance depends on where the tips are, not only on d: one chain at a
 fixed lean is right in one place and wrong in another (tube_cut: 17 mm apart at one spot, touching at another, same d).
 
-The abstraction. State (z, d): z the zone (a box of coop.shaft_zone_mm, default 20 mm) the right tip is in, d the
-relative cell (2.5 mm). Inputs v = u_right - u_left as relative.py. In one 0.1 s step the right tip moves < 2 mm, so z
-goes to z or one of its neighbours (which one is not known in the abstraction: any).
-    unsafe(z, d)  some pose with the right tip in zone z, both tips in their own arms' certified domains (their own
-                  safety controllers keep them there) and right - left in the cell of d has the two instruments' real
-                  chains (chains.py: tool, wrist, shaft to the housing end, capsules of the shaft radius) closer than
-                  gap_min (tools.threshold + coop.tip_buffer). Branch and bound over the zone box: the gap at a box
+Per zone. z: a box of coop.shaft_zone_mm (default 10 mm) of the right tip, grown by coop.shaft_zone_overlap (1 mm)
+on every side. d: the relative cell (2.5 mm). Inputs v = u_right - u_left, as relative.py.
+    unsafe(z, d)  some pose with the right tip in z's grown box, both tips in their own arms' certified domains (their
+                  own safety controllers keep them there) and right - left in the cell of d has the two instruments'
+                  real chains (chains.py: tool, wrist, shaft to the housing end, capsules of the shaft radius) closer
+                  than gap_min (tools.threshold + coop.tip_buffer). Branch and bound over the box: the gap at a box
                   centre bounds it over the box (Lipschitz: coop.shaft_zone_lip = [both tips moved together, the left
-                  tip alone], measured over the domains: at most 0.78 and 1.00; default 1.0 and 1.2), down to boxes of
-                  ~1 mm (coop.shaft_zone_hmin, the half diagonal).
-    S(z)          SCOTS's maximal safety fixed point of the product:  S(z) = ~unsafe(z) & pre( AND_{z' in N[z]} S(z') ):
-                  d stays only if some input's post (relative.py's windows: the move and both arms' disturbance) lies
-                  in the sets of z and of every zone the right tip may be in next.
-A pair of moves is certified at (z, d) when d is in S(z) and the post of v = u_right - u_left lies in
-T(z) = AND_{z' in N[z]} S(z'). Online: a lookup in T of the zone the right tip is in (a few cells around d per step).
+                  tip alone]; measured over the domains at most 0.78 and 1.00; default 1.0 and 1.1), the tip box or the cell
+                  halved until that bound is under coop.shaft_zone_leaf mm (1).
+    S(z)          SCOTS's maximal safety fixed point on d avoiding unsafe(z) (relative.py's posts: the move and both
+                  arms' disturbance): zone z's relative safety controller.
+Switching (online, by the measured right tip). The controller in use is that of the current zone; it changes when the
+right tip leaves the current zone's grown box (hysteresis: the overlap). A step's pair is certified by the current
+zone's controller; a right move that may leave that box (its drift w_max dt included) also by the controller of every
+zone it may end in, so the next controller starts with d in its certified set. Each zone's controller is SCOTS's; the
+switching is this rule. (One SCOTS abstraction over (zone, d) instead does not work: it cannot tell how long the tip
+stays in a zone, so every zone's set must hold in its neighbours' and all of them shrink to the worst case: tried,
+2026-12-28, 408 zones all equal.)
+Tested (tube_cut, 154k random poses of both arms in their domains): 0 certified poses too close (the one controller at
+a fixed lean: 8403); safe poses refused 16.6k of 99.6k, 3.1k of them with >= 5 mm to spare.
 
 Built once per configuration with a small C kernel (zoned_kernel.c, gcc + OpenMP, coop.shaft_zone_threads threads)
 and cached in results/cache/controllers/zoned_<hash>.npz.
@@ -40,6 +45,7 @@ from . import relative
 from .synthesis import CACHE, grid_steps
 
 SRC = Path(__file__).with_name("zoned_kernel.c")
+_SHARED = {}
 
 
 def _lib():
@@ -81,8 +87,8 @@ def _integral(dom3):
 
 
 class ZonedRelative:
-    def __init__(self, cfg, gap_min, eta, ctrls, off, chains, zone_mm=20.0, lip=(1.0, 1.2), hmin=1.1, threads=8,
-                 log=print):
+    def __init__(self, cfg, gap_min, eta, ctrls, off, chains, zone_mm=10.0, lip=(1.0, 1.1), hmin=1.0, threads=8,
+                 overlap=1.0, log=print):
         self.cfg, self.gap_min, self.log = cfg, float(gap_min), log
         ws = cfg.task.workspace
         lo = np.array([ws.x[0] - ws.x[1], ws.y[0] - ws.y[1], ws.z[0] - ws.z[1]], float)
@@ -114,23 +120,28 @@ class ZonedRelative:
         idx = np.argwhere(dom_r)
         wlo = cr.lb + idx.min(0) * cr.eta - off["right"] - cr.eta / 2.0
         whi = cr.lb + idx.max(0) * cr.eta - off["right"] + cr.eta / 2.0
-        self.zmm = float(zone_mm)
+        self.zmm, self.ov = float(zone_mm), float(overlap)
+        self.wd = float(cfg.timing.delta) * float(cfg.model.w_max)      # the right tip's drift in a step (mm)
         self.zlo = wlo
         self.zn = np.maximum(1, np.ceil((whi - wlo) / self.zmm - 1e-9).astype(int))
         self.lip, self.hmin, self.threads = tuple(float(x) for x in lip), float(hmin), int(threads)
         self.chains, self.ctrls, self.off = chains, ctrls, off
         h = self._key()
         self.path = CACHE / "controllers" / f"zoned_{h}.npz"
-        if self.path.exists():
+        if self.path in _SHARED:                # (online: several planners, one copy of the tables)
+            self.S, self.meta = _SHARED[self.path]
+        elif self.path.exists():
             z = np.load(self.path, allow_pickle=True)
-            self.S = {int(q): z["S"][i] for i, q in enumerate(z["zones"])}
+            S_all = z["S"]                      # (once: each z["S"] reads the whole array again)
+            self.S = {int(q): S_all[i] for i, q in enumerate(z["zones"])}
             self.meta = z["meta"].item()
         else:
             self._build()
+        _SHARED[self.path] = (self.S, self.meta)
         self.reach = set(self.S)
-        self.T, self.memo = {}, (None, None)
-        self.stats = {"zone_switches": 0, "lookups": 0}
-        self._zone_now = None
+        self.memo = {}
+        self.cur = None                 # the zone whose controller is in use (online state)
+        self.stats = {"zone_switches": 0, "lookups": 0, "crossing_moves": 0}
         m = self.meta
         log(f"  zoned relative: {m['zones']} zones of {self.zmm:g} mm (right tip), {m['free_cells_mean']:.0f} free cells "
             f"per zone on average of {self.n_x}; certified (mean) {m['domain_mean']:.0f}; built in {m['seconds']:.0f} s")
@@ -138,7 +149,7 @@ class ZonedRelative:
     # ------------------------------------------------------------------ build
     def _key(self):
         dom = {a: hashlib.sha1(np.packbits(c.domain).tobytes()).hexdigest()[:12] for a, c in self.ctrls.items()}
-        blob = json.dumps([1, relative._key(self.cfg, self.gap_min, self.eta), self.zmm, self.lip, self.hmin,
+        blob = json.dumps([2, relative._key(self.cfg, self.gap_min, self.eta), self.zmm, self.ov, self.lip, self.hmin,
                            {a: _chain_vec(self.chains, a).tolist() for a in ("right", "left")}, self.chains.r, dom,
                            {a: np.asarray(o, float).tolist() for a, o in self.off.items()},
                            hashlib.sha1(SRC.read_bytes()).hexdigest()], sort_keys=True, default=str)
@@ -148,17 +159,6 @@ class ZonedRelative:
         k = np.array(np.unravel_index(q, tuple(self.zn), order="F"))
         lo = self.zlo + k * self.zmm
         return lo, lo + self.zmm
-
-    def neighbours(self, q):
-        k = np.array(np.unravel_index(q, tuple(self.zn), order="F"))
-        out = []
-        for d in np.stack(np.meshgrid(*[[-1, 0, 1]] * 3, indexing="ij"), -1).reshape(-1, 3):
-            j = k + d
-            if np.all(j >= 0) and np.all(j < self.zn):
-                z = int(j[0] + self.zn[0] * (j[1] + self.zn[1] * j[2]))
-                if z in self.reach:
-                    out.append(z)
-        return out
 
     def _build(self):
         t0 = time.monotonic()
@@ -185,6 +185,7 @@ class ZonedRelative:
         reach = []
         for q in range(nz):
             lo, hi = self.zone_box(q)
+            lo, hi = lo - self.ov, hi + self.ov
             a = np.maximum(0, np.ceil((lo + self.off["right"] - cr.lb) / cr.eta - 0.5 - 1e-9).astype(int))
             b = np.minimum(cr.steps - 1, np.floor((hi + self.off["right"] - cr.lb) / cr.eta + 0.5 + 1e-9).astype(int))
             if np.any(a > b):
@@ -200,6 +201,7 @@ class ZonedRelative:
         S, free_n, evals = {}, [], 0
         for i, q in enumerate(reach):
             lo, hi = self.zone_box(q)
+            lo, hi = lo - self.ov, hi + self.ov
             out = np.empty(self.n_x, np.uint8)
             evals += lib.zone_free(np.ascontiguousarray(lo), np.ascontiguousarray(hi), dlb, self.eta, dst, chR, chL,
                                    *doms["right"], *doms["left"], par, out, self.threads)
@@ -208,28 +210,20 @@ class ZonedRelative:
         t1 = time.monotonic()
         self.log(f"  zoned relative: unsafe sets in {t1 - t0:.0f} s ({evals / 1e6:.0f} M gap evaluations); "
                  f"fixed point ...")
-        nb = {q: self.neighbours(q) for q in reach}
         rounds = 0
-        while True:
-            rounds += 1
-            removed = 0
-            for q in reach:
-                T = S[nb[q][0]].copy()
-                for z in nb[q][1:]:
-                    np.bitwise_and(T, S[z], out=T)
-                removed += lib.pre_step(T, S[q], dst, self.win, len(self.win), self.threads)
-            if removed == 0:
-                break
+        for q in reach:                         # each zone's own safety fixed point (SCOTS, on d)
+            while lib.pre_step(S[q].copy(), S[q], dst, self.win, len(self.win), self.threads):
+                rounds += 1
         dom_n = [int(S[q].sum()) for q in reach]
         self.S = {q: np.packbits(S[q]) for q in reach}
         self.meta = {"zones": len(reach), "rounds": rounds, "seconds": round(time.monotonic() - t0, 1),
                      "unsafe_seconds": round(t1 - t0, 1), "evals": int(evals), "free_cells_mean": float(np.mean(free_n)),
                      "domain_mean": float(np.mean(dom_n)), "domain_min": int(min(dom_n)), "gap_min": thr,
-                     "zone_mm": self.zmm, "lip": self.lip, "hmin": self.hmin}
+                     "zone_mm": self.zmm, "overlap": self.ov, "lip": self.lip, "hmin": self.hmin}
         self.path.parent.mkdir(parents=True, exist_ok=True)
         np.savez_compressed(self.path, zones=np.array(reach), S=np.stack([self.S[q] for q in reach]),
                             meta=np.array(self.meta, dtype=object))
-        self.log(f"  zoned relative: fixed point in {rounds} rounds; {self.meta['domain_mean']:.0f} certified cells per "
+        self.log(f"  zoned relative: fixed points ({rounds} rounds in all); {self.meta['domain_mean']:.0f} certified cells per "
                  f"zone on average (min {self.meta['domain_min']}); {self.meta['seconds']:.0f} s")
 
     def union_domain(self):
@@ -241,51 +235,50 @@ class ZonedRelative:
 
     # ------------------------------------------------------------------ online
     def zone(self, p_right):
+        """The zone whose box (without the overlap) holds p_right."""
         k = np.floor((np.asarray(p_right, float) - self.zlo) / self.zmm).astype(int)
         k = np.clip(k, 0, self.zn - 1)
-        q = int(k[0] + self.zn[0] * (k[1] + self.zn[1] * k[2]))
-        if q != self._zone_now:
-            if self._zone_now is not None:
-                self.stats["zone_switches"] += 1
-            self._zone_now = q
-        return q
+        return int(k[0] + self.zn[0] * (k[1] + self.zn[1] * k[2]))
 
-    def _T(self, q):
-        if q not in self.T:
-            nb = self.neighbours(q) if q in self.reach else []
-            if not nb:
-                self.T[q] = np.zeros_like(next(iter(self.S.values())))
-            else:
-                t = self.S[nb[0]].copy()
-                for z in nb[1:]:
-                    np.bitwise_and(t, self.S[z], out=t)
-                self.T[q] = t
-        return self.T[q]
+    def _inside(self, q, P, shrink=0.0):
+        lo, hi = self.zone_box(q)
+        P = np.atleast_2d(P)
+        return np.all((P >= lo - self.ov + shrink) & (P <= hi + self.ov - shrink), axis=1)
+
+    def update(self, p_right):
+        """Switch controllers only when the right tip has left the current zone's box with its overlap."""
+        if self.cur is None or not self._inside(self.cur, p_right)[0]:
+            q = self.zone(p_right)
+            if self.cur is not None and q != self.cur:
+                self.stats["zone_switches"] += 1
+            self.cur = q
+        return self.cur
 
     def cell(self, d):
         k = np.floor((np.asarray(d, float) - self.lb) / self.eta + 0.5).astype(int)
         return None if (np.any(k < 0) or np.any(k >= self.steps)) else k
 
-    def allowed_at(self, p_right, d):
-        """Boolean (n_u,): the inputs v = u_right - u_left certified at (zone of p_right, cell of d)."""
-        q = self.zone(p_right)
+    def mask(self, q, d):
+        """Boolean (n_u,): the inputs v = u_right - u_left zone q's SCOTS controller certifies at the cell of d."""
         k = self.cell(d)
         key = (q, None if k is None else tuple(k))
-        if self.memo[0] == key:
-            return self.memo[1]
+        if key in self.memo:
+            return self.memo[key]
+        if len(self.memo) > 64:
+            self.memo.clear()
         self.stats["lookups"] += 1
         m = np.zeros(self.n_u, bool)
         if k is not None and q in self.reach:
+            S = self.S[q]
             flat = int(k[0] + self.steps[0] * (k[1] + self.steps[1] * k[2]))
-            if (self.S[q][flat >> 3] >> (7 - (flat & 7))) & 1:
-                T = self._T(q)
+            if (S[flat >> 3] >> (7 - (flat & 7))) & 1:
                 o0, o1 = int(self.win[:, 0::2].min()), int(self.win[:, 1::2].max())
                 r = np.arange(o0, o1 + 1)
                 ii, jj, kk = np.meshgrid(k[0] + r, k[1] + r, k[2] + r, indexing="ij")
                 inside = (ii >= 0) & (jj >= 0) & (kk >= 0) & (ii < self.steps[0]) & (jj < self.steps[1]) & \
                          (kk < self.steps[2])
                 fl = np.where(inside, ii + self.steps[0] * (jj + self.steps[1] * kk), 0)
-                B = np.where(inside, (T[fl >> 3] >> (7 - (fl & 7))) & 1, 0).astype(np.int32)
+                B = np.where(inside, (S[fl >> 3] >> (7 - (fl & 7))) & 1, 0).astype(np.int32)
                 I = _integral(B)
                 w = self.win - o0
                 a0, b0, a1, b1, a2, b2 = (w[:, i] for i in range(6))
@@ -293,18 +286,43 @@ class ZonedRelative:
                 s = (I[b0, b1, b2] - I[a0, b1, b2] - I[b0, a1, b2] - I[b0, b1, a2]
                      + I[a0, a1, b2] + I[a0, b1, a2] + I[b0, a1, a2] - I[a0, a1, a2])
                 m[self.inp] = s == (b0 - a0) * (b1 - a1) * (b2 - a2)
-        self.memo = (key, m)
+        self.memo[key] = m
         return m
 
-    def in_domain(self, p_right, d):
-        return bool(self.allowed_at(p_right, d).any())
-
-    def pairs_ok(self, p_right, d, U_right, U_left):
-        """Boolean (len(U_right), len(U_left)): is the pair certified with the right tip at p_right and gap d."""
-        m = self.allowed_at(p_right, d)
+    def _idx(self, U_right, U_left):
         V = np.asarray(U_right, float).reshape(-1, 3)[:, None, :] - np.asarray(U_left, float).reshape(-1, 3)[None, :, :]
         k = np.rint((V - self.ulb) / self.ueta).astype(int)
         inside = np.all((k >= 0) & (k < self.usteps), axis=2)
         k = np.clip(k, 0, self.usteps - 1)
-        idx = k[..., 0] + self.usteps[0] * (k[..., 1] + self.usteps[1] * k[..., 2])
-        return inside & m[idx]
+        return inside, k[..., 0] + self.usteps[0] * (k[..., 1] + self.usteps[1] * k[..., 2])
+
+    def pairs_ok(self, p_right, d, U_right, U_left):
+        """(Checks of a pose, not a step) the pairs zone(p_right)'s controller certifies."""
+        inside, idx = self._idx(U_right, U_left)
+        return inside & self.mask(self.zone(p_right), d)[idx]
+
+    def in_domain(self, p_right, d):
+        return bool(self.mask(self.zone(p_right), d).any())
+
+    def step_pairs_ok(self, p_right, d, U_right, U_left, dt):
+        """The pairs of one planning step: certified by the current zone's controller; a right move that may leave
+        that zone's box (with its overlap; the tip's drift included) also by the controller of every zone it may
+        end in, so the next controller holds d in its certified set."""
+        q = self.update(p_right)
+        inside, idx = self._idx(U_right, U_left)
+        m0 = self.mask(q, d)
+        Ur = np.asarray(U_right, float).reshape(-1, 3)
+        Pn = np.asarray(p_right, float)[None, :] + dt * Ur
+        stay = self._inside(q, Pn, self.wd)
+        M = np.broadcast_to(m0, (len(Ur), self.n_u))
+        if not stay.all():
+            M = M.copy()
+            self.stats["crossing_moves"] += int((~stay).sum())
+            for i in np.flatnonzero(~stay):
+                lo, hi = Pn[i] - self.wd, Pn[i] + self.wd
+                zs = {self.zone(np.array([x, y, z])) for x in (lo[0], hi[0]) for y in (lo[1], hi[1])
+                      for z in (lo[2], hi[2])}
+                for z in zs:
+                    if z != q:
+                        M[i] &= self.mask(z, d)
+        return inside & np.take_along_axis(M, idx, axis=1)

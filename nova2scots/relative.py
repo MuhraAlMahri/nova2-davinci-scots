@@ -45,7 +45,7 @@ class _World:
 class RelativeProblem:
     """The abstraction on d (float32, as pFaces); the same attribute names as synthesis.Problem."""
 
-    def __init__(self, cfg, gap_min, eta=2.5):
+    def __init__(self, cfg, gap_min, eta=2.5, unsafe=None):
         self.cfg, self.arm, self.gap_min = cfg, "relative", float(gap_min)
         ws = cfg.task.workspace
         lo = np.array([ws.x[0] - ws.x[1], ws.y[0] - ws.y[1], ws.z[0] - ws.z[1]], float)
@@ -64,7 +64,8 @@ class RelativeProblem:
         self.n_x, self.n_u = int(np.prod(self.steps)), int(np.prod(self.usteps))
         self.feasible = feasible_inputs(cfg, self.inputs())
         self.lit = "f"
-        self.unsafe = self._unsafe()
+        # (unsafe: given, coop.shaft_zones: the cells no zone certifies, zoned.py; this controller then only ranks)
+        self.unsafe = self._unsafe() if unsafe is None else np.asarray(unsafe, bool)
         self.world = _World(self._boxes())
 
     def centers(self):
@@ -300,8 +301,8 @@ class RelativeController:
         return inside & m[idx]
 
 
-def _key(cfg, gap_min, eta):
-    blob = json.dumps([5, gap_min, eta, cfg["task"]["workspace"], cfg["timing"]["delta"], cfg["model"]["w_max"],
+def _key(cfg, gap_min, eta, tag=""):
+    blob = json.dumps([5, gap_min, eta, *([tag] if tag else []), cfg["task"]["workspace"], cfg["timing"]["delta"], cfg["model"]["w_max"],
                        cfg["safety"]["hardware_speed_cap"],
                        cfg["grid"]["u_max"], cfg["grid"]["eta_u"], cfg["arms"], cfg["instrument"], cfg["robots"],
                        cfg["monitors"].get("tool_separation_R"), cfg["monitors"].get("tool_tip_error"),
@@ -309,15 +310,16 @@ def _key(cfg, gap_min, eta):
     return hashlib.sha1(blob.encode()).hexdigest()[:12]
 
 
-def load_or_synthesize(cfg, gap_min, eta=2.5, backend="auto", log=print):
-    """The relative controller (cached in results/cache/controllers/relative_<hash>.npz)."""
-    h = _key(cfg, float(gap_min), float(eta))
+def load_or_synthesize(cfg, gap_min, eta=2.5, backend="auto", log=print, unsafe=None, tag=""):
+    """The relative controller (cached in results/cache/controllers/relative_<hash>.npz). unsafe, tag: the unsafe
+    cells given (and a tag naming them for the cache), see RelativeProblem."""
+    h = _key(cfg, float(gap_min), float(eta), tag)
     path = CACHE / "controllers" / f"relative_{h}.npz"
     if path.exists():
         z = np.load(path, allow_pickle=True)
         return RelativeController(z["lb"], z["eta"], z["steps"], z["ulb"], z["ueta"], z["usteps"], z["bits"],
                                   z["meta"].item())
-    pr = RelativeProblem(cfg, gap_min, eta)
+    pr = RelativeProblem(cfg, gap_min, eta, unsafe)
     log(f"  relative (both arms): safety controller on d = right - left ({pr.n_x} cells x {pr.n_u} inputs, "
         f"{len(pr.world.avoid)} obstacle boxes, tools >= {gap_min:.1f} mm apart) ...")
     t0 = time.monotonic()

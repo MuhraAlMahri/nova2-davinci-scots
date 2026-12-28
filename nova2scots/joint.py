@@ -446,7 +446,11 @@ class JointReach:
                 term[a] = e - e.min()       # (first the certified pairs closest to its point: a hard restriction to
                 self.stats["terminal"] += 1  # the closest moves left none certified, wax: the knife at its slice)
         Ur, Ul = U["right"], U["left"]
-        ok = self.rel.pairs_ok(p["right"] - p["left"], Ur, Ul)
+        if P.zrel is not None:      # (coop.shaft_zones: the zone's SCOTS controller, zoned.py; crossing moves both)
+            ok = P.zrel.step_pairs_ok(p["right"], p["right"] - p["left"], Ur, Ul, dt)
+            self.stats["zone_switches"] = P.zrel.stats["zone_switches"]
+        else:
+            ok = self.rel.pairs_ok(p["right"] - p["left"], Ur, Ul)
         if not ok.any():
             return None
         mx, sm, _ = self.costs(goals, p, Ur, Ul, one, ex)
@@ -469,7 +473,7 @@ class JointReach:
             direct = (direct - direct[ok].min()) * 1e2
         key = np.where(ok, (term["right"][:, None] + term["left"][None, :]) * 1e9 + mx.astype(float) * 1e6
                        + sm * 1e3 + direct + smooth * 1e-1 + effort * 1e-3, np.inf)
-        if P.chains is not None:
+        if P.chains is not None and P.zrel is None:
             # (coop.shaft_keepout) the two instruments' surfaces >= the tools' distance (exact, nova2scots/chains.py),
             # among the best-ranked pairs (the pick's order; a pair closer than now is refused, one already closer
             # may move apart: the gap must not shrink)
