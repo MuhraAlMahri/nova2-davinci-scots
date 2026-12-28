@@ -233,7 +233,8 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
             keep = m.geom_rgba[sid].copy()
             m.geom_rgba[sid, 3] = 0.3
             tip = np.asarray(scene.tip(inset["arm"]), float)
-            jimg = inset["r"].render((tuple(tip + [0.0, 0.0, 4.0]), 0.075, 90.0, -28.0), segments=inset["cut"], tips=False)
+            jimg = inset["r"].render((tuple(tip + [0.0, 0.0, 4.0]), 0.075, 90.0, -28.0), segments=inset["cut"], tips=False,
+                                     tubes=tubes)        # the moving rope / tube too (its fixed geoms are hidden)
             m.geom_rgba[sid] = keep
             what = "close-up along the cut line (red)" if inset["cut"] else "close-up"
             cv2.putText(jimg, f"{what}: jaws {traj['jaw'][inset['arm']][k]:3.0f} % open", (8, 20),

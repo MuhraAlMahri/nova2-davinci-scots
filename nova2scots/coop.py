@@ -398,7 +398,14 @@ class CoopPlanner:
                     "m": float(getattr(self.c, "block_margin", 0.0)), "r": float(getattr(self.c, "slot_r", 1.5)),
                     "below": float(getattr(self.c, "cut_below", 1.0)), "yield": False,
                     "entry_r": float(getattr(self.c, "entry_r", 4.0)),
-                    "inside_steps": {a: 0 for a in ARMS}}
+                    "inside_steps": {a: 0 for a in ARMS}, "tube": None}
+        tb = self.cfg.task.get("tube")
+        if getattr(self.c, "tube_keepout", False) and tb:
+            # 2026-12-28 (user: "the tube is keep out for the knife"): the tube lying on the block (task.tube: its two
+            # ends' xy, its axis height z, radius) is solid for the knife all along, a cylinder of radius + margin;
+            # the gripper holds it (not solid for it)
+            e0, e1 = (np.array([*map(float, xy), float(tb.z)]) for xy in tb.ends)
+            self.blk["tube"] = (e0, e1, float(tb.radius) + float(getattr(self.c, "tube_margin", 0.0)))
 
     def blk_state(self):
         """(legs finished, the leg the knife is on or None, making way in it): what of the block is free."""
@@ -420,9 +427,15 @@ class CoopPlanner:
         inside = np.all((X >= B["lo"] - m) & (X <= B["hi"] + m), axis=1)
         if a != B["knife"]:
             return inside
+        tube = np.zeros(len(X), bool)
+        if B["tube"] is not None:                                   # the tube: solid for the knife all along
+            e0, e1, rad = B["tube"]
+            ab = e1 - e0
+            t = np.clip(((X - e0) @ ab) / float(ab @ ab), 0.0, 1.0)
+            tube = np.linalg.norm(X - (e0 + t[:, None] * ab), axis=1) < rad - float(shrink)
         done, on, giving = self.blk_state()
         if on is not None and not giving:
-            return inside & (X[:, 2] < B["z_cut"] - B["below"] - float(shrink))
+            return (inside & (X[:, 2] < B["z_cut"] - B["below"] - float(shrink))) | tube
         free = np.zeros(len(X), bool)
         for n, (frm, to) in B["legs"].items():
             full = self.R[a].done or self.R[a].i > n
@@ -439,7 +452,7 @@ class CoopPlanner:
             dxy = np.linalg.norm(X[:, :2] - (frm[:2] + t[:, None] * ab), axis=1)
             rr = B["r"] + float(shrink)
             free |= (dxy <= rr) & (X[:, 2] >= min(frm[2], end[2]) - rr)
-        return inside & ~free
+        return (inside & ~free) | tube
 
     def blk_avoid(self, a):
         """(name of the block's state, the cells of arm a's own grid in the solid silicone)."""
@@ -494,7 +507,14 @@ class CoopPlanner:
                     "blade": np.array([-s * a_hat for s in np.linspace(0.0, e, int(np.ceil(e / 3.0)) + 1)]),
                     "m": {a: float(lay.get("solid_margin_knife" if a == knife else "solid_margin_nozzle",
                                            2.0 if a == knife else 1.0)) for a in ARMS},
-                    "inside_steps": {a: 0 for a in ARMS}}
+                    "inside_steps": {a: 0 for a in ARMS}, "tube": None}
+        tb = self.cfg.task.get("tube")
+        if getattr(self.c, "tube_keepout", False) and tb:
+            # 2026-12-28 (user: "the tube is keep out for the knife"): the tube lying on the block (task.tube: its two
+            # ends' xy, its axis height z, radius) is solid for the knife all along, a cylinder of radius + margin;
+            # the gripper holds it (not solid for it)
+            e0, e1 = (np.array([*map(float, xy), float(tb.z)]) for xy in tb.ends)
+            self.blk["tube"] = (e0, e1, float(tb.radius) + float(getattr(self.c, "tube_margin", 0.0)))
 
     def wax_state(self):
         """(pieces cut, the piece being sliced or None): the knife's progress through its slices."""
