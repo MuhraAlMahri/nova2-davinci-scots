@@ -378,6 +378,9 @@ class JointReach:
                 keep &= ~P.wax_hit(a, nxt)                                 # not into the uncut wax
         if P.blk is not None and not P.blk_hit(a, p[a])[0]:
             keep &= ~P.blk_hit(a, nxt)                                     # not into the solid silicone
+        if P.chains is not None and P.chains.obstacle_ok(a, p[a])[0]:
+            keep &= P.chains.obstacle_ok(a, nxt) | zero                    # (coop.shaft_keepout) the instrument
+                                                                           # not into the setup
         lim = P.trail_limit(a, p)
         if lim is not None:                                                # never ahead of the blade along the cut
             t_ = np.asarray(P.R[a].wp.trail[0], float)
@@ -461,6 +464,21 @@ class JointReach:
             direct = (direct - direct[ok].min()) * 1e2
         key = np.where(ok, (term["right"][:, None] + term["left"][None, :]) * 1e9 + mx.astype(float) * 1e6
                        + sm * 1e3 + direct + smooth * 1e-1 + effort * 1e-3, np.inf)
+        if P.chains is not None:
+            # (coop.shaft_keepout) the two instruments' surfaces >= the tools' distance (exact, nova2scots/chains.py),
+            # among the best-ranked pairs (the pick's order; a pair closer than now is refused, one already closer
+            # may move apart: the gap must not shrink)
+            gap_now = float(P.chains.pair_gap(p["right"], p["left"])[0])
+            flat = np.argsort(key, axis=None)[:256]
+            flat = flat[np.isfinite(key.flat[flat])]
+            if len(flat):
+                ir_, il_ = np.unravel_index(flat, key.shape)
+                g = P.chains.pair_gap(p["right"] + dt * Ur[ir_], p["left"] + dt * Ul[il_])
+                bad = (g < P.chains.tool_min) & (g < gap_now - 1e-6)
+                key.flat[flat[bad]] = np.inf
+                self.stats["shaft_refused"] = self.stats.get("shaft_refused", 0) + int(bad.sum())
+                if bad.all():
+                    key[:] = np.inf
         for _ in range(50):
             i = int(np.argmin(key))
             if not np.isfinite(key.flat[i]):

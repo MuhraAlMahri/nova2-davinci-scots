@@ -1,0 +1,140 @@
+"""
+The instruments' whole chains for the joint (online) planner: coop.shaft_keepout (user 2026-12-28: "make sure shafts
+are also checked against obstacles and against the shaft of the other robot").
+
+A chain is the tool (the blade / the jaws: tip -> yaw joint), then the wrist link and the shaft up to the housing end.
+With the rcm and the wrist straight it is the line from the tip back through the arm's port (tools.pivot_chain_length
+long), so it is a function of the tip alone; with a held blade (wax_layers' knife) it is the tip plus the constant
+offsets of tools.bodies. Every part is a capsule of the shaft radius.
+
+Each arm alone (a function of its tip: an avoid set of its OWN reach table, SCOTS's way, and a filter on its moves):
+    setup obstacles (camera pole, camera, load-cell plate, upright rods): the whole chain >= monitors.
+        obstacle_min_distance (10 mm, the tools' distance to obstacles)
+    work pieces (tube_cut: the silicone block, and for the knife the tube; wax_layers: the stand): the wrist and shaft (not the tool, which
+        works in them) >= 0 mm (no touching)
+The two arms together (a function of both tips: a filter on the joint pairs): the two chains' surfaces >=
+tools.threshold (the tools' distance, as the relative controller's; there with each chain at its nominal pose, here
+exact).
+"""
+
+import numpy as np
+
+from . import tools
+from .geometry import camera_box, obstacles, platform_boxes, wax_stand
+
+ARMS = ("right", "left")
+
+
+class Chains:
+    def __init__(self, cfg, arms):
+        """arms: {arm: Arm} (nova2scots.arm)."""
+        self.cfg = cfg
+        self.r = float(cfg.instrument.shaft_radius)
+        self.kind, self.port, self.e, self.L, self.offs = {}, {}, {}, {}, {}
+        rc = ((cfg.get("rcm") or {}).get("arms") or {}) if (cfg.get("rcm") or {}).get("enabled") else {}
+        for a in ARMS:
+            A = arms[a]
+            if A.pivot is not None and A.pivot.blade_R is None and a in rc:
+                self.kind[a] = "port"
+                self.port[a] = np.asarray(rc[a]["port"], float)
+                self.e[a] = float(A.geo.e)
+                self.L[a] = float(tools.pivot_chain_length(cfg, a))
+            else:
+                self.kind[a] = "offsets"
+                self.offs[a] = tools.bodies(cfg)[0][a]          # housing end, wrist, yaw joint, tip (from the tip)
+        t = cfg.task.camera_pole
+        self.caps = [("pole", np.array([*t.center_xy, t.z[0]], float), np.array([*t.center_xy, t.z[1]], float),
+                      float(t.radius))]
+        self.caps += [(o["name"], o["seg"][0], o["seg"][1], float(o["radius"])) for o in obstacles(cfg)]
+        self.boxes = [camera_box(cfg)] + list(platform_boxes(cfg))
+        self.setup_min = float(cfg.monitors.get("obstacle_min_distance", 0.0))
+        self.work_boxes, self.work_caps = [], []
+        st = wax_stand(cfg)
+        if st is not None:
+            self.work_boxes.append(st)
+        self.tool_min = float(tools.threshold(cfg))
+
+    def add_block(self, lo, hi, tube=None, tube_arm=None):
+        """tube_cut: the silicone block (both arms) and the tube ((end, end, radius); only for tube_arm, the knife: the
+        gripper holds it, its wrist ~3 mm over it) as work pieces."""
+        from .geometry import Box
+        self.work_boxes.append(Box(lo, hi, "silicone block"))
+        if tube is not None:
+            self.work_caps.append(("tube", tube[0], tube[1], float(tube[2]), tube_arm))
+
+    def segments(self, a, X):
+        """[(P0 (N, 3), P1 (N, 3), part)] of arm a's chain at tips X (N, 3) world mm; part: tool or shaft."""
+        X = np.atleast_2d(np.asarray(X, float))
+        if self.kind[a] == "port":
+            u = self.port[a] - X
+            u = u / np.maximum(np.linalg.norm(u, axis=1, keepdims=True), 1e-9)
+            yaw = X + u * self.e[a]
+            return [(X, yaw, "tool"), (yaw, X + u * self.L[a], "shaft")]
+        h, w, y, t = self.offs[a]
+        return [(X + t, X + y, "tool"), (X + y, X + w, "shaft"), (X + w, X + h, "shaft")]
+
+    def obstacle_gap(self, a, X, n=48):
+        """(setup gap, work gap) per tip: the chain's surface distance to the setup obstacles (whole chain) and to
+        the work pieces (wrist and shaft only), mm."""
+        X = np.atleast_2d(np.asarray(X, float))
+        setup = np.full(len(X), np.inf)
+        work = np.full(len(X), np.inf)
+        t = np.linspace(0.0, 1.0, n)
+        for P0, P1, part in self.segments(a, X):
+            S = P0[:, None, :] + (P1 - P0)[:, None, :] * t[None, :, None]          # (N, n, 3) samples
+            for _, c0, c1, rad in self.caps:
+                setup = np.minimum(setup, _pt_seg(S, c0, c1).min(1) - rad)
+            for b in self.boxes:
+                setup = np.minimum(setup, b.distance(S).min(1))
+            if part == "shaft":
+                for _, c0, c1, rad, only in self.work_caps:
+                    if only is None or only == a:
+                        work = np.minimum(work, _pt_seg(S, c0, c1).min(1) - rad)
+                for b in self.work_boxes:
+                    work = np.minimum(work, b.distance(S).min(1))
+        # (samples every |segment| / (n - 1): the shaft's ~270 mm in ~6 mm steps; a sample is at most 3 mm from the
+        # nearest point along it, a capsule surface ~ r^2 / 2 R closer there: small against the shaft's 4 mm radius)
+        return setup - self.r, work - self.r
+
+    def obstacle_ok(self, a, X, more=0.0):
+        """Arm a's chain clear of the setup and the work pieces at tips X (more: extra mm on both, the cells)."""
+        s, w = self.obstacle_gap(a, X)
+        return (s >= self.setup_min + more) & (w >= more)
+
+    def pair_gap(self, XR, XL):
+        """Surface distance between the two chains for each pair (XR[i], XL[i]): (n,) mm."""
+        SR = self.segments("right", XR)
+        SL = self.segments("left", XL)
+        out = np.full(len(np.atleast_2d(XR)), np.inf)
+        for A0, A1, _ in SR:
+            for B0, B1, _ in SL:
+                out = np.minimum(out, _seg_seg(A0, A1, B0, B1))
+        return out - 2.0 * self.r
+
+
+def _pt_seg(S, c0, c1):
+    """Distance of points S (..., 3) to the segment c0-c1."""
+    ab = c1 - c0
+    t = np.clip(((S - c0) @ ab) / max(float(ab @ ab), 1e-12), 0.0, 1.0)
+    return np.linalg.norm(S - (c0 + t[..., None] * ab), axis=-1)
+
+
+def _seg_seg(P1, Q1, P2, Q2):
+    """Exact distance between segments P1[i]-Q1[i] and P2[i]-Q2[i] (broadcast; Ericson 5.1.9, vectorized)."""
+    d1, d2 = Q1 - P1, Q2 - P2
+    r = P1 - P2
+    a = np.sum(d1 * d1, -1)
+    e = np.sum(d2 * d2, -1)
+    f = np.sum(d2 * r, -1)
+    c = np.sum(d1 * r, -1)
+    b = np.sum(d1 * d2, -1)
+    a, e = np.broadcast_to(a, f.shape), np.broadcast_to(e, f.shape)
+    den = a * e - b * b
+    s = np.where(den > 1e-12, np.clip((b * f - c * e) / np.where(den > 1e-12, den, 1.0), 0.0, 1.0), 0.0)
+    t = (b * s + f) / np.maximum(e, 1e-12)
+    lo, hi = t < 0.0, t > 1.0
+    s = np.where(lo, np.clip(-c / np.maximum(a, 1e-12), 0.0, 1.0), np.where(hi, np.clip((b - c) / np.maximum(a, 1e-12), 0.0, 1.0), s))
+    t = np.clip(t, 0.0, 1.0)
+    C1 = P1 + d1 * s[..., None]
+    C2 = P2 + d2 * t[..., None]
+    return np.linalg.norm(C1 - C2, axis=-1)

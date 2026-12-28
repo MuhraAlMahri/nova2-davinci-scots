@@ -27,3 +27,10 @@ print("legs", P.blk["legs"], "box", P.blk["lo"], P.blk["hi"])
 for now, pos, roles, tg, mt, ms in P.trace[::int(sys.argv[3]) if len(sys.argv) > 3 and "=" not in sys.argv[3] else 30][:0]:
     print(now, {a: np.round(pos[a], 1).tolist() for a in pos}, roles, {a: np.round(tg[a], 1).tolist() for a in tg}, P.R["right"].i if False else "")
 print(P.joint.stats, "masks", sorted(k[1] for k in P.joint.masks))
+if getattr(P, "chains", None) is not None:      # the instruments' real clearances along the run (chains.py)
+    R_ = np.array([x[1]["right"] for x in P.trace]); L_ = np.array([x[1]["left"] for x in P.trace])
+    g = P.chains.pair_gap(R_, L_); i = int(g.argmin())
+    print("instruments apart: min %.1f mm (limit %.1f) at t %.1f" % (g[i], P.chains.tool_min, P.trace[i][0]))
+    for a, X in (("right", R_), ("left", L_)):
+        s_, w_ = P.chains.obstacle_gap(a, X)
+        print(a, "to the setup: min %.1f mm (limit %.1f); wrist+shaft to the block / tube: min %.1f mm" % (s_.min(), P.chains.setup_min, w_.min()))

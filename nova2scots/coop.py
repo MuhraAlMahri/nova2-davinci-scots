@@ -366,6 +366,15 @@ class CoopPlanner:
         self.blk = None
         if getattr(self.c, "block_keepout", False):
             self._blk_setup()
+        self.chains = None
+        if getattr(self.c, "shaft_keepout", False):
+            # 2026-12-28 (user: "make sure shafts are also checked against obstacles and against the shaft of the
+            # other robot"): the whole instruments (nova2scots/chains.py), each arm's in its own reach table and moves,
+            # the two together on the joint pairs
+            from .chains import Chains
+            self.chains = Chains(self.cfg, self.arm)
+            if self.blk is not None:
+                self.chains.add_block(self.blk["lo"], self.blk["hi"], self.blk["tube"], self.blk["knife"])
         self.wax = None
         lay = task.get("layers") or {}
         if lay.get("wax_solid", False) and self.cfg.task.get("wax"):
@@ -471,12 +480,39 @@ class CoopPlanner:
         return name, self.joint.masks[key]
 
     def solid_avoid(self, a):
-        """The avoid set of arm a's own reach table for the task's solid material: (name, mask) or None."""
+        """The avoid set of arm a's own reach table for the task's solid material (and, coop.shaft_keepout, where its
+        instrument would touch the setup): (name, mask) or None."""
         if self.joint is None:
             return None
-        if self.blk is not None:
-            return self.blk_avoid(a)
-        return self.wax_avoid(a)
+        base = self.blk_avoid(a) if self.blk is not None else self.wax_avoid(a)
+        ch = self.chain_avoid(a)
+        if ch is None:
+            return base
+        if base is None:
+            return ch
+        key = (a, base[0] + "+" + ch[0])
+        if key not in self.joint.masks:
+            self.joint.masks[key] = base[1] | ch[1]
+        return key[1], self.joint.masks[key]
+
+    def chain_avoid(self, a):
+        """(coop.shaft_keepout) the cells of arm a's own grid where its instrument (nova2scots/chains.py) is closer to
+        the setup than its limits, with the cell's half diagonal more (the instrument pivots about its port: a point on
+        it moves at most as far as the tip inside the cell between tip and port, twice that out to the housing)."""
+        if self.chains is None:
+            return None
+        key = (a, "chain")
+        if key not in self.joint.masks:
+            G = self.joint.own[a]
+            idx = np.stack(np.meshgrid(*[np.arange(n) for n in G.steps], indexing="ij"), axis=-1).reshape(-1, 3)
+            X = G.lb + idx * G.eta - self.off[a]
+            half = 0.5 * float(np.linalg.norm(G.eta))
+            ok = np.ones(len(X), bool)
+            for i in range(0, len(X), 20000):
+                s, w = self.chains.obstacle_gap(a, X[i:i + 20000])
+                ok[i:i + 20000] = (s >= self.chains.setup_min + 2.0 * half) & (w >= half)
+            self.joint.masks[key] = ~ok.reshape(tuple(G.steps))
+        return "chain", self.joint.masks[key]
 
     # ------------------------------------------------------------------ the uncut wax (layers.wax_solid)
     def _wax_setup(self, lay):
