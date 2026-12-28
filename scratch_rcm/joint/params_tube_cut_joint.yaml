@@ -5,4 +5,4 @@ include: [../../task_setups/tube_cut/params_tube_cut.yaml]
 tasks:
   tube_cut:
     tool_tip_error: 5.5   # 2026-12-27 (user): tools 15 mm apart (4 mm real gap + 5.5 per tip; was 8 per tip = 20 mm)
-    coop: {pairs: joint, field_strides: [0], block_keepout: true, tube_keepout: true, stuck_sum: true, shaft_keepout: true, work_min_distance: 2.0}
+    coop: {pairs: joint, field_strides: [0], block_keepout: true, tube_keepout: true, stuck_sum: true, shaft_keepout: true}

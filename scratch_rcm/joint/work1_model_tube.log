@@ -1,0 +1,7 @@
+  joint: middle grid (np.int64(77), np.int64(76), np.int64(67)) (17 values per axis), gap grid (np.int64(153), np.int64(152), np.int64(133)) (17 values per axis, 2777209 cells in the relative safety domain), T 0.7 s, disturbance w 0 mm/s (posts grown 0.00 mm, the gap 0.00 mm), target +-1 cells (gap +-2)
+FAILED coop: stuck at t 36.8 s with no arm able to make way (both waiting or in contact; knife at [286.0, 75.25, 76.0], gripper at [294.0, 50.0, 86.25])
+legs {1: (array([286.,  46.,  76.]), array([286., 152.,  76.])), 3: (array([302.,  46.,  76.]), array([302., 152.,  76.]))} box [276.5  40.   41. ] [311.5 158.   82. ]
+{'steps': 369, 'no_joint_move': 0, 'reach_moves': 288, 'not_won': 0, 'terminal': 80, 'ik_refused': 0, 'shaft_refused': 0} masks ['blk', 'blk+chain1', 'blk0', 'blk0+chain1', 'blk0cut', 'blk0cut+chain1', 'chain1', 'chain1']
+instruments apart: min 20.4 mm (limit 15.0) at t 34.0
+right to the setup: min 20.0 mm (limit 10.0); wrist+shaft to the block / tube: min 7.8 mm
+left to the setup: min 27.8 mm (limit 10.0); wrist+shaft to the block / tube: min 4.4 mm
