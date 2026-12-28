@@ -375,6 +375,9 @@ class CoopPlanner:
             self.chains = Chains(self.cfg, self.arm)
             if self.blk is not None:
                 self.chains.add_block(self.blk["lo"], self.blk["hi"], self.blk["tube"], self.blk["knife"])
+            if self.joint is not None:          # its cells at startup (~10 s an arm; in the run they held a step 19 s)
+                for a in ARMS:
+                    self.chain_avoid(a)
         self.wax = None
         lay = task.get("layers") or {}
         if lay.get("wax_solid", False) and self.cfg.task.get("wax"):

@@ -378,9 +378,14 @@ class JointReach:
                 keep &= ~P.wax_hit(a, nxt)                                 # not into the uncut wax
         if P.blk is not None and not P.blk_hit(a, p[a])[0]:
             keep &= ~P.blk_hit(a, nxt)                                     # not into the solid silicone
-        if P.chains is not None and P.chains.obstacle_ok(a, p[a])[0]:
-            keep &= P.chains.obstacle_ok(a, nxt) | zero                    # (coop.shaft_keepout) the instrument
-                                                                           # not into the setup
+        if P.chains is not None:
+            # (coop.shaft_keepout) the instrument not into the setup. A step moves the tip <= 1.7 mm and a point of
+            # the instrument (pivoting about its port) <= ~2.5 times that: with 5 mm to spare no move can, and the
+            # check (the slow part of a step: the control loop shares the interpreter) is skipped
+            s_, w_ = P.chains.obstacle_gap(a, p[a])
+            if s_[0] < P.chains.setup_min + 5.0 or w_[0] < 5.0:
+                if s_[0] >= P.chains.setup_min and w_[0] >= 0.0:
+                    keep &= P.chains.obstacle_ok(a, nxt) | zero
         lim = P.trail_limit(a, p)
         if lim is not None:                                                # never ahead of the blade along the cut
             t_ = np.asarray(P.R[a].wp.trail[0], float)
@@ -469,7 +474,7 @@ class JointReach:
             # among the best-ranked pairs (the pick's order; a pair closer than now is refused, one already closer
             # may move apart: the gap must not shrink)
             gap_now = float(P.chains.pair_gap(p["right"], p["left"])[0])
-            flat = np.argsort(key, axis=None)[:256]
+            flat = np.argsort(key, axis=None)[:256] if gap_now < P.chains.tool_min + 10.0 else np.zeros(0, int)
             flat = flat[np.isfinite(key.flat[flat])]
             if len(flat):
                 ir_, il_ = np.unravel_index(flat, key.shape)
