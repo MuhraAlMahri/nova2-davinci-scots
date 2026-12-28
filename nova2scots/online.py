@@ -177,6 +177,9 @@ class OnlineDriver:
                 "q_left": joints["left"], "right_nodes": paths["right"]["p"], "left_nodes": paths["left"]["p"],
                 "right_node_t": paths["right"]["t"], "left_node_t": paths["left"]["t"], "report": rep,
                 "source": "online"}
+        for a in ARMS:                      # the jaw opening the planner set at each step (video: the tube held)
+            if "jaw" in paths[a]:
+                data[f"{a}_jaw"] = np.asarray(paths[a]["jaw"], float)
         return data
 
 

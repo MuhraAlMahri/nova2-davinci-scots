@@ -137,6 +137,7 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation="", onli
             print(f"  online: the planner stopped: {online.error}")
         p = online.executed_plan(ctrls)
         result.t_plan, result.ref = np.asarray(p["t"]), {a: np.asarray(p[a]) for a in ARMS}   # (its own moves)
+        result.jaw = {a: (np.asarray(p[f"{a}_node_t"], float), p[f"{a}_jaw"]) for a in ARMS if f"{a}_jaw" in p}
         c = p["report"]["checks"]
         info = dict(info, online=p["report"]["online"], coop=p["report"])
         print(f"  online: {p['report']['online']}")
