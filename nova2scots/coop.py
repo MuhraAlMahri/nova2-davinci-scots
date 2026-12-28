@@ -389,6 +389,7 @@ class CoopPlanner:
             # the two together on the joint pairs
             from .chains import Chains
             self.chains = Chains(self.cfg, self.arm)
+            self.chains.work_min = float(getattr(self.c, "work_min_distance", 0.0) or 0.0)
             if self.blk is not None:
                 self.chains.add_block(self.blk["lo"], self.blk["hi"], self.blk["tube"], self.blk["knife"])
             if self.joint is not None:          # its cells at startup (~10 s an arm; in the run they held a step 19 s)
@@ -520,7 +521,7 @@ class CoopPlanner:
         it moves at most as far as the tip inside the cell between tip and port, twice that out to the housing)."""
         if self.chains is None:
             return None
-        key = (a, "chain")
+        key = (a, "chain%g" % self.chains.work_min)
         if key not in self.joint.masks:
             G = self.joint.own[a]
             idx = np.stack(np.meshgrid(*[np.arange(n) for n in G.steps], indexing="ij"), axis=-1).reshape(-1, 3)
@@ -529,9 +530,9 @@ class CoopPlanner:
             ok = np.ones(len(X), bool)
             for i in range(0, len(X), 20000):
                 s, w = self.chains.obstacle_gap(a, X[i:i + 20000])
-                ok[i:i + 20000] = (s >= self.chains.setup_min + 2.0 * half) & (w >= half)
+                ok[i:i + 20000] = (s >= self.chains.setup_min + 2.0 * half) & (w >= self.chains.work_min + half)
             self.joint.masks[key] = ~ok.reshape(tuple(G.steps))
-        return "chain", self.joint.masks[key]
+        return key[1], self.joint.masks[key]
 
     # ------------------------------------------------------------------ the uncut wax (layers.wax_solid)
     def _wax_setup(self, lay):

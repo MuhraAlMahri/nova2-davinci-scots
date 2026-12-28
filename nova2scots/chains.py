@@ -11,7 +11,8 @@ Each arm alone (a function of its tip: an avoid set of its OWN reach table, SCOT
     setup obstacles (camera pole, camera, load-cell plate, upright rods): the whole chain >= monitors.
         obstacle_min_distance (10 mm, the tools' distance to obstacles)
     work pieces (tube_cut: the silicone block, and for the knife the tube; wax_layers: the stand): the wrist and shaft (not the tool, which
-        works in them) >= 0 mm (no touching)
+        works in them) >= coop.work_min_distance (user 2026-12-29: 2 mm for now, for the error between the computed
+        and the real instrument; the tools come within 3.5 - 4.4 mm while they work, so 5 mm does not fit)
 The two arms together (a function of both tips: a filter on the joint pairs): the two chains' surfaces >=
 tools.threshold (the tools' distance, as the relative controller's; there with each chain at its nominal pose, here
 exact).
@@ -48,6 +49,7 @@ class Chains:
         self.caps += [(o["name"], o["seg"][0], o["seg"][1], float(o["radius"])) for o in obstacles(cfg)]
         self.boxes = [camera_box(cfg)] + list(platform_boxes(cfg))
         self.setup_min = float(cfg.monitors.get("obstacle_min_distance", 0.0))
+        self.work_min = 0.0         # (set by the planner from coop.work_min_distance)
         self.work_boxes, self.work_caps = [], []
         st = wax_stand(cfg)
         if st is not None:
@@ -99,7 +101,7 @@ class Chains:
     def obstacle_ok(self, a, X, more=0.0):
         """Arm a's chain clear of the setup and the work pieces at tips X (more: extra mm on both, the cells)."""
         s, w = self.obstacle_gap(a, X)
-        return (s >= self.setup_min + more) & (w >= more)
+        return (s >= self.setup_min + more) & (w >= self.work_min + more)
 
     def pair_gap(self, XR, XL):
         """Surface distance between the two chains for each pair (XR[i], XL[i]): (n,) mm."""

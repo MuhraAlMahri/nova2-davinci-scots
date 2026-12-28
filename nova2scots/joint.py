@@ -383,8 +383,8 @@ class JointReach:
             # the instrument (pivoting about its port) <= ~2.5 times that: with 5 mm to spare no move can, and the
             # check (the slow part of a step: the control loop shares the interpreter) is skipped
             s_, w_ = P.chains.obstacle_gap(a, p[a])
-            if s_[0] < P.chains.setup_min + 5.0 or w_[0] < 5.0:
-                if s_[0] >= P.chains.setup_min and w_[0] >= 0.0:
+            if s_[0] < P.chains.setup_min + 5.0 or w_[0] < P.chains.work_min + 5.0:
+                if s_[0] >= P.chains.setup_min and w_[0] >= P.chains.work_min:
                     keep &= P.chains.obstacle_ok(a, nxt) | zero
         lim = P.trail_limit(a, p)
         if lim is not None:                                                # never ahead of the blade along the cut
