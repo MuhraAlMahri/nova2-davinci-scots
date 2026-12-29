@@ -44,11 +44,16 @@ y = np.arange(46.0, 152.01, 2.0)
 mid_k = np.array([294.0, 99.0, 76.0])
 candR = [sph(mid_k, p0["right"], np.radians(az), np.radians(el)) for az in range(-180, 180, 10) for el in range(30, 86, 5)]
 found = []
-for D in (8, 10, 12, 14, 16, 18):
+for D in [int(v) for v in (sys.argv[1:] or (8, 10, 12, 14, 16, 18))]:
     r, axis, zc, S = layout(D, 0)
-    candL = [p0["left"]] + [sph(S, p0["left"], np.radians(az), np.radians(el)) for az in range(-180, 180, 15) for el in range(30, 86, 5)]
+    # (more gripper ports: three distances from the grip, every 10 deg; among them the ones straight behind it, over
+    # the tube's line, whose shaft stays between the cuts)
+    R0 = float(np.linalg.norm(p0["left"] - S))
+    candL = [p0["left"]] + [S + rr * np.array([np.cos(np.radians(el)) * np.cos(np.radians(az)), np.cos(np.radians(el)) * np.sin(np.radians(az)), np.sin(np.radians(el))])
+                            for rr in (0.75 * R0, R0, 1.25 * R0) for az in range(-180, 180, 10) for el in range(30, 86, 5)]
     grip = line([333.0, 125.0, 125.0], S + [0, 0, 10]) + line(S + [0, 0, 10], S) + line(S, [294.0, 130.0, 155.0])
     okL = [p for p in candL if reach("left", p, grip)]
+    print("D %d: reachable gripper ports (rounded):" % D, [np.round(p).astype(int).tolist() for p in okL], flush=True)
     for w in np.arange(r + 4.0, r + 14.01, 2.0):
         Ck = chm.Chains(cfg, A)
         bx = 294 + w + 8.0                                  # the block 8 mm past each cut
@@ -70,7 +75,13 @@ for D in (8, 10, 12, 14, 16, 18):
                     best = (g, pl, pr, wk)
         line_ = "D %d w %.0f (cut %.0f mm from the tube's side, z %.1f): gripper ports %d, knife ports clear of tube/block %d" % (D, w, w - r, zc, len(okL), len(goodR))
         if best is None:
-            print(line_ + ": no pair >= 11.5", flush=True); continue
+            gb = -99
+            for pl in okL:
+                for pr, wk in goodR:
+                    C.port["left"], C.port["right"] = pl, pr
+                    gg = C.pair_gap(CUT, np.tile(S, (len(CUT), 1)))
+                    if gg.min() > gb: gb, yb, arg = float(gg.min()), CUT[int(gg.argmin())], (pl, pr)
+            print(line_ + ": no pair >= 11.5 (best %.1f, its closest point %s, ports %s / %s)" % (gb, yb.tolist(), np.round(arg[0]).tolist(), np.round(arg[1]).tolist()), flush=True); continue
         # the knife's work: in at the far end, both cuts toward the grip, out back along the cut
         kn = (line([250.0, 115, 115], [294 - w, 152, 95]) + line([294 - w, 152, 95], [294 - w, 152, zc]) + line([294 - w, 152, zc], [294 - w, 46, zc])
               + line([294 - w, 46, zc], [294 - w, 80, zc]) + line([294 - w, 80, zc], [294 - w, 80, 100]) + line([294 - w, 80, 100], [294 + w, 152, 100])
