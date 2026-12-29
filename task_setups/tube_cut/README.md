@@ -1,70 +1,56 @@
 # Task setup: tube_cut
 
 A soft 8 mm tube lies front to back on the top of a clear silicone block (the rope_cut block, without its rope), half
-of it sticking out. The knife dissects it free with two cuts, one along each side. **The gripper holds the tube down
-whenever the knife cuts:** at its backup point near the far end while the knife cuts near the start, then at
-the tube's start. Once both cuts are done, the gripper pulls the tube up. Each shaft pivots about its port (the rcm setup's
+of it sticking out; **its start hangs free off the block's front** (its first 27 mm). The gripper grips that free end,
+lifts it 15 mm and **holds it there while the knife makes both cuts under it**, one along each side of the tube, both
+front to back. The two tools never swap places (user 2026-12-29: they work together in the tight space). Then the knife
+goes back to its start and the gripper pulls the freed tube up. Each shaft pivots about its port (the rcm setup's
 specification, |l| <= 5 mm). Every size and both pivot points are PLACEHOLDERS.
 
 ## Target points (world mm)
 
 | Arm | Point | Where | What |
 |---|---|---|---|
-| Knife | cut A | (286, 46, 76) -> (286, 152, 76) | along the tube's -x side, 2 mm under it, front to back |
-| Knife | cut B | (302, 46, 76) -> (302, 152, 76) | along its +x side, front to back |
-| Gripper | backup | (294, 148, 85) | near the far end: jaws close while the knife cuts near the start, then open |
-| Gripper | target 1, start | (294, 50, 85) | the tube's start: jaws close for the rest of the cut |
-| Gripper | target 2 | (294, 130, 155) | up 70 mm and 80 mm back: the freed tube pulled up, held there |
+| Gripper | target 1, start | (294, 50, 85) | the tube's free start: jaws close |
+| Gripper | lifted hold | (294, 50, 100) | straight up 15 mm (`grasp.lift_hold`): it holds the tube there during both cuts |
+| Knife | cut A | (286, 77, 76) -> (286, 152, 76) | along the tube's -x side, 2 mm under it, front to back |
+| Knife | cut B | (302, 77, 76) -> (302, 152, 76) | along its +x side, front to back |
+| Knife | its start | (250, 115, 115) | back there after the last cut |
+| Gripper | target 2 | (294, 130, 155) | up and back: the freed tube pulled up, held there |
 
-Nothing else (2026-12-22: the two side corners of each gripper move are gone, `grasp.hop.corners: false`). Between
-target points each tool goes SCOTS's way; between the cuts the knife's way is the planner's too. The gripper's way
-past the knife standing in its cut is the planner's cost-to-go field around the knife (`coop.py`):
-
-- the field keeps the clearance the pair check needs (the planner's own tool gap at full speed: 20 + 3.2 delay +
-  4.5 braking ≈ 27.7 mm of tool surface, plus half a cell), not the 20 mm alone: with 20 mm its way ran 22.8 mm from the knife and every
-  step was refused;
-- pairs of moves are ranked by that field, not the straight distance (else standing still ranked first);
-- while the field routes an arm its moves come from its safety controller (the reach controller's all head for the
-  target, none around the other arm);
-- a point is valued by the best of the cells around it (from rest, 1 mm steps inside a 5 mm cell looked worse than
-  standing); the last millimetres to a target closer to the knife than the field's clearance go straight.
+Between target points each tool goes SCOTS's way.
 
 ## Order
 
-The planner's supported-stroke rules (coop.TargetPoint `stroke` / `hold` / `leave`, set by routes.tube_cut_routes):
+- The knife waits at its start until the gripper has gripped and lifted the tube's free end (standing at cut A's start
+  it left the gripper's way down 2.9 mm).
+- The knife moves along a cut only while the gripper holds the tube (coop.TargetPoint `stroke` / `hold`).
+- The gripper lets go of its hold once the knife has finished the last cut, and pulls the tube up; the knife goes back
+  to its start (at its last cut's end its shaft lay across the gripper's pull up).
 
-- The knife moves along a cut only while the gripper holds the tube (jaws closed at the backup point or at the start).
-  Otherwise it stands where it is. To a cut's start it may go any time.
-- The gripper leaves the backup point as late as it can: once the knife's next step would bring it within the
-  planner's tool gap at full speed of the gripper (20 + 3.2 + braking from 30 mm/s ≈ 27.7 mm), the start being
-  that clear of the rest of the cut.
-- The gripper leaves the start once the knife has finished the cut. The knife waits at the cut's end until the
-  gripper has let go of the start, then goes to its next cut while the gripper goes to the backup point.
+## Why the tube's start hangs free
 
-So, for each cut:
-1. The gripper holds the backup point; the knife cuts from the front.
-2. SCOTS stops the knife in the cut (y 101 in cut A, y 91 in cut B in the run below); the gripper moves to the start.
-3. The gripper holds the start; the knife finishes the cut.
-
-Then the gripper, holding the start, pulls the free tube up to target 2. SCOTS (the per-arm safety and reach
-controllers and the relative controller of both arms, tools >= 20 mm apart) certifies and chooses each pair of moves.
-Every move at 30 mm/s.
+Held down at its start on the block, the gripper sits between the two cut lines: cut A passes it at 2.6 mm and cut B
+runs through it (-3.6 mm; the gripper's shaft leans up toward +x over cut B's line, the knife's toward -x), whatever the
+tools' limit. Lifted, its shaft is out of the knife's way, but a tube stuck to the silicone cannot be lifted before it
+is cut, so its start sticks out past the block's front. (Until 2026-12-29 the gripper held the tube down at a backup
+point near the back end while the knife cut near the start, then went around the knife to the start: the two swapped
+places for every cut.)
 
 ## Why this layout
 
 - **Front to back.** Both arm bases are behind the table, and the 571 mm instrument's housing must stay within the
   arm's reach, so both shafts lean back toward their own arms (the knife's to -x, the gripper's to +x). With the tube
-  along x the knife could not pass the gripper (the shafts cross). Along y it can be >= ~30 mm behind the gripper or
-  ~45 mm in front of it: hence the backup point ~100 mm from the start.
-- **At x 294.** Both arms are certified over y ~46 - 155 here (knife at the cut's height). Further to -x the knife's
-  housing comes too close to the camera along cut A.
+  along x the shafts would cross.
+- **At x 294, block front at y 75.** Both arms are certified over y ~44 - 155 here (the tips' workspace starts at
+  y 41.6): the free end lies at y 48 - 75. Further to -x the knife's housing comes too close to the camera along cut A.
 - Each point was moved off an edge of the certified cells where the planner stalled (see the comments in
   params_tube_cut.yaml).
 
 ## Run
 
 ```bash
-python scripts/run_sim.py --setup task_setups/tube_cut/params_tube_cut.yaml --task tube_cut --robot sim --backend pfaces --no-viewer
+python scripts/run_sim.py --setup scratch_rcm/joint/params_tube_cut_joint.yaml --task tube_cut --robot fake --online --no-viewer
 python -m pytest tests/test_tube_cut.py
 ```
 
