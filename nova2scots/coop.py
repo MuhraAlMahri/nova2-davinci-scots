@@ -491,6 +491,12 @@ class CoopPlanner:
         else:
             done, on, giving = self.blk_state()
             name = f"blk{done}" + ("" if on is None else f"g{on}_{int(B['prog'][on] // 5)}" if giving else "cut")
+            # (2026-12-29) the opening above a cut's start is free only on the knife's way to it (blk_hit: i == leg
+            # - 1): in the name, else a mask cached one target point earlier (tube_cut lift_hold: the knife waiting
+            # at its start) kept the opening solid and the knife stood above cut A's start
+            rk = self.R[a]
+            if on is None and not rk.done and rk.i + 1 in B["legs"]:
+                name += f"o{rk.i + 1}"
         key = (a, name)
         if key not in self.joint.masks:
             G = self.joint.own[a]
