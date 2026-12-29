@@ -1,0 +1,32 @@
+# tube_cut HELD DOWN, no free end (user 2026-12-29: "make the tube wider in diameter to allow a safe extraction", "the
+# minimum allowed diameter"): a 16 mm tube on the block's top, the block under its whole length. The gripper grips its
+# start and holds it down; the knife cuts both sides from the tube's far end toward the grip (coming down into a cut
+# beside the grip its tip passes the gripper's shaft), then the gripper pulls it up. Tools >= 8 mm apart.
+# scratch_rcm/joint/min_tube.py + min_tube2.py: with the ports moved (both reachable, singularity-safe) the cuts keep
+# 8.9 mm at 16 mm (15 mm: 8.0, on the limit; ports as now: the knife s cut B runs through the gripper even at 16 mm).
+include: [params_tube_cut_joint.yaml]
+rcm:
+  arms:
+    right:
+      port: [261.0, 287.0, 186.0]     # PLACEHOLDER, moved (was 227.5, 224.6, 243.8)
+      nominal: [306.0, 90.0, 72.0]    # the tip in cut B
+    left:
+      port: [387.0, 128.0, 207.0]     # PLACEHOLDER, moved (was 403.0, 134.3, 188.4)
+      nominal: [294.0, 50.0, 89.0]    # the tip at its hold
+task:
+  rope_box:
+    center_xy: [294.0, 99.0]          # x 271.5 - 316.5, y 40 - 158: under the whole tube
+    size_xy: [45.0, 118.0]
+  tube:
+    radius: 8.0                       # 16 mm, half sunk: axis z 82, top z 90, bottom z 74
+tasks:
+  tube_cut:
+    grasp:
+      point: [294.0, 50.0, 89.0]      # its start, jaw tips 1 mm below its top
+      lift_hold: 0.0                  # held down where it lies
+    cut:
+      targets:                        # 12 mm each side of its axis (4 mm from its side), 2 mm under its bottom, from
+        - [282.0, 152.0, 72.0]        # 2 mm past its far end to 2 mm before its start
+        - [282.0, 46.0, 72.0]
+        - [306.0, 152.0, 72.0]
+        - [306.0, 46.0, 72.0]
