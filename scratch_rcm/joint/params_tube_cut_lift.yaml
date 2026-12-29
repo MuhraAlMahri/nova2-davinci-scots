@@ -8,3 +8,6 @@ rcm:
 tasks:
   tube_cut:
     grasp: {lift_hold: 30.0}
+    tool_tip_error: 2.0   # 2026-12-29 (user: lower the limit if it restricts): tools 8 mm apart (4 real + 2 per tip). At
+                          # 15 mm the knife stuck at 34.2 s: going into a cut from above its start it passes the lifted
+                          # gripper at 13-15 mm (cut B's start 17.3, its way down 10-13)
