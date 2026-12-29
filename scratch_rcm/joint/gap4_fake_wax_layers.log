@@ -1,0 +1,103 @@
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 144019 certified cells of 392084
+  left: cache (pfaces), 238444 certified cells of 392084
+2/5 online joint SCOTS: reach tables (built once, then loaded)
+  monitors: OFF (SCOTS alone)
+  online: built 262 tables (nominal run 335.6 s on the model), saved to wax_layers_125af20bacbf7643_w0_T0.7_h1_g2.npz in 275.3 s
+3/5 online run (fake Nova 2 controllers, dry run)
+  streaming to the fake Nova 2 controllers in real time: plan 903.0 s
+  wax_solid: steps inside the uncut wax: {'right': 284, 'left': 0}
+  joint: {'steps': 3441, 'no_joint_move': 0, 'reach_moves': 3210, 'not_won': 1, 'terminal': 690, 'ik_refused': 0, 'shaft_refused': 0, 'T': 0.7, 'gap_syntheses': 37, 'gap_seconds': 90.3, 'middle_syntheses': 0, 'middle_seconds': 0.0}
+  online: {'steps': 3441, 'prepare_s': 275.3, 'step_ms': {'median': 19.78, 'p99': 26.1, 'max': 2342.83, 'over_delta': 1}, 'late_tables': {'gap': [((68, 88, 80), 2.15)], 'own_right': [(((24, 63, 33), 'c10o+chain0'), 0.16)]}, 'reused_tables': {}, 'disturbance_mm_s': {'right': {'median': 0.04, 'p99': 2.35, 'max': 5.04}, 'left': {'median': 0.03, 'p99': 2.95, 'max': 5.0}}}
+  online moves checked: 344.1 s; tips >= 8.4 mm, shafts >= 10.9 mm, 0 of 6882 sub-steps uncertified
+4/5 video, plot, summary
+    video  10.0 / 349.3 s
+    video  20.0 / 349.3 s
+    video  30.0 / 349.3 s
+    video  40.0 / 349.3 s
+    video  50.0 / 349.3 s
+    video  60.0 / 349.3 s
+    video  70.0 / 349.3 s
+    video  80.0 / 349.3 s
+    video  90.0 / 349.3 s
+    video 100.0 / 349.3 s
+    video 110.0 / 349.3 s
+    video 120.0 / 349.3 s
+    video 130.0 / 349.3 s
+    video 140.0 / 349.3 s
+    video 150.0 / 349.3 s
+    video 160.0 / 349.3 s
+    video 170.0 / 349.3 s
+    video 180.0 / 349.3 s
+    video 190.0 / 349.3 s
+    video 200.0 / 349.3 s
+    video 210.0 / 349.3 s
+    video 220.0 / 349.3 s
+    video 230.0 / 349.3 s
+    video 240.0 / 349.3 s
+    video 250.0 / 349.3 s
+    video 260.0 / 349.3 s
+    video 270.0 / 349.3 s
+    video 280.0 / 349.3 s
+    video 290.0 / 349.3 s
+    video 300.0 / 349.3 s
+    video 310.0 / 349.3 s
+    video 320.0 / 349.3 s
+    video 330.0 / 349.3 s
+    video 340.0 / 349.3 s
+  video: 8733 frames 1520x720 in 132 s -> /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/wax_layers_online/video.mp4
+
+# Simulation: task wax_layers (2026-12-29 21:10)
+
+- Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
+- Controllers: right cache (pfaces); left cache (pfaces); plan: online (joint SCOTS every 0.1 s).
+- **Task time: 346.16 s** (both tips settled within 1.1 mm of the plan's end); plan 344.1 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
+- Final error to the plan end: right 0.6 mm, left 0.0 mm (to the task goal: right 0.4 / left 0.5 mm; the plan ends inside the 10 mm goal box).
+- Max deviation from the schedule: right 17.6 mm, left 17.6 mm.
+
+- Shaft offset sideways at the pivot (rcm): right 0.001 mm, left 0.001 mm at most (specification <= 5 mm).
+
+## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way when stuck or a conflict is predicted)
+
+- Plan 344.1 s, both arms moving 329.0 s; right of way held: knife (right) 0.0 s, nozzle (left) 0.4 s.
+- Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 4.0 mm apart; 2.5 mm cells; 2886082 of 3093048 cells certified; numpy, pFaces = numpy: None): 0 pairs certified, 0 refused.
+
+- plan t 277.5 s: right of way to the **nozzle (left)** (stuck: closest to its goal)
+- plan t 277.6 s: knife (right) makes way toward [300, 200, 140] (back where it waits)
+- plan t 277.9 s: nozzle (left) at its goal, roles released
+
+## Clearances (minimum over the run)
+
+| between | min (mm) | threshold (mm) |
+|---|---|---|
+| instruments, nearest surfaces | 8.3 | 4 |
+| tip - tip (centres) | 20.8 | 12 |
+| shaft - shaft (surface) | 10.9 | 7 |
+| shaft - camera pole | 87.4 | 10 |
+| shaft - camera | 39.1 | 10 |
+| instrument housing, nearest (right housing-camera) | 26.6 | 10 |
+| shaft - obstacle (pencil) | 42.1 | 10 |
+
+Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes; obstacles >= 10 mm, the depth limit > 0):
+
+| keep-out | right (knife) tip | left (nozzle) tip |
+|---|---|---|
+| camera pole | 134.3 | 165.8 |
+| camera | 223.9 | 260.7 |
+| plate | 46.1 | 51.2 |
+| wax stand | 22.2 | 27.2 |
+| depth limit | 36.1 | 41.2 |
+
+## Monitor and supervisor events
+
+- Modes seen: NOMINAL.
+- Supervisor transitions: 0
+- Monitor failures: 0
+- SCOTS filter changed 0.0 % of the nominal commands.
+- ServoJ commands streamed: 34700; late control ticks: 1.
+- Controller replies read: {'right': 17350, 'left': 17350}; rejected commands: {'right': 0, 'left': 0}.
+
+Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.
+
+(total 803 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/wax_layers_online
+EXIT 0

@@ -1,25 +1,25 @@
-# Simulation: task tube_cut (2026-12-29 16:08)
+# Simulation: task tube_cut (2026-12-29 21:14)
 
 - Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
 - Controllers: right cache (pfaces); left cache (pfaces); plan: online (joint SCOTS every 0.1 s).
 - **Task time: 72.7 s** (both tips settled within 1.1 mm of the plan's end); plan 73.8 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
-- Final error to the plan end: right 0.0 mm, left 0.0 mm (to the task goal: right 0.3 / left 0.2 mm; the plan ends inside the 10 mm goal box).
-- Max deviation from the schedule: right 0.2 mm, left 0.2 mm.
+- Final error to the plan end: right 0.0 mm, left 0.0 mm (to the task goal: right 0.2 / left 0.2 mm; the plan ends inside the 10 mm goal box).
+- Max deviation from the schedule: right 0.4 mm, left 0.2 mm.
 
 - Shaft offset sideways at the pivot (rcm): right 0.001 mm, left 0.002 mm at most (specification <= 5 mm).
 
 ## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way when stuck or a conflict is predicted)
 
-- Plan 73.8 s, both arms moving 11.5 s; right of way held: knife (right) 0.0 s, gripper (left) 0.0 s.
-- Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 8.0 mm apart; 2.5 mm cells; 2840628 of 3093048 cells certified; numpy, pFaces = numpy: None): 0 pairs certified, 0 refused.
+- Plan 73.8 s, both arms moving 11.4 s; right of way held: knife (right) 0.0 s, gripper (left) 0.0 s.
+- Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 4.0 mm apart; 2.5 mm cells; 2878681 of 3093048 cells certified; numpy, pFaces = numpy: None): 0 pairs certified, 0 refused.
 
 
 ## Clearances (minimum over the run)
 
 | between | min (mm) | threshold (mm) |
 |---|---|---|
-| instruments, nearest surfaces | 24.8 | 8 |
-| tip - tip (centres) | 34.9 | 16 |
+| instruments, nearest surfaces | 24.8 | 4 |
+| tip - tip (centres) | 34.9 | 12 |
 | shaft - shaft (surface) | 24.8 | 7 |
 | shaft - camera pole | 107.5 | 10 |
 | shaft - camera | 41.8 | 10 |
@@ -30,8 +30,8 @@ Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED box
 
 | keep-out | right (knife) tip | left (gripper) tip |
 |---|---|---|
-| camera pole | 182.6 | 204.0 |
-| camera | 273.5 | 231.3 |
+| camera pole | 182.3 | 204.0 |
+| camera | 273.6 | 231.3 |
 | plate | 23.9 | 32.8 |
 | depth limit | 12.9 | 21.8 |
 

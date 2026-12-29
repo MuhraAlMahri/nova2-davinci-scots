@@ -1,25 +1,25 @@
-# Simulation: task rope_cut (2026-12-29 15:51)
+# Simulation: task rope_cut (2026-12-29 20:57)
 
 - Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
 - Controllers: right cache (pfaces); left cache (pfaces); plan: online (joint SCOTS every 0.1 s).
 - **Task time: 27.9 s** (both tips settled within 1.1 mm of the plan's end); plan 29.0 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
 - Final error to the plan end: right 0.0 mm, left 0.0 mm (to the task goal: right 0.4 / left 0.4 mm; the plan ends inside the 10 mm goal box).
-- Max deviation from the schedule: right 0.3 mm, left 0.3 mm.
+- Max deviation from the schedule: right 0.2 mm, left 0.2 mm.
 
 - Shaft offset sideways at the pivot (rcm): right 0.001 mm, left 0.002 mm at most (specification <= 5 mm).
 
 ## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way when stuck or a conflict is predicted)
 
 - Plan 29.0 s, both arms moving 8.5 s; right of way held: knife (right) 0.0 s, gripper (left) 0.0 s.
-- Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 8.0 mm apart; 2.5 mm cells; 2859987 of 3093048 cells certified; numpy, pFaces = numpy: None): 0 pairs certified, 0 refused.
+- Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 4.0 mm apart; 2.5 mm cells; 2892569 of 3093048 cells certified; numpy, pFaces = numpy: None): 0 pairs certified, 0 refused.
 
 
 ## Clearances (minimum over the run)
 
 | between | min (mm) | threshold (mm) |
 |---|---|---|
-| instruments, nearest surfaces | 30.6 | 8 |
-| tip - tip (centres) | 44.8 | 16 |
+| instruments, nearest surfaces | 30.6 | 4 |
+| tip - tip (centres) | 44.8 | 12 |
 | shaft - shaft (surface) | 30.6 | 7 |
 | shaft - camera pole | 143.4 | 10 |
 | shaft - camera | 69.3 | 10 |
