@@ -21,6 +21,7 @@ task:
     radius: 8.0                       # 16 mm, half sunk: axis z 82, top z 90, bottom z 74
 tasks:
   tube_cut:
+    start_left: [333.0, 125.0, 125.0]  # (338, 130, 120) is not certified with the moved port (wide_dom.py)
     grasp:
       point: [294.0, 50.0, 89.0]      # its start, jaw tips 1 mm below its top
       lift_hold: 0.0                  # held down where it lies
