@@ -8,7 +8,8 @@ controllers or the runtime. The same interface as rope_anim.RopeAnimation (playb
 
 The model, per frame:
 - The tube lies on the block's top (geometry.tube_points: from its start, the end the gripper holds, to its far end),
-  half sunk into it, and keeps its length.
+  half sunk into it, and keeps its length. Its start may stick out past the block's front: that end is free from the
+  outset (2026-12-29), and the cuts free it on from the block's front.
 - Each cut (a pair of cut.targets) runs beside the tube: the stretch of the tube a cut has passed is where the knife's
   tip has been in the block on that cut's line. The tube is free where BOTH cuts have passed.
 - While the gripper's tip is down on the tube the tube lies flat (it is held down there). Once the gripper lifts it
@@ -40,13 +41,21 @@ class TubeAnimation:
         self.cut = [None] * len(self.lines)                          # [lo, hi] along the tube each cut has passed
         self.u_hold = float((np.asarray(task.grasp.point, float) - self.start) @ self.e)    # held this far in
         self.lifted_z = self.start[2] + self.radius + 4.0            # the gripper's tip above this: the tube lifted
+        # (2026-12-29) where the tube first lies on the block: its start may hang free off the block's front
+        rb = cfg.task.rope_box
+        c, h = np.asarray(rb.center_xy, float), np.asarray(rb.size_xy, float) / 2
+        s = np.linspace(0.0, self.L, 2001)
+        xy = self.start[:2] + s[:, None] * self.e[:2]
+        on = np.all((xy >= c - h) & (xy <= c + h), axis=1)
+        self.edge = float(s[np.argmax(on)]) if on.any() else 0.0
 
     def free_to(self):
-        """How far from the start the tube is free (both cuts passed, from the start on), 0 if not at the start."""
+        """How far from the start the tube is free: its free end off the block (edge), and on from there where both
+        cuts have passed (from the block's front on)."""
         if any(c is None for c in self.cut):
-            return 0.0
+            return self.edge
         lo, hi = max(c[0] for c in self.cut), min(c[1] for c in self.cut)
-        return float(min(hi, self.L)) if lo <= 1.0 and hi > lo else 0.0
+        return float(min(max(hi, self.edge), self.L)) if lo <= self.edge + 3.0 and hi > lo else self.edge
 
     def update(self, grip_tip, knife_tip, held):
         k = np.asarray(knife_tip, float)
