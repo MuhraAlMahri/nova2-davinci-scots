@@ -625,6 +625,25 @@ def tube_cut_routes(cfg, task, start):
                 W(p, jaw=0.0, dwell=CLOSE, contact=True, hold=hold, leave=leave),
                 W(p, jaw=opn, dwell=CLOSE, contact=True, mark=mark)]
 
+    lift = g.get("lift_hold")                  # 2026-12-29 (user): the gripper and the knife never swap places
+    if lift is not None:
+        # grasp.lift_hold = mm: the gripper grips the tube's start, lifts it that much straight up and holds it there
+        # (traction, as in surgery) while the knife makes every cut under it; then it pulls it up to target 2. At the
+        # tube's height the knife's cut B ran through the gripper (its shaft crossed the gripper's: -3.6 mm), 30 mm
+        # up both cuts stay >= 17.7 mm from it (scratch_rcm/joint/stay_gap.py)
+        up = S + np.array([0.0, 0.0, float(lift)])
+        grip = [W(S, TRANSFER, keep=True), W(S, jaw=0.0, dwell=CLOSE, contact=True),
+                W(up, TRANSFER, straight=True, contact=True),
+                W(up, contact=True, hold=0, leave=("done", n_cuts - 1, g2.tolist())),
+                W(g2, TRANSFER, contact=True), W(g2, dwell=hold_n, contact=True)]
+        kn = []
+        for c in range(n_cuts):
+            kn += [W(k[2 * c], step, keep=True),
+                   W(k[2 * c + 1], step, straight=True, contact=True, keep=True, stroke=c)]
+        routes = {arm: (start[arm], grip, opn), knife: (start[knife], kn, 0.0)}
+        return routes, {"route": "tube_cut", "arm": arm, "gripper_targets": [S.tolist(), up.tolist(), g2.tolist()],
+                        "gripper_backup": None, "knife_targets": [p.tolist() for p in k]}
+
     grip, kn = [], []
     for c in range(n_cuts):
         a, b = k[2 * c], k[2 * c + 1]

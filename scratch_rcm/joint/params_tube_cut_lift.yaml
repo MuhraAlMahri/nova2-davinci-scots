@@ -1,0 +1,10 @@
+# 2026-12-29 (user): the gripper and the knife never swap places: the gripper grips the tube's start, lifts it 30 mm
+# and holds it there while the knife makes both cuts under it (routes.tube_cut_routes, grasp.lift_hold)
+include: [params_tube_cut_joint.yaml]
+rcm:
+  arms:
+    left:
+      nominal: [294.0, 50.0, 115.0]   # the relative controller's gripper chain: at the lifted hold
+tasks:
+  tube_cut:
+    grasp: {lift_hold: 30.0}
