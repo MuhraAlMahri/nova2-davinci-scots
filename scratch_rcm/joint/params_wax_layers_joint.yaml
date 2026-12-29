@@ -2,5 +2,7 @@
 include: [../../task_setups/wax_layers/params_wax_layers.yaml]
 tasks:
   wax_layers:
-    tool_tip_error: 2.0   # 2026-12-29 (user): tools 8 mm apart (4 mm real gap + 2 per tip; 2026-12-27: 5.5 = 15 mm, was 8 = 20 mm)
+    tool_tip_error: 1.0   # 2026-12-29 (user: "change limit to 4 for all"): tools 4 mm apart (2 mm real gap, monitors below, + 1 per tip; was 2.0 = 8 mm; 2026-12-27: 5.5 = 15 mm, was 8 = 20 mm)
     coop: {pairs: joint, field_strides: [0], after_where_it_is: true, free_cut: true, stuck_sum: true, shaft_keepout: true}
+monitors:
+  tool_separation_R: 2.0   # 2026-12-29 (user): the real gap in the 4 mm limit (was 4.0 in config/params.yaml)

@@ -1,4 +1,4 @@
-# tube_cut HELD DOWN, no free end (user 2026-12-29: "make the tube wider in diameter to allow a safe extraction", "the
+# (2026-12-29: 18 mm with the tools 4 mm apart, see tube:) tube_cut HELD DOWN, no free end (user 2026-12-29: "make the tube wider in diameter to allow a safe extraction", "the
 # minimum allowed diameter"): a 16 mm tube on the block's top, the block under its whole length. The gripper grips its
 # start and holds it down; the knife cuts both sides from the tube's far end toward the grip (coming down into a cut
 # beside the grip its tip passes the gripper's shaft), then the gripper pulls it up. Tools >= 8 mm apart.
@@ -9,26 +9,28 @@ rcm:
   arms:
     right:
       port: [261.0, 287.0, 186.0]     # PLACEHOLDER, moved (was 227.5, 224.6, 243.8)
-      nominal: [306.0, 90.0, 73.5]    # the tip in cut B
+      nominal: [307.0, 90.0, 73.5]    # the tip in cut B
     left:
       port: [387.0, 128.0, 207.0]     # PLACEHOLDER, moved (was 403.0, 134.3, 188.4)
-      nominal: [294.0, 50.0, 91.5]    # the tip at its hold
+      nominal: [294.0, 50.0, 93.5]    # the tip at its hold
 task:
   rope_box:
     center_xy: [294.0, 99.0]          # x 271.5 - 316.5, y 40 - 158: under the whole tube
     size_xy: [45.0, 118.0]
   tube:
-    radius: 8.0                       # 16 mm, sunk 5.5 mm (of 16) into the block (top z 82): axis z 84.5, top z
-    z: 84.5                           # 92.5, bottom z 76.5 (half sunk its cuts were below the knife s certified floor)
+    radius: 9.0                       # 18 mm (2026-12-29, with the 4 mm tool limit; 16 mm with 8 mm: the relative
+    z: 85.5                           # controller certified the cuts only from ~6 mm behind the grip), sunk 5.5 mm
+                                      # into the block (top z 82): top z 94.5, bottom z 76.5 (half sunk its cuts were
+                                      # below the knife s certified floor)
 tasks:
   tube_cut:
     start_left: [333.0, 125.0, 125.0]  # (338, 130, 120) is not certified with the moved port (wide_dom.py)
     grasp:
-      point: [294.0, 50.0, 91.5]      # its start, jaw tips 1 mm below its top
+      point: [294.0, 50.0, 93.5]      # its start, jaw tips 1 mm below its top
       lift_hold: 0.0                  # held down where it lies
     cut:
-      targets:                        # 12 mm each side of its axis (4 mm from its side), 3 mm under its bottom (the knife is certified only down to z ~71, 10 mm over the setup s floor: at z 72 / 71 it stopped at 73.5), from
-        - [282.0, 152.0, 73.5]        # 2 mm past its far end to 2 mm before its start
-        - [282.0, 46.0, 73.5]
-        - [306.0, 152.0, 73.5]
-        - [306.0, 46.0, 73.5]
+      targets:                        # 13 mm each side of its axis (4 mm from its side), 3 mm under its bottom (the knife is certified only down to z ~71, 10 mm over the setup s floor: at z 72 / 71 it stopped at 73.5), from
+        - [281.0, 152.0, 73.5]        # 2 mm past its far end to 2 mm before its start
+        - [281.0, 46.0, 73.5]
+        - [307.0, 152.0, 73.5]
+        - [307.0, 46.0, 73.5]
