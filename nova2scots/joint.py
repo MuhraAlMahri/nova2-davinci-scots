@@ -122,6 +122,19 @@ class ReachGrid:
         k = np.floor((np.asarray(x, float) - self.lb) / self.eta + 0.5).astype(int)
         return None if (np.any(k < 0) or np.any(k >= self.steps)) else tuple(int(v) for v in k)
 
+    def built(self, goal, extra=None):
+        """Online (frozen): is the table for this target in memory (its own, or a neighbour's that levels() would
+        reuse), so that levels() builds nothing."""
+        k = self.cell(goal)
+        if k is None:
+            return False
+        key = k if extra is None else (k, extra[0])
+        if key in self.cache:
+            return True
+        return any(c not in self.alias and (len(c) == 2) == (extra is not None) and (extra is None or c[1] == extra[0])
+                   and max(abs(a_ - b_) for a_, b_ in zip(c if extra is None else c[0], k)) <= self.half
+                   for c in self.cache)
+
     def levels(self, goal, extra=None):
         """extra (name, mask): more cells to avoid for this table (e.g. the wax not yet cut, coop.free_cut)."""
         k = self.cell(goal)
@@ -325,15 +338,26 @@ class JointReach:
         # (one arm standing: the slow-escape gap where it has the pair and the target, else the full one: the
         # tube's holds lie at the edge of the relative domain, which the standing arm's pair keeps only with escapes
         # at the cap, the wide pass)
-        G = self.gap1 if one and 0 < self.gap1.here(ds, d) < INF else self.gap
-        vd = G.value(ds, d, uD)[iD.ravel()].reshape(len(Ur), len(Ul))
+        if self.gap.frozen and not (self.gap.built(ds) and (not one or self.gap1.built(ds))):
+            # (online, 2026-12-29, user: "reuse the controller of one arm for the other ... only the specification is
+            # combined; prebuild the tables before the run as normal in SCOTS") a gap target the startup run never
+            # had (wax_layers: the knife stopped where the model run never stood, the nozzle given right of way: a
+            # 2.3 s table build in the run). No new table in the run: each arm's OWN reach table (prebuilt, to its
+            # target point) ranks the moves and the relative SAFETY controller (prebuilt, pairs_ok) and the exact
+            # shaft check still certify every pair, as the Frankas' separate controllers under one spec
+            self.stats["gap_skipped"] = self.stats.get("gap_skipped", 0) + 1
+            G = None
+        else:
+            G = self.gap1 if one and 0 < self.gap1.here(ds, d) < INF else self.gap
+        vd = (G.value(ds, d, uD)[iD.ravel()].reshape(len(Ur), len(Ul)) if G is not None
+              else np.zeros((len(Ur), len(Ul))))
         vc = self.mid.value(cs, c, uC)[iC.ravel()].reshape(len(Ur), len(Ul)) if self.use_middle else None
         ex = ex or {}
         vr = self.own["right"].value(goals["right"] + self.off["right"], p["right"] + self.off["right"], Ur,
                                      ex.get("right"))[:, None]
         vl = self.own["left"].value(goals["left"] + self.off["left"], p["left"] + self.off["left"], Ul,
                                     ex.get("left"))[None, :]
-        here = (G.here(ds, d), self.mid.here(cs, c) if self.use_middle else 0,
+        here = (G.here(ds, d) if G is not None else 0, self.mid.here(cs, c) if self.use_middle else 0,
                 self.own["right"].here(goals["right"] + self.off["right"], p["right"] + self.off["right"],
                                        ex.get("right")),
                 self.own["left"].here(goals["left"] + self.off["left"], p["left"] + self.off["left"], ex.get("left")))
