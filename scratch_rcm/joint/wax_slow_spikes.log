@@ -1,0 +1,43 @@
+{'tables': 262, 'source': 'loaded 262 tables from wax_layers_125af20bacbf7643_w0_T0.7_h1_g2.npz', 'seconds': 24.2, 'path': '/home/roboticslab/DOBOT/nova2-davinci-scots/results/cache/joint/wax_layers_125af20bacbf7643_w0_T0.7_h1_g2.npz'}
+steps 3356 median 11.0 ms p99 17.2 max 197.8, > 20 ms: 25
+slow (t, ms): [(0.0, 198), (16.1, 156), (28.4, 174), (41.5, 148), (54.2, 166), (68.7, 147), (81.7, 157), (95.9, 148), (108.1, 148), (123.6, 112), (135.8, 140), (149.2, 112), (161.9, 129), (176.6, 111), (189.1, 122), (203.2, 110), (215.4, 110), (230.8, 73), (243.0, 102), (256.5, 74), (269.2, 93), (284.3, 77), (296.8, 86), (311.0, 73), (323.2, 75)]
+late tables {} reused {}
+         506699 function calls (506696 primitive calls) in 3.036 seconds
+
+   Ordered by: cumulative time
+   List reduced from 416 to 30 due to restriction <30>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+       25    0.000    0.000    2.938    0.118 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/joint.py:441(step)
+       25    0.005    0.000    2.937    0.117 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/joint.py:458(_step)
+       25    0.000    0.000    2.660    0.106 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/joint.py:473(<dictcomp>)
+       50    0.001    0.000    2.660    0.053 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/coop.py:515(solid_avoid)
+       50    0.104    0.002    2.659    0.053 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/coop.py:595(wax_avoid)
+      350    2.418    0.007    2.514    0.007 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/coop.py:616(wax_hit)
+       50    0.007    0.000    0.131    0.003 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/joint.py:342(costs)
+     9828    0.128    0.000    0.128    0.000 {method 'reduce' of 'numpy.ufunc' objects}
+      350    0.000    0.000    0.091    0.000 {method 'any' of 'numpy.ndarray' objects}
+      350    0.000    0.000    0.090    0.000 /home/roboticslab/DOBOT/nova2-davinci-scots/.venv/lib/python3.10/site-packages/numpy/_core/_methods.py:58(_any)
+       86    0.000    0.000    0.084    0.001 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/arm.py:93(ik)
+       86    0.001    0.000    0.080    0.001 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/rcm.py:162(ik)
+       25    0.000    0.000    0.063    0.003 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/coop.py:1339(target_margin)
+      100    0.006    0.000    0.053    0.001 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/joint.py:107(_unique_rows)
+       44    0.000    0.000    0.051    0.001 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/coop.py:1090(margins)
+       25    0.000    0.000    0.047    0.002 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/joint.py:465(<dictcomp>)
+       50    0.002    0.000    0.047    0.001 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/joint.py:383(arm_moves)
+      150    0.018    0.000    0.046    0.000 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/joint.py:198(value)
+     2327    0.015    0.000    0.043    0.000 /home/roboticslab/DOBOT/nova2-davinci-scots/.venv/lib/python3.10/site-packages/numpy/_core/numeric.py:1522(cross)
+       44    0.001    0.000    0.041    0.001 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/clearance.py:101(shaft_cases)
+      300    0.039    0.000    0.041    0.000 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/joint.py:152(levels)
+       86    0.002    0.000    0.040    0.000 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/vendor/kinematics.py:85(ik)
+       19    0.000    0.000    0.039    0.002 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/coop.py:1343(<dictcomp>)
+       42    0.002    0.000    0.035    0.001 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/rcm.py:135(straight_tip)
+       25    0.033    0.001    0.033    0.001 /home/roboticslab/DOBOT/nova2-davinci-scots/.venv/lib/python3.10/site-packages/numpy/_core/shape_base.py:380(stack)
+      216    0.002    0.000    0.030    0.000 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/vendor/kinematics.py:60(jacobian)
+      100    0.000    0.000    0.029    0.000 /home/roboticslab/DOBOT/nova2-davinci-scots/.venv/lib/python3.10/site-packages/numpy/lib/_arraysetops_impl.py:145(unique)
+      100    0.003    0.000    0.028    0.000 /home/roboticslab/DOBOT/nova2-davinci-scots/.venv/lib/python3.10/site-packages/numpy/lib/_arraysetops_impl.py:339(_unique1d)
+      118    0.027    0.000    0.027    0.000 {method 'argsort' of 'numpy.ndarray' objects}
+        6    0.001    0.000    0.026    0.004 /home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/joint.py:408(<listcomp>)
+
+
+

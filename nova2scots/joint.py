@@ -104,6 +104,20 @@ def reach_levels(steps, target, avoid, wins, max_iter=2000):
     return L, it
 
 
+def _unique_rows(X):
+    """np.unique(np.round(X, 6), axis=0, return_inverse=True) for (n, 3) moves, without the row sort (2026-12-30,
+    online wax_layers: the two row uniques were half of a ~20 ms planning step, so steps went over the 20 ms tick):
+    each row as one int64 key (its components in micrometres), a 1-D unique of the keys. The same rows (in the same
+    order: the keys sort as the rows do lexicographically) and the same inverse."""
+    k = np.rint(np.asarray(X, float) * 1e6).astype(np.int64)        # 1e-6 mm, as the round to 6 decimals
+    lo = k.min(axis=0)
+    k = k - lo
+    span = k.max(axis=0) + 1
+    key = (k[:, 0] * span[1] + k[:, 1]) * span[2] + k[:, 2]
+    u, first, inv = np.unique(key, return_index=True, return_inverse=True)
+    return (k[first] + lo).astype(float) / 1e6, inv.ravel()
+
+
 class ReachGrid:
     """One reach controller (middle or gap): grid, input values per axis, windows, and the values per target."""
 
@@ -281,7 +295,8 @@ class JointReach:
 
     def tag(self):
         """What the tables depend on besides the config: for the startup cache's file name."""
-        return f"w{self.w:g}_T{self.T:g}_h{self.half}_g{self.gap_half}" + (
+        # ("_m": the file holds the avoid masks too, 2026-12-30; older files without them are not loaded)
+        return f"w{self.w:g}_T{self.T:g}_h{self.half}_g{self.gap_half}_m" + (
             "" if (self.w_own, self.own_half) == (self.w, self.half) else f"_wo{self.w_own:g}_ho{self.own_half}")
 
     def grids(self):
@@ -307,12 +322,18 @@ class JointReach:
         return {n: len(g.alias) for n, g in self.grids().items() if g.alias}
 
     def save(self, path):
-        """Every table in memory, int16, compressed: {grid}|{i}_{j}_{k} -> levels."""
+        """Every table in memory, int16, compressed: {grid}|{i}_{j}_{k} -> levels; and every avoid mask:
+        mask|{arm}|{name} -> cells."""
         out = {}
         for n, g in self.grids().items():
             for k, L in g.cache.items():
                 k, x = (k, "") if len(k) == 3 else (k[0], "|" + k[1])
                 out[f"{n}|{k[0]}_{k[1]}_{k[2]}{x}"] = L
+        # (2026-12-30) and the avoid masks the tables were built with (the wax not yet cut, the block, the chains:
+        # coop.solid_avoid): loaded without them, each strip's mask was computed in the run, a 70 - 190 ms step
+        # over the 20 ms tick at every wax strip
+        for (a, name), M in self.masks.items():
+            out[f"mask|{a}|{name}"] = M
         np.savez_compressed(path, **out)
         return len(out)
 
@@ -320,6 +341,10 @@ class JointReach:
         d = np.load(path)
         gs = self.grids()
         for key in d.files:
+            if key.startswith("mask|"):
+                _, a, name = key.split("|", 2)
+                self.masks[(a, name)] = d[key]
+                continue
             n, k, *x = key.split("|")
             k = tuple(int(v) for v in k.split("_"))
             gs[n].cache[(k, x[0]) if x else k] = d[key]
@@ -333,8 +358,8 @@ class JointReach:
         d = p["right"] - p["left"]
         D = (Ur[:, None, :] - Ul[None, :, :]).reshape(-1, 3)
         C = ((Ur[:, None, :] + Ul[None, :, :]) / 2.0).reshape(-1, 3)
-        uD, iD = np.unique(np.round(D, 6), axis=0, return_inverse=True)
-        uC, iC = np.unique(np.round(C, 6), axis=0, return_inverse=True)
+        uD, iD = _unique_rows(D)
+        uC, iC = _unique_rows(C)
         # (one arm standing: the slow-escape gap where it has the pair and the target, else the full one: the
         # tube's holds lie at the edge of the relative domain, which the standing arm's pair keeps only with escapes
         # at the cap, the wide pass)
