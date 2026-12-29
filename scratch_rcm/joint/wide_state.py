@@ -86,3 +86,12 @@ for dx in np.arange(-5, 15.1, 2.5):
             best.append((v, dx, dy, dz, bool(P.blk_hit(k, x)[0])))
 best.sort()
 for b in best[:12]: print(b)
+print("--- the own grid cells under the knife: which mask is solid")
+G = P.joint.own["right"]
+base = P.blk_avoid("right"); ch = P.chain_avoid("right")
+for dz in (0.0, -2.5, -5.0):
+    X = p["right"] + np.array([0, 0, dz]) + P.off["right"]
+    c = tuple(np.rint((X - G.lb) / G.eta).astype(int))
+    xc = G.lb + np.array(c) * G.eta - P.off["right"]
+    print("dz", dz, "cell centre (world)", np.round(xc, 2).tolist(), "blk", bool(base[1][c]), "chain", bool(ch[1][c]),
+          "blk_hit exact", bool(P.blk_hit("right", xc)[0]), "shrunk", bool(P.blk_hit("right", xc, 0.5 * float(np.atleast_1d(G.eta)[0]))[0]))

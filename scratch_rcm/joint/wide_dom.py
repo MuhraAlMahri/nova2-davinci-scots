@@ -19,3 +19,9 @@ ok.sort(key=lambda p: np.linalg.norm(p - s)); print("left certified near start:"
 y = np.arange(40, 160, 5.0)
 for z in (90, 110, 130, 150):
     print("left x 294 z", z, "".join("#" if c.in_domain(np.array([294, yy, z]) + OFF['left']) else "." for yy in y))
+print("--- knife certified (right) along depth at the cut lines")
+c = C["right"]
+for x in (282.0, 306.0):
+    for y in (46.0, 100.0, 152.0):
+        print("x %g y %g:" % (x, y), " ".join("z%.1f:%s" % (z, "#" if c.in_domain(np.array([x, y, z]) + OFF["right"]) else ".") for z in np.arange(66.0, 80.1, 1.0)))
+print("knife cell", c.eta, "lb", c.lb)
