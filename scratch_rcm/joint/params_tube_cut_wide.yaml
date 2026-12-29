@@ -9,7 +9,7 @@ rcm:
   arms:
     right:
       port: [261.0, 287.0, 186.0]     # PLACEHOLDER, moved (was 227.5, 224.6, 243.8)
-      nominal: [306.0, 90.0, 72.0]    # the tip in cut B
+      nominal: [306.0, 90.0, 71.0]    # the tip in cut B
     left:
       port: [387.0, 128.0, 207.0]     # PLACEHOLDER, moved (was 403.0, 134.3, 188.4)
       nominal: [294.0, 50.0, 89.0]    # the tip at its hold
@@ -26,8 +26,8 @@ tasks:
       point: [294.0, 50.0, 89.0]      # its start, jaw tips 1 mm below its top
       lift_hold: 0.0                  # held down where it lies
     cut:
-      targets:                        # 12 mm each side of its axis (4 mm from its side), 2 mm under its bottom, from
-        - [282.0, 152.0, 72.0]        # 2 mm past its far end to 2 mm before its start
-        - [282.0, 46.0, 72.0]
-        - [306.0, 152.0, 72.0]
-        - [306.0, 46.0, 72.0]
+      targets:                        # 12 mm each side of its axis (4 mm from its side), 3 mm under its bottom (z 71: on the planner s 2.5 mm grid; at z 72 the knife stopped at 73.5), from
+        - [282.0, 152.0, 71.0]        # 2 mm past its far end to 2 mm before its start
+        - [282.0, 46.0, 71.0]
+        - [306.0, 152.0, 71.0]
+        - [306.0, 46.0, 71.0]
