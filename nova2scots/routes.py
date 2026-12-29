@@ -642,6 +642,9 @@ def tube_cut_routes(cfg, task, start):
         for c in range(n_cuts):
             kn += [W(k[2 * c], step, keep=True),
                    W(k[2 * c + 1], step, straight=True, contact=True, keep=True, stroke=c)]
+        # then back where it started (its way out is SCOTS's): standing at its last cut's end, its shaft lay across
+        # the gripper's pull up (stuck at 76.3 s with both cuts done)
+        kn.append(W(start[knife], TRANSFER))
         routes = {arm: (start[arm], grip, opn), knife: (start[knife], kn, 0.0)}
         return routes, {"route": "tube_cut", "arm": arm, "gripper_targets": [S.tolist(), up.tolist(), g2.tolist()],
                         "gripper_backup": None, "knife_targets": [p.tolist() for p in k]}
