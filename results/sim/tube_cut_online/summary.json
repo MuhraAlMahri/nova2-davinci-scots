@@ -14,8 +14,8 @@
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 0.3,
-  "left": 0.3
+  "right": 0.2,
+  "left": 0.2
  },
  "min_tip_tip_mm": 34.9,
  "tip_tip_threshold_mm": 16.0,
@@ -84,11 +84,11 @@
  "plan": "online (joint SCOTS every 0.1 s)",
  "online": {
   "steps": 738,
-  "prepare_s": 71.4,
+  "prepare_s": 69.7,
   "step_ms": {
-   "median": 5.21,
-   "p99": 21.53,
-   "max": 23.72,
+   "median": 5.17,
+   "p99": 21.23,
+   "max": 22.91,
    "over_delta": 0
   },
   "late_tables": {},
@@ -133,7 +133,7 @@
    "ik_refused": 0,
    "T": 0.7,
    "gap_syntheses": 14,
-   "gap_seconds": 42.5,
+   "gap_seconds": 41.6,
    "middle_syntheses": 0,
    "middle_seconds": 0.0
   },
@@ -218,11 +218,11 @@
   "backend": "online joint SCOTS",
   "online": {
    "steps": 738,
-   "prepare_s": 71.4,
+   "prepare_s": 69.7,
    "step_ms": {
-    "median": 5.21,
-    "p99": 21.53,
-    "max": 23.72,
+    "median": 5.17,
+    "p99": 21.23,
+    "max": 22.91,
     "over_delta": 0
    },
    "late_tables": {},

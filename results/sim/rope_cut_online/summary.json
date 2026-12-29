@@ -18,9 +18,9 @@
   "left": 0.3
  },
  "min_tip_tip_mm": 44.8,
- "tip_tip_threshold_mm": 23.0,
+ "tip_tip_threshold_mm": 16.0,
  "min_tool_gap_mm": 30.6,
- "tool_gap_threshold_mm": 15.0,
+ "tool_gap_threshold_mm": 8.0,
  "min_shaft_shaft_mm": 30.6,
  "min_shaft_pole_mm": 143.4,
  "min_shaft_camera_mm": 69.3,
@@ -84,11 +84,11 @@
  "plan": "online (joint SCOTS every 0.1 s)",
  "online": {
   "steps": 290,
-  "prepare_s": 33.9,
+  "prepare_s": 110.3,
   "step_ms": {
-   "median": 5.34,
-   "p99": 22.56,
-   "max": 31.85,
+   "median": 7.6,
+   "p99": 28.2,
+   "max": 33.16,
    "over_delta": 0
   },
   "late_tables": {},
@@ -127,7 +127,7 @@
    "ik_refused": 0,
    "T": 0.7,
    "gap_syntheses": 4,
-   "gap_seconds": 12.2,
+   "gap_seconds": 12.1,
    "middle_syntheses": 0,
    "middle_seconds": 0.0
   },
@@ -135,9 +135,9 @@
   "relative": {
    "pairs_certified": 0,
    "pairs_refused": 0,
-   "gap_min": 15.0,
+   "gap_min": 8.0,
    "eta": 2.5,
-   "domain_cells": 2801938,
+   "domain_cells": 2859987,
    "cells": 3093048,
    "backend": "numpy",
    "pfaces_equals_numpy": null
@@ -174,7 +174,7 @@
   "checks": {
    "duration_s": 29.0,
    "min_tip_separation": 30.64228353190643,
-   "tip_separation_threshold": 15.0,
+   "tip_separation_threshold": 8.0,
    "ik_failures": 0,
    "rcm_max_lateral_mm": {
     "right": 0.0003,
@@ -196,11 +196,11 @@
   "backend": "online joint SCOTS",
   "online": {
    "steps": 290,
-   "prepare_s": 33.9,
+   "prepare_s": 110.3,
    "step_ms": {
-    "median": 5.34,
-    "p99": 22.56,
-    "max": 31.85,
+    "median": 7.6,
+    "p99": 28.2,
+    "max": 33.16,
     "over_delta": 0
    },
    "late_tables": {},
