@@ -1,0 +1,10 @@
+  joint: middle grid (np.int64(77), np.int64(76), np.int64(67)) (17 values per axis), gap grid (np.int64(153), np.int64(152), np.int64(133)) (17 values per axis, 2845893 cells in the relative safety domain), T 0.7 s, disturbance w 0 mm/s (posts grown 0.00 mm, the gap 0.00 mm), target +-1 cells (gap +-2)
+  block_keepout: steps inside the solid silicone: {'right': 0, 'left': 0}
+  joint: {'steps': 795, 'no_joint_move': 0, 'reach_moves': 693, 'not_won': 0, 'terminal': 64, 'ik_refused': 0, 'shaft_refused': 0, 'wide': 1, 'T': 0.7, 'gap_syntheses': 14, 'gap_seconds': 40.6, 'middle_syntheses': 0, 'middle_seconds': 0.0}
+duration 79.5 {'steps_in_solid_silicone': {'right': 0, 'left': 0}} elected 0
+legs {2: (array([286.,  46.,  76.]), array([286., 152.,  76.])), 4: (array([302., 152.,  76.]), array([302.,  46.,  76.]))} box [276.5  40.   41. ] [311.5 158.   82. ]
+{'steps': 795, 'no_joint_move': 0, 'reach_moves': 693, 'not_won': 0, 'terminal': 64, 'ik_refused': 0, 'shaft_refused': 0, 'wide': 1} masks ['blk', 'blk+chain0', 'blk0', 'blk0+chain0', 'blk0cut', 'blk0cut+chain0', 'blk0o2', 'blk0o2+chain0', 'blk1cut', 'blk1cut+chain0', 'blk1o4', 'blk1o4+chain0', 'blk2', 'blk2+chain0', 'chain0', 'chain0']
+instruments apart: min 15.5 mm (limit 8.0) at t 68.2
+right to the setup: min 19.0 mm (limit 10.0); wrist+shaft to the block / tube: min 2.5 mm
+left to the setup: min 29.2 mm (limit 10.0); wrist+shaft to the block / tube: min 5.0 mm
+EXIT 0
