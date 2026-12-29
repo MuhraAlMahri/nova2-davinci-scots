@@ -633,10 +633,12 @@ def tube_cut_routes(cfg, task, start):
         # up both cuts stay >= 17.7 mm from it (scratch_rcm/joint/stay_gap.py)
         up = S + np.array([0.0, 0.0, float(lift)])
         grip = [W(S, TRANSFER, keep=True), W(S, jaw=0.0, dwell=CLOSE, contact=True),
-                W(up, TRANSFER, straight=True, contact=True),
+                W(up, TRANSFER, straight=True, contact=True, mark="lifted"),
                 W(up, contact=True, hold=0, leave=("done", n_cuts - 1, g2.tolist())),
                 W(g2, TRANSFER, contact=True), W(g2, dwell=hold_n, contact=True)]
-        kn = []
+        # the knife stays where it starts until the tube is lifted: standing at cut A's start it left the gripper's
+        # way down to the start 2.9 mm (stuck at 15.9 s with the tools 8 mm apart; lift_stuck2.py)
+        kn = [W(start[knife], TRANSFER, after="lifted")]
         for c in range(n_cuts):
             kn += [W(k[2 * c], step, keep=True),
                    W(k[2 * c + 1], step, straight=True, contact=True, keep=True, stroke=c)]
