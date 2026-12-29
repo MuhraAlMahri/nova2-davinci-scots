@@ -295,8 +295,8 @@ class JointReach:
 
     def tag(self):
         """What the tables depend on besides the config: for the startup cache's file name."""
-        # ("_m": the file holds the avoid masks too, 2026-12-30; older files without them are not loaded)
-        return f"w{self.w:g}_T{self.T:g}_h{self.half}_g{self.gap_half}_m" + (
+        # ("_m": the file holds the avoid masks too, 2026-12-30; "_m2": and every target x mask of the own tables)
+        return f"w{self.w:g}_T{self.T:g}_h{self.half}_g{self.gap_half}_m2" + (
             "" if (self.w_own, self.own_half) == (self.w, self.half) else f"_wo{self.w_own:g}_ho{self.own_half}")
 
     def grids(self):
@@ -309,6 +309,23 @@ class JointReach:
         """Online: keep every table (no eviction) so a table built at startup is never built again."""
         for g in self.grids().values():
             g.keep = 0
+
+    def complete_own(self):
+        """Online startup (2026-12-30, user: "prebuild the table before the run as normal in SCOTS"): each arm's OWN
+        reach table for every target point the startup run had, with every avoid mask that run had for that arm (the
+        wax states: the knife headed for a point at a state the model run never paired with it built that table in
+        the run, a 0.16 s step over the 20 ms tick). Returns how many were built."""
+        n = 0
+        for a, g in self.own.items():
+            tg = {k if len(k) == 3 else k[0] for k in g.cache}
+            names = {k[1] for k in g.cache if len(k) == 2}
+            for k in sorted(tg):
+                goal = g.lb + np.array(k, float) * g.eta
+                for name in sorted(names):
+                    if (k, name) not in g.cache and (a, name) in self.masks:
+                        g.levels(goal, (name, self.masks[(a, name)]))
+                        n += 1
+        return n
 
     def freeze(self):
         """Online: from now on a table that is not in memory is counted as late (see ReachGrid.late)."""

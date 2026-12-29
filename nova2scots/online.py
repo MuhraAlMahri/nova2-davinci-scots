@@ -74,8 +74,9 @@ class OnlineDriver:
             finally:
                 CoopPlanner.joint_shared = None
             self.nominal_s = rep["duration_s"]
+            n_own = J.complete_own()                 # every target point x every mask, before the run (SCOTS)
             n = J.save(path)
-            src = f"built {n} tables (nominal run {self.nominal_s} s on the model), saved to {path.name}"
+            src = f"built {n} tables and masks (nominal run {self.nominal_s} s on the model; {n_own} own tables more: every target point x mask), saved to {path.name}"
         J.freeze()
         self.joint = J
         CoopPlanner.joint_shared = J                # the run's planner, set up now (not inside the first step)
