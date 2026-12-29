@@ -456,6 +456,10 @@ class CoopPlanner:
         inside = np.all((X >= B["lo"] - m) & (X <= B["hi"] + m), axis=1)
         if a != B["knife"]:
             return inside
+        # (2026-12-29) for the knife the block's outer faces GROW by the half cell in the table (the slots and the
+        # openings, the only ways in, stay wider by it: vertical columns free all the way up): shrunk, the table led
+        # it along the block's top layer and back face, which the exact check refused (lift_hold, cut A's end)
+        inside = np.all((X >= B["lo"] - B["m"] - float(shrink)) & (X <= B["hi"] + B["m"] + float(shrink)), axis=1)
         tube = np.zeros(len(X), bool)
         if B["tube"] is not None:                                   # the tube: solid for the knife all along
             e0, e1, rad = B["tube"]
