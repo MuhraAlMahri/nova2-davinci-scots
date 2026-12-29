@@ -95,3 +95,7 @@ for dz in (0.0, -2.5, -5.0):
     xc = G.lb + np.array(c) * G.eta - P.off["right"]
     print("dz", dz, "cell centre (world)", np.round(xc, 2).tolist(), "blk", bool(base[1][c]), "chain", bool(ch[1][c]),
           "blk_hit exact", bool(P.blk_hit("right", xc)[0]), "shrunk", bool(P.blk_hit("right", xc, 0.5 * float(np.atleast_1d(G.eta)[0]))[0]))
+print("--- relative controller: certified d = knife - gripper near the end of cut A (x -12, z -18) and of cut B (x +12)")
+for dx in (-16.0, -12.0, -8.0, 12.0):
+    print("dx %g:" % dx, " ".join("dy%+g:%s%s" % (dy, "#" if P.joint.rel.in_domain(np.array([dx, dy, -18.0])) else ".",
+          "" if G1.cell(np.array([dx, dy, -18.0])) is None or not G1.avoid[G1.cell(np.array([dx, dy, -18.0]))] else "a") for dy in np.arange(-6.0, 30.1, 2.0)))
