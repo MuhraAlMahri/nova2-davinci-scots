@@ -76,3 +76,13 @@ dn = U[:, 2] < 0
 vr_all = own.value(w.p + P.off[k], p[k] + P.off[k], U, ex2.get("right"))
 print("own R value of down moves", sorted(set(np.asarray(vr_all)[dn].tolist()))[:5], "mask", None if ex2.get("right") is None else ex2["right"][0])
 vg = G1.value(dg, d, U * 1.0) if False else None
+print("--- own R table values around the knife (target cut B start)")
+best = []
+for dx in np.arange(-5, 15.1, 2.5):
+    for dy in np.arange(-7.5, 7.6, 2.5):
+        for dz in np.arange(0, 15.1, 2.5):
+            x = p[k] + np.array([dx, dy, dz])
+            v = own.here(w.p + P.off[k], x + P.off[k], ex2.get("right"))
+            best.append((v, dx, dy, dz, bool(P.blk_hit(k, x)[0])))
+best.sort()
+for b in best[:12]: print(b)

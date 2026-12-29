@@ -461,7 +461,10 @@ class CoopPlanner:
             e0, e1, rad = B["tube"]
             ab = e1 - e0
             t = np.clip(((X - e0) @ ab) / float(ab @ ab), 0.0, 1.0)
-            tube = np.linalg.norm(X - (e0 + t[:, None] * ab), axis=1) < rad - float(shrink)
+            # (2026-12-29) in the own table's mask the tube GROWS by the half cell (shrink): shrunk, the table led the
+            # knife around the tube's back end where the exact check (no shrink) refused every step (tube_cut
+            # lift_hold, stuck at 49.9 s at cut A's end); the slots need the wider cells, the tube does not
+            tube = np.linalg.norm(X - (e0 + t[:, None] * ab), axis=1) < rad + float(shrink)
         done, on, giving = self.blk_state()
         if on is not None and not giving:
             return (inside & (X[:, 2] < B["z_cut"] - B["below"] - float(shrink))) | tube
