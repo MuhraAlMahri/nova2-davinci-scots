@@ -6,7 +6,7 @@ import sys, numpy as np
 from nova2scots import config, chains as chm
 from nova2scots.arm import Arm
 from nova2scots.geometry import arm_offset
-cfg = config.for_task(config.load_setup("scratch_rcm/joint/params_tube_cut_rise.yaml"), "tube_cut")
+cfg = config.for_task(config.load_setup("task_setups/tube_cut/params_tube_cut.yaml"), "tube_cut")
 A = {a: Arm(cfg, a) for a in ("right", "left")}
 off = {a: arm_offset(cfg, a) for a in A}
 C = chm.Chains(cfg, A)

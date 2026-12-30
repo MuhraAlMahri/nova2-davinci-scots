@@ -2,7 +2,7 @@
 import numpy as np, copy, sys
 from nova2scots import config, synthesis, coop
 from nova2scots.routes import build_routes
-cfg = config.for_task(config.load_setup("scratch_rcm/joint/params_tube_cut_wide.yaml"), "tube_cut")
+cfg = config.for_task(config.load_setup("task_setups/tube_cut/params_tube_cut.yaml"), "tube_cut")
 ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
 t = copy.deepcopy(cfg.tasks["tube_cut"]); t["coop"] = dict(t["coop"], field_stride=0, joint_gap_half=2, target_tol=0.5, tie_direct="cut")
 routes, _ = build_routes(cfg, t, ctrls)

@@ -3,7 +3,7 @@
 import sys, numpy as np
 from nova2scots import config, synthesis
 from nova2scots.geometry import arm_offset
-cfg = config.for_task(config.load_setup(sys.argv[1] if len(sys.argv) > 1 else "scratch_rcm/joint/params_tube_cut_wide.yaml"), "tube_cut")
+cfg = config.for_task(config.load_setup(sys.argv[1] if len(sys.argv) > 1 else "task_setups/tube_cut/params_tube_cut.yaml"), "tube_cut")
 OFF = {a: arm_offset(cfg, a) for a in ('right', 'left')}
 C = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
 t = cfg.tasks["tube_cut"]; g = t["grasp"]

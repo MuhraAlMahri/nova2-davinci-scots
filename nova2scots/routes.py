@@ -577,157 +577,52 @@ def _wax_trail_routes(cfg, task, start, knife, vac, blade, layers, strips, over)
 
 
 def tube_cut_routes(cfg, task, start):
-    """Task setup tube_cut (task_setups/tube_cut): dissect a tube lying front to back on a silicone block's top, the
-    knife never cutting without the gripper holding the tube. Two straight cuts, one on each side of it (cut A:
-    cut.targets 1 -> 2, cut B: 3 -> 4). Target points only (user 2026-12-22): the knife's cut starts and ends, the
-    gripper's holds and target 2 (grasp.lift_to, the pull up); jaws open and close at those points; between them each
-    goes the planner's way (SCOTS).
+    """Task setup tube_cut (task_setups/tube_cut, 2026-12-30): dissect a tube held DOWN on a silicone block's top (no
+    free end), the knife never cutting without the gripper holding the tube, and the tube lifted only after all the
+    cutting. Two straight cuts, one on each side of it: cut A (cut.targets 1 -> 2) from the gripper's end to the far
+    end, cut B (3 -> 4) from the far (empty) end toward the grip (user: "cut from the empty side ... started from
+    different ends each time"). Target points only (user 2026-12-22): the knife's cut starts and ends, the gripper's
+    holds and target 2 (grasp.lift_to, the pull up); jaws open and close at those points; between them each goes the
+    planner's way (SCOTS).
 
-    grasp.lift_hold (mm, 2026-12-29, user: "the gripper and the knife should not switch places"; the default setup):
-    the tube's start hangs free off the block's front; the gripper grips it (grasp.point), lifts it that much straight
-    up and holds it there while the knife makes every cut under it, then pulls it up to grasp.lift_to. The knife waits
-    at its start until the tube is lifted, and goes back there after its last cut.
-
-    Without it (the earlier layout, 2026-12-22): the gripper holds the tube DOWN, at its backup point near the back
-    end (grasp.backup) while the knife cuts near the start, then at the start; between the two it goes around the
-    knife (grasp.hop). The planner's supported-stroke rules (coop.TargetPoint stroke / hold / leave) set the order:
-      - the knife moves along a cut only while the gripper holds the tube (it goes to a cut's start any time);
-      - the gripper leaves the backup point as late as it can: once the knife's next step would bring it within the
-        runtime tip-gap monitor's threshold of it, the start being that clear of the rest of the cut; the knife then
-        stands in its cut until the gripper holds the start;
-      - it leaves the start for the backup point once the knife has finished the cut; the knife waits at the cut's
-        end until the gripper has let go of the start (mark / after), then goes to its next cut;
-      - after the last cut, the gripper, holding the start, pulls the free tube up to grasp.lift_to (as rope_cut)."""
+    The gripper (user 2026-12-30: "when u get stuck during a hard crossover, you are allowed to change the gripper
+    position to another backup point on the tube (and of course no cutting without gripper support)"; "dont lift at
+    all before the entire cut is done ... once the cut is done, place the gripper back at the tip and lift it"):
+      - holds the tube's start (grasp.point) for cut A and the far part of cut B;
+      - once SCOTS certifies its backup hold (grasp.regrasp, near the far end) with the knife standing where it is in
+        cut B (leave "rest"), it lets go, goes straight up off the tube (grasp.regrasp_up) and on to the backup point
+        (the knife stands still meanwhile: it cuts only while held), and holds it for the rest of cut B;
+      - after the last cut it lets go, goes up off the tube, back over the start and down onto it, grips it and pulls
+        the tube up to grasp.lift_to. The knife goes back where it started."""
     g, cut = task.grasp, task.cut
     arm = str(g.get("arm", "left"))
     knife = next(a for a in ARMS if a != arm)
-    S, g2 = (np.asarray(v, float) for v in (g.point, g.lift_to))
+    S, g2, Bk = (np.asarray(v, float) for v in (g.point, g.lift_to, g.regrasp))
     k = [np.asarray(t, float) for t in cut.targets]
     if len(k) % 2:
         raise ValueError("tube_cut: cut.targets must be pairs (start, end of each cut)")
     opn, hold_n = float(g.open_pct), int(round(float(g.get("hold_s", 0.0)) * 10))
     step = float(cut.get("step", SPONGE))
     n_cuts = len(k) // 2
-
-    ru = g.get("rise_to")
-    if ru is not None:
-        # grasp.rise_to = a point straight above the grip (2026-12-30, user: "do not let the gripper lift the tube until
-        # the knife is done with all the cutting ... for the 2nd side cut, make it cut from the empty side (without the
-        # gripper) so that the cut started from different ends each time, and only when it approaches the gripper and
-        # the safety distance is being crossed, make the gripper begin lifting the tube the minimum distance allowed for
-        # the knife to be able to cut to the end (... with scots, where the target is some point above the setup that
-        # represents the tube length)"). The tube held down at its start (grasp.point) for both cuts; cut.targets as
-        # given (cut A from the start to the far end, cut B back toward the grip). During the last cut the hold rises
-        # toward rise_to only while the knife cannot go on (coop TargetPoint.rise); after the last cut the gripper
-        # pulls the tube up to target 2 (lift_to), the knife going back where it started.
-        U = np.asarray(ru, float)
-        c = n_cuts - 1
-        grip = [W(S, TRANSFER, keep=True),
-                W(S, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("done", c, g2.tolist()), rise=(c, U.tolist())),
-                W(g2, TRANSFER, contact=True), W(g2, dwell=hold_n, contact=True)]
-        kn = []
-        for i in range(n_cuts):
-            kn += [W(k[2 * i], step, keep=True),
-                   W(k[2 * i + 1], step, straight=True, contact=True, keep=True, stroke=i)]
-        kn.append(W(start[knife], TRANSFER))
-        routes = {arm: (start[arm], grip, opn), knife: (start[knife], kn, 0.0)}
-        return routes, {"route": "tube_cut", "arm": arm, "gripper_targets": [S.tolist(), U.tolist(), g2.tolist()],
-                        "gripper_backup": None, "knife_targets": [p.tolist() for p in k]}
-
-    rg = g.get("regrasp")
-    if rg is not None:
-        # grasp.regrasp = a backup point on the tube (2026-12-30, user: "when u get stuck during a hard crossover, you
-        # are allowed to change the gripper position to another backup point on the tube (and of course no cutting
-        # without gripper support) ... only once for the further side of the cut"): the tube held down, no free end.
-        # The gripper holds the start (grasp.point) for cut A and the far part of the last cut; once SCOTS certifies
-        # the backup hold with the knife standing where it is in that cut (leave "rest"), it lets go and moves there
-        # (the knife stands still meanwhile: it cuts only while held), and holds it for the rest of the cut; then it
-        # pulls the tube up to target 2. Each cut runs back to front (cut.targets).
-        Bk = np.asarray(rg, float)
-        c = n_cuts - 1
-        up = np.array([0.0, 0.0, float(g.get("regrasp_up", 0.0))])   # (mm) off the tube between the two holds
-        # straight up off the tube (the open jaws slid along its top), then SCOTS's way to the next hold
-        over = (lambda a, b: [W(a + up, TRANSFER, straight=True)]) if up[2] > 0 else (lambda a, b: [])
-        grip = [W(S, TRANSFER, keep=True),
-                W(S, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("rest", c, Bk.tolist())),
-                W(S, jaw=opn, dwell=CLOSE, contact=True)] + over(S, Bk) + [
-                W(Bk, TRANSFER, keep=True)]
-        if bool(g.get("regrasp_return", False)):
-            # (2026-12-30, user: "dont lift at all before the entire cut is done ... once the cut is done, place the
-            # gripper back at the tip and lift it") after the last cut: jaws open at the backup point, back to the
-            # start, grip it, then the pull up
-            grip += [W(Bk, jaw=0.0, dwell=CLOSE, contact=True, hold=c, leave=("done", c, S.tolist())),
-                     W(Bk, jaw=opn, dwell=CLOSE, contact=True)] + over(Bk, S) + (
-                     [W(S + up, TRANSFER), W(S, TRANSFER, straight=True, keep=True)] if up[2] > 0 else  # (down onto the tip from
-                     [W(S, TRANSFER, keep=True)]) + [W(S, jaw=0.0, dwell=CLOSE, contact=True)]           # over it, not along the tube)
-        else:
-            grip += [W(Bk, jaw=0.0, dwell=CLOSE, contact=True, hold=c, leave=("done", c, g2.tolist()))]
-        grip += [W(g2, TRANSFER, contact=True), W(g2, dwell=hold_n, contact=True)]
-        kn = []
-        for i in range(n_cuts):
-            kn += [W(k[2 * i], step, keep=True),
-                   W(k[2 * i + 1], step, straight=True, contact=True, keep=True, stroke=i)]
-        kn.append(W(start[knife], TRANSFER))   # then back where it started (its way out is SCOTS's)
-        routes = {arm: (start[arm], grip, opn), knife: (start[knife], kn, 0.0)}
-        return routes, {"route": "tube_cut", "arm": arm, "gripper_targets": [S.tolist(), g2.tolist()],
-                        "gripper_backup": Bk.tolist(), "knife_targets": [p.tolist() for p in k]}
-
-    lift = g.get("lift_hold")                  # 2026-12-29 (user): the gripper and the knife never swap places
-    if lift is not None:
-        # grasp.lift_hold = mm: the gripper grips the tube's free start, lifts it that much straight up and holds it
-        # there (traction, as in surgery) while the knife makes every cut under it; then it pulls it up to target 2.
-        # (With the tube held down at its start, cut B ran through the gripper: its shaft crossed the gripper's,
-        # -3.6 mm, scratch_rcm/joint/stay_gap.py)
-        up = S + np.array([0.0, 0.0, float(lift)])
-        grip = [W(S, TRANSFER, keep=True), W(S, jaw=0.0, dwell=CLOSE, contact=True),
-                W(up, TRANSFER, straight=True, contact=True, mark="lifted"),
-                W(up, contact=True, hold=0, leave=("done", n_cuts - 1, g2.tolist())),
-                W(g2, TRANSFER, contact=True), W(g2, dwell=hold_n, contact=True)]
-        # the knife stays where it starts until the tube is lifted: standing at cut A's start it left the gripper's
-        # way down to the start 2.9 mm (stuck at 15.9 s with the tools 8 mm apart; lift_stuck2.py)
-        kn = [W(start[knife], TRANSFER, after="lifted")]
-        for c in range(n_cuts):
-            kn += [W(k[2 * c], step, keep=True),
-                   W(k[2 * c + 1], step, straight=True, contact=True, keep=True, stroke=c)]
-        # then back where it started (its way out is SCOTS's): standing at its last cut's end, its shaft lay across
-        # the gripper's pull up (stuck at 76.3 s with both cuts done)
-        kn.append(W(start[knife], TRANSFER))
-        routes = {arm: (start[arm], grip, opn), knife: (start[knife], kn, 0.0)}
-        return routes, {"route": "tube_cut", "arm": arm, "gripper_targets": [S.tolist(), up.tolist(), g2.tolist()],
-                        "gripper_backup": None, "knife_targets": [p.tolist() for p in k]}
-
-    Bk = np.asarray(g.backup, float)
-    hop = g.hop
-    lz, dx = float(hop.lift_z), float(hop.side_dx)
-    ins = hop.get("inset", 0.0)                # mm, the side leg's corner in from the start / from the backup point
-    ins_s, ins_b = (float(v) for v in (ins if hasattr(ins, "__len__") else (ins, ins)))
-
-    def side(a, b):                            # around the knife on its own side (+x), at the hop height
-        if not bool(hop.get("corners", True)):  # (grasp.hop.corners false: no corners, the way is the planner's)
-            return []
-        sg = 1.0 if b[1] > a[1] else -1.0
-        ia, ib = (ins_s, ins_b) if a is S else (ins_b, ins_s)
-        return [W([a[0] + dx, a[1] + sg * ia, lz], TRANSFER), W([b[0] + dx, b[1] - sg * ib, lz], TRANSFER)]
-
-    def grip_at(p, hold, leave, mark=None):    # at p: jaws closed (hold), then open again (leave it)
-        return [W(p, TRANSFER, keep=True),                                     # (on its way: it may make way)
-                W(p, jaw=0.0, dwell=CLOSE, contact=True, hold=hold, leave=leave),
-                W(p, jaw=opn, dwell=CLOSE, contact=True, mark=mark)]
-
-    grip, kn = [], []
-    for c in range(n_cuts):
-        a, b = k[2 * c], k[2 * c + 1]
-        last = c == n_cuts - 1
-        grip += (side(S, Bk) if c else []) + grip_at(Bk, c, ("rest", c, S.tolist())) + side(Bk, S)
-        if last:                                                                  # the start: the rest of the cut
-            grip += [W(S, TRANSFER, keep=True),
-                     W(S, jaw=0.0, dwell=CLOSE, contact=True, hold=c, leave=("done", c, g2.tolist()))]
-        else:
-            grip += grip_at(S, c, ("done", c, Bk.tolist()), mark=f"off_start_{c}")
-        kn += [W(a, step, keep=True),                                            # the cut's start (any way there)
-               W(b, step, straight=True, contact=True, keep=True, stroke=c,                # its end, front to back; it stays
-                 after=None if last else f"off_start_{c}")]                      # till the gripper lets go of the start
-    grip += [W(g2, TRANSFER, contact=True), W(g2, dwell=hold_n, contact=True)]     # target 2: the tube pulled up
+    c = n_cuts - 1
+    up = np.array([0.0, 0.0, float(g.get("regrasp_up", 0.0))])   # (mm) the open jaws off the tube between holds
+    # straight up off the tube (the open jaws slid along its top), then SCOTS's way to the next hold
+    off_tube = (lambda a: [W(a + up, TRANSFER, straight=True)]) if up[2] > 0 else (lambda a: [])
+    onto_start = ([W(S + up, TRANSFER), W(S, TRANSFER, straight=True, keep=True)] if up[2] > 0 else
+                  [W(S, TRANSFER, keep=True)])                    # (down onto the tip from over it, not along the tube)
+    grip = ([W(S, TRANSFER, keep=True),
+             W(S, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("rest", c, Bk.tolist())),
+             W(S, jaw=opn, dwell=CLOSE, contact=True)] + off_tube(S)
+            + [W(Bk, TRANSFER, keep=True),
+               W(Bk, jaw=0.0, dwell=CLOSE, contact=True, hold=c, leave=("done", c, S.tolist())),
+               W(Bk, jaw=opn, dwell=CLOSE, contact=True)] + off_tube(Bk)
+            + onto_start + [W(S, jaw=0.0, dwell=CLOSE, contact=True),
+                            W(g2, TRANSFER, contact=True), W(g2, dwell=hold_n, contact=True)])
+    kn = []
+    for i in range(n_cuts):
+        kn += [W(k[2 * i], step, keep=True),
+               W(k[2 * i + 1], step, straight=True, contact=True, keep=True, stroke=i)]
+    kn.append(W(start[knife], TRANSFER))   # then back where it started (its way out is SCOTS's)
     routes = {arm: (start[arm], grip, opn), knife: (start[knife], kn, 0.0)}
     return routes, {"route": "tube_cut", "arm": arm, "gripper_targets": [S.tolist(), g2.tolist()],
                     "gripper_backup": Bk.tolist(), "knife_targets": [p.tolist() for p in k]}

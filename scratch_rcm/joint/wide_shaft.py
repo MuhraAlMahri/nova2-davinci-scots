@@ -3,7 +3,7 @@
 import numpy as np
 from nova2scots import config, chains as chm
 from nova2scots.arm import Arm
-cfg = config.for_task(config.load_setup("scratch_rcm/joint/params_tube_cut_wide.yaml"), "tube_cut")
+cfg = config.for_task(config.load_setup("task_setups/tube_cut/params_tube_cut.yaml"), "tube_cut")
 A = {a: Arm(cfg, a) for a in ("right", "left")}
 C = chm.Chains(cfg, A)
 print("work_min", C.work_min, "setup_min", C.setup_min, "knife port", C.port["right"])
