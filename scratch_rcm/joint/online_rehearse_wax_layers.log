@@ -3,7 +3,7 @@
   left: cache (pfaces), 238444 certified cells of 392084
 2/5 online joint SCOTS: reach tables (built once, then loaded)
   monitors: ON (backup)
-  online: loaded 908 tables from wax_layers_e75a8c0f1ed3f90c_w0_T0.7_h1_g2_m2.npz in 29.1 s
+  online: loaded 908 tables from wax_layers_e75a8c0f1ed3f90c_w0_T0.7_h1_g2_m2.npz in 25.2 s
 3/5 REHEARSAL of the real-arm path (fake controllers, fake wrist)
   ONLINE joint SCOTS: every 0.1 s the certified move of both arms from the measured tips (no recorded plan); tip speed <= 10 mm/s; runtime monitors ON (backup)
   the arms will first move slowly to the plan start (--goto-start)
@@ -13,378 +13,83 @@
   moving to the plan start: joint path, left then right (303 checked poses; <= 15 deg/s per joint, <= 10 mm/s at the tips and shaft ends)
   both arms at the plan start
   streaming REHEARSAL of the real path, fake controllers: plan 903.0 s
-  wax_solid: steps inside the uncut wax: {'right': 310, 'left': 0}
-  joint: {'steps': 3968, 'no_joint_move': 0, 'reach_moves': 3661, 'not_won': 1, 'terminal': 962, 'ik_refused': 0, 'shaft_refused': 0, 'gap_skipped': 158, 'T': 0.7, 'gap_syntheses': 0, 'gap_seconds': 0.0, 'middle_syntheses': 0, 'middle_seconds': 0.0}
-  online: {'steps': 3968, 'prepare_s': 29.1, 'step_ms': {'median': 0.01, 'p99': 7.79, 'max': 170.79, 'over_delta': 1}, 'late_tables': {'own_right': [(((53, 29, 18), 'c7o7+chain0'), 0.17)]}, 'reused_tables': {'gap': 2}, 'disturbance_mm_s': {'right': {'median': 0.37, 'p99': 7.5, 'max': 9.51}, 'left': {'median': 0.55, 'p99': 7.5, 'max': 9.2}}}
-  online moves checked: 396.8 s; tips >= 8.6 mm, shafts >= 10.9 mm, 0 of 7936 sub-steps uncertified
+  online: {'steps': 3491, 'prepare_s': 25.2, 'step_ms': {'median': 0.02, 'p99': 0.04, 'max': 19.1, 'over_delta': 0}, 'late_tables': {}, 'reused_tables': {}, 'disturbance_mm_s': {'right': {'median': 0.08, 'p99': 1.35, 'max': 7.5}, 'left': {'median': 0.06, 'p99': 1.36, 'max': 7.5}}}
+  online moves checked: 349.1 s; tips >= 8.9 mm, shafts >= 10.9 mm, 0 of 6982 sub-steps uncertified
 4/5 video, plot, summary
 
-# Simulation: task wax_layers (2026-12-30 16:40)
+# Simulation: task wax_layers (2026-12-30 18:50)
 
 - Robot: rehearsal of the real-arm path on the fake Nova 2 controllers; nothing was sent to a real arm.
 - Controllers: right cache (pfaces); left cache (pfaces); plan: online (joint SCOTS every 0.1 s).
-- **Task time: 396.68 s** (both tips settled within 1.1 mm of the plan's end); plan 396.8 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
-- Final error to the plan end: right 0.7 mm, left 0.0 mm (to the task goal: right 0.6 / left 0.5 mm; the plan ends inside the 10 mm goal box).
-- Max deviation from the schedule: right 94.8 mm, left 107.4 mm.
+- **Task time: 348.96 s** (both tips settled within 1.1 mm of the plan's end); plan 349.1 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
+- Final error to the plan end: right 0.3 mm, left 0.0 mm (to the task goal: right 0.2 / left 0.1 mm; the plan ends inside the 10 mm goal box).
+- Max deviation from the schedule: right 13.0 mm, left 12.8 mm.
 
 - Shaft offset sideways at the pivot (rcm): right 0.001 mm, left 0.001 mm at most (specification <= 5 mm).
 
 ## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way when stuck or a conflict is predicted)
 
-- Plan 396.8 s, both arms moving 380.5 s; right of way held: knife (right) 4.5 s, nozzle (left) 8.2 s.
+- Plan 349.1 s, both arms moving 332.8 s; right of way held: knife (right) 0.0 s, nozzle (left) 1.0 s.
 - Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 4.0 mm apart; 2.5 mm cells; 2886082 of 3093048 cells certified; numpy, pFaces = numpy: None): 0 pairs certified, 0 refused.
 
-- plan t 216.3 s: right of way to the **nozzle (left)** (stuck: closest to its goal)
-- plan t 216.4 s: knife (right) makes way toward [300, 200, 140] (back where it waits)
-- plan t 218.7 s: nozzle (left) at its goal, roles released
-- plan t 248.1 s: right of way to the **nozzle (left)** (stuck: closest to its goal)
-- plan t 248.2 s: knife (right) makes way toward [373, 115, 102] (slides back along its cut)
-- plan t 248.3 s: knife (right) makes way toward [373, 114, 102] (slides back along its cut)
-- plan t 252.7 s: right of way to the **knife (right)** (flip)
-- plan t 252.8 s: nozzle (left) makes way toward [420, 100, 125] (back where it waits)
-- plan t 257.2 s: knife (right) at its goal, roles released
-- plan t 324.5 s: right of way to the **nozzle (left)** (stuck: closest to its goal)
-- plan t 324.6 s: knife (right) makes way toward [300, 200, 140] (back where it waits)
-- plan t 325.0 s: nozzle (left) at its goal, roles released
-- plan t 355.4 s: right of way to the **nozzle (left)** (stuck: closest to its goal)
-- plan t 355.5 s: knife (right) makes way toward [300, 200, 140] (back where it waits)
-- plan t 356.1 s: nozzle (left) at its goal, roles released
+- plan t 279.6 s: right of way to the **nozzle (left)** (stuck: closest to its goal)
+- plan t 279.7 s: knife (right) makes way toward [300, 200, 140] (back where it waits)
+- plan t 280.1 s: nozzle (left) at its goal, roles released
+- plan t 310.1 s: right of way to the **nozzle (left)** (stuck: closest to its goal)
+- plan t 310.2 s: knife (right) makes way toward [300, 200, 140] (back where it waits)
+- plan t 310.6 s: nozzle (left) at its goal, roles released
 
 ## Clearances (minimum over the run)
 
 | between | min (mm) | threshold (mm) |
 |---|---|---|
-| instruments, nearest surfaces | 8.5 | 4 |
-| tip - tip (centres) | 19.2 | 12 |
+| instruments, nearest surfaces | 8.8 | 4 |
+| tip - tip (centres) | 20.6 | 12 |
 | shaft - shaft (surface) | 10.9 | 7 |
-| shaft - camera pole | 87.4 | 10 |
+| shaft - camera pole | 87.3 | 10 |
 | shaft - camera | 39.1 | 10 |
-| instrument housing, nearest (right housing-camera) | 26.7 | 10 |
-| shaft - obstacle (pencil) | 42.7 | 10 |
+| instrument housing, nearest (right housing-camera) | 27.2 | 10 |
+| shaft - obstacle (pencil) | 43.0 | 10 |
 
 Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes; obstacles >= 10 mm, the depth limit > 0):
 
 | keep-out | right (knife) tip | left (nozzle) tip |
 |---|---|---|
-| camera pole | 134.4 | 165.7 |
-| camera | 223.3 | 260.8 |
-| plate | 46.7 | 51.1 |
-| wax stand | 22.7 | 27.4 |
-| depth limit | 36.7 | 41.1 |
+| camera pole | 134.6 | 166.0 |
+| camera | 223.9 | 260.4 |
+| plate | 47.0 | 51.2 |
+| wax stand | 23.0 | 27.2 |
+| depth limit | 37.0 | 41.2 |
 
 ## Monitor and supervisor events
 
 - Modes seen: BACKUP_HOLD, NOMINAL, RECOVERY.
-- Supervisor transitions: 300:
-  - t = 68.26 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 68.78 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 68.8 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 83.22 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 83.74 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 83.76 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 84.7 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 85.64 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 85.66 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 86.4 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 86.92 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 86.94 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 92.1 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 93.12 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 93.14 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 101.4 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 101.92 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 101.94 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 102.0 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 102.52 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 102.54 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 119.52 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 120.04 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 120.06 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 139.2 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 139.72 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 139.74 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 147.6 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 148.12 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 148.14 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 157.82 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 158.34 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 158.36 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 166.1 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 166.62 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 166.64 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 195.9 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 196.42 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 196.44 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 196.5 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 197.02 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 197.04 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 197.1 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 197.62 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 197.64 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 198.42 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 199.92 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 199.94 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 200.0 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 200.52 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 200.54 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 200.6 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 201.12 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 201.14 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 201.5 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 202.12 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 202.14 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 202.9 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 203.42 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 203.44 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 203.5 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 204.62 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 204.64 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 204.7 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 206.12 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 206.14 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 206.4 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 207.22 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 207.24 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 207.3 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 207.82 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 207.84 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 208.02 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 208.54 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 208.56 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 208.62 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 209.32 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 209.34 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 209.4 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 209.92 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 209.94 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 210.1 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 210.62 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 210.64 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 210.7 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 211.22 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 211.24 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 211.3 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 211.82 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 211.84 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 212.0 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 212.72 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 212.74 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 213.2 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 213.72 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 213.74 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 213.82 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 214.34 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 214.36 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 214.5 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 215.02 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 215.04 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 215.2 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 216.84 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 216.86 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 216.9 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 217.92 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 217.94 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 218.0 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 218.52 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 218.54 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 218.6 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 219.12 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 219.14 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 219.4 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 219.92 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 219.94 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 232.1 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 232.62 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 232.64 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 241.62 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 243.12 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 243.14 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 243.2 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 244.92 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 244.94 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 245.0 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 249.52 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 249.54 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 249.6 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 253.02 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 253.04 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 263.5 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 265.32 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 265.34 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 292.22 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 292.74 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 292.76 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 370.6 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 371.12 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 371.14 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 371.7 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 372.22 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 372.24 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 372.8 s, right: NOMINAL -> BACKUP_HOLD (feedback (feedback stale))
-  - t = 373.34 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 373.36 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 374.5 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 375.02 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 375.04 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 68.26 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 68.78 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 68.8 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 83.22 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 83.74 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 83.76 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 84.7 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 85.64 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 85.66 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 86.4 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 86.92 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 86.94 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 92.1 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 93.12 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 93.14 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 101.4 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 101.92 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 101.94 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 102.0 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 102.52 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 102.54 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 119.52 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 120.04 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 120.06 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 139.2 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 139.72 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 139.74 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 147.6 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 148.12 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 148.14 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 157.82 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 158.34 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 158.36 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 166.1 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 166.62 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 166.64 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 195.9 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 196.42 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 196.44 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 196.5 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 197.02 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 197.04 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 197.1 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 197.62 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 197.64 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 198.42 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 199.92 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 199.94 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 200.0 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 200.52 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 200.54 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 200.6 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 201.12 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 201.14 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 201.5 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 202.12 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 202.14 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 202.9 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 203.42 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 203.44 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 203.5 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 204.62 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 204.64 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 204.7 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 206.12 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 206.14 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 206.4 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 207.22 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 207.24 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 207.3 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 207.82 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 207.84 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 208.02 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 208.54 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 208.56 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 208.62 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 209.32 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 209.34 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 209.4 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 209.92 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 209.94 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 210.1 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 210.62 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 210.64 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 210.7 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 211.22 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 211.24 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 211.3 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 211.82 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 211.84 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 212.0 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 212.72 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 212.74 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 213.2 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 213.72 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 213.74 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 213.82 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 214.34 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 214.36 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 214.5 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 215.02 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 215.04 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 215.2 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 216.84 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 216.86 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 216.9 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 217.92 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 217.94 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 218.0 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 218.52 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 218.54 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 218.6 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 219.12 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 219.14 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 219.4 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 219.92 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 219.94 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 232.1 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 232.62 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 232.64 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 241.62 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 243.12 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 243.14 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 243.2 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 244.92 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 244.94 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 245.0 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 249.52 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 249.54 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 249.6 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 253.02 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 253.04 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 263.5 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 265.32 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 265.34 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 292.22 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 292.74 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 292.76 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 370.6 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 371.12 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 371.14 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 371.7 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 372.22 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 372.24 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 372.8 s, left: NOMINAL -> BACKUP_HOLD (feedback (feedback stale))
-  - t = 373.34 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 373.36 s, left: RECOVERY -> NOMINAL (new operator command)
-  - t = 374.5 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 375.02 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 375.04 s, left: RECOVERY -> NOMINAL (new operator command)
-- Monitor failures: 4:
-  - right: freshness: first at t = 68.26 s, 130 ticks
-  - right: feedback: first at t = 248.2 s, 2 ticks
-  - left: freshness: first at t = 68.26 s, 130 ticks
-  - left: feedback: first at t = 243.8 s, 3 ticks
+- Supervisor transitions: 18:
+  - t = 130.56 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
+  - t = 131.08 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 131.1 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 254.26 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
+  - t = 254.78 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 254.8 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 316.76 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
+  - t = 317.28 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 317.3 s, right: RECOVERY -> NOMINAL (new operator command)
+  - t = 130.56 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
+  - t = 131.08 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 131.1 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 254.26 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
+  - t = 254.78 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 254.8 s, left: RECOVERY -> NOMINAL (new operator command)
+  - t = 316.76 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
+  - t = 317.28 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 317.3 s, left: RECOVERY -> NOMINAL (new operator command)
+- Monitor failures: 2:
+  - right: freshness: first at t = 130.56 s, 3 ticks
+  - left: freshness: first at t = 130.56 s, 3 ticks
 - SCOTS filter changed 0.0 % of the nominal commands.
-- ServoJ commands streamed: 37974; late control ticks: 1.
-- Controller replies read: {'right': 18969, 'left': 19005}; rejected commands: {'right': 0, 'left': 0}.
+- ServoJ commands streamed: 37362; late control ticks: 0.
+- Controller replies read: {'right': 18663, 'left': 18699}; rejected commands: {'right': 0, 'left': 0}.
 
 Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.
 
-(total 535 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/rehearsal/wax_layers_online_20261230-163224
+(total 473 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/rehearsal/wax_layers_online_20261230-184312
