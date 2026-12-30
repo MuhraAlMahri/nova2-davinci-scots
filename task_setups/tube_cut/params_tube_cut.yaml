@@ -3,7 +3,7 @@
 # first the rcm and rope setups (include: the clear silicone block of rope_cut, without its rope), then the values here.
 #
 # An 18 mm tube lies FRONT TO BACK (along y) on the block's top, HELD DOWN (no free end; the block under its whole
-# length). The gripper holds its start; the knife cuts along both sides of it, 16 mm from the tube's side: cut A from
+# length). The gripper holds its start; the knife cuts along both sides of it, 20 mm from the tube's side: cut A from
 # the gripper's end to the far end, cut B from the far (empty) end toward the grip. Halfway through cut B the knife
 # stops while the gripper moves once to a backup point near the far end (user 2026-12-30: "you are allowed to change
 # the gripper position to another backup point on the tube (and of course no cutting without gripper support)"); the
@@ -14,18 +14,19 @@
 #
 # Why front to back (2026-12-22): both shafts lean back toward their own arms (the bases are behind the table): the
 # knife's to -x, the gripper's to +x. With the tube along x the shafts would cross.
-# Why 16 mm from the side (scratch_rcm/joint/close_search.py, port_housing.py): closer, every knife port that keeps its
-# shaft clear of the tube and the block (>= 2.5 mm) and its housing >= 14 mm from the camera is out of the knife's reach. Runs: scratch_rcm/joint/params_tube_cut_joint.yaml
-# (fake online 107.9 s, tools >= 6.3 mm with the 4 mm limit).
+# Why 20 mm from the side (scratch_rcm/joint/close_search.py, port_housing.py): closer, no knife port keeps its shaft
+# clear of the tube and the block (>= 2.5 mm), its housing >= 14 mm from the camera AND all cuts inside the knife's pivot
+# reach (the rule its SCOTS domain is built with). Runs: scratch_rcm/joint/params_tube_cut_joint.yaml.
 # Every size and both pivot points are PLACEHOLDERS (none was measured).
 include: [../rcm/params_rcm.yaml, ../rope/params_rope.yaml]
 
 rcm:
   arms:
     right:                          # knife: moved so its shaft clears the tube and the block along both cuts
-      port: [223.3, 221.4, 244.5]   # PLACEHOLDER (rope_cut: 227.5, 224.6, 243.8; 2026-12-30: at (247.7, 271.7, 254.8) its
-                                    # housing hit the camera, scratch_rcm/joint/port_housing.py: here >= 16.8 mm)
-      nominal: [319.0, 72.0, 73.5]  # the relative SCOTS controller's chain: the tip in cut B where the gripper switches
+      port: [212.7, 239.8, 269.7]   # PLACEHOLDER (rope_cut: 227.5, 224.6, 243.8; 2026-12-30: at (247.7, 271.7, 254.8) its
+                                    # housing hit the camera; at (223.3, 221.4, 244.5) cut B's start was out of its reach;
+                                    # scratch_rcm/joint/port_housing.py: here housing >= 20.5 mm, all cuts in the pivot reach)
+      nominal: [323.0, 72.0, 73.5]  # the relative SCOTS controller's chain: the tip in cut B where the gripper switches
     left:                           # gripper: the rope_cut port
       port: [403.0, 134.3, 188.4]   # PLACEHOLDER
       nominal: [294.0, 50.0, 93.5]  # the chain with the tip at its hold on the start
@@ -35,7 +36,7 @@ task:
     solid: true                     # the clear silicone block of rope_cut: cut material like the sponge, not a keep-out
     rope: null                      # no rope in it
     center_xy: [294.0, 99.0]        # PLACEHOLDER: x 261 - 327 (8 mm past each cut), y 40 - 158 (z 41 - 82 as in
-    size_xy: [66.0, 118.0]          # rope_cut): under the whole tube
+    size_xy: [74.0, 118.0]          # rope_cut): under the whole tube
   tube:                             # PLACEHOLDER: a soft 18 mm tube on the block's top, sunk 5.5 mm into it (top z 94.5,
     radius: 9.0                     # bottom z 76.5; half sunk its cuts were below the knife's certified floor, z ~71)
     ends:                           # its start (the gripper's end, front) and its far end (back); 102 mm long
@@ -69,10 +70,10 @@ tasks:
       hold_s: 1.0
     cut:
       targets:                      # two straight cuts at z 73.5 (3 mm under the tube's bottom), 25 mm to each side of
-        - [269.0, 46.0, 73.5]       # its axis (16 mm from its side), from 2 mm before its start to 2 mm past its far
-        - [269.0, 152.0, 73.5]      # end. Cut A -x side, from the grip's end; cut B +x side, from the far end
-        - [319.0, 152.0, 73.5]
-        - [319.0, 46.0, 73.5]
+        - [265.0, 46.0, 73.5]       # its axis (20 mm from its side), from 2 mm before its start to 2 mm past its far
+        - [265.0, 152.0, 73.5]      # end. Cut A -x side, from the grip's end; cut B +x side, from the far end
+        - [323.0, 152.0, 73.5]
+        - [323.0, 46.0, 73.5]
       step: 0.75                    # mm per 0.1 s (7.5 mm/s since 2026-12-24, plan under the 10 cap) for the cuts
     goal_tolerance: 10.0
     plan: {u_max: 10.0}

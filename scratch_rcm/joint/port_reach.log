@@ -1,0 +1,16 @@
+   pivot reach [223.3, 221.4, 244.5] False
+   pivot reach [212.7, 239.8, 269.7] True
+D 18 w 25 (cut 16 mm from the side, z 73.5): knife ports clear 1141: WORKS tools cut A 22.1, cut B 14.1, knife shaft 3.3, housing 22.1 (('right housing-camera', [269.0, 50.0, 74.0])), knife port [212.7, 239.8, 269.7]
+   pivot reach [200.8, 232.2, 269.7] False
+   pivot reach [223.3, 221.4, 244.5] False
+   pivot reach [212.7, 239.8, 269.7] True
+D 18 w 27 (cut 18 mm from the side, z 73.5): knife ports clear 1236: WORKS tools cut A 23.8, cut B 13.4, knife shaft 4.8, housing 21.3 (('right housing-camera', [267.0, 50.0, 74.0])), knife port [212.7, 239.8, 269.7]
+   pivot reach [200.8, 232.2, 269.7] False
+   pivot reach [223.3, 221.4, 244.5] False
+   pivot reach [204.8, 226.4, 231.5] False
+   pivot reach [212.7, 239.8, 269.7] True
+D 18 w 29 (cut 20 mm from the side, z 73.5): knife ports clear 1327: WORKS tools cut A 25.6, cut B 12.7, knife shaft 5.1, housing 20.5 (('right housing-camera', [265.0, 50.0, 74.0])), knife port [212.7, 239.8, 269.7]
+   pivot reach [200.8, 232.2, 269.7] False
+   pivot reach [204.8, 226.4, 231.5] False
+   pivot reach [212.7, 239.8, 269.7] True
+D 18 w 31 (cut 22 mm from the side, z 73.5): knife ports clear 1419: WORKS tools cut A 27.4, cut B 12.1, knife shaft 5.0, housing 19.6 (('right housing-camera', [263.0, 50.0, 74.0])), knife port [212.7, 239.8, 269.7]
