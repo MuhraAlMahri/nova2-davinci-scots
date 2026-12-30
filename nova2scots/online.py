@@ -130,6 +130,11 @@ class OnlineDriver:
         stream starts: the control ticks never wait for the planner's setup."""
         if not self._started:
             self._started = True
+            # (2026-12-30, wax_layers rehearsal: 400 "deadline missed" holds) the planner thread's Python work held the
+            # interpreter lock in 5 ms slices (sys.getswitchinterval) while a 50 Hz tick waited, its 15 ms deadline
+            # missed at the step boundaries: switch every 0.5 ms, the tick gets the lock back within it
+            import sys
+            sys.setswitchinterval(min(sys.getswitchinterval(), 0.0005))
             self._thread = threading.Thread(target=self._run, daemon=True)
             self._thread.start()
             self._take(0.0)
