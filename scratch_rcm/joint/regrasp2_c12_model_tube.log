@@ -1,0 +1,34 @@
+  relative (both arms): safety controller on d = right - left (3093048 cells x 4913 inputs, 5938 obstacle boxes, tools >= 4.0 mm apart) ...
+  relative: 2864467 of 3093048 cells certified (numpy)
+  joint: middle grid (np.int64(77), np.int64(76), np.int64(67)) (17 values per axis), gap grid (np.int64(153), np.int64(152), np.int64(133)) (17 values per axis, 2864467 cells in the relative safety domain), T 0.7 s, disturbance w 0 mm/s (posts grown 0.00 mm, the gap 0.00 mm), target +-1 cells (gap +-2)
+  block_keepout: steps inside the solid silicone: {'right': 0, 'left': 0}
+  joint: {'steps': 1093, 'no_joint_move': 0, 'reach_moves': 930, 'not_won': 2, 'terminal': 78, 'ik_refused': 0, 'shaft_refused': 0, 'T': 0.7, 'gap_syntheses': 23, 'gap_seconds': 70.8, 'middle_syntheses': 0, 'middle_seconds': 0.0}
+duration 109.3 {'steps_in_solid_silicone': {'right': 0, 'left': 0}} elected 0
+legs {1: (array([273.,  46.,  74.]), array([273., 152.,  74.])), 3: (array([315., 152.,  74.]), array([315.,  46.,  74.]))} box [265.  40.  41.] [323. 158.  82.]
+{'steps': 1093, 'no_joint_move': 0, 'reach_moves': 930, 'not_won': 2, 'terminal': 78, 'ik_refused': 0, 'shaft_refused': 0} masks ['blk', 'blk+chain0', 'blk0cut', 'blk0cut+chain0', 'blk0o1', 'blk0o1+chain0', 'blk1cut', 'blk1cut+chain0', 'blk1o3', 'blk1o3+chain0', 'blk2', 'blk2+chain0', 'chain0', 'chain0']
+instruments apart: min 6.6 mm (limit 4.0) at t 81.3
+right to the setup: min 16.5 mm (limit 10.0); wrist+shaft to the block / tube: min 2.9 mm
+left to the setup: min 37.5 mm (limit 10.0); wrist+shaft to the block / tube: min 13.4 mm
+t   0.0  knife [250.8, 114.8, 115.0]  gripper [332.5, 124.5, 124.8]
+t   5.0  knife [257.2, 80.2, 103.5]  gripper [319.2, 89.0, 121.5]
+t  10.0  knife [270.2, 53.2, 86.2]  gripper [304.8, 61.5, 106.5]
+t  15.0  knife [273.0, 55.8, 74.5]  gripper [294.5, 50.2, 94.5]
+t  20.0  knife [273.0, 93.2, 74.5]  gripper [294.5, 50.2, 94.5]
+t  25.0  knife [273.0, 130.8, 73.8]  gripper [294.5, 50.2, 94.5]
+t  30.0  knife [278.0, 152.5, 84.0]  gripper [294.5, 50.2, 94.5]
+t  35.0  knife [308.0, 158.8, 84.0]  gripper [294.5, 50.2, 94.5]
+t  40.0  knife [315.0, 131.8, 75.0]  gripper [294.5, 50.2, 94.5]
+t  45.0  knife [315.5, 97.2, 73.5]  gripper [294.5, 50.2, 94.5]
+t  50.0  knife [315.5, 97.2, 73.5]  gripper [298.5, 68.2, 103.5]
+t  55.0  knife [315.5, 97.2, 73.5]  gripper [309.5, 101.2, 104.0]
+t  60.0  knife [315.5, 97.2, 73.5]  gripper [323.0, 128.8, 104.2]
+t  65.0  knife [315.5, 97.2, 73.5]  gripper [301.2, 148.8, 93.5]
+t  70.0  knife [315.5, 74.0, 74.2]  gripper [294.5, 148.0, 94.0]
+t  75.0  knife [314.2, 49.5, 80.2]  gripper [294.5, 148.0, 94.0]
+t  80.0  knife [293.8, 70.8, 98.0]  gripper [294.0, 124.8, 115.2]
+t  85.0  knife [269.0, 96.0, 98.0]  gripper [303.2, 87.5, 118.8]
+t  90.0  knife [250.5, 114.5, 114.8]  gripper [300.8, 55.0, 112.8]
+t  95.0  knife [250.5, 114.5, 114.8]  gripper [294.0, 56.0, 96.0]
+t 100.0  knife [250.5, 114.5, 114.8]  gripper [294.0, 87.5, 114.5]
+t 105.0  knife [250.5, 114.5, 114.8]  gripper [294.0, 112.5, 139.5]
+rise events: []
