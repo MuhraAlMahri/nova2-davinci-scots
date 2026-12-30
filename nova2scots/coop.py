@@ -90,7 +90,7 @@ class Params:
 class TargetPoint:
     def __init__(self, p, step=2.0, straight=False, jaw=None, dwell=0, sync=None, contact=False, keep=False,
                  mark=None, after=None, stroke=None, hold=None, leave=None, trail=None, piece=None,
-                 cut=False):
+                 cut=False, rise=None):
         self.p = np.round(np.asarray(p, float))
         self.cut = bool(cut)                # (coop.block_keepout) a leg through the silicone: in, along the cut, out
         self.step, self.straight, self.jaw, self.dwell = float(step), bool(straight), jaw, int(dwell)
@@ -107,6 +107,13 @@ class TargetPoint:
         # = clear of the rest of stroke c from where the knife is (once it has begun it); "done" = the knife has
         # finished stroke c (its way to the next hold is left to the pair controller).
         self.stroke, self.hold, self.leave = stroke, hold, leave
+        # RISING HOLD (2026-12-30, tube_cut held down, user: "only when it approaches the gripper and the safety
+        # distance is being crossed, make the gripper begin lifting the tube the minimum distance allowed for the knife
+        # to be able to cut to the end (... with scots, where the target is some point above the setup)"): rise =
+        # (c, U) on the gripper's hold. While the knife is in stroke c and gets no closer to its target for
+        # coop.rise_after_s, the gripper's target is U (the joint SCOTS move takes both arms); the hold point follows
+        # the gripper (it still holds, jaws closed), and once the knife moves on again it stands where it is.
+        self.rise = rise
         # TRAILING (2026-12-22, wax_layers: "no waiting points, SCOTS places the tools"): trail = (t, j, u_entry) on the
         # nozzle's points of piece j: it never gets ahead of the knife's blade along the cut direction t (it can clean
         # only what is cut). Its limit: the knife's tip along t while the knife is on piece j (its points with
@@ -1709,6 +1716,7 @@ class CoopPlanner:
         leader_steps = {a: 0 for a in ARMS}
         both_moving = held_steps = 0
         self._tm = {}
+        self._rise = {}
         for k in range(max_steps):
             now = round(k * dt, 2)
             self.advance(p)
@@ -1757,6 +1765,31 @@ class CoopPlanner:
             for (a, i), x in getattr(self, "_stay", {}).items():   # (coop.after_where_it_is)
                 if R[a].i == i:
                     route_t[a] = x.copy()
+            rising = None
+            for a in ARMS:                      # (TargetPoint.rise) the hold rises while the knife cannot go on
+                w, rk = R[a].wp, R[OTHER[a]]
+                if R[a].done or w.rise is None or not self.holding(a, p):
+                    continue
+                c_, U = w.rise
+                if rk.done or rk.wp.stroke != c_ or at[OTHER[a]]:
+                    continue
+                # it rises while the tools are closer than coop.rise_gap (the safety distance being crossed: the real
+                # instruments' gap, chains.py), or while the knife gets no closer to its target for coop.rise_after_s
+                pk = p[OTHER[a]]
+                pr_, pl_ = (pk, p[a]) if OTHER[a] == "right" else (p[a], pk)
+                g_now = (float(self.chains.pair_gap(np.atleast_2d(pr_), np.atleast_2d(pl_)).min())
+                         if self.chains is not None else tools.gap(self.cfg, pr_, pl_))
+                dk = float(np.linalg.norm(pk - rk.wp.p))
+                key = (rk.i, OTHER[a])
+                rb = self._rise.get(key)
+                if rb is None or dk < rb[0] - float(getattr(c, "rise_progress", 0.3)):
+                    self._rise[key] = rb = (dk, 0)
+                else:
+                    self._rise[key] = rb = (rb[0], rb[1] + 1)
+                if g_now < float(getattr(c, "rise_gap", 15.0)) or rb[1] * dt >= float(getattr(c, "rise_after_s", 0.3)):
+                    route_t[a] = np.asarray(U, float).copy()
+                    waiting[a] = False
+                    rising = a
             for a in ARMS:                      # trailing: the target pulled back along the cut to the blade
                 lim = self.trail_limit(a, p)
                 if lim is not None:
@@ -2042,6 +2075,9 @@ class CoopPlanner:
                     q[a] = qn if qn is not None else np.asarray(qm, float)
                     s[a] = self.shaft(a, q[a])
                     nodes[a][-1] = p[a].copy()
+            if rising is not None:                  # (TargetPoint.rise) the hold point follows the gripper up
+                R[rising].wp.p = p[rising].copy()
+                events.append({"t": now, "event": "rise", "arm": rising, "at": np.round(p[rising], 2).tolist()})
         else:
             raise RuntimeError(f"coop: not finished within {max_steps * dt:.0f} s (knife at target point "
                                f"{R['right'].i}/{len(R['right'].wps)} {p['right'].tolist()}, gripper at "

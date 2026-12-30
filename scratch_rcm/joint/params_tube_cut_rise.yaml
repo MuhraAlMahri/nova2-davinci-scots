@@ -1,0 +1,20 @@
+# tube_cut HELD DOWN (no free end), the hold RISING only as far as the knife needs (user 2026-12-30: "do not let the
+# gripper lift the tube until the knife is done with all the cutting ... for the 2nd side cut, make it cut from the
+# empty side (without the gripper) so that the cut started from different ends each time, and only when it approaches
+# the gripper and the safety distance is being crossed, make the gripper begin lifting the tube the minimum distance
+# allowed for the knife to be able to cut to the end (the motion of how far the gripper goes up should be with scots,
+# where the target is some point above the setup that represents the tube length)").
+# Layout, ports and block as params_tube_cut_regrasp.yaml (18 mm tube, cuts 14 mm from its side); no regrasp.
+include: [params_tube_cut_regrasp.yaml]
+tasks:
+  tube_cut:
+    grasp:
+      point: [294.0, 50.0, 93.5]      # the start, jaw tips 1 mm below its top
+      regrasp: null
+      rise_to: [294.0, 50.0, 195.5]   # straight above the grip by the tube's length (102 mm): the most it could rise
+    cut:
+      targets:
+        - [271.0, 46.0, 73.5]         # cut A from the gripper's end to the far end
+        - [271.0, 152.0, 73.5]
+        - [317.0, 152.0, 73.5]        # cut B from the empty (far) end toward the grip
+        - [317.0, 46.0, 73.5]

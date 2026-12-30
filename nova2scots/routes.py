@@ -609,6 +609,31 @@ def tube_cut_routes(cfg, task, start):
     step = float(cut.get("step", SPONGE))
     n_cuts = len(k) // 2
 
+    ru = g.get("rise_to")
+    if ru is not None:
+        # grasp.rise_to = a point straight above the grip (2026-12-30, user: "do not let the gripper lift the tube until
+        # the knife is done with all the cutting ... for the 2nd side cut, make it cut from the empty side (without the
+        # gripper) so that the cut started from different ends each time, and only when it approaches the gripper and
+        # the safety distance is being crossed, make the gripper begin lifting the tube the minimum distance allowed for
+        # the knife to be able to cut to the end (... with scots, where the target is some point above the setup that
+        # represents the tube length)"). The tube held down at its start (grasp.point) for both cuts; cut.targets as
+        # given (cut A from the start to the far end, cut B back toward the grip). During the last cut the hold rises
+        # toward rise_to only while the knife cannot go on (coop TargetPoint.rise); after the last cut the gripper
+        # pulls the tube up to target 2 (lift_to), the knife going back where it started.
+        U = np.asarray(ru, float)
+        c = n_cuts - 1
+        grip = [W(S, TRANSFER, keep=True),
+                W(S, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("done", c, g2.tolist()), rise=(c, U.tolist())),
+                W(g2, TRANSFER, contact=True), W(g2, dwell=hold_n, contact=True)]
+        kn = []
+        for i in range(n_cuts):
+            kn += [W(k[2 * i], step, keep=True),
+                   W(k[2 * i + 1], step, straight=True, contact=True, keep=True, stroke=i)]
+        kn.append(W(start[knife], TRANSFER))
+        routes = {arm: (start[arm], grip, opn), knife: (start[knife], kn, 0.0)}
+        return routes, {"route": "tube_cut", "arm": arm, "gripper_targets": [S.tolist(), U.tolist(), g2.tolist()],
+                        "gripper_backup": None, "knife_targets": [p.tolist() for p in k]}
+
     rg = g.get("regrasp")
     if rg is not None:
         # grasp.regrasp = a backup point on the tube (2026-12-30, user: "when u get stuck during a hard crossover, you

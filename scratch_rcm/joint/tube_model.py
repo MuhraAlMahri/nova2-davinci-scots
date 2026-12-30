@@ -39,3 +39,4 @@ if os.environ.get("TRACE"):                     # (regrasp check) both tips ever
     for x in P.trace:
         if x[0] - last >= float(os.environ["TRACE"]):
             last = x[0]; print("t %5.1f  knife %s  gripper %s" % (x[0], np.round(x[1]["right"], 1).tolist(), np.round(x[1]["left"], 1).tolist()))
+    print("rise events:", [(e["t"], e["at"]) for e in P.events if e.get("event") == "rise"][::5])
