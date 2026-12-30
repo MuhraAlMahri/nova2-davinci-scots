@@ -34,3 +34,8 @@ if getattr(P, "chains", None) is not None:      # the instruments' real clearanc
     for a, X in (("right", R_), ("left", L_)):
         s_, w_ = P.chains.obstacle_gap(a, X)
         print(a, "to the setup: min %.1f mm (limit %.1f); wrist+shaft to the block / tube: min %.1f mm" % (s_.min(), P.chains.setup_min, w_.min()))
+if os.environ.get("TRACE"):                     # (regrasp check) both tips every TRACE seconds, and who holds
+    last = -1e9
+    for x in P.trace:
+        if x[0] - last >= float(os.environ["TRACE"]):
+            last = x[0]; print("t %5.1f  knife %s  gripper %s" % (x[0], np.round(x[1]["right"], 1).tolist(), np.round(x[1]["left"], 1).tolist()))
