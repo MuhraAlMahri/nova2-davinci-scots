@@ -157,8 +157,10 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
     disturbance: nova2scots.disturbance.Disturbance (T4): hold on the first press, then resume on the moved scene.
     home_after: real-arm path only (hardware / rehearsal): when the task FINISHED, move both arms slowly back to the home
     pose (arms.<arm>.start_joints_deg, nova2's teleop start) along the model-checked goto path (user 2026-11-27)."""
-    if online is not None and robot not in ("sim", "fake"):
-        raise PermissionError("online joint SCOTS runs on the simulated arms and the fake controllers only")
+    if online is not None and robot not in ("sim", "fake", "hardware", "rehearsal"):
+        raise PermissionError(f"online joint SCOTS: unknown robot {robot!r}")
+    if online is not None and robot in ("hardware", "rehearsal") and not getattr(online, "monitors", False):
+        raise PermissionError("online joint SCOTS on the real-arm path runs with the runtime monitors on")
     if faults and robot in ("hardware", "rehearsal"):
         raise PermissionError("fault injection is for the simulated arms and the fake controllers only")
     from . import faults as fl
@@ -272,6 +274,8 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
         # No garbage-collector pauses inside the 50 Hz loop: a full collection over earlier runs' data took > 15 ms (a
         # missed deadline -> HOLD) at the same point of every batch. Collect now, pause the collector until the end.
         gc.collect()
+        if online is not None:
+            online.prime()                                  # the planner's first move before the stream starts
         gc.disable()
         t_wall = time.monotonic()
         k = k_prev = 0
@@ -291,7 +295,10 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                         clock_now["t"] = now
                         injected = max(lateness, rt.last_tick)
                 rt.injected_tick_duration = injected
-                if instr is not None:                       # T8: the jaw opening along the plan (plan-clock time)
+                if instr is not None and online is not None:   # online: the jaws as the planner holds them now
+                    for a, j in online.jaw().items():
+                        instr.set(a, jaw=j)
+                elif instr is not None:                     # T8: the jaw opening along the plan (plan-clock time)
                     for a in ARMS:
                         if f"{a}_jaw" in plan_used:
                             instr.set(a, jaw=float(np.interp(clock.s / scale, np.asarray(plan_used[f"{a}_node_t"]),

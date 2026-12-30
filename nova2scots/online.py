@@ -10,7 +10,9 @@ results/cache/joint/<task>_<hash>.npz, so no step waits for one (a table built l
 from the nominal run, is counted: JointReach.late()). To find which tables a task needs, startup runs the task once
 on the model (nominal, no robot); the run itself then decides every move again from the measured state.
 
-Simulated arms and the fake controllers only: the real-arm path refuses it (simrun.execute).
+Runs on the simulated arms, the fake controllers and (2026-12-30, user: "let us just test it directly on the real
+arms") the real-arm path (simrun.execute: every gate, the typed confirmation, the monitors on). The gripper's jaws
+follow the planner's jaw opening at each step (jaw()).
 """
 
 import copy
@@ -46,7 +48,7 @@ class OnlineDriver:
         self.steps, self.wait_s, self.tips_log, self.planner, self.w_log = 0, [], [], None, []
         self.u = {a: np.zeros(3) for a in ARMS}
         self._in, self._out = queue.Queue(), queue.Queue()
-        self._thread, self._started, self._k = None, False, -1
+        self._thread, self._started, self._k, self._pending = None, False, -1, False
 
     # ------------------------------------------------------------------ startup
     def prepare(self):
@@ -123,24 +125,17 @@ class OnlineDriver:
             self._in.put(None)
 
     # ------------------------------------------------------------------ one runtime tick
-    def command(self, now, tips):
-        """tips: {arm: (tip in the task frame, delay-predicted; joints)}. Returns {arm: input} for this tick: a new
-        joint SCOTS move at every SCOTS step (k delta), held in between (as the filter holds its input)."""
-        k = int(np.floor(now / self.dt + 1e-6))
-        if k <= self._k or self.done:
-            return self.u
-        self._k = k
+    def prime(self):
+        """Start the planner thread and take its first move (from the start state, no measurement), before the
+        stream starts: the control ticks never wait for the planner's setup."""
         if not self._started:
             self._started = True
             self._thread = threading.Thread(target=self._run, daemon=True)
             self._thread.start()
-        elif self._thread.is_alive():
-            x = {a: np.asarray(tips[a][0], float).copy() for a in ARMS}
-            if self.tips_log:               # the disturbance of the last step: w = (x+ - x - dt u) / dt, per axis
-                x0 = self.tips_log[-1][1]
-                self.w_log.append([np.abs(x[a] - x0[a] - self.dt * self.u[a]).max() / self.dt for a in ARMS])
-            self.tips_log.append((now, x))
-            self._in.put({a: (np.asarray(tips[a][0], float), np.asarray(tips[a][1], float)) for a in ARMS})
+            self._take(0.0)
+            self._k = 0
+
+    def _take(self, now):
         t0 = time.monotonic()
         kind, u = self._out.get()
         self.wait_s.append(time.monotonic() - t0)
@@ -150,7 +145,43 @@ class OnlineDriver:
         else:
             self.steps += 1
             self.u = {a: np.asarray(u[a], float).copy() for a in ARMS}     # SCOTS's move, as it is
+
+    def command(self, now, tips):
+        """tips: {arm: (tip in the task frame, delay-predicted; joints)}. Returns {arm: input} for this tick: a new
+        joint SCOTS move at every SCOTS step (k delta), held in between (as the filter holds its input).
+        (2026-12-30, the monitors on: the planner's step, 8 - 17 ms, inside a control tick missed the 15 ms loop
+        deadline, freshness -> HOLD.) One control tick before step k the tips, predicted to k delta with the move
+        being applied, go to the planner thread; it decides while the ticks go on, and at k delta its move is
+        there: the decision is the one from the tips at k delta, as before, and no tick waits for it."""
+        if not self._started:
+            self.prime()
+        if self.done:
+            return self.u
+        tick = 1.0 / float(self.cfg.timing.stream_hz)
+        t_next = (self._k + 1) * self.dt
+        if not self._pending and now >= t_next - tick - 1e-6 and self._thread.is_alive():
+            ahead = max(0.0, t_next - now)
+            x = {a: np.asarray(tips[a][0], float) + ahead * self.u[a] for a in ARMS}
+            if self.tips_log:               # the disturbance of the last step: w = (x+ - x - dt u) / dt, per axis
+                x0 = self.tips_log[-1][1]
+                self.w_log.append([np.abs(x[a] - x0[a] - self.dt * self.u[a]).max() / self.dt for a in ARMS])
+            self.tips_log.append((t_next, x))
+            self._in.put({a: (x[a], np.asarray(tips[a][1], float)) for a in ARMS})
+            self._pending = True
+        if self._pending and now >= t_next - 1e-6:
+            self._take(now)
+            self._k += 1
+            self._pending = False
+        elif not self._pending and not self._thread.is_alive() and self._out.qsize():
+            self._take(now)                 # (the planner ended: its "end")
         return self.u
+
+    def jaw(self):
+        """{arm: jaw opening %} the planner holds now, for the arms whose route opens / closes jaws (the gripper)."""
+        P = self.planner
+        if P is None:
+            return {}
+        return {a: float(P.R[a].jaw) for a in ARMS if any(w.jaw is not None for w in P.R[a].wps)}
 
     def disturbance(self):
         """Measured w per arm (mm/s, largest axis): median, p99, max over the steps."""

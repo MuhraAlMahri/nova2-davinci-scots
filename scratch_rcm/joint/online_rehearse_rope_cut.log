@@ -1,0 +1,73 @@
+  left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (pfaces), 151692 certified cells of 392084
+  left: cache (pfaces), 116580 certified cells of 392084
+2/5 online joint SCOTS: reach tables (built once, then loaded)
+  monitors: ON (backup)
+  online: loaded 10 tables from rope_cut_a96c400ac05cb56a_w0_T0.7_h1_g2_m2.npz in 17.5 s
+3/5 REHEARSAL of the real-arm path (fake controllers, fake wrist)
+  [rehearsal] on the real arms this would be REFUSED: right: tip not verified on the robot (arms.right.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  [rehearsal] on the real arms this would be REFUSED: left: tip not verified on the robot (arms.left.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  ONLINE joint SCOTS: every 0.1 s the certified move of both arms from the measured tips (no recorded plan); tip speed <= 10 mm/s; runtime monitors ON (backup)
+  the arms will first move slowly to the plan start (--goto-start)
+  STOP: hardware e-stop, or Ctrl+C here (the arms stop and hold)
+  [rehearsal] fake controllers enabled by the harness (on the lab arms: the operator, in nova2)
+  [rehearsal] on the real arms this would be REFUSED: right: tip not verified on the robot (arms.right.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  [rehearsal] on the real arms this would be REFUSED: left: tip not verified on the robot (arms.left.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  moving to the plan start: staged wrist J4-6 > J2-3 > J1 path, left then right (1731 checked poses; <= 15 deg/s per joint, <= 10 mm/s at the tips and shaft ends)
+  both arms at the plan start
+  streaming REHEARSAL of the real path, fake controllers: plan 243.0 s
+  joint: {'steps': 289, 'no_joint_move': 0, 'reach_moves': 249, 'not_won': 0, 'terminal': 23, 'ik_refused': 0, 'T': 0.7, 'gap_syntheses': 0, 'gap_seconds': 0.0, 'middle_syntheses': 0, 'middle_seconds': 0.0}
+  online: {'steps': 289, 'prepare_s': 17.5, 'step_ms': {'median': 0.01, 'p99': 0.01, 'max': 17.97, 'over_delta': 0}, 'late_tables': {}, 'reused_tables': {}, 'disturbance_mm_s': {'right': {'median': 0.18, 'p99': 1.33, 'max': 1.98}, 'left': {'median': 0.0, 'p99': 1.19, 'max': 1.33}}}
+  online moves checked: 28.9 s; tips >= 30.8 mm, shafts >= 15.4 mm, 0 of 578 sub-steps uncertified
+4/5 video, plot, summary
+
+# Simulation: task rope_cut (2026-12-30 13:57)
+
+- Robot: rehearsal of the real-arm path on the fake Nova 2 controllers; nothing was sent to a real arm.
+- Controllers: right cache (pfaces); left cache (pfaces); plan: online (joint SCOTS every 0.1 s).
+- **Task time: 27.8 s** (both tips settled within 1.1 mm of the plan's end); plan 28.9 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
+- Final error to the plan end: right 0.0 mm, left 0.0 mm (to the task goal: right 0.4 / left 0.4 mm; the plan ends inside the 10 mm goal box).
+- Max deviation from the schedule: right 0.2 mm, left 0.2 mm.
+
+- Shaft offset sideways at the pivot (rcm): right 0.001 mm, left 0.002 mm at most (specification <= 5 mm).
+
+## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way when stuck or a conflict is predicted)
+
+- Plan 28.9 s, both arms moving 8.5 s; right of way held: knife (right) 0.0 s, gripper (left) 0.0 s.
+- Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 4.0 mm apart; 2.5 mm cells; 2892569 of 3093048 cells certified; numpy, pFaces = numpy: None): 0 pairs certified, 0 refused.
+
+
+## Clearances (minimum over the run)
+
+| between | min (mm) | threshold (mm) |
+|---|---|---|
+| instruments, nearest surfaces | 30.8 | 4 |
+| tip - tip (centres) | 44.7 | 12 |
+| shaft - shaft (surface) | 30.8 | 7 |
+| shaft - camera pole | 143.4 | 10 |
+| shaft - camera | 69.3 | 10 |
+| instrument housing, nearest (right housing-camera) | 64.2 | 10 |
+| shaft - obstacle (pencil) | 18.4 | 10 |
+
+Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes; obstacles >= 10 mm, the depth limit > 0):
+
+| keep-out | right (knife) tip | left (gripper) tip |
+|---|---|---|
+| camera pole | 165.0 | 212.0 |
+| camera | 204.8 | 199.8 |
+| plate | 22.4 | 78.1 |
+| depth limit | 11.4 | 67.1 |
+
+## Monitor and supervisor events
+
+- Modes seen: NOMINAL.
+- Supervisor transitions: 0
+- Monitor failures: 0
+- SCOTS filter changed 0.3 % of the nominal commands.
+- ServoJ commands streamed: 18485; late control ticks: 0.
+- Controller replies read: {'right': 8605, 'left': 9880}; rejected commands: {'right': 0, 'left': 0}.
+
+Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.
+
+(total 364 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/rehearsal/rope_cut_online_20261230-135131

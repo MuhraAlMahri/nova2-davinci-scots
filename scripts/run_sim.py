@@ -132,6 +132,8 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation="", onli
                             home_after=getattr(args, "home_after", False),
                             start_only=getattr(args, "start_only", False),
                             disturbance=dist, online=online)
+    if result is None:                                     # --start-only: nothing was streamed, nothing to evaluate
+        return None
     if online is not None:                                 # the moves the online run decided, checked as a plan
         if online.error:
             print(f"  online: the planner stopped: {online.error}")
@@ -143,8 +145,6 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation="", onli
         print(f"  online: {p['report']['online']}")
         print(f"  online moves checked: {c['duration_s']:.1f} s; tips >= {c['min_tip_separation']:.1f} mm, shafts >= "
               f"{c['min_shaft_distance']:.1f} mm, {c['uncertified_substeps']} of {c['substeps']} sub-steps uncertified")
-    if result is None:                                     # --start-only: nothing was streamed, nothing to evaluate
-        return None
     summary, series, traj = simrun.evaluate(cfg, p, result, args.task)
     traj["ref"] = dict(result.ref)
     (out / "servoj_commands.txt").write_text("".join(f"{t:.3f} {a} {cmd}\n" for t, a, cmd in result.sent))
@@ -235,8 +235,9 @@ def read_lab_joints(cfg, timeout=3.0):
             r.close()
 
 
-def real_arm_run(cfg, args, p, ctrls, info, t_all):
-    """--hardware (the real arms) or --rehearse (the same code path on the fake controllers and a fake wrist)."""
+def real_arm_run(cfg, args, p, ctrls, info, t_all, online=None):
+    """--hardware (the real arms) or --rehearse (the same code path on the fake controllers and a fake wrist).
+    online: --online (the joint SCOTS move from the measured tips every 0.1 s, no recorded plan)."""
     import os
     import subprocess
     from nova2scots.robot_io import CONFIRM_PHRASE, hardware_gates, normalize_phrase, phrase_ok
@@ -258,10 +259,14 @@ def real_arm_run(cfg, args, p, ctrls, info, t_all):
         procs.append(subprocess.Popen([sys.executable, "-m", "nova2scots.fake_wrist", "--duration", "600", *held],
                                       cwd=config.ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT))
         time.sleep(1.0)
-    c = p["report"]["checks"]
-    print(f"  plan: {c['duration_s']:.1f} s (x{simrun.time_scale(cfg, args.task, robot, p):.1f} under the "
-          f"{cfg.safety.hardware_speed_cap:g} mm/s cap); tips >= {c['min_tip_separation']:.0f} mm, shafts >= "
-          f"{c['min_shaft_distance']:.0f} mm, keep-outs >= {c['min_keepout_margin']:.0f} mm; every input certified")
+    if online is not None:
+        print(f"  ONLINE joint SCOTS: every 0.1 s the certified move of both arms from the measured tips (no recorded "
+              f"plan); tip speed <= {cfg.safety.hardware_speed_cap:g} mm/s; runtime monitors ON (backup)")
+    else:
+        c = p["report"]["checks"]
+        print(f"  plan: {c['duration_s']:.1f} s (x{simrun.time_scale(cfg, args.task, robot, p):.1f} under the "
+              f"{cfg.safety.hardware_speed_cap:g} mm/s cap); tips >= {c['min_tip_separation']:.0f} mm, shafts >= "
+              f"{c['min_shaft_distance']:.0f} mm, keep-outs >= {c['min_keepout_margin']:.0f} mm; every input certified")
     print(f"  {'the arms will first move slowly to the plan start (--goto-start)' if args.goto_start else 'the arms must already be at the plan start'}")
     print("  STOP: hardware e-stop, or Ctrl+C here (the arms stop and hold)")
     if args.no_sponge_setup:
@@ -288,11 +293,11 @@ def real_arm_run(cfg, args, p, ctrls, info, t_all):
         else:
             raise SystemExit("\nSTOPPED (nothing was sent): the confirmation phrase was not typed")
     stamp = time.strftime("%Y%m%d-%H%M%S")
-    name = args.task + ("_first_run" if args.first_run else "") + (f"_demo{args.demo}" if args.demo else "") \
-        + ("_no_sponge_setup" if args.no_sponge_setup else "")
+    name = args.task + ("_online" if online is not None else "") + ("_first_run" if args.first_run else "") \
+        + (f"_demo{args.demo}" if args.demo else "") + ("_no_sponge_setup" if args.no_sponge_setup else "")
     out = config.ROOT / "results" / ("hardware" if args.hardware else "rehearsal") / f"{name}_{stamp}"
     try:
-        done = run_one(cfg, args, p, ctrls, robot, out, info, (), confirmation=phrase)
+        done = run_one(cfg, args, p, ctrls, robot, out, info, (), confirmation=phrase, online=online)
         if done is None:
             if out.exists() and not any(out.iterdir()):
                 out.rmdir()                                    # (nothing was recorded)
@@ -319,7 +324,7 @@ def main():
     ap.add_argument("--monitors", action="store_true", help="--online: keep the runtime monitors on (default off)")
     ap.add_argument("--online", action="store_true",
                     help="online joint SCOTS (coop pairs: joint): every 0.1 s the move from the measured tips, no "
-                         "recorded plan; the reach tables are built at startup (simulated arms / fake controllers)")
+                         "recorded plan; the reach tables are built at startup (with --hardware: the real arms, monitors on)")
     real = ap.add_mutually_exclusive_group()
     real.add_argument("--hardware", action="store_true",
                     help="stream the checked plan to the REAL arms (needs: tips verified, bases registered, arms enabled "
@@ -379,17 +384,19 @@ def main():
 
     online = None
     if args.online:
-        if args.hardware or args.rehearse or args.inject or args.demo or args.first_run:
-            raise SystemExit("--online runs only on the simulated arms / fake controllers, without "
-                             "--inject / --demo / --first-run")
+        if args.inject or args.demo or args.first_run:
+            raise SystemExit("--online runs without --inject / --demo / --first-run")
         from nova2scots import online as online_mod
         print("2/5 online joint SCOTS: reach tables (built once, then loaded)")
         online = online_mod.OnlineDriver(cfg, args.task, ctrls)
-        online.monitors = bool(args.monitors)
+        # (the real-arm path: the runtime monitors always on, the backup; user 2026-12-22)
+        online.monitors = bool(args.monitors) or bool(args.hardware or args.rehearse)
         print(f"  monitors: {'ON (backup)' if online.monitors else 'OFF (SCOTS alone)'}")
         online.prepare()
         p = online.start_plan()
         info = {"task": args.task, "controllers": "; ".join(srcs), "plan": "online (joint SCOTS every 0.1 s)"}
+        if args.hardware or args.rehearse:
+            return real_arm_run(cfg, args, p, ctrls, info, t_all, online=online)
         robot = args.robot
         if robot == "fake" and not fake.available():
             robot = "sim"
