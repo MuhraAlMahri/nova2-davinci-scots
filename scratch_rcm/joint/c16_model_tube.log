@@ -1,0 +1,14 @@
+  relative (both arms): safety controller on d = right - left (3093048 cells x 4913 inputs, 5018 obstacle boxes, tools >= 4.0 mm apart) ...
+  relative: 2878617 of 3093048 cells certified (numpy)
+  joint: middle grid (np.int64(77), np.int64(76), np.int64(67)) (17 values per axis), gap grid (np.int64(153), np.int64(152), np.int64(133)) (17 values per axis, 2878617 cells in the relative safety domain), T 0.7 s, disturbance w 0 mm/s (posts grown 0.00 mm, the gap 0.00 mm), target +-1 cells (gap +-2)
+FAILED coop: stuck at t 38.4 s with no arm able to make way (both waiting or in contact; knife at [303.5, 149.0, 93.25], gripper at [294.25, 50.25, 94.25])
+legs {1: (array([269.,  46.,  74.]), array([269., 152.,  74.])), 3: (array([319., 152.,  74.]), array([319.,  46.,  74.]))} box [261.  40.  41.] [327. 158.  82.]
+{'steps': 385, 'no_joint_move': 0, 'reach_moves': 312, 'not_won': 0, 'terminal': 20, 'ik_refused': 0} masks ['blk', 'blk+chain0', 'blk0cut', 'blk0cut+chain0', 'blk0o1', 'blk0o1+chain0', 'blk1o3', 'blk1o3+chain0', 'chain0', 'chain0']
+instruments apart: min 22.1 mm (limit 4.0) at t 12.7
+right to the setup: min 17.8 mm (limit 10.0); wrist+shaft to the block / tube: min 6.7 mm
+left to the setup: min 38.2 mm (limit 10.0); wrist+shaft to the block / tube: min 13.7 mm
+t   0.0  knife [250.0, 114.2, 114.8]  gripper [332.5, 124.5, 124.8]
+t  10.0  knife [268.2, 53.2, 86.0]  gripper [304.5, 61.5, 106.5]
+t  20.0  knife [269.0, 93.5, 74.5]  gripper [294.2, 50.2, 94.2]
+t  30.0  knife [274.2, 152.5, 84.0]  gripper [294.2, 50.2, 94.2]
+rise events: []
