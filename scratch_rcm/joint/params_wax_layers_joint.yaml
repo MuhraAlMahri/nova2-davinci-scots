@@ -6,3 +6,4 @@ tasks:
     coop: {pairs: joint, field_strides: [0], after_where_it_is: true, free_cut: true, stuck_sum: true, shaft_keepout: true}
 monitors:
   tool_separation_R: 2.0   # 2026-12-29 (user): the real gap in the 4 mm limit (was 4.0 in config/params.yaml)
+  shaft_min_distance: 4.0  # 2026-12-30 (user): shaft-shaft 4 mm in all five tasks (as tube_cut; was 7 from config/params.yaml)
