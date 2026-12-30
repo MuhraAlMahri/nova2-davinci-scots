@@ -51,8 +51,13 @@ def main():
     g.add_argument("--hardware", action="store_true", help="the REAL arms")
     ap.add_argument("--lift", type=float, default=60.0, metavar="MM",
                     help="a tip that starts in the sponge first goes straight up this far (default 60 mm; 0: refuse)")
+    ap.add_argument("--setup", help="the task setup the arms are in (its keep-outs checked too), e.g. "
+                                    "scratch_rcm/joint/params_rope_cut_joint.yaml")
+    ap.add_argument("--task", help="with --setup: the task (its held wrists)")
     args = ap.parse_args()
-    cfg = config.load()
+    cfg = config.load_setup(args.setup) if args.setup else config.load()
+    if args.task:
+        cfg = config.for_task(cfg, args.task)
     cfg.goto_lift_mm = args.lift
     # the PDF (CAD) tips are allowed under the cautious first-run rule only (safety.first_run.allow_cad_tips, user
     # 2026-11-13): its 5 mm/s tip cap; every keep-out / shaft / registration gate stays on
