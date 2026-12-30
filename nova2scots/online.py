@@ -153,7 +153,8 @@ class OnlineDriver:
 
     def command(self, now, tips):
         """tips: {arm: (tip in the task frame, delay-predicted; joints)}. Returns {arm: input} for this tick: a new
-        joint SCOTS move at every SCOTS step (k delta), held in between (as the filter holds its input).
+        joint SCOTS move at every SCOTS step (k delta), held in between (as the filter holds its input). The tips go
+        to the planner safety.online.lead_ticks (3) ticks before each step (below).
         (2026-12-30, the monitors on: the planner's step, 8 - 17 ms, inside a control tick missed the 15 ms loop
         deadline, freshness -> HOLD.) One control tick before step k the tips, predicted to k delta with the move
         being applied, go to the planner thread; it decides while the ticks go on, and at k delta its move is
@@ -164,7 +165,10 @@ class OnlineDriver:
             return self.u
         tick = 1.0 / float(self.cfg.timing.stream_hz)
         t_next = (self._k + 1) * self.dt
-        if not self._pending and now >= t_next - tick - 1e-6 and self._thread.is_alive():
+        # (2026-12-30, wax_layers rehearsal: 50 holds left, all at step boundaries: a wax step took > 1 tick) the tips
+        # go online.lead_ticks ticks ahead (default 3, 60 ms), predicted to k delta with the move being applied
+        lead = int((self.cfg.safety.get("online") or {}).get("lead_ticks", 3))
+        if not self._pending and now >= t_next - lead * tick - 1e-6 and self._thread.is_alive():
             ahead = max(0.0, t_next - now)
             x = {a: np.asarray(tips[a][0], float) + ahead * self.u[a] for a in ARMS}
             if self.tips_log:               # the disturbance of the last step: w = (x+ - x - dt u) / dt, per axis
