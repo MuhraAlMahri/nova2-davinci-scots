@@ -82,23 +82,22 @@ ax.plot(x, bone + 0.6, color="k", ls=":", lw=2)
 ax.set_xlim(-0.5, 10.5); ax.set_ylim(-0.3, 7.0)
 setup(ax, "4  Coarse removal", "side view")
 
-# 5 flap trimming: a wax flap partly attached to the condyle; the gripper lifts its free edge, the knife slides in
-# almost flat under it and cuts along its base, just above the bone
+# 5 scoring under retraction: a soft silicone flap (meniscus) hinged over the waxed knee; the gripper holds it aside,
+# the knife scores a grid in the uncovered wax (to a set depth above the bone), the gripper lays the flap back
 ax = axs[4]
-ax.fill_between(x, 0, bone, color=BONE, ec=BONEE, lw=2)
-th = 0.45
-ax.fill_between(x, bone, bone + th, where=(x < 3.2) | (x > 7.6), color=WAX, ec=WAXE)
-xb = np.linspace(3.2, 5.6, 40)                              # the flap: attached at x 3.2 .. 5.6, lifted from there
-yb = np.interp(xb, x, bone)
-lift = np.clip((xb - 4.2) / 1.4, 0, None) ** 2 * 1.6
-xf = np.r_[xb, xb[::-1]]; yf = np.r_[yb + lift, yb[::-1] + lift[::-1] + th]
-ax.add_patch(Polygon(np.c_[xf, yf], fc=WAX, ec=WAXE, lw=2))
-tipx, tipy = xb[-1], yb[-1] + lift[-1] + th / 2
-arr(ax, [(tipx + 0.2, tipy + 0.2), (tipx + 1.3, tipy + 1.4)], G); num(ax, (tipx + 1.8, tipy + 1.3), 1, G)
-xs = np.linspace(5.3, 3.4, 20); ys = np.interp(xs, x, bone) + 0.12
-arr(ax, list(np.c_[xs, ys][::4]) + [(xs[-1], ys[-1])], K); num(ax, (5.9, np.interp(5.5, x, bone) - 0.1), 2, K)
-ax.set_xlim(-0.3, 10.5); ax.set_ylim(-0.3, 7.0)
-setup(ax, "5  Flap trimming", "side view")
+ax.add_patch(Rectangle((0, 0), 10, 8, fc=WAX, ec=WAXE, lw=2))
+ax.add_patch(Polygon([(0.4, 0.8), (2.6, 0.8), (2.6, 7.2), (0.4, 7.2)], fc=SIL, ec=SILE, lw=2, alpha=0.95))   # folded aside
+ax.plot([2.6, 2.6], [0.8, 7.2], color=SILE, lw=4)                                                          # hinge
+ax.add_patch(Rectangle((2.6, 0.8), 6.4, 6.4, fc="none", ec=SILE, lw=1.5, ls=":"))                          # where it lay
+arr(ax, [(8.4, 6.9), (1.4, 6.9)], G, ls="--"); num(ax, (9.0, 6.9), 1, G)
+for i, xx in enumerate((4.4, 5.8, 7.2)):
+    arr(ax, [(xx, 1.6), (xx, 6.4)], K, lw=2.5)
+for i, yy in enumerate((2.4, 4.0, 5.6)):
+    arr(ax, [(3.6, yy), (8.2, yy)], K, lw=2.5)
+num(ax, (4.4, 1.05), 2, K); num(ax, (3.1, 2.4), 3, K)
+ax.text(5, 8.5, "4  gripper lays the flap back", color=G, ha="center", fontsize=11)
+ax.set_xlim(-0.5, 10.5); ax.set_ylim(-0.4, 9.2)
+setup(ax, "5  Scoring under retraction", "top view")
 
 # legend
 ax = axs[5]; ax.axis("off")
