@@ -8,3 +8,5 @@ tasks:
     coop: {pairs: joint, field_strides: [0], block_keepout: true, tube_keepout: true, stuck_sum: true, shaft_keepout: true}
 monitors:
   tool_separation_R: 2.0   # 2026-12-29 (user): the real gap in the 4 mm limit (was 4.0 in config/params.yaml)
+  shaft_min_distance: 4.0  # 2026-12-30 (user, option 1): shaft-shaft hold at the planner's 4 mm limit (was 7: it held cut B at
+                           # 8 mm, the gripper at its backup point); obstacles stay at obstacle_min_distance 10
