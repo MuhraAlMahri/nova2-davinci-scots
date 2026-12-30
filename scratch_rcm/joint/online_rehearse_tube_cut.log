@@ -1,0 +1,22 @@
+  left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (numpy), 280584 certified cells of 392084
+  left: cache (numpy), 116580 certified cells of 392084
+2/5 online joint SCOTS: reach tables (built once, then loaded)
+  monitors: ON (backup)
+  online: loaded 72 tables from tube_cut_1dedbb3a3dc42a20_w0_T0.7_h1_g2_m2.npz in 20.6 s
+3/5 REHEARSAL of the real-arm path (fake controllers, fake wrist)
+  [rehearsal] on the real arms this would be REFUSED: right: tip not verified on the robot (arms.right.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  [rehearsal] on the real arms this would be REFUSED: left: tip not verified on the robot (arms.left.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  ONLINE joint SCOTS: every 0.1 s the certified move of both arms from the measured tips (no recorded plan); tip speed <= 10 mm/s; runtime monitors ON (backup)
+  the arms will first move slowly to the plan start (--goto-start)
+  STOP: hardware e-stop, or Ctrl+C here (the arms stop and hold)
+  [rehearsal] fake controllers enabled by the harness (on the lab arms: the operator, in nova2)
+  [rehearsal] on the real arms this would be REFUSED: right: tip not verified on the robot (arms.right.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  [rehearsal] on the real arms this would be REFUSED: left: tip not verified on the robot (arms.left.tcp_status = cad); CAD tips are allowed only for --first-run / --demo (safety.*.allow_cad_tips)
+  moving to the plan start: over the via point {'right': [250.0, 115.0, 145.0]} (over the raised home (staged J1 > wrist J4-6 > J2-3 path, left then right; then staged wrist J4-6 > J2-3 > J1 path, left then right); then cartesian path, right then left) (2314 checked poses; <= 15 deg/s per joint, <= 10 mm/s at the tips and shaft ends)
+  both arms at the plan start
+  streaming REHEARSAL of the real path, fake controllers: plan 243.0 s
+  online: the planner stopped: RuntimeError: coop: not finished within 240 s (knife at target point 0/5 [258.27716096087124, 68.4273691798635, 98.6552253558998], gripper at 0/13 [318.9768464074949, 77.1315197334852, 118.17421593419162])
+
+STOPPED (nothing more is sent; the arms hold): online: no result (RuntimeError: coop: not finished within 240 s (knife at target point 0/5 [258.27716096087124, 68.4273691798635, 98.6552253558998], gripper at 0/13 [318.9768464074949, 77.1315197334852, 118.17421593419162]))

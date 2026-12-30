@@ -309,6 +309,32 @@ def goto_start(cfg, robot, q_goal, log=print, label="the plan start", lift_mm=0.
         s2, i2 = plan_goto(cfg, home, q_goal, theta) if s1 is not None else (None, None)
         if s1 is not None and s2 is not None and "staged" not in i1 and "staged" not in i2:
             steps, info = list(s1) + list(s2), f"over the raised home ({i1}; then {i2})"
+    via = cfg.get("goto_via")
+    if steps is None and via and label == "the plan start":
+        # goto_via {arm: tip point} (2026-12-30, tube_cut: the knife's port moved, every way to its start dipped its
+        # tip within 8 mm of the depth limit, limit 9): first to the via point (the other arms to their goal), then
+        # on to the start; both parts checked as usual
+        from .geometry import arm_offset
+        qv = {a: np.asarray(q_goal[a], float) for a in q_goal}
+        for a, x in dict(via).items():
+            if a in q_goal:
+                qa = Arm(cfg, a).ik(np.asarray(x, float) + arm_offset(cfg, a), np.asarray(q_goal[a], float), theta[a])
+                if qa is None:
+                    raise RuntimeError(f"move to {label} refused: no IK at the {a} via point {list(x)}")
+                qv[a] = np.asarray(qa, float)
+        s1, i1 = plan_goto(cfg, q_now, qv, theta, lift_mm)
+        pre = []
+        if s1 is None:                                       # (from nova2's teleop start: over the raised home first)
+            s0, i0 = plan_goto(cfg, q_now, home, theta, lift_mm)
+            if s0 is not None:
+                s1, i1 = plan_goto(cfg, home, qv, theta)
+                if s1 is not None:
+                    pre, i1 = list(s0), f"over the raised home ({i0}; then {i1})"
+        s2, i2 = plan_goto(cfg, qv, q_goal, theta) if s1 is not None else (None, None)
+        if s1 is not None and s2 is not None:
+            steps, info = pre + list(s1) + list(s2), f"over the via point {dict(via)} ({i1}; then {i2})"
+        else:
+            info = list(info) + [f"over the via point {dict(via)}: " + "; ".join(i1 if s1 is None else i2)]
     if steps is None:
         raise RuntimeError(f"move to {label} refused, no path is clear in the model:\n    " + "\n    ".join(info))
     hz = cfg.timing.stream_hz

@@ -80,3 +80,7 @@ tasks:
       lookahead: true
       settle: 3.0
       schedule_pause_dev: 24.0
+
+goto_via:                           # (the real-arm path, --goto-start) the knife first to 30 mm over its start, then
+  right: [250.0, 115.0, 145.0]      # straight down to it: every direct way dipped its tip within 8 mm of the depth
+                                    # limit (limit 9) with its moved port (scratch_rcm/joint/goto_tube3.py)
