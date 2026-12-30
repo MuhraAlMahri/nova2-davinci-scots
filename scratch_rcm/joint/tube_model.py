@@ -1,5 +1,5 @@
 # tube_cut on the model (no robot) with the online defaults: duration, steps in the solid silicone, a coarse trace
-import sys, copy, numpy as np
+import sys, os, copy, numpy as np
 from nova2scots import config, synthesis, coop
 from nova2scots.routes import build_routes
 setup, task = sys.argv[1], sys.argv[2]
@@ -7,7 +7,7 @@ import os
 cfg = config.load_setup(setup)
 if os.environ.get("TOOL_TIP_ERROR"): cfg.tasks[task]["tool_tip_error"] = float(os.environ["TOOL_TIP_ERROR"])   # 15 mm gap: 5.5
 cfg = config.for_task(cfg, task)
-ctrls = {a: synthesis.load_or_synthesize(cfg, a, "auto", log=lambda *x: None)[0] for a in ("right", "left")}
+ctrls = {a: synthesis.load_or_synthesize(cfg, a, os.environ.get("BACKEND", "auto"), log=lambda *x: None)[0] for a in ("right", "left")}
 t = copy.deepcopy(cfg.tasks[task]); t["coop"] = dict(t["coop"], field_stride=0, joint_gap_half=2, target_tol=0.5, tie_direct="cut", **{k: (v == "1") if v in ("0", "1") else float(v) for k, v in (x.split("=") for x in sys.argv[3:] if "=" in x)})
 routes, _ = build_routes(cfg, t, ctrls)
 P = coop.CoopPlanner(cfg, t, ctrls, routes, print); P.joint.keep_all()
