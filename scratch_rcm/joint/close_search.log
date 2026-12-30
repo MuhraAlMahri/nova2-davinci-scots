@@ -1,1 +1,18 @@
 D 18 w 13 (cut 4 mm from the side, z 73.5): knife ports clear 317, best tools 6.6: none reachable (tried 0)
+D 18 w 15 (cut 6 mm from the side, z 73.5): knife ports clear 481, best tools 9.2: none reachable (tried 0)
+D 18 w 17 (cut 8 mm from the side, z 73.5): knife ports clear 602, best tools 11.0: none reachable (tried 0)
+D 18 w 19 (cut 10 mm from the side, z 73.5): knife ports clear 761, best tools 14.4: none reachable (tried 5)
+D 18 w 21 (cut 12 mm from the side, z 73.5): knife ports clear 890, best tools 17.8: WORKS tools cut A 17.8, cut B to y 70 22.2, knife shaft 2.5, knife port [247.7, 271.7, 254.8]
+D 18 w 23 (cut 14 mm from the side, z 73.5): knife ports clear 1017, best tools 20.0: WORKS tools cut A 20.0, cut B to y 70 22.1, knife shaft 2.8, knife port [232.8, 267.0, 254.8]
+D 12 w 10 (cut 4 mm from the side, z 73.5): knife ports clear 1050, best tools 9.1: none reachable (tried 0)
+D 12 w 12 (cut 6 mm from the side, z 73.5): knife ports clear 1026, best tools 9.1: none reachable (tried 0)
+D 12 w 14 (cut 8 mm from the side, z 73.5): knife ports clear 1066, best tools 10.7: none reachable (tried 0)
+D 12 w 16 (cut 10 mm from the side, z 73.5): knife ports clear 1145, best tools 12.2: none reachable (tried 8)
+D 12 w 18 (cut 12 mm from the side, z 73.5): knife ports clear 1224, best tools 13.7: WORKS tools cut A 13.6, cut B to y 70 16.6, knife shaft 2.6, knife port [212.7, 239.8, 269.7]
+D 12 w 20 (cut 14 mm from the side, z 73.5): knife ports clear 1278, best tools 15.7: WORKS tools cut A 15.7, cut B to y 70 17.6, knife shaft 2.5, knife port [204.6, 253.9, 254.8]
+D 8 w 8 (cut 4 mm from the side, z 75.0): knife ports clear 1710, best tools 4.8: none reachable (tried 0)
+D 8 w 10 (cut 6 mm from the side, z 75.0): knife ports clear 1673, best tools 6.1: none reachable (tried 0)
+D 8 w 12 (cut 8 mm from the side, z 75.0): knife ports clear 1633, best tools 7.6: none reachable (tried 0)
+D 8 w 14 (cut 10 mm from the side, z 75.0): knife ports clear 1563, best tools 9.2: none reachable (tried 0)
+D 8 w 16 (cut 12 mm from the side, z 75.0): knife ports clear 1558, best tools 10.9: none reachable (tried 0)
+D 8 w 18 (cut 14 mm from the side, z 75.0): knife ports clear 1569, best tools 12.6: WORKS tools cut A 12.6, cut B to y 70 14.4, knife shaft 3.0, knife port [179.1, 236.0, 254.8]

@@ -645,12 +645,24 @@ def tube_cut_routes(cfg, task, start):
         # pulls the tube up to target 2. Each cut runs back to front (cut.targets).
         Bk = np.asarray(rg, float)
         c = n_cuts - 1
+        up = np.array([0.0, 0.0, float(g.get("regrasp_up", 0.0))])   # (mm) off the tube between the two holds
+        # straight up off the tube (the open jaws slid along its top), then SCOTS's way to the next hold
+        over = (lambda a, b: [W(a + up, TRANSFER, straight=True)]) if up[2] > 0 else (lambda a, b: [])
         grip = [W(S, TRANSFER, keep=True),
                 W(S, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("rest", c, Bk.tolist())),
-                W(S, jaw=opn, dwell=CLOSE, contact=True),
-                W(Bk, TRANSFER, keep=True),
-                W(Bk, jaw=0.0, dwell=CLOSE, contact=True, hold=c, leave=("done", c, g2.tolist())),
-                W(g2, TRANSFER, contact=True), W(g2, dwell=hold_n, contact=True)]
+                W(S, jaw=opn, dwell=CLOSE, contact=True)] + over(S, Bk) + [
+                W(Bk, TRANSFER, keep=True)]
+        if bool(g.get("regrasp_return", False)):
+            # (2026-12-30, user: "dont lift at all before the entire cut is done ... once the cut is done, place the
+            # gripper back at the tip and lift it") after the last cut: jaws open at the backup point, back to the
+            # start, grip it, then the pull up
+            grip += [W(Bk, jaw=0.0, dwell=CLOSE, contact=True, hold=c, leave=("done", c, S.tolist())),
+                     W(Bk, jaw=opn, dwell=CLOSE, contact=True)] + over(Bk, S) + (
+                     [W(S + up, TRANSFER), W(S, TRANSFER, straight=True, keep=True)] if up[2] > 0 else  # (down onto the tip from
+                     [W(S, TRANSFER, keep=True)]) + [W(S, jaw=0.0, dwell=CLOSE, contact=True)]           # over it, not along the tube)
+        else:
+            grip += [W(Bk, jaw=0.0, dwell=CLOSE, contact=True, hold=c, leave=("done", c, g2.tolist()))]
+        grip += [W(g2, TRANSFER, contact=True), W(g2, dwell=hold_n, contact=True)]
         kn = []
         for i in range(n_cuts):
             kn += [W(k[2 * i], step, keep=True),
