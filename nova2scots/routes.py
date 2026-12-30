@@ -622,6 +622,12 @@ def tube_cut_routes(cfg, task, start):
     for i in range(n_cuts):
         kn += [W(k[2 * i], step, keep=True),
                W(k[2 * i + 1], step, straight=True, contact=True, keep=True, stroke=i)]
+        if cut.get("exit_up"):
+            # (2026-12-30, tube_cut cuts 20 mm from the tube) out of the slot straight up first, to exit_up mm over
+            # the block: from a cut's end the next point lies across the block, rising in the slot brings the knife
+            # no closer to it, and it stood at the slot's end (stuck at 31.2 s, z 80.8 under the block's top 82)
+            top = float(cfg.task.rope_box.z[1]) + float(cut.exit_up)
+            kn.append(W(np.array([k[2 * i + 1][0], k[2 * i + 1][1], top]), step, keep=True))
     kn.append(W(start[knife], TRANSFER))   # then back where it started (its way out is SCOTS's)
     routes = {arm: (start[arm], grip, opn), knife: (start[knife], kn, 0.0)}
     return routes, {"route": "tube_cut", "arm": arm, "gripper_targets": [S.tolist(), g2.tolist()],

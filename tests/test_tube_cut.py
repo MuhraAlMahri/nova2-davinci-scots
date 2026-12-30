@@ -44,8 +44,10 @@ def test_two_cuts_one_each_side_from_different_ends(cfg, route):
     assert k[2][1] > far[1] and k[3][1] < start[1]                        # cut B from the far end toward the grip
     assert all(p[2] == k[0][2] < cfg.task.tube.z - rad for p in k)        # under the tube's bottom
     kn = r["right"][1]
-    assert [w.stroke for w in kn] == [None, 0, None, 1, None]
-    assert all(w.straight and w.contact for w in kn[1:4:2]) and all(w.step == 0.75 for w in kn[:4])
+    assert [w.stroke for w in kn] == [None, 0, None, None, 1, None, None]
+    assert all(kn[i].straight and kn[i].contact for i in (1, 4)) and all(w.step == 0.75 for w in kn[:6])
+    for i in (2, 5):                                                      # out of each slot straight up first
+        assert np.allclose(kn[i].p[:2], kn[i - 1].p[:2]) and kn[i].p[2] > cfg.task.rope_box.z[1]
     assert np.allclose(kn[-1].p, np.round(cfg.tasks.tube_cut.start_right))   # back where it started
 
 

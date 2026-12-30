@@ -69,7 +69,8 @@ tasks:
       open_pct: 100.0
       hold_s: 1.0
     cut:
-      targets:                      # two straight cuts at z 73.5 (3 mm under the tube's bottom), 25 mm to each side of
+      exit_up: 4.0                  # after each cut a target point straight up out of its slot, 4 mm over the block
+      targets:                      # two straight cuts at z 73.5 (3 mm under the tube's bottom), 29 mm to each side of
         - [265.0, 46.0, 73.5]       # its axis (20 mm from its side), from 2 mm before its start to 2 mm past its far
         - [265.0, 152.0, 73.5]      # end. Cut A -x side, from the grip's end; cut B +x side, from the far end
         - [323.0, 152.0, 73.5]
