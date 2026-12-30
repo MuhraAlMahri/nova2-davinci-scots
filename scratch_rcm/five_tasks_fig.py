@@ -82,25 +82,23 @@ ax.plot(x, bone + 0.6, color="k", ls=":", lw=2)
 ax.set_xlim(-0.5, 10.5); ax.set_ylim(-0.3, 7.0)
 setup(ax, "4  Coarse removal", "side view")
 
-# 5 defect clean-up: knife cuts a ring straight down to the bone around the damaged spot, then
-# scrapes the wax inside the ring off; the gripper takes the loose piece away
+# 5 flap trimming: a wax flap partly attached to the condyle; the gripper lifts its free edge, the knife slides in
+# almost flat under it and cuts along its base, just above the bone
 ax = axs[4]
-ax.add_patch(Rectangle((0, 5.6), 10, 4.4, fc=WAX, ec=WAXE, lw=2))
-ax.add_patch(Circle((5, 7.8), 1.0, fc="#b07a2a", alpha=0.45, ec="none"))
-t = np.linspace(0.15, 2 * np.pi - 0.15, 60)
-ring = np.c_[5 + 1.6 * np.cos(t), 7.8 + 1.6 * np.sin(t)]
-arr(ax, list(ring[::6]) + [ring[-1]], K); num(ax, (7.2, 9.3), 1, K)
-bx = np.linspace(0, 10, 200); bb = np.full_like(bx, 1.2) + 0.5 * np.exp(-((bx - 5) / 2.5) ** 2)
-ax.fill_between(bx, 0, bb, color=BONE, ec=BONEE, lw=2)
-inside = (bx > 3.4) & (bx < 6.6)
-ax.fill_between(bx, bb, bb + 1.6, where=~inside, color=WAX, ec=WAXE)
-for xx in (3.4, 6.6):
-    ax.plot([xx, xx], [np.interp(xx, bx, bb), np.interp(xx, bx, bb) + 1.6], color=K, lw=4)
-arr(ax, [(3.7, np.interp(4, bx, bb) + 0.25), (6.3, np.interp(6, bx, bb) + 0.25)], K); num(ax, (2.6, 2.1), 2, K)
-arr(ax, [(5, 3.6), (5, 4.9)], G); num(ax, (5.8, 4.4), 3, G)
-ax.text(10.3, 7.8, "top", fontsize=11, color="gray", va="center"); ax.text(10.3, 1.8, "side", fontsize=11, color="gray", va="center")
-ax.set_xlim(-0.5, 11.3); ax.set_ylim(-0.3, 10.5)
-setup(ax, "5  Defect clean-up", "")
+ax.fill_between(x, 0, bone, color=BONE, ec=BONEE, lw=2)
+th = 0.45
+ax.fill_between(x, bone, bone + th, where=(x < 3.2) | (x > 7.6), color=WAX, ec=WAXE)
+xb = np.linspace(3.2, 5.6, 40)                              # the flap: attached at x 3.2 .. 5.6, lifted from there
+yb = np.interp(xb, x, bone)
+lift = np.clip((xb - 4.2) / 1.4, 0, None) ** 2 * 1.6
+xf = np.r_[xb, xb[::-1]]; yf = np.r_[yb + lift, yb[::-1] + lift[::-1] + th]
+ax.add_patch(Polygon(np.c_[xf, yf], fc=WAX, ec=WAXE, lw=2))
+tipx, tipy = xb[-1], yb[-1] + lift[-1] + th / 2
+arr(ax, [(tipx + 0.2, tipy + 0.2), (tipx + 1.3, tipy + 1.4)], G); num(ax, (tipx + 1.8, tipy + 1.3), 1, G)
+xs = np.linspace(5.3, 3.4, 20); ys = np.interp(xs, x, bone) + 0.12
+arr(ax, list(np.c_[xs, ys][::4]) + [(xs[-1], ys[-1])], K); num(ax, (5.9, np.interp(5.5, x, bone) - 0.1), 2, K)
+ax.set_xlim(-0.3, 10.5); ax.set_ylim(-0.3, 7.0)
+setup(ax, "5  Flap trimming", "side view")
 
 # legend
 ax = axs[5]; ax.axis("off")
