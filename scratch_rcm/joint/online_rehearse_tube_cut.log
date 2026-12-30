@@ -1,0 +1,68 @@
+  left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (numpy), 178464 certified cells of 392084
+  left: cache (numpy), 116580 certified cells of 392084
+2/5 online joint SCOTS: reach tables (built once, then loaded)
+  monitors: ON (backup)
+  online: loaded 95 tables from tube_cut_d859e2466615e3a7_w0_T0.7_h1_g2_m2.npz in 20.3 s
+3/5 REHEARSAL of the real-arm path (fake controllers, fake wrist)
+  ONLINE joint SCOTS: every 0.1 s the certified move of both arms from the measured tips (no recorded plan); tip speed <= 10 mm/s; runtime monitors ON (backup)
+  the arms will first move slowly to the plan start (--goto-start)
+  STOP: hardware e-stop, or Ctrl+C here (the arms stop and hold)
+  [rehearsal] fake controllers enabled by the harness (on the lab arms: the operator, in nova2)
+  moving to the plan start: over the via point {'right': [250.0, 115.0, 145.0]} (over the raised home (staged J1 > wrist J4-6 > J2-3 path, left then right; then staged wrist J4-6 > J2-3 > J1 path, left then right); then cartesian path, right then left) (2339 checked poses; <= 15 deg/s per joint, <= 10 mm/s at the tips and shaft ends)
+  both arms at the plan start
+  streaming REHEARSAL of the real path, fake controllers: plan 243.0 s
+  online: {'steps': 1160, 'prepare_s': 20.3, 'step_ms': {'median': 0.02, 'p99': 0.06, 'max': 17.73, 'over_delta': 0}, 'late_tables': {}, 'reused_tables': {}, 'disturbance_mm_s': {'right': {'median': 0.01, 'p99': 2.99, 'max': 4.06}, 'left': {'median': 0.01, 'p99': 2.48, 'max': 3.42}}}
+  online moves checked: 116.0 s; tips >= 8.4 mm, shafts >= 8.4 mm, 0 of 2320 sub-steps uncertified
+4/5 video, plot, summary
+
+# Simulation: task tube_cut (2026-12-30 19:01)
+
+- Robot: rehearsal of the real-arm path on the fake Nova 2 controllers; nothing was sent to a real arm.
+- Controllers: right cache (numpy); left cache (numpy); plan: online (joint SCOTS every 0.1 s).
+- **Task time: 114.9 s** (both tips settled within 1.1 mm of the plan's end); plan 116.0 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
+- Final error to the plan end: right 0.0 mm, left 0.0 mm (to the task goal: right 0.4 / left 0.3 mm; the plan ends inside the 10 mm goal box).
+- Max deviation from the schedule: right 0.4 mm, left 0.3 mm.
+
+- Shaft offset sideways at the pivot (rcm): right 0.001 mm, left 0.002 mm at most (specification <= 5 mm).
+
+## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way when stuck or a conflict is predicted)
+
+- Plan 116.0 s, both arms moving 27.6 s; right of way held: knife (right) 0.0 s, gripper (left) 0.0 s.
+- Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 4.0 mm apart; 2.5 mm cells; 2879207 of 3093048 cells certified; numpy, pFaces = numpy: None): 0 pairs certified, 0 refused.
+
+
+## Clearances (minimum over the run)
+
+| between | min (mm) | threshold (mm) |
+|---|---|---|
+| instruments, nearest surfaces | 8.4 | 4 |
+| tip - tip (centres) | 17.9 | 12 |
+| shaft - shaft (surface) | 8.4 | 4 |
+| shaft - camera pole | 124.5 | 10 |
+| shaft - camera | 56.9 | 10 |
+| instrument housing, nearest (right housing-camera) | 20.5 | 10 |
+| shaft - obstacle (pencil) | 17.5 | 10 |
+
+Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes; obstacles >= 10 mm, the depth limit > 0):
+
+| keep-out | right (knife) tip | left (gripper) tip |
+|---|---|---|
+| camera pole | 172.0 | 186.4 |
+| camera | 273.4 | 231.2 |
+| plate | 21.5 | 21.5 |
+| depth limit | 10.5 | 10.5 |
+
+## Monitor and supervisor events
+
+- Modes seen: NOMINAL.
+- Supervisor transitions: 0
+- Monitor failures: 0
+- SCOTS filter changed 0.1 % of the nominal commands.
+- ServoJ commands streamed: 34017; late control ticks: 0.
+- Controller replies read: {'right': 18581, 'left': 15436}; rejected commands: {'right': 0, 'left': 0}.
+
+Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.
+
+(total 606 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/rehearsal/tube_cut_online_20261230-185124
