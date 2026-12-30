@@ -13,7 +13,7 @@ rcm:
     right:
       nominal: [322.0, 71.0, 73.5]  # the relative SCOTS controller's chain: the knife at a far corner
     left:
-      nominal: [319.0, 109.0, 85.0] # the gripper at its hold
+      nominal: [304.0, 115.0, 85.0] # the gripper at its first hold
 
 task:
   tube: null                        # no tube
@@ -23,7 +23,7 @@ tasks:
     start_right: [250.0, 115.0, 115.0]    # the knife beside the block on its own side (as tube_cut)
     goal_right: [250.0, 115.0, 115.0]
     start_left: [333.0, 125.0, 125.0]     # the gripper on its own side (as tube_cut)
-    goal_left: [318.0, 99.0, 130.0]       # = grasp.away
+    goal_left: [312.0, 90.0, 145.0]       # = grasp.away
     mode: coop
     coop: {route: excision, reach: false, pairs: scots, tip_buffer: 0.0, shaft_buffer: 4.5}
     wrist:
@@ -32,33 +32,40 @@ tasks:
       arm: left
       # (2026-12-30, user: "the gripper maybe should support in the center of the square being cut, if the tools will
       # collide it can change positions similar to tube cut, but then after it is done, the gripper lifts the flap, and
-      # the knife dissects it horizontally as if to remove the layer"); all silicone, no plug
-      point: [294.0, 99.0, 85.0]    # pressing on the square's centre (closed jaws, 3 mm over the top z 82) for the sides
-      regrasp: [276.0, 99.0, 85.0]  # backup: toward the knife's side, for the far side (x 322), where the shafts cross
-      regrasp_from: 3               #   with the gripper at the centre (by geometry ~5 mm)
+      # the knife dissects it horizontally as if to remove the layer"); all silicone, no plug. Tool gaps by geometry
+      # (nova2scots.tools.gap, limit 4): at the centre (294, 99) the knife's way in at the front corner is 1.9 mm, and
+      # no hold at z 85 anywhere clears the far side (x 322: the shafts cross over it), so that side is cut last,
+      # with the layer folded up over it
+      point: [304.0, 115.0, 85.0]   # pressing (closed jaws, 3 mm over the top z 82) behind the centre for the front side
+                                    # (>= 15.3 mm by geometry; the planner needed more than 10.2 there: stuck at the way
+                                    # in with the jaws at (296, 111))
+      regrasp: [294.0, 99.0, 85.0]  # then on the square's centre for the knife's and the back side (>= 19.9 mm)
+      regrasp_from: 1
+      edge: [272.0, 99.0, 85.0]     # then the layer's edge at the knife's side (x 266 cut) ...
+      lift_to: [312.0, 90.0, 135.0] # ... folded up over the uncut far side and held there while the knife cuts under
+                                    # it and then that side (>= 12.6 mm)
+      away: [312.0, 90.0, 145.0]    # the freed layer lifted away
       regrasp_up: 10.0
-      edge: [318.0, 99.0, 85.0]     # then the cut layer's edge at the far side ...
-      lift_to: [318.0, 99.0, 105.0] # ... lifted 20 mm and held while the knife cuts under it (cut.under)
-      away: [318.0, 99.0, 130.0]    # the freed layer lifted away
       open_pct: 100.0
       hold_s: 1.0
     cut:
       exit_up: 4.0
       path:                         # the square margin, 8.5 mm deep (z 73.5: the knife's certified floor is z ~72):
-        - [322.0, 71.0, 73.5]       # in at the front right corner; front side, knife side, back side, far side last
+        - [322.0, 71.0, 73.5]       # in at the front right corner; front side, knife side, back side
         - [266.0, 71.0, 73.5]
         - [266.0, 127.0, 73.5]
         - [322.0, 127.0, 73.5]
+      under:                        # then under the lifted layer at the same depth: along the back cut to the first
+        - [272.0, 127.0, 73.5]      # row, rows across it every 14 mm toward the far side (each from one cut side to
+        - [272.0, 71.0, 73.5]       # the other, along the cut sides between), last the far side itself
+        - [286.0, 71.0, 73.5]
+        - [286.0, 127.0, 73.5]
+        - [300.0, 127.0, 73.5]
+        - [300.0, 71.0, 73.5]
+        - [314.0, 71.0, 73.5]
+        - [314.0, 127.0, 73.5]
+        - [322.0, 127.0, 73.5]
         - [322.0, 71.0, 73.5]
-      under:                        # then under the layer at the same depth, rows across it every 14 mm away from the
-        - [316.0, 71.0, 73.5]       # lifted edge (each row from one cut side to the other, along the cut sides between)
-        - [316.0, 127.0, 73.5]
-        - [302.0, 127.0, 73.5]
-        - [302.0, 71.0, 73.5]
-        - [288.0, 71.0, 73.5]
-        - [288.0, 127.0, 73.5]
-        - [274.0, 127.0, 73.5]
-        - [274.0, 71.0, 73.5]
       step: 0.75
     goal_tolerance: 10.0
     plan: {u_max: 10.0}

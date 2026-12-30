@@ -116,10 +116,11 @@ class PlugAnimation(_Marks):
         self.E = np.asarray(g.edge if g.get("edge") is not None else g.point, float)
         self.arm = str(g.get("arm", "left"))
         U = np.array([np.asarray(q, float) for q in (task.cut.get("under") or [])]).reshape(-1, 3)
-        self.u_end = float(U[:, 0].min()) if len(U) else self.lo[0]
+        self.last = U[-1] if len(U) else P[-1]                    # the cut that frees it
+        self.dir = 1.0 if abs(self.E[0] - self.lo[0]) < abs(self.E[0] - self.hi[0]) else -1.0   # the peel goes this way
         self.ys = np.linspace(self.lo[1] + 2.0, self.hi[1] - 2.0, int((self.hi[1] - self.lo[1] - 4.0) // 3.6) + 1)
-        self.held, self.free = False, False
-        self.hinge = self.hi[0] - 4.0                             # peel line: attached for x below it
+        self.held, self.free, self.cut_all = False, False, False
+        self.hinge = self.lo[0] + 4.0 if self.dir > 0 else self.hi[0] - 4.0   # peel line: attached beyond it
         self.marks, self.cur = [], None
 
     def _mark(self, knife_tip):                                   # the margin only (not the cut under the layer)
@@ -135,26 +136,29 @@ class PlugAnimation(_Marks):
             self.held = True
         elif jaw >= 5.0:
             self.held = False
-        inside = self.lo[0] + 1.0 < k[0] < self.hi[0] - 1.0 and self.lo[1] - 1.0 < k[1] < self.hi[1] + 1.0
+        inside = self.lo[0] + 1.0 < k[0] < self.hi[0] - 1.0 and self.lo[1] + 1.0 < k[1] < self.hi[1] - 1.0
         if self.held and k[2] < self.top and inside:              # the knife under the layer: the peel line moves
-            self.hinge = min(self.hinge, float(k[0]) - 2.0)
-        if self.held and self.hinge <= self.u_end - 1.0 and k[2] > self.top:
-            self.free = True                                      # cut under all of it and the knife out
+            self.hinge = max(self.hinge, float(k[0]) + 2.0) if self.dir > 0 else min(self.hinge, float(k[0]) - 2.0)
+        if self.held and k[2] < self.top and np.linalg.norm(k[:2] - self.last[:2]) < 2.0:
+            self.cut_all = True
+        if self.cut_all and k[2] > self.top:
+            self.free = True                                      # cut all round and under, the knife out
         self._mark(knife_tip)
         z0, r = self.top - 1.5, 2.6
         L = float(self.hi[0] - self.lo[0])
+        far = self.hi[0] if self.dir > 0 else self.lo[0]
         out = []
         for y in self.ys:
             if not self.held or g[2] < self.top + 3.5:            # flat on the block
                 pts = np.array([[self.lo[0], y, z0], [self.hi[0], y, z0]])
             elif self.free:                                       # it hangs from the jaws
                 a = np.array([g[0], y, g[2] - 1.0 - 0.1 * abs(y - g[1])])
-                pts = _bezier(a, a + [-0.3 * L, 0.0, -0.05 * L], a + [-0.45 * L, 0.0, -0.7 * L])
-            else:                                                 # attached up to the peel line, bent up to the jaws
-                h = max(self.lo[0], self.hinge)
+                pts = _bezier(a, a + [0.15 * L * self.dir, 0.0, -0.3 * L], a + [-0.1 * L * self.dir, 0.0, -0.75 * L])
+            else:                                                 # attached beyond the peel line, arched up to the jaws
+                h = float(np.clip(self.hinge, self.lo[0], self.hi[0]))
                 e = np.array([g[0], y, g[2] - 1.0 - 0.12 * abs(y - g[1])])
                 a = np.array([h, y, z0])
-                bend = _bezier(a, a + [0.5 * (e[0] - h), 0.0, 0.0], e)
-                pts = np.vstack([[[self.lo[0], y, z0]], bend]) if h > self.lo[0] + 0.5 else bend
+                bend = _bezier(a, np.array([h, y, e[2]]), e)
+                pts = np.vstack([[[far, y, z0]], bend]) if abs(far - h) > 0.5 else bend
             out.append((pts, r, self.plug_rgba))
         return out + self._mark_tubes()
