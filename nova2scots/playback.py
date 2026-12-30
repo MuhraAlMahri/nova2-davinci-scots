@@ -241,7 +241,12 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
             keep = m.geom_rgba[sid].copy()
             m.geom_rgba[sid, 3] = 0.3
             tip = np.asarray(scene.tip(inset["arm"]), float)
-            jimg = inset["r"].render((tuple(tip + [0.0, 0.0, 4.0]), 0.075, 90.0, -28.0), segments=inset["cut"], tips=False,
+            look = (tuple(tip + [0.0, 0.0, 4.0]), 0.075, 90.0, -28.0)
+            if isinstance(flap, flap_anim.FlapAnimation):   # scoring (user 2026-12-30: "the flap blocks the view"): follow
+                # the knife from the side away from the hinge, so the turned-up flap stands behind the pad, not in front
+                kt = np.asarray(scene.tip(f_knife), float)
+                look = (tuple(kt + [0.0, 0.0, 2.0]), 0.09, 90.0 + 180.0 * (flap.sign > 0), -40.0)
+            jimg = inset["r"].render(look, segments=inset["cut"], tips=False,
                                      tubes=tubes)        # the moving rope / tube too (its fixed geoms are hidden)
             m.geom_rgba[sid] = keep
             what = "close-up along the cut line (red)" if inset["cut"] else "close-up"
