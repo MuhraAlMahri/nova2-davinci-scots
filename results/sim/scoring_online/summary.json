@@ -14,8 +14,8 @@
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 4.2,
-  "left": 4.2
+  "right": 0.2,
+  "left": 0.2
  },
  "min_tip_tip_mm": 32.6,
  "tip_tip_threshold_mm": 12.0,
@@ -44,63 +44,15 @@
   }
  },
  "modes": [
-  "BACKUP_HOLD",
-  "NOMINAL",
-  "RECOVERY"
+  "NOMINAL"
  ],
- "supervisor_events": [
-  {
-   "t": 8.26,
-   "arm": "right",
-   "event": "NOMINAL -> BACKUP_HOLD",
-   "reason": "freshness (deadline missed)"
-  },
-  {
-   "t": 8.78,
-   "arm": "right",
-   "event": "BACKUP_HOLD -> RECOVERY",
-   "reason": "monitors clear"
-  },
-  {
-   "t": 8.8,
-   "arm": "right",
-   "event": "RECOVERY -> NOMINAL",
-   "reason": "new operator command"
-  },
-  {
-   "t": 8.26,
-   "arm": "left",
-   "event": "NOMINAL -> BACKUP_HOLD",
-   "reason": "freshness (deadline missed)"
-  },
-  {
-   "t": 8.78,
-   "arm": "left",
-   "event": "BACKUP_HOLD -> RECOVERY",
-   "reason": "monitors clear"
-  },
-  {
-   "t": 8.8,
-   "arm": "left",
-   "event": "RECOVERY -> NOMINAL",
-   "reason": "new operator command"
-  }
- ],
- "monitor_failures": {
-  "right: freshness": {
-   "first_t": 8.26,
-   "ticks": 1
-  },
-  "left: freshness": {
-   "first_t": 8.26,
-   "ticks": 1
-  }
- },
+ "supervisor_events": [],
+ "monitor_failures": {},
  "filter_modified_fraction": 0.0,
- "servoj_commands_streamed": 7528,
+ "servoj_commands_streamed": 7582,
  "controller_replies": {
-  "right": 3764,
-  "left": 3764
+  "right": 3791,
+  "left": 3791
  },
  "controller_rejections": {
   "right": 0,
@@ -128,15 +80,15 @@
   }
  },
  "task": "scoring",
- "controllers": "right synthesized (numpy); left synthesized (numpy)",
+ "controllers": "right cache (numpy); left cache (numpy)",
  "plan": "online (joint SCOTS every 0.1 s)",
  "online": {
   "steps": 728,
-  "prepare_s": 223.4,
+  "prepare_s": 20.5,
   "step_ms": {
-   "median": 0.05,
-   "p99": 0.11,
-   "max": 15.68,
+   "median": 0.04,
+   "p99": 0.13,
+   "max": 16.61,
    "over_delta": 0
   },
   "late_tables": {},
@@ -144,13 +96,13 @@
   "disturbance_mm_s": {
    "right": {
     "median": 0.08,
-    "p99": 1.34,
-    "max": 1.74
+    "p99": 1.33,
+    "max": 1.35
    },
    "left": {
     "median": 0.0,
-    "p99": 1.01,
-    "max": 2.26
+    "p99": 0.93,
+    "max": 1.51
    }
   }
  },
@@ -175,13 +127,13 @@
   "joint": {
    "steps": 728,
    "no_joint_move": 0,
-   "reach_moves": 603,
+   "reach_moves": 597,
    "not_won": 0,
    "terminal": 304,
    "ik_refused": 0,
    "T": 0.7,
-   "gap_syntheses": 28,
-   "gap_seconds": 94.8,
+   "gap_syntheses": 0,
+   "gap_seconds": 0.0,
    "middle_syntheses": 0,
    "middle_seconds": 0.0
   },
@@ -257,7 +209,7 @@
   "joint_reused_tables": {},
   "checks": {
    "duration_s": 72.8,
-   "min_tip_separation": 24.53116602077784,
+   "min_tip_separation": 24.523285096192417,
    "tip_separation_threshold": 4.0,
    "ik_failures": 0,
    "rcm_max_lateral_mm": {
@@ -267,9 +219,9 @@
    "rcm_lateral_limit_mm": 5.0,
    "min_shaft_distance": 16.56389958241131,
    "shaft_threshold": 4.0,
-   "joint_limit_margin_deg": 38.87749660717425,
-   "peak_joint_speed_deg_s": 32.716725391198054,
-   "min_keepout_margin": 10.811721238698865,
+   "joint_limit_margin_deg": 38.87879280669124,
+   "peak_joint_speed_deg_s": 27.632259937598036,
+   "min_keepout_margin": 10.817568488583989,
    "uncertified_substeps": 0,
    "substeps": 1456,
    "min_obstacle_distance": 26.563879179708138,
@@ -280,11 +232,11 @@
   "backend": "online joint SCOTS",
   "online": {
    "steps": 728,
-   "prepare_s": 223.4,
+   "prepare_s": 20.5,
    "step_ms": {
-    "median": 0.05,
-    "p99": 0.11,
-    "max": 15.68,
+    "median": 0.04,
+    "p99": 0.13,
+    "max": 16.61,
     "over_delta": 0
    },
    "late_tables": {},
@@ -292,13 +244,13 @@
    "disturbance_mm_s": {
     "right": {
      "median": 0.08,
-     "p99": 1.34,
-     "max": 1.74
+     "p99": 1.33,
+     "max": 1.35
     },
     "left": {
      "median": 0.0,
-     "p99": 1.01,
-     "max": 2.26
+     "p99": 0.93,
+     "max": 1.51
     }
    }
   }

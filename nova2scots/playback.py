@@ -162,6 +162,12 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
         k_arm = next(a for a in ARMS if a != g_arm)
         g_jaw = np.asarray(traj.get("jaw", {}).get(g_arm, np.zeros(len(t))), float)
         opened = np.maximum.accumulate(g_jaw > 50.0)              # the jaws opened over the rope once ...
+    # task_setups/scoring (2026-12-30): the soft flap (turned up by the gripper) and the score marks (nova2scots/flap_anim.py)
+    from .flap_anim import FlapAnimation
+    flap = FlapAnimation.for_config(cfg, task_name)
+    if flap is not None:
+        f_jaw = np.asarray(traj.get("jaw", {}).get(flap.arm, np.zeros(len(t))), float)
+        f_knife = next(a for a in ARMS if a != flap.arm)
     # task_setups/wax_layers: the wax layers drawn changing (nova2scots/wax_anim.py; a scripted picture, not physics):
     # each layer takes the cut colour once the knife has sliced under it and fades out as the nozzle sweeps it
     from .wax_anim import WaxAnimation
@@ -217,6 +223,8 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
         if rope is not None and not moved:                        # ... and have closed on it since: held
             held = bool(opened[k] and g_jaw[k] < 5.0)
             tubes = [(rope.update(sc.tip(g_arm), sc.tip(k_arm), held), rope.radius, rope_rgba)]
+        if flap is not None and not moved:
+            tubes = list(tubes) + flap.update(sc.tip(flap.arm), sc.tip(f_knife), float(f_jaw[k]))
         if rcm_pts:
             labels.append("orange points: the RCM points (each shaft pivots about its port)")
         img = rr.render(view, overlays={"keepout_wire"}, paths=paths, spheres=goals + rcm_pts, boxes=boxes, labels=labels,
