@@ -26,6 +26,29 @@ from . import config
 from .geometry import arm_offset
 from .plan import ARMS, plan_hash
 
+
+def blas_one_thread():
+    """(2026-12-30, wax_layers online, monitors on: 5 - 9 freshness holds per run, every one on the tick that sends the
+    tips to the planner process, that tick 15 - 28 ms of a 15 ms deadline, the wait for the planner 0) numpy's OpenBLAS
+    keeps a pool of worker threads per process (24 here); with the planner process busy in numpy they made the 50 Hz
+    loop's pipe send to it 3.8 ms (max 7.8) instead of 0.09 (scratch_rcm bench, the same message), and on a loaded PC the
+    tick went past its deadline. The arrays are small: one BLAS thread per process. (numpy loads OpenBLAS before this
+    package, so OPENBLAS_NUM_THREADS would come too late: the library's own call.)"""
+    import ctypes
+    import glob
+    import os
+    for lib in glob.glob(os.path.join(os.path.dirname(np.__file__), os.pardir, "numpy.libs", "*openblas*")):
+        try:
+            L = ctypes.CDLL(lib)
+        except OSError:
+            continue
+        for name in ("scipy_openblas_set_num_threads64_", "openblas_set_num_threads64_", "openblas_set_num_threads"):
+            f = getattr(L, name, None)
+            if f is not None:
+                f(1)
+                return True
+    return False
+
 CACHE = config.ROOT / "results" / "cache" / "joint"
 
 
@@ -128,6 +151,7 @@ class OnlineDriver:
     # false: the thread, as before
     def _fork(self):
         import multiprocessing as mp
+        blas_one_thread()               # both processes, from here on (prepare()'s table build keeps every core)
         self._proc = None
         if not bool((self.cfg.safety.get("online") or {}).get("process", True)):
             return
@@ -142,6 +166,7 @@ class OnlineDriver:
 
     def _child(self, conn):
         import os
+        blas_one_thread()
         try:
             if conn.recv() is None:
                 return
