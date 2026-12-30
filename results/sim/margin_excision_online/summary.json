@@ -1,0 +1,244 @@
+{
+ "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
+ "task_time_s": 64.36,
+ "plan_duration_s": 64.5,
+ "time_scale": 1.0,
+ "executed_duration_s": 67.5,
+ "final_error_to_plan_end_mm": {
+  "right": 0.4,
+  "left": 0.0
+ },
+ "final_error_to_task_goal_mm": {
+  "right": 0.1,
+  "left": 0.2
+ },
+ "goal_tolerance_mm": 10.0,
+ "max_deviation_from_plan_mm": {
+  "right": 0.4,
+  "left": 0.2
+ },
+ "min_tip_tip_mm": 21.3,
+ "tip_tip_threshold_mm": 12.0,
+ "min_tool_gap_mm": 12.5,
+ "tool_gap_threshold_mm": 4.0,
+ "min_shaft_shaft_mm": 12.5,
+ "min_shaft_pole_mm": 126.9,
+ "min_shaft_camera_mm": 57.1,
+ "min_housing_mm": 24.3,
+ "min_housing_pair": "right housing-camera",
+ "min_shaft_obstacle_mm": 17.5,
+ "shaft_threshold_mm": 4.0,
+ "obstacle_threshold_mm": 10.0,
+ "min_keepout_margin_mm": {
+  "right": {
+   "camera pole": 206.7,
+   "camera": 273.6,
+   "plate": 21.5,
+   "depth limit": 10.5
+  },
+  "left": {
+   "camera pole": 209.0,
+   "camera": 260.3,
+   "plate": 32.8,
+   "depth limit": 21.8
+  }
+ },
+ "modes": [
+  "NOMINAL"
+ ],
+ "supervisor_events": [],
+ "monitor_failures": {},
+ "filter_modified_fraction": 0.001,
+ "servoj_commands_streamed": 6752,
+ "controller_replies": {
+  "right": 3376,
+  "left": 3376
+ },
+ "controller_rejections": {
+  "right": 0,
+  "left": 0
+ },
+ "late_ticks": 0,
+ "no_sponge_setup": false,
+ "rcm": {
+  "max_lateral_mm": {
+   "right": 0.001,
+   "left": 0.002
+  },
+  "limit_mm": 5.0,
+  "pivot_world_mm": {
+   "right": [
+    212.7,
+    239.8,
+    269.7
+   ],
+   "left": [
+    403.0,
+    134.3,
+    188.4
+   ]
+  }
+ },
+ "task": "margin_excision",
+ "controllers": "right synthesized (numpy); left synthesized (numpy)",
+ "plan": "online (joint SCOTS every 0.1 s)",
+ "online": {
+  "steps": 645,
+  "prepare_s": 158.4,
+  "step_ms": {
+   "median": 0.04,
+   "p99": 0.09,
+   "max": 16.54,
+   "over_delta": 0
+  },
+  "late_tables": {},
+  "reused_tables": {},
+  "disturbance_mm_s": {
+   "right": {
+    "median": 0.07,
+    "p99": 1.34,
+    "max": 3.1
+   },
+   "left": {
+    "median": 0.0,
+    "p99": 0.88,
+    "max": 1.34
+   }
+  }
+ },
+ "coop": {
+  "events": [],
+  "steps": 645,
+  "duration_s": 64.5,
+  "left_tool": "gripper",
+  "both_moving_s": 6.5,
+  "both_held_s": 0.0,
+  "leader_s": {
+   "right": 0.0,
+   "left": 0.0
+  },
+  "leaders_elected": [],
+  "block_keepout": {
+   "steps_in_solid_silicone": {
+    "right": 0,
+    "left": 0
+   }
+  },
+  "joint": {
+   "steps": 645,
+   "no_joint_move": 0,
+   "reach_moves": 585,
+   "not_won": 0,
+   "terminal": 52,
+   "ik_refused": 0,
+   "shaft_refused": 0,
+   "T": 0.7,
+   "gap_syntheses": 16,
+   "gap_seconds": 48.0,
+   "middle_syntheses": 0,
+   "middle_seconds": 0.0
+  },
+  "elect_on_conflict": true,
+  "relative": {
+   "pairs_certified": 0,
+   "pairs_refused": 0,
+   "gap_min": 4.0,
+   "eta": 2.5,
+   "domain_cells": 2877647,
+   "cells": 3093048,
+   "backend": "numpy",
+   "pfaces_equals_numpy": null
+  },
+  "route": "excision",
+  "arm": "left",
+  "gripper_targets": [
+   [
+    319.0,
+    109.0,
+    85.0
+   ],
+   [
+    319.0,
+    109.0,
+    130.0
+   ]
+  ],
+  "knife_targets": [
+   [
+    322.0,
+    71.0,
+    73.5
+   ],
+   [
+    266.0,
+    71.0,
+    73.5
+   ],
+   [
+    266.0,
+    127.0,
+    73.5
+   ],
+   [
+    322.0,
+    127.0,
+    73.5
+   ],
+   [
+    322.0,
+    71.0,
+    73.5
+   ]
+  ],
+  "ranking": "online joint SCOTS",
+  "joint_late_tables": {},
+  "joint_reused_tables": {},
+  "checks": {
+   "duration_s": 64.5,
+   "min_tip_separation": 12.521244971542195,
+   "tip_separation_threshold": 4.0,
+   "ik_failures": 0,
+   "rcm_max_lateral_mm": {
+    "right": 0.0001,
+    "left": 0.0008
+   },
+   "rcm_lateral_limit_mm": 5.0,
+   "min_shaft_distance": 11.50303684375605,
+   "shaft_threshold": 4.0,
+   "joint_limit_margin_deg": 40.543079281524655,
+   "peak_joint_speed_deg_s": 9.080365437915816,
+   "min_keepout_margin": 10.50302644230878,
+   "uncertified_substeps": 0,
+   "substeps": 1290,
+   "min_obstacle_distance": 21.50302644230878,
+   "obstacle_threshold": 10.0,
+   "ok": true
+  },
+  "task": "margin_excision",
+  "backend": "online joint SCOTS",
+  "online": {
+   "steps": 645,
+   "prepare_s": 158.4,
+   "step_ms": {
+    "median": 0.04,
+    "p99": 0.09,
+    "max": 16.54,
+    "over_delta": 0
+   },
+   "late_tables": {},
+   "reused_tables": {},
+   "disturbance_mm_s": {
+    "right": {
+     "median": 0.07,
+     "p99": 1.34,
+     "max": 3.1
+    },
+    "left": {
+     "median": 0.0,
+     "p99": 0.88,
+     "max": 1.34
+    }
+   }
+  }
+ }
+}
