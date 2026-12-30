@@ -12,7 +12,9 @@ off = {a: arm_offset(cfg, a) for a in A}
 C = chm.Chains(cfg, A)
 p0 = {"right": np.array([227.5, 224.6, 243.8]), "left": np.array([403.0, 134.3, 188.4])}
 TOP, FLOOR = 82.0, 73.5
+import os
 NEED, YB = 11.5, 70.0
+REGRASP, YS = bool(os.environ.get("REGRASP")), float(os.environ.get("YS", 98.0))
 def line(a, b, step=4.0):
     a, b = np.asarray(a, float), np.asarray(b, float)
     n = max(1, int(np.linalg.norm(b - a) // step)); return [a + (b - a) * t for t in np.linspace(0, 1, n + 1)]
@@ -37,8 +39,8 @@ C.port["left"] = p0["left"]
 for D in [int(v) for v in (sys.argv[1].split(",") if len(sys.argv) > 1 else (8, 12, 18))]:
     r = D / 2.0
     zc = TOP - r - 3.0; lift = max(0.0, FLOOR - zc); zc += lift; axis = TOP + lift
-    S = np.array([294.0, 50.0, axis + r - 1.0])
-    for w in np.arange(r + 4.0, r + 14.01, 2.0):
+    S = np.array([294.0, 50.0, axis + r - 1.0]); Bk = np.array([294.0, 148.0, axis + r - 1.0])
+    for w in np.arange(r + 4.0, r + float(os.environ.get("WMAX", 14)) + 0.01, 2.0):
         Ck = chm.Chains(cfg, A)
         Ck.add_block(np.array([294 - (w + 8), 40, 41]), np.array([294 + w + 8, 158, TOP]),
                      (np.array([294.0, 48, axis]), np.array([294.0, 150, axis]), r), "right")
@@ -51,7 +53,11 @@ for D in [int(v) for v in (sys.argv[1].split(",") if len(sys.argv) > 1 else (8, 
             if wk.min() >= 2.5 and s.min() >= 14.5:
                 C.port["right"] = pr
                 gA = float(C.pair_gap(cA, np.tile(S, (len(y), 1))).min())
-                gB = float(C.pair_gap(cB[y >= YB], np.tile(S, (int((y >= YB).sum()), 1))).min())
+                if REGRASP:   # (the regrasp: grip at the start for cut B y >= YS, at the backup point for y <= YS)
+                    gB = min(float(C.pair_gap(cB[y >= YS], np.tile(S, (int((y >= YS).sum()), 1))).min()),
+                             float(C.pair_gap(cB[y <= YS], np.tile(Bk, (int((y <= YS).sum()), 1))).min()))
+                else:
+                    gB = float(C.pair_gap(cB[y >= YB], np.tile(S, (int((y >= YB).sum()), 1))).min())
                 clear.append((min(gA, gB), gA, gB, float(wk.min()), pr))
         clear.sort(key=lambda x: -x[0])
         kn = (line([250.0, 115, 115], [294 - w, 46, 95]) + line([294 - w, 46, 95], [294 - w, 46, zc]) + line([294 - w, 46, zc], [294 - w, 152, zc])
