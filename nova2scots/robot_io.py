@@ -196,6 +196,11 @@ class HardwareRobot:
         self.cfg, self.cap = cfg, float(cfg.safety.hardware_speed_cap)
         self.lead = lead_limit(cfg)
         self.arms = {a: Arm(cfg, a) for a in arms}
+        # (2026-12-30, wax_layers real run: the knife's blade held under rcm needs per-pose wrist angles; the wrist was
+        # sent straight once, its tip 34 mm off the plan) the arms whose wrist turns with the pose; wrist_follow(arm, q)
+        # (set by simrun._real_path) commands their wrist for every joint target sent
+        self.per_pose = {a: self.arms[a].pivot is not None and self.arms[a].pivot.blade_R is not None for a in arms}
+        self.wrist_follow = None
         self.l_cmd = {a: np.zeros(2) for a in arms}        # rcm: commanded sideways offset of the pivot (streamed)
         self.ip = {a: (cfg.arms[a].ip if hardware else self.FAKE_IPS[a]) for a in arms}
         self.require_marker = bool(hardware)                # the fake controllers write no marker
@@ -331,6 +336,9 @@ class HardwareRobot:
         wax_layers on the fake controllers: the straight wrist put the knife tip 20 mm off). On the real path the
         wrist_age monitor then holds."""
         th = self.wrist.theta[arm] if (self.wrist is not None and self.wrist.available) else None
+        if th is not None and self.per_pose.get(arm) and self.wrist.calibration.get(arm) and \
+                '"fake": true' in self.wrist.calibration[arm].replace('"fake":true', '"fake": true'):
+            th = None           # (rehearsal) the fake wrist publishes one fixed pose: the per-pose angles, as the model
         return self.arms[arm].wrist(np.asarray(self.q[arm], float)) if th is None else th.copy()
 
     def health_monitors(self, arm, now):
@@ -348,6 +356,8 @@ class HardwareRobot:
         self.sent.append((time.monotonic(), arm, command))
         self.q_ref[arm] = np.asarray(q, float)
         self.p_ref[arm] = self.arms[arm].tip(np.asarray(q, float), self.theta(arm))
+        if self.wrist_follow is not None and self.per_pose.get(arm):
+            self.wrist_follow(arm, self.q_ref[arm])
 
     def state(self):
         out = {}
@@ -377,6 +387,8 @@ class HardwareRobot:
         self.q_ref[arm] = q
         command = "ServoJ(" + ",".join(f"{v:.4f}" for v in q) + ",t=0.02)"
         self.motion[arm].sendall(command.encode())
+        if self.wrist_follow is not None and self.per_pose.get(arm):
+            self.wrist_follow(arm, q)
         self.sent.append((time.monotonic(), arm, command))
 
     def advance(self, dt):

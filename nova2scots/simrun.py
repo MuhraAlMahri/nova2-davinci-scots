@@ -457,6 +457,10 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
         for w in base.gate_warnings:
             log(f"  [rehearsal] on the real arms this would be REFUSED: {w}")
         held = {a: [float(v) for v in (cfg.arms[a].get("held_wrist_deg") or (0.0, 0.0, 0.0))] for a in ARMS}
+        st0 = base.state()
+        for a in ARMS:                  # (2026-12-30, wax_layers' knife: the blade's angles at these joints)
+            if base.per_pose[a]:
+                held[a] = [float(v) for v in np.degrees(base.arms[a].wrist(np.asarray(st0[a][1], float)))]
         if robot == "hardware" or any(any(v) for v in held.values()) or any(f"{a}_jaw" in plan for a in ARMS):
             # Every real run commands the instruments (straight for T1 / T1.2 / T2 / T4): with the fork's nodes in
             # wrist_mode full they publish the wrist read-back only while something commands them (2026-11-19)
@@ -483,6 +487,14 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
                 cmd.wait_reached(60.0)
                 err = verify_held(wrist, held)
                 log("  instruments: wrists at the held pose (read-back error " + ", ".join(f"{a} {e:.1f}" for a, e in err.items()) + " deg)")
+                if any(base.per_pose.values()):
+                    # (2026-12-30) the blade held under rcm: its wrist follows every joint target sent (the move to
+                    # the start, the task), so the blade keeps its world orientation (the plan's, the controllers')
+                    def _follow(arm, q, arms=base.arms):
+                        cmd.set(arm, wrist_deg=[float(v) for v in np.degrees(arms[arm].wrist(np.asarray(q, float)))])
+                    base.wrist_follow = _follow
+                    log("  instruments: the " + ", ".join(a for a in ARMS if base.per_pose[a]) +
+                        " wrist follows the arm's pose (blade held in the world, per joint target)")
             else:
                 log("  [rehearsal] instruments: the fake wrist publishes the held pose; on the real arms the wrists would "
                     "be commanded there and verified first")
