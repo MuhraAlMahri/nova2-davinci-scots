@@ -1,0 +1,18 @@
+  left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
+1/5 safety controllers (SCOTS safety, both arms)
+  right: safety controller (numpy; 392084 cells x 729 inputs) ...
+  right: synthesized (numpy), 178464 certified cells of 392084
+  left: safety controller (numpy; 392084 cells x 729 inputs) ...
+  left: synthesized (numpy), 116580 certified cells of 392084
+2/5 online joint SCOTS: reach tables (built once, then loaded)
+  monitors: ON (backup)
+Traceback (most recent call last):
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 593, in <module>
+    main()
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 398, in main
+    online.prepare()
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/online.py", line 75, in prepare
+    _, rep = CoopPlanner(self.cfg, self.task, self.ctrls, routes, lambda *x: None).plan()
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/coop.py", line 1978, in plan
+    raise RuntimeError(f"coop: stuck at t {now} s with no arm able to make way (both waiting or "
+RuntimeError: coop: stuck at t 15.6 s with no arm able to make way (both waiting or in contact; knife at [313.0, 77.75, 75.25], gripper at [312.25, 105.25, 85.25]; points {'right': 0, 'left': 1}, targets {'right': [314.0, 79.0, 74.0], 'left': [312.0, 105.0, 85.0]}, waiting {'right': False, 'left': True})

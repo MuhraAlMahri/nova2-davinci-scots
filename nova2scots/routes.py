@@ -808,9 +808,17 @@ def excision_routes(cfg, task, start):
     opn, hold_n = float(g.open_pct), int(round(float(g.get("hold_s", 0.0)) * 10))
     step = float(cut.get("step", SPONGE))
     last = len(path) - 2
-    grip = [W(G, TRANSFER, keep=True),
-            W(G, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("done", last, up.tolist())),
-            W(up, TRANSFER, contact=True), W(up, dwell=hold_n, contact=True)]
+    if bool(cut.get("last_under_traction", False)):
+        # (2026-12-30) the last side cut with the specimen lifted (grasp.lift_to, held there): the gripper's shaft leans
+        # over the far side, where the instruments crossed (2.4 mm at best with the plug held down, limit 4)
+        grip = [W(G, TRANSFER, keep=True),
+                W(G, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("done", last - 1, up.tolist())),
+                W(up, TRANSFER, contact=True, hold=1, leave=("done", last, up.tolist())),
+                W(up, dwell=hold_n, contact=True)]
+    else:
+        grip = [W(G, TRANSFER, keep=True),
+                W(G, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("done", last, up.tolist())),
+                W(up, TRANSFER, contact=True), W(up, dwell=hold_n, contact=True)]
     kn = [W(path[0], step, keep=True)]
     kn += [W(q, step, straight=True, contact=True, keep=True, stroke=i) for i, q in enumerate(path[1:])]
     kn += _knife_exit(cfg, cut, path[-1], step) + [W(start[knife], TRANSFER)]
