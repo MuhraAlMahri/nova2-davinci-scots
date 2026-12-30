@@ -56,6 +56,16 @@ def reach(a, port_w, pts):
         q = piv.ik(p + off[a], q)
         if q is None or not Am.singularity_ok(q): return False
     return True
+def pivot_reach(port_w, pts):
+    """(2026-12-30, c16 stuck: cut B's start outside the knife's SCOTS domain) the knife path inside the pivot reach
+    SCOTS is built with (rcm.reach_boxes: joint-3/5/conditioning limits, one connected motion), not only an IK"""
+    import copy
+    from nova2scots.geometry import build_arm_world
+    c2 = copy.deepcopy(cfg); c2.rcm.arms.right.port = [float(v) for v in port_w]
+    boxes = [b for b in build_arm_world(c2, "right").avoid if b.name == "pivot reach"]
+    X = np.asarray(pts, float) + arm_offset(c2, "right")
+    ok = not any(np.any(np.all((X >= b.lo) & (X <= b.hi), axis=1)) for b in boxes)
+    print("   pivot reach", np.round(port_w, 1).tolist(), ok, flush=True); return ok
 y = np.arange(46.0, 152.01, 2.0)
 mid_k = np.array([294.0, 99.0, 76.0]); R0 = float(np.linalg.norm(p0["right"] - mid_k))
 candR = [mid_k + rr * np.array([np.cos(np.radians(el)) * np.cos(np.radians(az)), np.cos(np.radians(el)) * np.sin(np.radians(az)), np.sin(np.radians(el))])
@@ -65,7 +75,7 @@ for D in [int(v) for v in (sys.argv[1].split(",") if len(sys.argv) > 1 else (8, 
     r = D / 2.0
     zc = TOP - r - 3.0; lift = max(0.0, FLOOR - zc); zc += lift; axis = TOP + lift
     S = np.array([294.0, 50.0, axis + r - 1.0]); Bk = np.array([294.0, 148.0, axis + r - 1.0])
-    for w in np.arange(r + 4.0, r + float(os.environ.get("WMAX", 14)) + 0.01, 2.0):
+    for w in np.arange(float(os.environ.get("WMIN", r + 4.0)), r + float(os.environ.get("WMAX", 14)) + 0.01, 2.0):
         Ck = chm.Chains(cfg, A)
         Ck.add_block(np.array([294 - (w + 8), 40, 41]), np.array([294 + w + 8, 158, TOP]),
                      (np.array([294.0, 48, axis]), np.array([294.0, 150, axis]), r), "right")
@@ -94,7 +104,7 @@ for D in [int(v) for v in (sys.argv[1].split(",") if len(sys.argv) > 1 else (8, 
             h = housing_min(pr, kn, S, Bk)
             if h is None: continue
             if best_h is None or h[0] > best_h[0]: best_h = (h[0], h[1], pr)
-            if h[0] >= HOUS: hit = (sc, gA, gB, wk, pr, h); break
+            if h[0] >= HOUS and pivot_reach(pr, kn): hit = (sc, gA, gB, wk, pr, h); break
         tag = "D %d w %.0f (cut %.0f mm from the side, z %.1f): knife ports clear %d" % (D, w, w - r, zc, len(clear))
         if hit is None:
             print(tag + ": none with the housing >= %g (best reachable housing %s)" % (HOUS, None if best_h is None else (round(best_h[0], 1), best_h[1], np.round(best_h[2], 1).tolist())), flush=True); continue

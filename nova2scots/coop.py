@@ -1976,7 +1976,9 @@ class CoopPlanner:
                     movers = [a for a in ARMS if not waiting[a] and self.can_yield(OTHER[a], p)]
                     if not movers:
                         raise RuntimeError(f"coop: stuck at t {now} s with no arm able to make way (both waiting or "
-                                           f"in contact; knife at {p['right'].tolist()}, gripper at {p['left'].tolist()})")
+                                           f"in contact; knife at {p['right'].tolist()}, gripper at {p['left'].tolist()}; points "
+                                           f"{ {a: R[a].i for a in ARMS} }, targets "
+                                           f"{ {a: np.round(np.asarray(targets[a], float), 1).tolist() for a in ARMS} }, waiting {dict(waiting)})")
                     if self.rel is None:
                         lead = min(movers, key=lambda a: float(np.linalg.norm(p[a] - route_t[a])))
                         roles = (lead, OTHER[lead], R[lead].i)
