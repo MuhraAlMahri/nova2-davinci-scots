@@ -36,14 +36,15 @@ bone = 2.0 + 1.4 * np.exp(-((x - 3.0) / 1.8) ** 2) + 1.4 * np.exp(-((x - 7.0) / 
 fig, axs = plt.subplots(2, 3, figsize=(18, 11.5))
 axs = axs.ravel()
 
-# 1 band release: gripper pulls band up, knife cuts across it
+# 1 band release (rope_cut): a U-shaped rope in the silicone, its two ends sticking up; the gripper holds one end and
+# draws it up and back, the knife cuts along the rope from that end to the other
 ax = axs[0]
-ax.add_patch(Rectangle((0, 0), 10, 2.5, fc=SIL, ec=SILE, lw=2))
-ax.plot([5, 5.3, 5.8], [2.5, 4.5, 6.0], color="#8c564b", lw=6)
-arr(ax, [(5.8, 6.2), (6.8, 7.6)], G); num(ax, (7.3, 7.4), 1, G)
-arr(ax, [(2.5, 4.6), (8.0, 4.6)], K); num(ax, (2.0, 4.6), 2, K)
+ax.add_patch(Rectangle((0, 0), 10, 4, fc=SIL, ec=SILE, lw=2))
+ax.plot([8, 8, 2, 2], [6.0, 2.0, 2.0, 6.0], color="#8c564b", lw=6, solid_joinstyle="round")
+arr(ax, [(8.2, 6.3), (6.8, 7.8)], G); num(ax, (8.5, 7.6), 1, G)
+arr(ax, [(7.6, 2.6), (2.4, 2.6)], K); num(ax, (8.6, 2.6), 2, K)
 ax.set_xlim(-0.5, 10.5); ax.set_ylim(-0.5, 8.5)
-setup(ax, "1  Band release", "side view")
+setup(ax, "1  Dissection under traction", "side view")
 
 # 2 vessel mobilisation: two cuts beside the tube, gripper regrasps, then lifts
 ax = axs[1]
