@@ -40,6 +40,10 @@ def build_routes(cfg, task, controllers):
         return wax_layers_routes(cfg, task, start)
     if kind == "tube_cut":
         return tube_cut_routes(cfg, task, start)
+    if kind == "excision":
+        return excision_routes(cfg, task, start)
+    if kind == "scoring":
+        return scoring_routes(cfg, task, start)
     raise ValueError(f"unknown coop route {kind!r}")
 
 
@@ -781,3 +785,63 @@ def wax_layers_routes(cfg, task, start):
     routes = {knife: (start[knife], kn, 0.0), vac: (start[vac], vc, 0.0)}
     return routes, {"route": "wax_layers", "layers": [list(z) for z in layers], "strips": [list(s) for s in strips],
                     "phases": [[list(c) if c else None, list(v) if v else None] for c, v in phases], "knife": knife}
+
+
+def _knife_exit(cfg, cut, p, step):
+    """(cut.exit_up) the knife's point straight up out of its slot, exit_up mm over the block (see tube_cut_routes)."""
+    if not cut.get("exit_up"):
+        return []
+    return [W(np.array([p[0], p[1], float(cfg.task.rope_box.z[1]) + float(cut.exit_up)]), step, keep=True)]
+
+
+def excision_routes(cfg, task, start):
+    """Task margin_excision (2026-12-30, user: tasks 3 and 5, "minimize target points to keep it as realistic as
+    possible"): cut a square margin around a lesion in the silicone block, the gripper holding the specimen, then lift
+    it out. Target points only: the knife's corners (cut.path: the first is its way in, from straight above; every next
+    one a supported stroke along a side, no exit between them), its exit up and its start; the gripper's hold on the
+    specimen's top (grasp.point, all the sides) and the lift (grasp.lift_to, once the last side is cut)."""
+    g, cut = task.grasp, task.cut
+    arm = str(g.get("arm", "left"))
+    knife = next(a for a in ARMS if a != arm)
+    G, up = (np.asarray(v, float) for v in (g.point, g.lift_to))
+    path = [np.asarray(t, float) for t in cut.path]
+    opn, hold_n = float(g.open_pct), int(round(float(g.get("hold_s", 0.0)) * 10))
+    step = float(cut.get("step", SPONGE))
+    last = len(path) - 2
+    grip = [W(G, TRANSFER, keep=True),
+            W(G, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("done", last, up.tolist())),
+            W(up, TRANSFER, contact=True), W(up, dwell=hold_n, contact=True)]
+    kn = [W(path[0], step, keep=True)]
+    kn += [W(q, step, straight=True, contact=True, keep=True, stroke=i) for i, q in enumerate(path[1:])]
+    kn += _knife_exit(cfg, cut, path[-1], step) + [W(start[knife], TRANSFER)]
+    routes = {arm: (start[arm], grip, opn), knife: (start[knife], kn, 0.0)}
+    return routes, {"route": "excision", "arm": arm, "gripper_targets": [G.tolist(), up.tolist()],
+                    "knife_targets": [q.tolist() for q in path]}
+
+
+def scoring_routes(cfg, task, start):
+    """Task scoring (2026-12-30, user: task 5, "scoring under retraction"): the gripper takes the free edge of a soft
+    flap lying over the pad (grasp.point), swings it aside and holds it there (grasp.aside); only then does the knife
+    come in (after "retracted") and score its lines (cut.lines: start, end of each; a supported stroke each, in from
+    straight above, out straight up); after the last line the gripper lays the flap back (grasp.point), lets go and
+    goes up. Target points only; the ways between them are SCOTS's."""
+    g, cut = task.grasp, task.cut
+    arm = str(g.get("arm", "left"))
+    knife = next(a for a in ARMS if a != arm)
+    F, A = (np.asarray(v, float) for v in (g.point, g.aside))
+    opn = float(g.open_pct)
+    lines = [[np.asarray(t, float) for t in ln] for ln in cut.lines]
+    step = float(cut.get("step", SPONGE))
+    last = len(lines) - 1
+    F_up = F + np.array([0.0, 0.0, float(g.get("up", 15.0))])
+    grip = [W(F, TRANSFER, keep=True), W(F, jaw=0.0, dwell=CLOSE, contact=True),
+            W(A, TRANSFER, contact=True, mark="retracted", hold=0, leave=("done", last, F.tolist())),
+            W(F, TRANSFER, contact=True), W(F, jaw=opn, dwell=CLOSE, contact=True), W(F_up, TRANSFER, straight=True)]
+    kn = []
+    for i, (s0, s1) in enumerate(lines):
+        kn += [W(s0, step, keep=True, after="retracted" if i == 0 else None),
+               W(s1, step, straight=True, contact=True, keep=True, stroke=i)] + _knife_exit(cfg, cut, s1, step)
+    kn.append(W(start[knife], TRANSFER))
+    routes = {arm: (start[arm], grip, opn), knife: (start[knife], kn, 0.0)}
+    return routes, {"route": "scoring", "arm": arm, "gripper_targets": [F.tolist(), A.tolist()],
+                    "knife_targets": [q.tolist() for ln in lines for q in ln]}

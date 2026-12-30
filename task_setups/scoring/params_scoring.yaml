@@ -1,0 +1,46 @@
+# Task setup scoring (2026-12-30, user: task 5 of the five, "scoring under retraction", scratch_rcm/five_tasks.png;
+# "minimize target points"): a soft silicone flap (the meniscus) hinged along x 318 over the pad (the cartilage); the
+# gripper takes its free edge (x 270), swings it up over the hinge and holds it there (retraction); only then does the
+# knife come in and score a 2 x 2 grid (#) 3 mm deep into the uncovered pad, each line in from straight above and out
+# straight up; then the gripper lays the flap back, lets go and goes up.
+# PLACEHOLDER geometry: the pad is the silicone block of tube_cut (same ports) until the wax knee is printed; the flap
+# is soft and not modelled (the knife only comes in once it is held aside). Every size is a PLACEHOLDER.
+include: [../tube_cut/params_tube_cut.yaml]
+
+rcm:
+  arms:
+    right:
+      nominal: [303.0, 108.0, 79.0] # the relative SCOTS controller's chain: the knife at the grid's far crossing
+    left:
+      nominal: [318.0, 99.0, 130.0] # the gripper holding the flap aside
+
+task:
+  tube: null
+
+tasks:
+  scoring:
+    start_right: [250.0, 115.0, 115.0]
+    goal_right: [250.0, 115.0, 115.0]
+    start_left: [333.0, 125.0, 125.0]
+    goal_left: [270.0, 99.0, 98.0]        # = over the flap's edge, laid back
+    mode: coop
+    coop: {route: scoring, reach: false, pairs: scots, tip_buffer: 0.0, shaft_buffer: 4.5, after_where_it_is: true}
+    wrist:
+      left: [0.0, 0.0, 0.0]
+    grasp:
+      arm: left
+      point: [270.0, 99.0, 83.0]    # the flap's free edge (1 mm over the pad's top, z 82); laid back here
+      aside: [318.0, 99.0, 130.0]   # held up over its hinge (x 318), 48 mm wide: the edge 48 mm above the hinge
+      up: 15.0                      # mm straight up after letting go
+      open_pct: 100.0
+    cut:
+      exit_up: 4.0
+      lines:                        # a 2 x 2 grid, 3 mm deep (z 79), 16 mm apart; along y first, then along x
+        - [[287.0, 82.0, 79.0], [287.0, 116.0, 79.0]]
+        - [[303.0, 116.0, 79.0], [303.0, 82.0, 79.0]]
+        - [[280.0, 108.0, 79.0], [310.0, 108.0, 79.0]]
+        - [[310.0, 90.0, 79.0], [280.0, 90.0, 79.0]]
+      step: 0.75
+    goal_tolerance: 10.0
+    plan: {u_max: 10.0}
+    execute: {gain: 2.0, lookahead: true, settle: 3.0, schedule_pause_dev: 24.0}

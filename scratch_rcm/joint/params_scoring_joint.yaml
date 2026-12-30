@@ -1,0 +1,9 @@
+# pairs: joint over the scoring setup (2026-12-30), as params_tube_cut_joint.yaml: the block a keep-out, free only on a cut
+include: [../../task_setups/scoring/params_scoring.yaml]
+tasks:
+  scoring:
+    tool_tip_error: 1.0   # tools 4 mm apart (user 2026-12-29: "change limit to 4 for all")
+    coop: {pairs: joint, field_strides: [0], block_keepout: true, tube_keepout: false, stuck_sum: true, shaft_keepout: true}
+monitors:
+  tool_separation_R: 2.0
+  shaft_min_distance: 4.0  # as tube_cut (user, option 1)
