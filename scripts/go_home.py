@@ -54,10 +54,16 @@ def main():
     ap.add_argument("--setup", help="the task setup the arms are in (its keep-outs checked too), e.g. "
                                     "scratch_rcm/joint/params_rope_cut_joint.yaml")
     ap.add_argument("--task", help="with --setup: the task (its held wrists)")
+    ap.add_argument("--up", type=float, default=0.0, metavar="MM",
+                    help="first move BOTH tips straight up this far (checked), then home (when the plain way home "
+                         "is refused by a small margin)")
     args = ap.parse_args()
     cfg = config.load_setup(args.setup) if args.setup else config.load()
     if args.task:
         cfg = config.for_task(cfg, args.task)
+    if args.up > 0:                                     # every arm counts as "low": straight up first (plan_lift_out)
+        hardware.GOTO_SPONGE_CLEAR_MM = float("inf")
+        args.lift = args.up
     cfg.goto_lift_mm = args.lift
     # the PDF (CAD) tips are allowed under the cautious first-run rule only (safety.first_run.allow_cad_tips, user
     # 2026-11-13): its 5 mm/s tip cap; every keep-out / shaft / registration gate stays on
