@@ -293,6 +293,11 @@ joint_limits:                   # user 2026-12-30: IN the SCOTS specification (n
                                 # (+v -> -v), so the speed bound v_s <= max_acc * delta / 2 (60 deg/s <-> 1200 deg/s^2,
                                 # user 2026-12-30: "match our 60 deg/s"). Per 20 ms command the switch is not spread
   plan_margin: 0.9              # the spec keeps 90 % of the speed bound (54 deg/s); the plan check uses the full limits
+  memory: true                  # user 2026-12-30: SCOTS WITH MEMORY (nova2scots/memspec.py): state = cell + last tip
+                                # velocity; the next differs by one input step per axis at most, ramped over the step's
+                                # 5 commands (in the model), so the per-command joint acceleration is certified too.
+                                # Stops brake through certified inputs (user: 0.4 s / ~2 mm from 10 mm/s is fine)
+  max_acc_command_deg_s2: 360.0 # deg/s^2, per joint, within every 20 ms command (memory: true; x plan_margin)
                                 # singularity: cells without IK passing reach.j3_min / j5_min / cond_max at every
                                 # corner (and the neighbours') are keep-outs
 

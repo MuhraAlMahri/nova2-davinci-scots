@@ -12,6 +12,11 @@ Mode actions per arm:
                          domain (no certificate) a plain +z retract (assumption ledger: free space above)
     BACKUP_HOLD/RECOVERY hold (nothing streamed; the position-controlled Dobot holds)
 
+SCOTS with memory (joint_limits.memory, nova2scots/memspec.py, user 2026-12-30): the filter's certified set depends on
+the last certified velocity too (one input step per axis from it), the streamed velocity ramps from the last to the
+new one over the step's commands (as in the abstraction), decisions are taken only every delta, and a hold brakes
+through certified inputs toward 0 (uncertified one-step braking outside the certificate) before nothing is streamed.
+
 Copied from rob8501_safe_teleop/safe_teleop/runtime.py (this group, 2026-11); adapted: robot state carries the measured wrist angles (tip and shaft use them), the wrist monitor, per-arm geometry, the feedback-age monitor and
 (two-arm plans) the schedule monitor.
 """
@@ -20,6 +25,7 @@ import time
 
 import numpy as np
 
+from . import memspec
 from . import monitors as mon
 from .arm import Arm
 from .config import derived
@@ -43,6 +49,10 @@ class ArmState:
         self.v = None                                              # rcm: certified sideways velocity of the pivot
         self.l = np.zeros(2)                                       # rcm: measured shaft offset at the pivot
         self.next_decision = 0.0
+        self.u_last, self.u_from = np.zeros(3), np.zeros(3)         # memory: the step's ramp (last -> new certified)
+        self.v_last, self.v_from = np.zeros(2), np.zeros(2)         # memory: the same for the pivot's correction
+        self.k_cmd = 0
+        self.l_hat = None
         self.p_pred = None
         self.results = {}
         self.retract_since = None
@@ -86,6 +96,12 @@ class Runtime:
         self.norm_cap = norm_cap
         self.teleop, self.camera, self.force = teleop, camera, force
         self.arms = {a: ArmState(cfg, a, c) for a, c in controllers.items()}
+        self.memory = memspec.enabled(cfg)
+        self.n_cmd = memspec.n_commands(cfg)
+        if self.memory:                                  # SCOTS with memory: the filter sees (cell, last velocity)
+            for name, a in self.arms.items():
+                a.mem = memspec.load_or_synthesize(cfg, name)
+                a.ctrl = memspec.View(a.mem, a.ctrl, a)
         # remote centre of motion (task_setups/rcm): the lateral controller (shaft offset at the pivot <= 5 mm), shared
         # by both arms (the same specification under each robot id)
         self.lateral = None
@@ -94,6 +110,7 @@ class Runtime:
             self.lateral = Lateral(cfg)
             self.lateral_allowed, self.lateral_domain, _ = self.lateral.synthesize()
             self.lateral_gain = float(cfg.rcm.lateral.get("gain", 5.0))
+            self.mem_lateral = memspec.lateral(cfg) if self.memory else None
         self.dt = 1.0 / cfg.timing.stream_hz
         self.delta = cfg.timing.delta
         top = cfg.task.sponge.top_z
@@ -179,7 +196,7 @@ class Runtime:
             before = a.supervisor.mode
             d = a.supervisor.update(now, results, sample.seq if sample else None, in_slow, retract_done)
             changed = d.mode != before
-            if decision or changed:
+            if decision or (changed and not self.memory):       # memory: a new input only at a step boundary
                 a.filter = None
                 if d.mode in (Mode.NOMINAL, Mode.DEGRADED):
                     uN = sample.u if sample else np.zeros(3)
@@ -217,7 +234,12 @@ class Runtime:
                     a.u = None
                 if decision:
                     a.next_decision = now + self.delta
-            if l_hat is not None and (decision or changed):  # rcm: the sideways correction, certified, held for delta
+            a.l_hat = l_hat
+            if l_hat is not None and self.memory and decision:   # memory: certified from (offset, last correction)
+                cand = self.mem_lateral.safe_inputs(l_hat, a.v_last) if a.u is not None else np.empty((0, 2))
+                a.v = (cand[int(np.argmin(np.linalg.norm(cand + self.lateral_gain * l_hat, axis=1)))]
+                       if len(cand) else None)
+            elif l_hat is not None and not self.memory and (decision or changed):  # rcm: the sideways correction, certified, held for delta
                 a.v = (self.lateral.filter(self.lateral_allowed, l_hat, -self.lateral_gain * l_hat)
                        if a.u is not None else None)
             pending.append((name, a, d, decision, sample, p_meas, p_hat, results))
@@ -237,13 +259,27 @@ class Runtime:
                 self.gate_results = [g for g in gate if not g.ok]
         for name, a, d, decision, sample, p_meas, p_hat, results in pending:
             states_name = states[name]
-            if decision:
-                a.p_pred = p_hat + self.delta * (a.u if a.u is not None else 0.0)
-            if a.arm.pivot is not None:
-                self.robot.command(name, self.smoothed(a), self.dt, pivot_v=a.v if a.u is not None else None)
+            if self.memory:
+                if decision:
+                    self.memory_step(a, p_hat)
+                a.k_cmd += 1
+                su = memspec.ramp(a.u_from, a.u_last, a.k_cmd, self.n_cmd)
+                sv = memspec.ramp(a.v_from, a.v_last, a.k_cmd, self.n_cmd)
+                at_rest = not (np.any(a.u_from) or np.any(a.u_last) or np.any(a.v_from) or np.any(a.v_last))
+                send = None if (at_rest and a.u is None) else su        # hold at rest: nothing streamed
+                if a.arm.pivot is not None:
+                    self.robot.command(name, send, self.dt, pivot_v=sv if send is not None else None)
+                else:
+                    self.robot.command(name, send, self.dt)
+                a.predictor.record(now, su if send is not None else np.zeros(3), self.dt)
             else:
-                self.robot.command(name, self.smoothed(a), self.dt)
-            a.predictor.record(now, a.u if a.u is not None else np.zeros(3), self.dt)
+                if decision:
+                    a.p_pred = p_hat + self.delta * (a.u if a.u is not None else 0.0)
+                if a.arm.pivot is not None:
+                    self.robot.command(name, self.smoothed(a), self.dt, pivot_v=a.v if a.u is not None else None)
+                else:
+                    self.robot.command(name, self.smoothed(a), self.dt)
+                a.predictor.record(now, a.u if a.u is not None else np.zeros(3), self.dt)
             failed = [r.name for r in results if not r.ok]
             self.log.append(dict(t=now, arm=name, mode=d.mode.value, p=p_meas.copy(), p_hat=p_hat.copy(),
                                  q=np.array(states_name[1], float), theta=np.array(states_name[3], float),
@@ -259,6 +295,25 @@ class Runtime:
         self.robot.advance(self.dt)
         self.last_tick = time.perf_counter() - t_start
         return self.log[-len(self.arms):]
+
+    def memory_step(self, a, p_hat):
+        """Memory, at a step boundary: a hold brakes (certified input nearest 0, else one input step per axis toward 0,
+        uncertified), then the step's ramp is set: last -> new certified velocity, over n_cmd commands."""
+        if a.u is None and np.any(a.u_last):
+            cand = a.ctrl.safe_inputs(p_hat)
+            a.u = (cand[int(np.argmin(np.linalg.norm(cand, axis=1) + 1e-6 * np.linalg.norm(cand - a.u_last, axis=1)))]
+                   if len(cand) else memspec.brake(a.u_last, a.mem.ueta))
+        if a.arm.pivot is not None and a.v is None and np.any(a.v_last):
+            cand = self.mem_lateral.safe_inputs(a.l_hat, a.v_last) if a.l_hat is not None else np.empty((0, 2))
+            a.v = (cand[int(np.argmin(np.linalg.norm(cand, axis=1)))] if len(cand)
+                   else memspec.brake(a.v_last, self.mem_lateral.ueta))
+        if a.u is not None:            # (an uncertified backup move, e.g. the plain +z retract outside the domain: one
+            s = a.mem.ueta             # input step per axis from the last velocity at most, as every certified one)
+            a.u = a.u_last + np.clip(np.asarray(a.u, float) - a.u_last, -s, s)
+        a.u_from, a.u_last = a.u_last, (np.asarray(a.u, float).copy() if a.u is not None else np.zeros(3))
+        a.v_from, a.v_last = a.v_last, (np.asarray(a.v, float).copy() if a.v is not None else np.zeros(2))
+        a.k_cmd = 0
+        a.p_pred = p_hat + self.delta * (a.u_from + memspec.ramp_fraction(self.cfg) * (a.u_last - a.u_from))
 
     def transitions(self):
         return {name: a.supervisor.transitions for name, a in self.arms.items()}

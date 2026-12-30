@@ -39,7 +39,8 @@ tasks:
   rope_cut:
     start_right: [264.8, 175.6, 165.0]    # the knife waits at the main tasks' start pose
     goal_right: [320.8, 121.6, 76.0]      # = cut.targets[1]
-    start_left: [347.8, 81.6, 140.0]      # in front of the rope end (certified with the pivot)
+    start_left: [345.3, 76.6, 135.0]      # in front of the rope end (certified with the pivot; user 2026-12-30: moved 5 mm off the
+                                          # pivot-reach keep-out above it, was [347.8, 81.6, 140.0]: SCOTS with memory starts from rest)
     goal_left: [316.8, 121.6, 196.0]      # = grasp.lift_to
     mode: coop
     coop: {route: rope_cut, reach: false, pairs: scots, tip_buffer: 0.0, shaft_buffer: 4.5}   # pairs: SCOTS (the

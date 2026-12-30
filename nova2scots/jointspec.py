@@ -150,21 +150,17 @@ def cell_bounds(Q, S, eta, steps):
     return flat(B), flat(bad)
 
 
-def masks(cfg, problem, log=print):
-    """(admissible[x, u] by the joint-speed bound, avoid[x] by IK / singularity) for a synthesis Problem (cached)."""
+def tables(cfg, problem, log=print):
+    """(B[x, axis, joint] deg/mm, bad[x], LB[x, joint] deg/mm) of a synthesis Problem's grid (cached; the joint table
+    does not depend on the limits' values)."""
     from .controller import config_hash
-    base = copy.deepcopy(cfg)                  # (the joint table does not depend on the limits' values)
+    base = copy.deepcopy(cfg)
     base.pop("joint_limits", None)
     path = CACHE / f"{problem.arm}_{config_hash(base)}.npz"
-    v_s = speed_bound(cfg)
-    # the pivot's sideways correction (rcm.lateral, its own SCOTS controller, any of its inputs, up to u_max per
-    # axis) turns the joints too: its worst share is taken off each joint's budget in every cell
-    lat_v = float(cfg.rcm.lateral.u_max) if problem.rcm is not None else 0.0
     if path.exists():
         with np.load(path) as d:
             if int(d["version"]) == VERSION:
-                B, bad, LB = d["B"], d["bad"], d["LB"]
-                return _admissible(B, LB, lat_v, problem.inputs().astype(float), v_s), bad, _info(B, bad, v_s, LB, lat_v)
+                return d["B"], d["bad"], d["LB"]
     Q, S, L = node_ik(cfg, problem.arm, problem.lb.astype(float), problem.eta.astype(float), problem.steps, log)
     B, bad = cell_bounds(Q, S, problem.eta.astype(float), problem.steps)
     LB = lateral_bounds(L, problem.steps, problem.rcm is not None)
@@ -172,6 +168,16 @@ def masks(cfg, problem, log=print):
     LB[~np.isfinite(LB)] = 1e9
     CACHE.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(path, B=B.astype(np.float32), bad=bad, LB=LB.astype(np.float32), version=VERSION)
+    return B.astype(np.float32), bad, LB.astype(np.float32)
+
+
+def masks(cfg, problem, log=print):
+    """(admissible[x, u] by the joint-speed bound, avoid[x] by IK / singularity) for a synthesis Problem (cached)."""
+    v_s = speed_bound(cfg)
+    # the pivot's sideways correction (rcm.lateral, its own SCOTS controller, any of its inputs, up to u_max per
+    # axis) turns the joints too: its worst share is taken off each joint's budget in every cell
+    lat_v = float(cfg.rcm.lateral.u_max) if problem.rcm is not None else 0.0
+    B, bad, LB = tables(cfg, problem, log)
     return _admissible(B, LB, lat_v, problem.inputs().astype(float), v_s), bad, _info(B, bad, v_s, LB, lat_v)
 
 
