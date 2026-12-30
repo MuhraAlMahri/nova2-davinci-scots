@@ -101,51 +101,60 @@ class FlapAnimation(_Marks):
 
 
 class PlugAnimation(_Marks):
-    """margin_excision: the plug (the square inside the margin cut.path) drawn as a sheet of strips along x on the
-    block's top. Once the gripper (jaws closed, at the plug's edge) lifts, the plug bends up: each strip rises from where
-    it is still attached (the last side, until the knife has cut past it) to the jaws and hangs down past them to its
-    free end; strips farther (in y) from the jaws rise less. Cut all round, it hangs from the jaws."""
-    plug_rgba = (0.7, 0.5, 0.9, 1.0)
+    """margin_excision: the silicone layer inside the square margin (cut.path) drawn as a slab of touching strips along
+    x, on the block's top. With grasp.edge (2026-12-30, user: "it should all be silicon ... the gripper lifts the flap,
+    and the knife dissects it horizontally"): once the jaws close on the edge it follows them, bending up from where it
+    is still attached to the block (the peel line: the knife's farthest row under it, cut.under); cut under all of it,
+    it hangs from the jaws. Without grasp.edge: the old plug, lifted at grasp.point, attached on the last side."""
+    plug_rgba = (0.70, 0.72, 0.75, 1.0)
 
     def __init__(self, cfg, task):
         P = np.array([np.asarray(q, float) for q in task.cut.path])
         self.top = float(cfg.task.rope_box.z[1])
         self.lo, self.hi = P[:, :2].min(0), P[:, :2].max(0)
-        a, b = P[-2], P[-1]                                       # the last side: attached until it is cut
-        self.ax = 0 if abs(a[0] - b[0]) < 1e-6 else 1             # it runs along y (x fixed) or along x
-        self.side = a.copy()
-        self.G = np.asarray(task.grasp.point, float)
-        self.arm = str(task.grasp.get("arm", "left"))
-        self.ys = np.linspace(self.lo[1], self.hi[1], int((self.hi[1] - self.lo[1]) // 2.6) + 1)
-        self.xs = np.linspace(self.lo[0], self.hi[0], 24)
-        self.held = False
-        self.freed = set()                                        # strips whose attachment the knife has cut
+        g = task.grasp
+        self.E = np.asarray(g.edge if g.get("edge") is not None else g.point, float)
+        self.arm = str(g.get("arm", "left"))
+        U = np.array([np.asarray(q, float) for q in (task.cut.get("under") or [])]).reshape(-1, 3)
+        self.u_end = float(U[:, 0].min()) if len(U) else self.lo[0]
+        self.ys = np.linspace(self.lo[1] + 2.0, self.hi[1] - 2.0, int((self.hi[1] - self.lo[1] - 4.0) // 3.6) + 1)
+        self.held, self.free = False, False
+        self.hinge = self.hi[0] - 4.0                             # peel line: attached for x below it
         self.marks, self.cur = [], None
+
+    def _mark(self, knife_tip):                                   # the margin only (not the cut under the layer)
+        k = np.asarray(knife_tip, float)
+        on_side = min(abs(k[0] - self.lo[0]), abs(k[0] - self.hi[0]), abs(k[1] - self.lo[1]), abs(k[1] - self.hi[1])) < 2.0
+        if on_side and not self.held:
+            return _Marks._mark(self, knife_tip)
+        self.cur = None
 
     def update(self, grip_tip, knife_tip, jaw):
         g, k = np.asarray(grip_tip, float), np.asarray(knife_tip, float)
-        if jaw < 5.0 and np.linalg.norm(g[:2] - self.G[:2]) < 15.0:
+        if jaw < 5.0 and (self.held or np.linalg.norm(g[:2] - self.E[:2]) < 6.0):
             self.held = True
         elif jaw >= 5.0:
             self.held = False
-        if k[2] < self.top and self.ax == 0 and abs(k[0] - self.side[0]) < 3.0:   # the knife on the last side
-            self.freed |= {i for i, y in enumerate(self.ys) if abs(y - k[1]) < 1.5}
+        inside = self.lo[0] + 1.0 < k[0] < self.hi[0] - 1.0 and self.lo[1] - 1.0 < k[1] < self.hi[1] + 1.0
+        if self.held and k[2] < self.top and inside:              # the knife under the layer: the peel line moves
+            self.hinge = min(self.hinge, float(k[0]) - 2.0)
+        if self.held and self.hinge <= self.u_end - 1.0 and k[2] > self.top:
+            self.free = True                                      # cut under all of it and the knife out
         self._mark(knife_tip)
-        lift = max(0.0, float(g[2]) - self.G[2]) if self.held else 0.0
+        z0, r = self.top - 1.5, 2.6
+        L = float(self.hi[0] - self.lo[0])
         out = []
-        for i, y in enumerate(self.ys):
-            f = max(0.2, 1.0 - 0.6 * abs(y - g[1]) / max(1e-6, self.hi[1] - self.lo[1]))
-            zg = self.top + 1.0 + lift * f                        # this strip's height at the jaws' x
-            xg = float(np.clip(g[0], self.lo[0], self.hi[0]))
-            free = i in self.freed or len(self.freed) >= len(self.ys) - 1
-            z = np.empty(len(self.xs))
-            for j, x in enumerate(self.xs):
-                if x >= xg:                                       # toward the attached side
-                    za = zg if free else self.top + 1.0
-                    t = (x - xg) / max(1e-6, self.hi[0] - xg)
-                    z[j] = zg + (za - zg) * t
-                else:                                             # the free part hangs from the jaws
-                    z[j] = max(self.top + 1.0, zg - 0.35 * (xg - x))
-            pts = np.c_[self.xs, np.full(len(self.xs), y), z]
-            out.append((pts, 1.6, self.plug_rgba))
+        for y in self.ys:
+            if not self.held or g[2] < self.top + 3.5:            # flat on the block
+                pts = np.array([[self.lo[0], y, z0], [self.hi[0], y, z0]])
+            elif self.free:                                       # it hangs from the jaws
+                a = np.array([g[0], y, g[2] - 1.0 - 0.1 * abs(y - g[1])])
+                pts = _bezier(a, a + [-0.3 * L, 0.0, -0.05 * L], a + [-0.45 * L, 0.0, -0.7 * L])
+            else:                                                 # attached up to the peel line, bent up to the jaws
+                h = max(self.lo[0], self.hinge)
+                e = np.array([g[0], y, g[2] - 1.0 - 0.12 * abs(y - g[1])])
+                a = np.array([h, y, z0])
+                bend = _bezier(a, a + [0.5 * (e[0] - h), 0.0, 0.0], e)
+                pts = np.vstack([[[self.lo[0], y, z0]], bend]) if h > self.lo[0] + 0.5 else bend
+            out.append((pts, r, self.plug_rgba))
         return out + self._mark_tubes()

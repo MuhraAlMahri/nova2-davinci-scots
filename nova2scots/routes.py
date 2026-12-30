@@ -799,7 +799,16 @@ def excision_routes(cfg, task, start):
     possible"): cut a square margin around a lesion in the silicone block, the gripper holding the specimen, then lift
     it out. Target points only: the knife's corners (cut.path: the first is its way in, from straight above; every next
     one a supported stroke along a side, no exit between them), its exit up and its start; the gripper's hold on the
-    specimen's top (grasp.point, all the sides) and the lift (grasp.lift_to, once the last side is cut)."""
+    specimen's top (grasp.point, all the sides) and the lift (grasp.lift_to, once the last side is cut).
+
+    With grasp.edge (2026-12-30, user: "the gripper maybe should support in the center of the square being cut, if the
+    tools will collide it can change positions similar to tube cut, but then after it is done, the gripper lifts the
+    flap, and the knife dissects it horizontally as if to remove the layer"): the gripper presses on the square's
+    centre (grasp.point) for the sides; from side grasp.regrasp_from on it holds at its backup point (grasp.regrasp;
+    it moves there with the knife standing at the corner, as tube_cut). Then it takes the specimen's edge
+    (grasp.edge), lifts it (grasp.lift_to) and holds it while the knife cuts under it at the margin's depth
+    (cut.under: its points, every one a supported stroke, in rows across the square away from the lifted edge). Last
+    it lifts the freed layer away (grasp.away) and the knife goes back where it started."""
     g, cut = task.grasp, task.cut
     arm = str(g.get("arm", "left"))
     knife = next(a for a in ARMS if a != arm)
@@ -808,23 +817,49 @@ def excision_routes(cfg, task, start):
     opn, hold_n = float(g.open_pct), int(round(float(g.get("hold_s", 0.0)) * 10))
     step = float(cut.get("step", SPONGE))
     last = len(path) - 2
-    if bool(cut.get("last_under_traction", False)):
+    kn = [W(path[0], step, keep=True)]
+    kn += [W(q, step, straight=True, contact=True, keep=True, stroke=i) for i, q in enumerate(path[1:])]
+    if g.get("edge") is not None:
+        E, away = np.asarray(g.edge, float), np.asarray(g.away, float)
+        under = [np.asarray(t, float) for t in cut.under]
+        rise = np.array([0.0, 0.0, float(g.get("regrasp_up", 10.0))])  # the open jaws straight up off the silicone
+        n_side = len(path) - 1
+        last_u = n_side + len(under) - 1
+        r0 = int(g.get("regrasp_from", n_side))
+        grip = [W(G, TRANSFER, keep=True)]
+        if r0 < n_side:                                     # the backup hold for the sides r0 ...
+            Bk = np.asarray(g.regrasp, float)
+            grip += [W(G, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("done", r0 - 1, Bk.tolist())),
+                     W(G, jaw=opn, dwell=CLOSE, contact=True), W(G + rise, TRANSFER, straight=True),
+                     W(Bk + rise, TRANSFER), W(Bk, TRANSFER, straight=True, keep=True),
+                     W(Bk, jaw=0.0, dwell=CLOSE, contact=True, hold=r0, leave=("done", n_side - 1, E.tolist())),
+                     W(Bk, jaw=opn, dwell=CLOSE, contact=True), W(Bk + rise, TRANSFER, straight=True)]
+        else:
+            grip += [W(G, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("done", n_side - 1, E.tolist())),
+                     W(G, jaw=opn, dwell=CLOSE, contact=True), W(G + rise, TRANSFER, straight=True)]
+        grip += [W(E + rise, TRANSFER), W(E, TRANSFER, straight=True, keep=True), W(E, jaw=0.0, dwell=CLOSE, contact=True),
+                 W(up, TRANSFER, contact=True, hold=n_side, leave=("done", last_u, away.tolist())),
+                 W(away, TRANSFER, contact=True), W(away, dwell=hold_n, contact=True)]
+        kn += [W(q, step, straight=True, contact=True, keep=True, stroke=n_side + i) for i, q in enumerate(under)]
+        end = under[-1]
+        targets = [G.tolist(), E.tolist(), up.tolist(), away.tolist()]
+    elif bool(cut.get("last_under_traction", False)):
         # (2026-12-30) the last side cut with the specimen lifted (grasp.lift_to, held there): the gripper's shaft leans
         # over the far side, where the instruments crossed (2.4 mm at best with the plug held down, limit 4)
         grip = [W(G, TRANSFER, keep=True),
                 W(G, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("done", last - 1, up.tolist())),
                 W(up, TRANSFER, contact=True, hold=1, leave=("done", last, up.tolist())),
                 W(up, dwell=hold_n, contact=True)]
+        end, targets = path[-1], [G.tolist(), up.tolist()]
     else:
         grip = [W(G, TRANSFER, keep=True),
                 W(G, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("done", last, up.tolist())),
                 W(up, TRANSFER, contact=True), W(up, dwell=hold_n, contact=True)]
-    kn = [W(path[0], step, keep=True)]
-    kn += [W(q, step, straight=True, contact=True, keep=True, stroke=i) for i, q in enumerate(path[1:])]
-    kn += _knife_exit(cfg, cut, path[-1], step) + [W(start[knife], TRANSFER)]
+        end, targets = path[-1], [G.tolist(), up.tolist()]
+    kn += _knife_exit(cfg, cut, end, step) + [W(start[knife], TRANSFER)]
     routes = {arm: (start[arm], grip, opn), knife: (start[knife], kn, 0.0)}
-    return routes, {"route": "excision", "arm": arm, "gripper_targets": [G.tolist(), up.tolist()],
-                    "knife_targets": [q.tolist() for q in path]}
+    return routes, {"route": "excision", "arm": arm, "gripper_targets": targets,
+                    "knife_targets": [q.tolist() for q in path + [np.asarray(t, float) for t in (cut.get("under") or [])]]}
 
 
 def scoring_routes(cfg, task, start):

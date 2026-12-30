@@ -168,6 +168,10 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
     if flap is not None:
         f_jaw = np.asarray(traj.get("jaw", {}).get(flap.arm, np.zeros(len(t))), float)
         f_knife = next(a for a in ARMS if a != flap.arm)
+        if isinstance(flap, flap_anim.FlapAnimation):    # scoring (user 2026-12-30: "put wax under the flap (yellow),
+            from .mjscene import COLORS                  # not silicon"): the block drawn as wax
+            for gid in [g for g in range(scene.model.ngeom) if scene.model.geom(g).name == "silicone_block"]:
+                scene.model.geom_rgba[gid] = [float(v) for v in COLORS["wax"].split()]
     # task_setups/wax_layers: the wax layers drawn changing (nova2scots/wax_anim.py; a scripted picture, not physics):
     # each layer takes the cut colour once the knife has sliced under it and fades out as the nozzle sweeps it
     from .wax_anim import WaxAnimation
