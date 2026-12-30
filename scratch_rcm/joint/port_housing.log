@@ -1,0 +1,9 @@
+D 18 w 13 (cut 4 mm from the side, z 73.5): knife ports clear 317: none with the housing >= 14 (best reachable housing None)
+D 18 w 15 (cut 6 mm from the side, z 73.5): knife ports clear 481: none with the housing >= 14 (best reachable housing None)
+D 18 w 17 (cut 8 mm from the side, z 73.5): knife ports clear 602: none with the housing >= 14 (best reachable housing None)
+D 18 w 19 (cut 10 mm from the side, z 73.5): knife ports clear 761: none with the housing >= 14 (best reachable housing None)
+D 18 w 21 (cut 12 mm from the side, z 73.5): knife ports clear 890: none with the housing >= 14 (best reachable housing (0.0, ('right housing-camera', [250.0, 115.0, 115.0]), [240.6, 213.6, 295.0]))
+D 18 w 23 (cut 14 mm from the side, z 73.5): knife ports clear 1017: none with the housing >= 14 (best reachable housing (9.2, ('right housing-camera', [271.0, 46.0, 74.0]), [221.5, 224.6, 283.1]))
+D 18 w 25 (cut 16 mm from the side, z 73.5): knife ports clear 1141: WORKS tools cut A 22.0, cut B 15.7, knife shaft 3.0, housing 16.8 (('right housing-camera', [269.0, 58.0, 74.0])), knife port [223.3, 221.4, 244.5]
+D 18 w 27 (cut 18 mm from the side, z 73.5): knife ports clear 1236: WORKS tools cut A 24.2, cut B 17.0, knife shaft 3.8, housing 38.2 (('right housing-camera', [267.0, 46.0, 74.0])), knife port [200.8, 232.2, 269.7]
+D 18 w 29 (cut 20 mm from the side, z 73.5): knife ports clear 1327: WORKS tools cut A 26.0, cut B 16.4, knife shaft 5.1, housing 37.4 (('right housing-camera', [265.0, 46.0, 74.0])), knife port [200.8, 232.2, 269.7]

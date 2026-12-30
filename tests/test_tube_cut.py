@@ -38,7 +38,7 @@ def test_two_cuts_one_each_side_from_different_ends(cfg, route):
     k = [np.asarray(p, float) for p in cfg.tasks.tube_cut.cut.targets]
     x, rad = cfg.task.tube.ends[0][0], cfg.task.tube.radius
     start, far = geometry.tube_points(cfg)
-    assert np.isclose(x - k[0][0], rad + 12.0) and np.isclose(k[2][0] - x, rad + 12.0)   # 12 mm from its sides
+    assert np.isclose(x - k[0][0], rad + 16.0) and np.isclose(k[2][0] - x, rad + 16.0)   # 16 mm from its sides
     assert k[0][0] == k[1][0] and k[2][0] == k[3][0]                      # along the tube
     assert k[0][1] < start[1] and k[1][1] > far[1]                        # cut A from the grip's end to the far end
     assert k[2][1] > far[1] and k[3][1] < start[1]                        # cut B from the far end toward the grip
