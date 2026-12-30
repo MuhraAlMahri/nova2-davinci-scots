@@ -163,8 +163,8 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
         g_jaw = np.asarray(traj.get("jaw", {}).get(g_arm, np.zeros(len(t))), float)
         opened = np.maximum.accumulate(g_jaw > 50.0)              # the jaws opened over the rope once ...
     # task_setups/scoring (2026-12-30): the soft flap (turned up by the gripper) and the score marks (nova2scots/flap_anim.py)
-    from .flap_anim import FlapAnimation
-    flap = FlapAnimation.for_config(cfg, task_name)
+    from . import flap_anim
+    flap = flap_anim.for_config(cfg, task_name)          # (margin_excision: the plug, lifted and cut free)
     if flap is not None:
         f_jaw = np.asarray(traj.get("jaw", {}).get(flap.arm, np.zeros(len(t))), float)
         f_knife = next(a for a in ARMS if a != flap.arm)

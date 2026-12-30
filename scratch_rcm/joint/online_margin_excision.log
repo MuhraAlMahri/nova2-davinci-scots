@@ -1,15 +1,13 @@
   left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
 1/5 safety controllers (SCOTS safety, both arms)
-  right: safety controller (numpy; 392084 cells x 729 inputs) ...
-  right: synthesized (numpy), 178464 certified cells of 392084
-  left: safety controller (numpy; 392084 cells x 729 inputs) ...
-  left: synthesized (numpy), 116580 certified cells of 392084
+  right: cache (numpy), 178464 certified cells of 392084
+  left: cache (numpy), 116580 certified cells of 392084
 2/5 online joint SCOTS: reach tables (built once, then loaded)
   monitors: ON (backup)
-  online: built 70 tables and masks (nominal run 63.9 s on the model; 28 own tables more: every target point x mask), saved to margin_excision_7c7b960c6b377728_w0_T0.7_h1_g2_m2.npz in 158.4 s
+  online: loaded 70 tables from margin_excision_7c7b960c6b377728_w0_T0.7_h1_g2_m2.npz in 20.2 s
 3/5 online run (fake Nova 2 controllers, dry run)
   streaming to the fake Nova 2 controllers in real time: plan 243.0 s
-  online: {'steps': 645, 'prepare_s': 158.4, 'step_ms': {'median': 0.04, 'p99': 0.09, 'max': 16.54, 'over_delta': 0}, 'late_tables': {}, 'reused_tables': {}, 'disturbance_mm_s': {'right': {'median': 0.07, 'p99': 1.34, 'max': 3.1}, 'left': {'median': 0.0, 'p99': 0.88, 'max': 1.34}}}
+  online: {'steps': 645, 'prepare_s': 20.2, 'step_ms': {'median': 0.04, 'p99': 0.08, 'max': 18.75, 'over_delta': 0}, 'late_tables': {}, 'reused_tables': {}, 'disturbance_mm_s': {'right': {'median': 0.07, 'p99': 1.34, 'max': 3.1}, 'left': {'median': 0.0, 'p99': 0.92, 'max': 1.51}}}
   online moves checked: 64.5 s; tips >= 12.5 mm, shafts >= 11.5 mm, 0 of 1290 sub-steps uncertified
 4/5 video, plot, summary
     video  10.0 / 67.5 s
@@ -18,12 +16,12 @@
     video  40.0 / 67.5 s
     video  50.0 / 67.5 s
     video  60.0 / 67.5 s
-  video: 1688 frames 1520x720 in 21 s -> /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/margin_excision_online/video.mp4
+  video: 1688 frames 1520x720 in 29 s -> /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/margin_excision_online/video.mp4
 
-# Simulation: task margin_excision (2026-12-30 22:00)
+# Simulation: task margin_excision (2026-12-30 22:39)
 
 - Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
-- Controllers: right synthesized (numpy); left synthesized (numpy); plan: online (joint SCOTS every 0.1 s).
+- Controllers: right cache (numpy); left cache (numpy); plan: online (joint SCOTS every 0.1 s).
 - **Task time: 64.36 s** (both tips settled within 1.1 mm of the plan's end); plan 64.5 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
 - Final error to the plan end: right 0.4 mm, left 0.0 mm (to the task goal: right 0.1 / left 0.2 mm; the plan ends inside the 10 mm goal box).
 - Max deviation from the schedule: right 0.4 mm, left 0.2 mm.
@@ -68,4 +66,4 @@ Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED box
 
 Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.
 
-(total 372 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/margin_excision_online
+(total 125 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/margin_excision_online

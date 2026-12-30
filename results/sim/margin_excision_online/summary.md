@@ -1,7 +1,7 @@
-# Simulation: task margin_excision (2026-12-30 22:00)
+# Simulation: task margin_excision (2026-12-30 22:39)
 
 - Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
-- Controllers: right synthesized (numpy); left synthesized (numpy); plan: online (joint SCOTS every 0.1 s).
+- Controllers: right cache (numpy); left cache (numpy); plan: online (joint SCOTS every 0.1 s).
 - **Task time: 64.36 s** (both tips settled within 1.1 mm of the plan's end); plan 64.5 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
 - Final error to the plan end: right 0.4 mm, left 0.0 mm (to the task goal: right 0.1 / left 0.2 mm; the plan ends inside the 10 mm goal box).
 - Max deviation from the schedule: right 0.4 mm, left 0.2 mm.
