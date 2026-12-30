@@ -609,6 +609,32 @@ def tube_cut_routes(cfg, task, start):
     step = float(cut.get("step", SPONGE))
     n_cuts = len(k) // 2
 
+    rg = g.get("regrasp")
+    if rg is not None:
+        # grasp.regrasp = a backup point on the tube (2026-12-30, user: "when u get stuck during a hard crossover, you
+        # are allowed to change the gripper position to another backup point on the tube (and of course no cutting
+        # without gripper support) ... only once for the further side of the cut"): the tube held down, no free end.
+        # The gripper holds the start (grasp.point) for cut A and the far part of the last cut; once SCOTS certifies
+        # the backup hold with the knife standing where it is in that cut (leave "rest"), it lets go and moves there
+        # (the knife stands still meanwhile: it cuts only while held), and holds it for the rest of the cut; then it
+        # pulls the tube up to target 2. Each cut runs back to front (cut.targets).
+        Bk = np.asarray(rg, float)
+        c = n_cuts - 1
+        grip = [W(S, TRANSFER, keep=True),
+                W(S, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("rest", c, Bk.tolist())),
+                W(S, jaw=opn, dwell=CLOSE, contact=True),
+                W(Bk, TRANSFER, keep=True),
+                W(Bk, jaw=0.0, dwell=CLOSE, contact=True, hold=c, leave=("done", c, g2.tolist())),
+                W(g2, TRANSFER, contact=True), W(g2, dwell=hold_n, contact=True)]
+        kn = []
+        for i in range(n_cuts):
+            kn += [W(k[2 * i], step, keep=True),
+                   W(k[2 * i + 1], step, straight=True, contact=True, keep=True, stroke=i)]
+        kn.append(W(start[knife], TRANSFER))   # then back where it started (its way out is SCOTS's)
+        routes = {arm: (start[arm], grip, opn), knife: (start[knife], kn, 0.0)}
+        return routes, {"route": "tube_cut", "arm": arm, "gripper_targets": [S.tolist(), g2.tolist()],
+                        "gripper_backup": Bk.tolist(), "knife_targets": [p.tolist() for p in k]}
+
     lift = g.get("lift_hold")                  # 2026-12-29 (user): the gripper and the knife never swap places
     if lift is not None:
         # grasp.lift_hold = mm: the gripper grips the tube's free start, lifts it that much straight up and holds it

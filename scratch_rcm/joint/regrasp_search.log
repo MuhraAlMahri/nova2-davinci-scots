@@ -1,0 +1,7 @@
+D 18: gripper ports 31, backup y reachable (count per y): [31, 31, 31, 31, 31, 31, 31, 31, 31, 29]
+D 18 w 13 (cut 4 mm from the side, z 73.5): knife ports clear + reachable 0: none (best cut A -99.0, cut B with a switch -99.0, + hop -99.0)
+D 18 w 15 (cut 6 mm from the side, z 73.5): knife ports clear + reachable 0: none (best cut A -99.0, cut B with a switch -99.0, + hop -99.0)
+D 18 w 17 (cut 8 mm from the side, z 73.5): knife ports clear + reachable 0: none (best cut A -99.0, cut B with a switch -99.0, + hop -99.0)
+D 18 w 19 (cut 10 mm from the side, z 73.5): knife ports clear + reachable 0: none (best cut A -99.0, cut B with a switch -99.0, + hop -99.0)
+D 18 w 21 (cut 12 mm from the side, z 73.5): knife ports clear + reachable 0: none (best cut A -99.0, cut B with a switch -99.0, + hop -99.0)
+D 18 w 23 (cut 14 mm from the side, z 73.5): knife ports clear + reachable 2: WORKS 20.0 (cut A 20.0, B with front grip 23.6, B with back grip 22.2, hop 21.1) switch at y 72 backup y 148 knife during hop +[-40, 0, 40] hop up/out (30, 25)  knife shaft 2.5  ports L [403.0, 134.3, 188.4] R [240.8, 245.1, 231.5]
