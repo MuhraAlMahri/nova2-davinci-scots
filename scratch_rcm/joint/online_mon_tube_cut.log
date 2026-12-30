@@ -1,0 +1,50 @@
+  left wrist held at roll / pitch / yaw [0.0, 0.0, 0.0] deg for this task
+1/5 safety controllers (SCOTS safety, both arms)
+  right: cache (numpy), 280584 certified cells of 392084
+  left: cache (numpy), 116580 certified cells of 392084
+2/5 online joint SCOTS: reach tables (built once, then loaded)
+  monitors: ON (backup)
+  online: loaded 72 tables from tube_cut_1dedbb3a3dc42a20_w0_T0.7_h1_g2_m2.npz in 20.6 s
+3/5 online run (fake Nova 2 controllers, dry run)
+  streaming to the fake Nova 2 controllers in real time: plan 243.0 s
+  online: the planner stopped: RuntimeError: coop: not finished within 240 s (knife at target point 0/5 [257.9216187357083, 67.9215626157394, 98.91108633611714], gripper at 0/13 [318.5464538176674, 77.01463843425937, 117.94496110804862])
+    right: (6.44, 'NOMINAL', 'BACKUP_HOLD', 'shafts (right housing-camera)')
+    right: (6.96, 'BACKUP_HOLD', 'RECOVERY', 'monitors clear')
+    right: (6.98, 'RECOVERY', 'NOMINAL', 'new operator command')
+    right: (7.1, 'NOMINAL', 'BACKUP_HOLD', 'shafts (right housing-camera)')
+    right: (7.62, 'BACKUP_HOLD', 'RECOVERY', 'monitors clear')
+    right: (7.64, 'RECOVERY', 'NOMINAL', 'new operator command')
+    right: (7.72, 'NOMINAL', 'BACKUP_HOLD', 'shafts (right housing-camera)')
+    right: (8.24, 'BACKUP_HOLD', 'RECOVERY', 'monitors clear')
+    right: (8.26, 'RECOVERY', 'NOMINAL', 'new operator command')
+    right: (8.3, 'NOMINAL', 'BACKUP_HOLD', 'shafts (right housing-camera)')
+    right: (8.82, 'BACKUP_HOLD', 'RECOVERY', 'monitors clear')
+    right: (8.84, 'RECOVERY', 'NOMINAL', 'new operator command')
+    right: (8.86, 'NOMINAL', 'BACKUP_HOLD', 'shafts (right housing-camera)')
+    right: (9.38, 'BACKUP_HOLD', 'RECOVERY', 'monitors clear')
+    right: (9.4, 'RECOVERY', 'NOMINAL', 'new operator command')
+    left: (6.44, 'NOMINAL', 'BACKUP_HOLD', 'shafts (right housing-camera)')
+    left: (6.96, 'BACKUP_HOLD', 'RECOVERY', 'monitors clear')
+    left: (6.98, 'RECOVERY', 'NOMINAL', 'new operator command')
+    left: (7.1, 'NOMINAL', 'BACKUP_HOLD', 'shafts (right housing-camera)')
+    left: (7.62, 'BACKUP_HOLD', 'RECOVERY', 'monitors clear')
+    left: (7.64, 'RECOVERY', 'NOMINAL', 'new operator command')
+    left: (7.72, 'NOMINAL', 'BACKUP_HOLD', 'shafts (right housing-camera)')
+    left: (8.24, 'BACKUP_HOLD', 'RECOVERY', 'monitors clear')
+    left: (8.26, 'RECOVERY', 'NOMINAL', 'new operator command')
+    left: (8.3, 'NOMINAL', 'BACKUP_HOLD', 'shafts (right housing-camera)')
+    left: (8.82, 'BACKUP_HOLD', 'RECOVERY', 'monitors clear')
+    left: (8.84, 'RECOVERY', 'NOMINAL', 'new operator command')
+    left: (8.86, 'NOMINAL', 'BACKUP_HOLD', 'shafts (right housing-camera)')
+    left: (9.38, 'BACKUP_HOLD', 'RECOVERY', 'monitors clear')
+    left: (9.4, 'RECOVERY', 'NOMINAL', 'new operator command')
+Traceback (most recent call last):
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 593, in <module>
+    main()
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 409, in main
+    run_one(cfg, args, p, ctrls, robot, out, info, (), online=online)
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/scripts/run_sim.py", line 143, in run_one
+    p = online.executed_plan(ctrls)
+  File "/home/roboticslab/DOBOT/nova2-davinci-scots/nova2scots/online.py", line 198, in executed_plan
+    raise RuntimeError(f"online: no result ({self.error})")
+RuntimeError: online: no result (RuntimeError: coop: not finished within 240 s (knife at target point 0/5 [257.9216187357083, 67.9215626157394, 98.91108633611714], gripper at 0/13 [318.5464538176674, 77.01463843425937, 117.94496110804862]))

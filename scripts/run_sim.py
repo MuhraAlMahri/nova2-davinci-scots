@@ -137,6 +137,9 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation="", onli
     if online is not None:                                 # the moves the online run decided, checked as a plan
         if online.error:
             print(f"  online: the planner stopped: {online.error}")
+            for a, xs in dict(result.transitions).items():   # (what the monitors / supervisor did before it stopped)
+                for x in list(xs)[:15]:
+                    print(f"    {a}: {x}")
         p = online.executed_plan(ctrls)
         result.t_plan, result.ref = np.asarray(p["t"]), {a: np.asarray(p[a]) for a in ARMS}   # (its own moves)
         result.jaw = {a: (np.asarray(p[f"{a}_node_t"], float), p[f"{a}_jaw"]) for a in ARMS if f"{a}_jaw" in p}
