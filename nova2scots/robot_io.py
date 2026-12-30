@@ -147,6 +147,10 @@ def hardware_gates(cfg, arms):
     dm = cfg.safety.get("demo") or {}
     first_run = first_run or (cfg.get("demo_active") is not None and bool(dm.get("allow_cad_tips"))
                               and float(cfg.safety.hardware_speed_cap) <= float(dm.get("speed_cap", 0.0)))
+    # online joint SCOTS (--online --hardware, user 2026-12-30: "We verified it before in our previous task runs ...
+    # just allow it to start"): the CAD tips with their 8 mm allowance, the one every online run was certified with
+    on = cfg.safety.get("online") or {}
+    first_run = first_run or (cfg.get("online_active") is not None and bool(on.get("allow_cad_tips")))
     for a in arms:
         if cfg.arms[a].tcp_status != "verified" and not (first_run and cfg.arms[a].tcp_status == "cad"):
             out.append(f"{a}: tip not verified on the robot (arms.{a}.tcp_status = {cfg.arms[a].tcp_status})"

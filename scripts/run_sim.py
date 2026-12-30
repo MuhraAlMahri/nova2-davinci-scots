@@ -396,6 +396,7 @@ def main():
         p = online.start_plan()
         info = {"task": args.task, "controllers": "; ".join(srcs), "plan": "online (joint SCOTS every 0.1 s)"}
         if args.hardware or args.rehearse:
+            cfg.online_active = True                       # (robot_io.hardware_gates: safety.online.allow_cad_tips)
             return real_arm_run(cfg, args, p, ctrls, info, t_all, online=online)
         robot = args.robot
         if robot == "fake" and not fake.available():
