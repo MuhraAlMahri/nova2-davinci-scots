@@ -85,6 +85,9 @@ def config_hash(cfg):
         from .rcm import REACH_VERSION
         blob["rcm"] = cfg["rcm"]
         blob["rcm_reach_version"] = REACH_VERSION                    # how the pivoting tool's reach is swept (code)
+    if cfg.get("joint_limits"):                                      # joint limits in the spec (jointspec.py)
+        from .jointspec import VERSION as JS_VERSION
+        blob["joint_limits"], blob["jointspec_version"] = cfg["joint_limits"], JS_VERSION
     blob["geometry_version"] = GEOMETRY_VERSION                      # how the config becomes keep-outs (code)
     blob = json.dumps(blob, sort_keys=True, default=str)
     return hashlib.sha1(blob.encode()).hexdigest()[:16]

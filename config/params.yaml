@@ -284,6 +284,18 @@ reach:                          # singularity-safe workspace check (the reach li
   j5_min: 10.0                  # deg, J5 at least this far from 0 / 180
   cond_max: 60.0                # Jacobian condition number (m / rad units)
 
+joint_limits:                   # user 2026-12-30: IN the SCOTS specification (nova2scots/jointspec.py): the arm's
+                                # safety controller certifies no input that breaks these, anywhere in the cell
+  in_spec: true
+  max_vel_deg_s: 60.0           # deg/s, per joint (Nova 2 user guide V1.5: 135 deg/s max per joint)
+  max_acc_deg_s2: 1200.0        # deg/s^2, per joint, over one SCOTS step (timing.delta 0.1 s). No input history in the
+                                # SCOTS state: the next certified input may be any one, worst a full reverse
+                                # (+v -> -v), so the speed bound v_s <= max_acc * delta / 2 (60 deg/s <-> 1200 deg/s^2,
+                                # user 2026-12-30: "match our 60 deg/s"). Per 20 ms command the switch is not spread
+  plan_margin: 0.9              # the spec keeps 90 % of the speed bound (54 deg/s); the plan check uses the full limits
+                                # singularity: cells without IK passing reach.j3_min / j5_min / cond_max at every
+                                # corner (and the neighbours') are keep-outs
+
 # ------------------------------------------------------------------ simulation viewer (block 2)
 viewer:
   nova2_description: third_party/nova2_description   # URDF + STL meshes (scripts/setup_assets.sh); without

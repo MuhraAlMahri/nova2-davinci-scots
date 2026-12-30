@@ -26,7 +26,8 @@ _JOINTS = [
     ((0.0, -0.12, 0.0), (1.5708, 0.0, 0.0)),
     ((0.0, 0.088004, 0.0), (-1.5708, 0.0, 0.0)),
 ]
-JOINT_LIMITS_DEG = [(-360, 360), (-180, 180), (-160, 160), (-360, 360), (-360, 360), (-360, 360)]
+# J3 +-156: Nova 2 user guide V1.5 (2023-12-21) Appendix A (user 2026-12-30); the URDF says +-2.79 rad (160)
+JOINT_LIMITS_DEG = [(-360, 360), (-180, 180), (-156, 156), (-360, 360), (-360, 360), (-360, 360)]
 ROT_WEIGHT_MM = 100.0   # 1 rad of orientation error weighs like 100 mm in IK
 COND_ROT_WEIGHT_MM = 1000.0  # conditioning in m / rad units (as reported to operators)
 

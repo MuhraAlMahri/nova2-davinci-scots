@@ -44,9 +44,10 @@ def plan_hash(cfg, task="swap"):
     used = {k: cfg.monitors[k] for k in ("tip_separation_R", "tool_separation_R", "shaft_min_distance")}
     used["tool_tip_error"] = cfg.monitors.get("tool_tip_error")   # the plan checks use these
     used["coop_defaults"] = dict(cfg.get("coop_defaults") or {})                       # the collaborative planner
+    used["joint_limits"] = dict(cfg.get("joint_limits") or {})                         # (user 2026-12-30)
     from pathlib import Path                                                           # ... and its code
     used["coop_code"] = hashlib.sha1(b"".join((Path(__file__).parent / f).read_bytes()
-                                              for f in ("coop.py", "routes.py"))).hexdigest()[:12]
+                                              for f in ("coop.py", "routes.py", "joint.py", "arm.py"))).hexdigest()[:12]
     blob = json.dumps([task_cfg, used], sort_keys=True, default=str)
     return hashlib.sha1((config_hash(cfg) + blob + f"v{PLAN_VERSION}").encode()).hexdigest()[:16]
 
@@ -177,6 +178,26 @@ def check(cfg, paths, controllers):
     hi = np.array([lim[1] for lim in kin.JOINT_LIMITS_DEG])
     out["joint_limit_margin_deg"] = float(min(min((q - lo).min(), (hi - q).min()) for q in joints.values()))
     out["peak_joint_speed_deg_s"] = float(max(np.abs(np.diff(q, axis=0)).max() * STREAM_HZ for q in joints.values()))
+    # (user 2026-12-30) joint_limits on every streamed command, and no pose near a singularity
+    # acceleration over one SCOTS step (timing.delta: the joint speed averaged over each step, its change from step
+    # to step), the limit's own definition; and per 20 ms command, reported only (an input switch lands in one command)
+    k = max(1, int(round(float(cfg.timing.delta) * STREAM_HZ)))
+    def step_acc(q):
+        v = (q[k:] - q[:-k]) / (k / STREAM_HZ)                  # deg/s over every window of one step
+        return float(np.abs(v[k:] - v[:-k]).max(initial=0.0) / (k / STREAM_HZ))
+    out["peak_joint_acc_deg_s2"] = float(max(step_acc(q) for q in joints.values()))
+    out["peak_joint_acc_per_command_deg_s2"] = float(max(np.abs(np.diff(q, 2, axis=0)).max(initial=0.0) * STREAM_HZ ** 2
+                                                         for q in joints.values()))
+    jl = cfg.get("joint_limits")
+    joint_ok = not jl or (out["peak_joint_speed_deg_s"] <= float(jl.max_vel_deg_s) + 1e-6
+                          and out["peak_joint_acc_deg_s2"] <= float(jl.max_acc_deg_s2) + 1e-6)
+    if jl:
+        out["joint_speed_limit_deg_s"], out["joint_acc_limit_deg_s2"] = float(jl.max_vel_deg_s), float(jl.max_acc_deg_s2)
+    sing_bad = {a: int(sum(not Arm(cfg, a).singularity_ok(qq) for qq in qs)) for a, qs in joints.items()}
+    out["singular_poses"] = sing_bad
+    out["min_abs_j3_deg"] = float(min(np.abs(qs[:, 2]).min() for qs in joints.values()))
+    out["min_j5_from_0_180_deg"] = float(min(np.abs((qs[:, 4] + 90.0) % 180.0 - 90.0).min() for qs in joints.values()))
+    out["max_condition"] = float(max(max(kin.conditioning(qq) for qq in qs) for qs in joints.values()))
     margin, obst, uncertified, steps = np.inf, np.inf, 0, 0
     for arm, path in paths.items():
         world, off = build_arm_world(cfg, arm), arm_offset(cfg, arm)
@@ -199,7 +220,8 @@ def check(cfg, paths, controllers):
     out["obstacle_threshold"] = float(cfg.monitors.get("obstacle_min_distance", 0.0))
     out["ok"] = bool(sep.min() >= sep_th and shaft.min() >= cfg.monitors.shaft_min_distance and margin > 0
                      and obst >= out["obstacle_threshold"]
-                     and ik_fail == 0 and out["joint_limit_margin_deg"] > 5.0 and uncertified == 0 and rcm_ok)
+                     and ik_fail == 0 and out["joint_limit_margin_deg"] > 5.0 and uncertified == 0 and rcm_ok
+                     and joint_ok and not any(sing_bad.values()))
     return out, t, ref, joints
 
 

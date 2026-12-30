@@ -343,6 +343,9 @@ def goto_start(cfg, robot, q_goal, log=print, label="the plan start", lift_mm=0.
     tip_speed = min(float(cfg.safety.get("goto_tip_speed", cfg.safety.hardware_speed_cap)),
                     float(cfg.safety.hardware_speed_cap))             # (never above the run's own cap: go_home, first run)
     joint_speed = float(cfg.safety.get("goto_joint_deg_s", GOTO_JOINT_DEG_S))
+    from . import jointspec
+    if cfg.get("joint_limits"):     # (user 2026-12-30) the same bound as every SCOTS input: a constant speed per step
+        joint_speed = min(joint_speed, jointspec.speed_bound(cfg))   # changes by <= 2 v_s per command: <= max_acc
     cap_mm, cap_deg = tip_speed / hz, joint_speed / hz
     log(f"  moving to {label}: {info} ({len(steps)} checked poses; <= {joint_speed:g} deg/s per joint, "
         f"<= {tip_speed:g} mm/s at the tips and shaft ends)")

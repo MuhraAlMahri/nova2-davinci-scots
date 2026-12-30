@@ -73,6 +73,16 @@ class Problem:
         self.usteps = (np.floor((self.uub - self.ulb) / self.ueta) + 1).astype(int)
         self.n_x, self.n_u = int(np.prod(self.steps)), int(np.prod(self.usteps))
         self.lit = "f"            # suffix of the constants written into the kernel code ("" = double literals)
+        self.joint_mask = self.joint_avoid = None            # joint limits in the spec (jointspec.py), set by
+        self.joint_info = {}                                 # with_joint_limits()
+
+    def with_joint_limits(self, log=print):
+        """joint_limits (user 2026-12-30) in this abstraction: inputs over the joint-speed bound are not admissible in
+        a cell, cells without singularity-safe IK are keep-outs (nova2scots/jointspec.py)."""
+        from . import jointspec
+        if jointspec.enabled(self.cfg):
+            self.joint_mask, self.joint_avoid, self.joint_info = jointspec.masks(self.cfg, self, log)
+        return self
 
     def centers(self):
         """Cell centres in flat order (dimension 0 fastest), float32."""
@@ -172,6 +182,9 @@ def reference_synthesis(problem, max_iter=500, history=False):
     for b in problem.world.avoid:
         lo, hi = b.lo.astype(F), b.hi.astype(F)
         avoid |= np.all((x >= lo) & (x <= hi), axis=1)
+    if getattr(problem, "joint_avoid", None) is not None:          # (jointspec: no singularity-safe IK)
+        avoid |= problem.joint_avoid
+    jmask = getattr(problem, "joint_mask", None)                    # (jointspec: joint speeds over the bound)
     cap = np.full(problem.n_x, F(problem.world.free_cap), F)
     for zone in reversed(problem.world.zones):
         lo, hi = zone.box.lo.astype(F), zone.box.hi.astype(F)
@@ -187,6 +200,8 @@ def reference_synthesis(problem, max_iter=500, history=False):
         plo, phi = (xx - rr).astype(F), (xx + rr).astype(F)
         inside = np.all((plo >= lb) & (plo <= ub) & (phi >= lb) & (phi <= ub), axis=1)
         admissible[j] = inside & ~(speed[j] > cap + F(0.5)) & ~avoid
+        if jmask is not None:
+            admissible[j] &= jmask[:, j]
         sym_lo[j] = np.floor(((plo - lb) + half) / eta).astype(np.int64)
         sym_hi[j] = np.floor(((phi - lb) + half) / eta).astype(np.int64)
     sym_lo, sym_hi = np.clip(sym_lo, 0, steps - 1), np.clip(sym_hi, 0, steps - 1)
@@ -229,11 +244,16 @@ def load_or_synthesize(cfg, arm, backend="auto", log=print):
             return ctrl, {"source": f"cache ({ctrl.meta.get('backend', '?')})", "seconds": 0.0}
     if backend == "auto":
         backend = "pfaces" if pfaces_available() else "numpy"
+    from . import jointspec
+    if jointspec.enabled(cfg) and backend == "pfaces":
+        # the joint-speed mask is a (cell, input) table the pFaces kernel does not take (yet): numpy, the same fixed point
+        log("  joint limits in the specification: numpy synthesis (the pFaces kernel has no joint table)")
+        backend = "numpy"
     # ONE specification for both arms (run_pfaces_common), each arm's controller = its robot-id slice; both are saved
     # by this one call, so the other arm then comes from the cache. Each slice is checked against the numpy
     # reference synthesis of that arm alone, as before.
     arms = REACH_ARMS if backend == "pfaces" else (arm,)
-    problems = {a: Problem(cfg, a) for a in arms}
+    problems = {a: Problem(cfg, a).with_joint_limits(log) for a in arms}
     out = {}
     start = time.monotonic()
     slices, seconds = run_pfaces_common(problems) if backend == "pfaces" else ({}, 0.0)
@@ -253,6 +273,7 @@ def load_or_synthesize(cfg, arm, backend="auto", log=print):
         ctrl = SafetyController.from_problem(problem, allowed)
         ctrl.meta["backend"] = backend
         ctrl.save(CACHE / "controllers" / f"{a}_{h}.npz")
+        info.update(problem.joint_info)
         info.update(source=f"synthesized ({backend})", seconds=time.monotonic() - start,
                     domain_cells=int(ctrl.domain.sum()), cells=problem.n_x)
         out[a] = (ctrl, info)
