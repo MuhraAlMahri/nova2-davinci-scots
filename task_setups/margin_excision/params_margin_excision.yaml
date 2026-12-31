@@ -38,9 +38,10 @@ tasks:
       # press point on the square clears the far side (x 322) whole (best 2.7 mm: the shafts cross over it), two do
       holds:                        # pressing (closed jaws, 3 mm over the top z 82): [x, y, z, first cut it supports]
         - [318.0, 107.0, 85.0, 0]   # the front, knife and back sides (>= 13.9 mm)
-        - [330.0, 154.0, 85.0, 3]   # the whole far side: on the block past the square's back far corner (>= 16.8 mm;
+        - [330.0, 48.0, 85.0, 3]    # the whole far side: on the block past the square's front far corner (~15 mm;
                                     # user 2026-12-31: "no need for the first gripper backup point"; on the square no
-                                    # point clears that side, best 2.7 mm: the shafts cross over it)
+                                    # point clears that side, best 2.7 mm: the shafts cross over it; at (330, 154) out
+                                    # of the gripper's reach, it ends at y 146 there: stuck at 48.0 s)
       point: [318.0, 107.0, 85.0]   # (= the first hold)
       edge: [320.0, 99.0, 85.0]     # then the cut layer's edge at the far side (the gripper's side) ...
       lifts:                        # ... peeled back a little at a time (user 2026-12-31: "a little bit that you are
