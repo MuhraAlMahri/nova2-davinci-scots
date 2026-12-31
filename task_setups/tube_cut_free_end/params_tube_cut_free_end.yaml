@@ -1,0 +1,94 @@
+# Task setup tube_cut_free_end (2026-12-31, user: "can u add one more for the tube_cut_free_end?"): the free-end
+# tube_cut layout of 2026-12-29 (commit dbee7ad; replaced as tube_cut by the held-down layout 2026-12-30), back as its
+# own task, on the five tasks' shared knife and gripper ports (2026-12-31) and their limits (tools and shafts 4 mm,
+# obstacles 10 mm). Dissect a tube off the top of a silicone block, with a remote centre of motion. Put over
+# config/params.yaml by config.load_setup("task_setups/tube_cut_free_end/params_tube_cut_free_end.yaml"):
+# first the rcm and rope setups (include: the clear silicone block of rope_cut, without its rope), then the values here.
+#
+# A tube lies FRONT TO BACK (along y) on the block's top, half of it sticking out; its start hangs FREE off the block's
+# front (its first 27 mm). The gripper grips that free end, lifts it 15 mm and holds it there (traction) while the
+# knife makes two straight cuts under it along the top, one on each side of the tube, both front to back; the gripper
+# and the knife never swap places (user 2026-12-29: "they should work together in this tight space, this is the
+# essence of surgery"). Then the knife goes back to its start and the gripper pulls the freed tube up (as in
+# rope_cut). SCOTS certifies and chooses both arms' moves; each shaft pivots about its port (|l| <= 5 mm).
+# (Until 2026-12-29 the gripper held the tube DOWN, at a backup point near the back end and at the start, and went
+# around the knife between the two: with the tube held at its start the knife's cut B ran through the gripper.)
+#
+# Why front to back (2026-12-22): both shafts lean back toward their own arms (the bases are behind the table, and
+# the 571 mm instrument's housing must stay within reach): the knife's to -x, the gripper's to +x. With the tube along
+# x the shafts would cross. Both arms are certified over y ~44 - 155 around x 270 - 300 (the tips' workspace starts at
+# y 41.6), so the block's front is at y 75 and the tube's free end at y 48 - 75. At x 294 the knife's housing stays
+# clear of the camera along cut A.
+# Every size and both pivot points are PLACEHOLDERS (none was measured).
+include: [../rcm/params_rcm.yaml, ../rope/params_rope.yaml]
+
+rcm:
+  arms:
+    right:                          # knife: the five tasks' shared port (was rope_cut's 227.5, 224.6, 243.8)
+      port: [212.7, 239.8, 269.7]   # PLACEHOLDER
+      nominal: [302.0, 90.0, 76.0]  # the relative SCOTS controller's chain: the tip in cut B
+    left:                           # gripper: the five tasks' shared port
+      port: [403.0, 134.3, 188.4]   # PLACEHOLDER
+      nominal: [294.0, 50.0, 100.0] # the chain with the tip at its lifted hold
+
+task:
+  rope_box:
+    solid: true                     # the clear silicone block of rope_cut: cut material like the sponge, not a keep-out
+    rope: null                      # no rope in it
+    center_xy: [294.0, 116.5]       # PLACEHOLDER: x 276.5 - 311.5, y 75 - 158 (z 41 - 82 as in rope_cut); its front
+    size_xy: [35.0, 83.0]           # at y 75 (was 40, 2026-12-29): the tube's start hangs free off it
+  tube:                             # PLACEHOLDER: a soft 8 mm tube lying on the block's top, half sunk (its axis at the
+    radius: 4.0                     # top: top of the tube z 86, bottom z 78)
+    ends:                           # its start (the gripper's end, front: free up to the block's front at y 75) and
+                                    # its far end (back); 102 mm long
+      - [294.0, 48.0]
+      - [294.0, 150.0]
+    z: 82.0
+  sponge:
+    d_max: 19.0                     # as rope_cut: depth limit z 63; the cuts (z 76) are well above it
+
+tasks:
+  tube_cut_free_end:
+    start_right: [250.0, 115.0, 115.0]    # the knife starts beside the block on its own side. (From (243, 60, 120), in
+                                          # front, its way in to the cuts' starts brought its housing near the camera;
+                                          # at (262, 100, 115) it was within 46 mm of the gripper's pull up, where the
+                                          # follower's keep-apart rule pushed the gripper off its line)
+    goal_right: [250.0, 115.0, 115.0]     # = start_right: the knife goes back there after its last cut (standing at
+                                          # its end its shaft lay across the gripper's pull up)
+    start_left: [338.0, 130.0, 120.0]     # the gripper beside the tube's back half, on its own side; the knife waits
+                                          # at its start until the gripper has lifted the tube's end
+    goal_left: [294.0, 130.0, 155.0]      # = grasp.lift_to
+    mode: coop
+    coop: {route: tube_cut, reach: false, pairs: scots, tip_buffer: 0.0, shaft_buffer: 4.5}
+                                  # (the runs use the joint SCOTS planner:
+                                  # scratch_rcm/joint/params_tube_cut_free_end_joint.yaml, coop.pairs joint, tools 4 mm)
+    wrist:
+      left: [0.0, 0.0, 0.0]         # straight
+    grasp:
+      arm: left
+      point: [294.0, 50.0, 85.0]    # target 1, the tube's free START: 2 mm in from its front end, jaw tips 1 mm below
+                                    # its top
+      lift_hold: 15.0               # mm: it lifts the free end straight up to z 100 and holds it there during both
+                                    # cuts (tools >= 14 mm on the cuts and on the knife's ways into their starts,
+                                    # scratch_rcm/joint/overhang_chk2.py; 30 mm before the free end: the knife's ways
+                                    # down into the cuts passed it at 13 - 15 mm)
+      lift_to: [294.0, 130.0, 155.0] # target 2: up 70 mm and 80 mm back along the tube: it pulls the free tube up, then
+                                    # holds it. (Higher, toward (294, 115, 180) or (294, 125, 170), its way passed next to
+                                    # a pocket around y 90, z 145 that is not certified: 7 mm off its line there the
+                                    # filter slowed it to 14 mm/s and it fell behind its schedule)
+      open_pct: 100.0
+      hold_s: 1.0
+    cut:
+      targets:                      # two straight cuts at z 76 (2 mm under the tube's bottom), 8 mm to each side of its
+        - [286.0, 77.0, 76.0]       # axis (4 mm from its side), both front to back, from 2 mm inside the block's front
+        - [286.0, 152.0, 76.0]      # face to 2 mm past the tube's far end (the knife is certified to y 155: at y 154 it
+        - [302.0, 77.0, 76.0]       # stalled). Cut A -x side, cut B +x side
+        - [302.0, 152.0, 76.0]
+      step: 0.75                    # mm per 0.1 s (7.5 mm/s since 2026-12-24, plan under the 10 cap; 10 mm/s 2026-12-23, was 30) for the cuts
+    goal_tolerance: 10.0
+    plan: {u_max: 10.0}
+    execute:
+      gain: 2.0
+      lookahead: true
+      settle: 3.0
+      schedule_pause_dev: 24.0

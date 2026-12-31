@@ -1,0 +1,10 @@
+# pairs: joint (nova2scots/joint.py) over the tube_cut_free_end setup (2026-12-31), as params_tube_cut_joint.yaml: the
+# silicone block a keep-out, free only on a cut; the tube a keep-out for the knife; the five tasks' limits
+include: [../../task_setups/tube_cut_free_end/params_tube_cut_free_end.yaml]
+tasks:
+  tube_cut_free_end:
+    tool_tip_error: 1.0   # tools 4 mm apart (user 2026-12-29: "change limit to 4 for all")
+    coop: {pairs: joint, field_strides: [0], block_keepout: true, tube_keepout: true, stuck_sum: true, shaft_keepout: true}
+monitors:
+  tool_separation_R: 2.0
+  shaft_min_distance: 4.0  # as tube_cut (user, option 1)
