@@ -1,4 +1,4 @@
-# Simulation: task wax_layers (2026-12-31 21:12)
+# Simulation: task wax_layers (2027-01-01 00:42)
 
 - Robot: simulated tip plants (dry run); nothing was sent to a real arm.
 - Controllers: right synthesized (numpy); left synthesized (numpy); plan: online (joint SCOTS every 0.1 s).
@@ -26,7 +26,7 @@
 | shaft - shaft (surface) | 8.0 | 4 |
 | shaft - camera pole | 117.2 | 10 |
 | shaft - camera | 42.8 | 10 |
-| instrument housing, nearest (right housing-camera) | 30.0 | 10 |
+| instrument housing, nearest (right housing-camera) | 12.0 | 10 |
 | shaft - obstacle (pencil) | 42.2 | 10 |
 | right arm's own parts (none close, at 0.0 s; >= 20 shown as 20) | 20.0 | 10 |
 | left arm's own parts (Link2-Link5, at 11.3 s; >= 20 shown as 20) | 16.2 | 10 |

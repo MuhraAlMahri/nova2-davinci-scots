@@ -24,7 +24,7 @@
  "min_shaft_shaft_mm": 8.0,
  "min_shaft_pole_mm": 117.2,
  "min_shaft_camera_mm": 42.8,
- "min_housing_mm": 30.0,
+ "min_housing_mm": 12.0,
  "min_housing_pair": "right housing-camera",
  "min_shaft_obstacle_mm": 42.2,
  "shaft_threshold_mm": 4.0,
@@ -99,11 +99,11 @@
  "plan": "online (joint SCOTS every 0.1 s)",
  "online": {
   "steps": 3577,
-  "prepare_s": 328.8,
+  "prepare_s": 357.4,
   "step_ms": {
    "median": 0.02,
-   "p99": 4.05,
-   "max": 16.64,
+   "p99": 4.57,
+   "max": 45.29,
    "over_delta": 0
   },
   "late_tables": {},
@@ -181,7 +181,7 @@
    "shaft_refused": 0,
    "T": 0.7,
    "gap_syntheses": 38,
-   "gap_seconds": 87.9,
+   "gap_seconds": 102.7,
    "middle_syntheses": 0,
    "middle_seconds": 0.0
   },
@@ -371,7 +371,7 @@
     "left": 0.0021
    },
    "rcm_lateral_limit_mm": 5.0,
-   "min_shaft_distance": 8.185308156311205,
+   "min_shaft_distance": 6.666031458537134,
    "shaft_threshold": 4.0,
    "joint_limit_margin_deg": 35.017780045261304,
    "peak_joint_speed_deg_s": 33.41226739561307,
@@ -397,11 +397,11 @@
   "backend": "online joint SCOTS",
   "online": {
    "steps": 3577,
-   "prepare_s": 328.8,
+   "prepare_s": 357.4,
    "step_ms": {
     "median": 0.02,
-    "p99": 4.05,
-    "max": 16.64,
+    "p99": 4.57,
+    "max": 45.29,
     "over_delta": 0
    },
    "late_tables": {},

@@ -1,4 +1,4 @@
-# Simulation: task tube_cut (2026-12-31 17:36)
+# Simulation: task tube_cut (2027-01-01 00:01)
 
 - Robot: simulated tip plants (dry run); nothing was sent to a real arm.
 - Controllers: right synthesized (numpy); left synthesized (numpy); plan: online (joint SCOTS every 0.1 s).
@@ -23,7 +23,7 @@
 | shaft - shaft (surface) | 7.3 | 4 |
 | shaft - camera pole | 123.4 | 10 |
 | shaft - camera | 56.0 | 10 |
-| instrument housing, nearest (right housing-camera) | 32.0 | 10 |
+| instrument housing, nearest (right housing-camera) | 14.2 | 10 |
 | shaft - obstacle (pencil) | 17.3 | 10 |
 | right arm's own parts (none close, at 0.0 s; >= 20 shown as 20) | 20.0 | 10 |
 | left arm's own parts (none close, at 0.0 s; >= 20 shown as 20) | 20.0 | 10 |

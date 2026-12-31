@@ -1,7 +1,7 @@
-# Simulation: task rope_cut (2026-12-31 19:55)
+# Simulation: task rope_cut (2026-12-31 23:59)
 
 - Robot: simulated tip plants (dry run); nothing was sent to a real arm.
-- Controllers: right cache (numpy); left cache (numpy); plan: online (joint SCOTS every 0.1 s).
+- Controllers: right synthesized (numpy); left synthesized (numpy); plan: online (joint SCOTS every 0.1 s).
 - **Task time: 27.98 s** (both tips settled within 1.1 mm of the plan's end); plan 29.1 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
 - Final error to the plan end: right 0.0 mm, left 0.5 mm (to the task goal: right 0.4 / left 0.8 mm; the plan ends inside the 10 mm goal box).
 - Max deviation from the schedule: right 0.4 mm, left 0.9 mm.
@@ -23,7 +23,7 @@
 | shaft - shaft (surface) | 30.0 | 4 |
 | shaft - camera pole | 145.3 | 10 |
 | shaft - camera | 73.0 | 10 |
-| instrument housing, nearest (right housing-camera) | 76.5 | 10 |
+| instrument housing, nearest (right housing-camera) | 59.5 | 10 |
 | shaft - obstacle (pencil) | 18.2 | 10 |
 | right arm's own parts (none close, at 0.0 s; >= 20 shown as 20) | 20.0 | 10 |
 | left arm's own parts (Link2-Link5, at 31.8 s; >= 20 shown as 20) | 18.3 | 10 |

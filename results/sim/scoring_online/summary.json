@@ -24,7 +24,7 @@
  "min_shaft_shaft_mm": 22.3,
  "min_shaft_pole_mm": 125.4,
  "min_shaft_camera_mm": 55.7,
- "min_housing_mm": 46.1,
+ "min_housing_mm": 27.2,
  "min_housing_pair": "right housing-camera",
  "min_shaft_obstacle_mm": 22.1,
  "shaft_threshold_mm": 4.0,
@@ -97,11 +97,11 @@
  "plan": "online (joint SCOTS every 0.1 s)",
  "online": {
   "steps": 737,
-  "prepare_s": 129.3,
+  "prepare_s": 121.0,
   "step_ms": {
-   "median": 0.03,
-   "p99": 6.15,
-   "max": 16.49,
+   "median": 0.02,
+   "p99": 3.34,
+   "max": 15.01,
    "over_delta": 0
   },
   "late_tables": {},
@@ -146,7 +146,7 @@
    "ik_refused": 0,
    "T": 0.7,
    "gap_syntheses": 3,
-   "gap_seconds": 8.0,
+   "gap_seconds": 6.7,
    "middle_syntheses": 0,
    "middle_seconds": 0.0
   },
@@ -256,11 +256,11 @@
   "backend": "online joint SCOTS",
   "online": {
    "steps": 737,
-   "prepare_s": 129.3,
+   "prepare_s": 121.0,
    "step_ms": {
-    "median": 0.03,
-    "p99": 6.15,
-    "max": 16.49,
+    "median": 0.02,
+    "p99": 3.34,
+    "max": 15.01,
     "over_delta": 0
    },
    "late_tables": {},
