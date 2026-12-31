@@ -65,23 +65,27 @@ def _shift(A, axis, o, fill):
     return out
 
 
-def reach_levels(steps, target, avoid, wins, max_iter=2000):
+def reach_levels(steps, target, avoid, wins, max_iter=2000, boxes=None):
     """SCOTS reach fixed point with values. steps (3,), target / avoid (3D bool, 'F' cell order as pFaces is only the
     flattening; here plain 3D arrays indexed [i, j, k]), wins: per axis the list of input windows. Returns int16 L:
-    the iteration a cell is won at (0 = target), INF never."""
+    the iteration a cell is won at (0 = target), INF never. boxes: instead of the one product input set (wins), a
+    UNION of product sets, each [wins axis 0, wins axis 1, wins axis 2]: the inputs under a 3D speed cap (see
+    cap_boxes); each box's step is separable, the union is the min over the boxes."""
     L = np.full(tuple(steps), INF, np.int16)
     L[target & ~avoid] = 0
-    kinds = []                                  # per axis: {window width: [first offsets]}
-    for ax in range(3):
-        by = {}
-        for f, l in wins[ax]:
-            by.setdefault(l - f + 1, set()).add(f)
-        kinds.append({w: sorted(o) for w, o in by.items()})
-    combos = [(w0, w1, w2) for w0 in kinds[0] for w1 in kinds[1] for w2 in kinds[2]]
+    sets = []
+    for w3 in (boxes if boxes is not None else [wins]):
+        kinds = []                              # per axis: {window width: [first offsets]}
+        for ax in range(3):
+            by = {}
+            for f, l in w3[ax]:
+                by.setdefault(l - f + 1, set()).add(f)
+            kinds.append({w: sorted(o) for w, o in by.items()})
+        sets.append((kinds, [(w0, w1, w2) for w0 in kinds[0] for w1 in kinds[1] for w2 in kinds[2]]))
     it = 0
     for it in range(1, max_iter + 1):
         best = np.full_like(L, INF)
-        for ws in combos:
+        for kinds, ws in ((k_, c_) for k_, cs in sets for c_ in cs):
             M = L
             for ax, w in enumerate(ws):                 # max over the post (w cells per axis; separable)
                 if w > 1:
@@ -104,6 +108,18 @@ def reach_levels(steps, target, avoid, wins, max_iter=2000):
     return L, it
 
 
+def cap_boxes(vals, cap3):
+    """Per-axis caps (a0, a1, a2) of the largest product sets {|u_i| <= a_i} of the input values `vals` (per axis)
+    inside the 3D speed cap |u| <= cap3: their union is every input of the grid under the cap (2026-12-31, tube_cut:
+    a table built from the product of +-7.5 mm/s per axis, up to 13 mm/s in 3D, won the gripper's cell only with moves
+    over the 10 mm/s tip cap and ranked every move under it below standing: the planner stood, the run stopped)."""
+    import itertools
+    a = sorted({abs(float(v)) for v in vals})
+    pts = [c for c in itertools.product(a, repeat=3) if np.linalg.norm(c) <= cap3 + 1e-9]
+    top = [c for c in pts if not any(d != c and all(d[i] >= c[i] for i in range(3)) for d in pts)]
+    return sorted(set(top))
+
+
 def _unique_rows(X):
     """np.unique(np.round(X, 6), axis=0, return_inverse=True) for (n, 3) moves, without the row sort (2026-12-30,
     online wax_layers: the two row uniques were half of a ~20 ms planning step, so steps went over the 20 ms tick):
@@ -121,11 +137,15 @@ def _unique_rows(X):
 class ReachGrid:
     """One reach controller (middle or gap): grid, input values per axis, windows, and the values per target."""
 
-    def __init__(self, name, lb, eta, steps, vals, T, avoid=None, keep=6, half=1, grow=0.0):
+    def __init__(self, name, lb, eta, steps, vals, T, avoid=None, keep=6, half=1, grow=0.0, cap3=None):
         self.name, self.half, self.grow = name, int(half), float(grow)
         self.lb, self.eta, self.steps = np.asarray(lb, float), float(eta), np.asarray(steps, int)
         self.vals, self.T = np.asarray(vals, float), float(T)
         self.win = _windows(self.vals, self.T, self.eta, self.grow)
+        # (cap3, mm/s: the inputs are those under a 3D speed cap, a union of product sets, cap_boxes)
+        self.boxes = None if cap3 is None else [
+            [_windows(self.vals[np.abs(self.vals) <= c[ax] + 1e-9], self.T, self.eta, self.grow) for ax in range(3)]
+            for c in cap_boxes(self.vals, float(cap3))]
         self.avoid = np.zeros(tuple(self.steps), bool) if avoid is None else avoid
         self.cache, self.keep = {}, int(keep)
         self.seconds, self.syntheses = 0.0, 0
@@ -185,7 +205,7 @@ class ReachGrid:
             near = idx[dist <= r]
             tgt[tuple(near.T)] = True
         t0 = time.monotonic()
-        L, it = reach_levels(self.steps, tgt, avoid, [self.win] * 3)
+        L, it = reach_levels(self.steps, tgt, avoid, [self.win] * 3, boxes=self.boxes)
         self.seconds += time.monotonic() - t0
         self.syntheses += 1
         if self.frozen:                         # (online: a table not built at startup, built now: a slow step)
@@ -218,6 +238,27 @@ class ReachGrid:
                     bad |= (v >= INF) & (w > 1e-9)
                     out += w * np.where(v >= INF, 0.0, v)
         out[bad] = float(INF)
+        return out
+
+    def post_value(self, goal, x, U, extra=None):
+        """SCOTS's own rule: per input of U, the largest value over the POST of x's cell (its box moved by T u, grown
+        by the disturbance; every cell it touches, as the table was built). A move with a value below the cell's
+        is one the reach controller allows there. (value() interpolates at x + T u: near a corner of the winning set
+        that mixes in a cell the post does not touch, and every move under the speed cap ranked at or above
+        standing: tube_cut 2026-12-31, the gripper over the waiting knife.)"""
+        L = self.levels(goal, extra)
+        k = self.cell(x)
+        out = np.full(len(U), float(INF))
+        if k is None:
+            return out
+        k = np.array(k)
+        g = float(self.grow) / float(self.eta)
+        t = self.T * np.asarray(U, float) / float(self.eta)
+        lo = np.ceil(t - 1.0 - g + 1e-6).astype(int) + k
+        hi = np.floor(t + 1.0 + g - 1e-6).astype(int) + k
+        ok = np.all((lo >= 0) & (hi < self.steps), axis=1)
+        for i in np.where(ok)[0]:
+            out[i] = float(L[lo[i, 0]:hi[i, 0] + 1, lo[i, 1]:hi[i, 1] + 1, lo[i, 2]:hi[i, 2] + 1].max())
         return out
 
     def here(self, goal, x, extra=None):
@@ -275,8 +316,12 @@ class JointReach:
         dom1 = np.zeros(len(rel.bits), bool)
         for i in range(0, len(rel.bits), 100000):
             dom1[i:i + 100000] = ((rel.bits[i:i + 100000][:, byte] >> sh) & 1).any(axis=1)
+        # (2026-12-31) its inputs are the moving arm's moves under the tip-speed cap (safety.hardware_speed_cap, 3D),
+        # not the product of the per-axis values (coop.joint_cap3d, default on): see cap_boxes
+        self.cap3 = float(cfg.safety.hardware_speed_cap) if (cfg.get("coop_defaults") or {}).get("joint_cap3d", True) \
+            else None
         self.gap1 = ReachGrid("gap (one arm standing)", rel.lb, e, rel.steps, vals_d[np.abs(vals_d) <= vmax + 1e-9],
-                              self.T, avoid=~dom1.reshape(tuple(rel.steps), order="F"), **kw2)
+                              self.T, avoid=~dom1.reshape(tuple(rel.steps), order="F"), cap3=self.cap3, **kw2)
         # each arm's OWN reach controller (its target, avoiding what its own safety controller does not certify: its
         # keep-outs and reach limits), on its safety controller's grid in its base frame: the middle and the gap do not
         # see one arm's keep-outs (rope_cut: the joint reach drove the gripper up into its reach limit and stopped)
@@ -297,6 +342,7 @@ class JointReach:
         """What the tables depend on besides the config: for the startup cache's file name."""
         # ("_m": the file holds the avoid masks too, 2026-12-30; "_m2": and every target x mask of the own tables)
         return f"w{self.w:g}_T{self.T:g}_h{self.half}_g{self.gap_half}_m2" + (
+            "" if self.cap3 is None else f"_c{self.cap3:g}") + (
             "" if (self.w_own, self.own_half) == (self.w, self.half) else f"_wo{self.w_own:g}_ho{self.own_half}")
 
     def grids(self):
@@ -367,7 +413,7 @@ class JointReach:
             gs[n].cache[(k, x[0]) if x else k] = d[key]
         return len(d.files)
 
-    def costs(self, goals, p, Ur, Ul, one=False, ex=None):
+    def costs(self, goals, p, Ur, Ul, one=False, ex=None, post=False):
         """(max, sum) of the two steps-to-go for every joint move (Ur[i], Ul[j]): arrays (nR, nL)."""
         cs = (goals["left"] + goals["right"]) / 2.0
         ds = goals["right"] - goals["left"]
@@ -391,14 +437,15 @@ class JointReach:
             G = None
         else:
             G = self.gap1 if one and 0 < self.gap1.here(ds, d) < INF else self.gap
-        vd = (G.value(ds, d, uD)[iD.ravel()].reshape(len(Ur), len(Ul)) if G is not None
+        val = (lambda T_, *a: T_.post_value(*a)) if post else (lambda T_, *a: T_.value(*a))
+        vd = (val(G, ds, d, uD)[iD.ravel()].reshape(len(Ur), len(Ul)) if G is not None
               else np.zeros((len(Ur), len(Ul))))
         vc = self.mid.value(cs, c, uC)[iC.ravel()].reshape(len(Ur), len(Ul)) if self.use_middle else None
         ex = ex or {}
-        vr = self.own["right"].value(goals["right"] + self.off["right"], p["right"] + self.off["right"], Ur,
-                                     ex.get("right"))[:, None]
-        vl = self.own["left"].value(goals["left"] + self.off["left"], p["left"] + self.off["left"], Ul,
-                                    ex.get("left"))[None, :]
+        vr = val(self.own["right"], goals["right"] + self.off["right"], p["right"] + self.off["right"], Ur,
+                 ex.get("right"))[:, None]
+        vl = val(self.own["left"], goals["left"] + self.off["left"], p["left"] + self.off["left"], Ul,
+                 ex.get("left"))[None, :]
         here = (G.here(ds, d) if G is not None else 0, self.mid.here(cs, c) if self.use_middle else 0,
                 self.own["right"].here(goals["right"] + self.off["right"], p["right"] + self.off["right"],
                                        ex.get("right")),
@@ -490,11 +537,20 @@ class JointReach:
             if wide is not None and (out is None or any(np.any(np.abs(wide[a][0]) > 1e-9) for a in ARMS)):
                 self.stats["wide"] = self.stats.get("wide", 0) + 1
                 out = wide
+        if out is not None and not all(waiting.values()) and all(np.all(np.abs(out[a][0]) < 1e-9) for a in ARMS):
+            # (2026-12-31) both stand while one may go, at the plan's speeds and at the cap: rank by SCOTS's own rule
+            # (post_value, the values over each move's post) instead of the interpolated values
+            for wide in (False, True):
+                alt = self._step(P, p, q, s, targets, waiting, wide, post=True)
+                if alt is not None and any(np.any(np.abs(alt[a][0]) > 1e-9) for a in ARMS):
+                    self.stats["post_rule"] = self.stats.get("post_rule", 0) + 1
+                    out = alt
+                    break
         if out is None:
             self.stats["no_joint_move"] += 1
         return out
 
-    def _step(self, P, p, q, s, targets, waiting, wide):
+    def _step(self, P, p, q, s, targets, waiting, wide, post=False):
         from .coop import ARMS
         dt = P.dt
         goals = {a: np.asarray(targets[a], float) for a in ARMS}
@@ -530,7 +586,7 @@ class JointReach:
             ok = self.rel.pairs_ok(p["right"] - p["left"], Ur, Ul)
         if not ok.any():
             return None
-        mx, sm, _ = self.costs(goals, p, Ur, Ul, one, ex)
+        mx, sm, _ = self.costs(goals, p, Ur, Ul, one, ex, post)
         if max(here) >= int(INF):
             self.stats["not_won"] += 1
         smooth = (np.abs(Ur - P.u_prev["right"]).sum(1)[:, None] + np.abs(Ul - P.u_prev["left"]).sum(1)[None, :])

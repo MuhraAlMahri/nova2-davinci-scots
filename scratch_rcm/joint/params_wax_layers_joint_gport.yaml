@@ -1,0 +1,9 @@
+# wax_layers online (joint SCOTS) with the gripper port moved (+20, -20, +40) mm: (403.0, 134.3, 188.4) -> (423.0, 114.3, 228.4)
+# (user 2026-12-31: the real tube_cut run self-collided, the gripper arm's wrist Link5 hit its own upper arm Link2;
+# "yes u may test in sim"). Scan along the five tasks' simulated gripper paths (design housing 184.5 mm, the arm's
+# current configuration family): the arm's own parts >= 20 mm in all five (now -3.5 .. 10.3), J5 >= 25, cond <= 32.
+include: [params_wax_layers_joint.yaml]
+rcm:
+  arms:
+    left:
+      port: [423.0, 114.3, 228.4]

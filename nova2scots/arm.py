@@ -31,6 +31,13 @@ def tilt_rotation(rpy_deg):
     return Rx @ Ry @ Rz
 
 
+def _axis_rotation(axis, deg):
+    a = np.asarray(axis, float) / np.linalg.norm(axis)
+    K = np.array([[0, -a[2], a[1]], [a[2], 0, -a[0]], [-a[1], a[0], 0]])
+    t = np.radians(deg)
+    return np.eye(3) + np.sin(t) * K + (1 - np.cos(t)) * K @ K
+
+
 class Arm:
     def __init__(self, cfg, name):
         from .geometry import base_yaw_rotation
@@ -45,6 +52,13 @@ class Arm:
         # the gripper jaws level); every tip / shaft / IK below uses it unless measured angles are passed
         self.theta_held = np.radians(np.asarray(cfg.arms[name].get("held_wrist_deg") or STRAIGHT, float))
         self.T_straight = ins.flange_to_tip(name, self.geo)
+        # arms.<arm>.shaft_roll_deg (user 2026-12-31, after the real tube_cut self-collision: let the gripper arm fold
+        # less): the held instrument turned about its own shaft (+ toward the tip) by this angle. The shaft line and
+        # the tip stay; set held_wrist_deg's roll to minus it as well, so the jaws keep their world orientation.
+        self.shaft_roll = float(cfg.arms[name].get("shaft_roll_deg") or 0.0)
+        self.R_flange_unrolled = self.R_flange
+        if self.shaft_roll:
+            self.R_flange = self.R_flange @ _axis_rotation(self.T_straight[:3, 2], self.shaft_roll)
         self.R_tip = self.R_flange @ self.T_straight[:3, :3]
         # remote centre of motion (task_setups/rcm, nova2scots/rcm.py): the tool PIVOTS about a fixed point instead of
         # holding its orientation; ik() then puts the shaft through port + lateral_cmd (the commanded sideways offset)

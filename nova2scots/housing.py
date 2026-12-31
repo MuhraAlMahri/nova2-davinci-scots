@@ -4,8 +4,11 @@ The instrument HOUSING (the box + sterile adapter at the top of each shaft) as a
 exposed shafts (monitors.shafts) were checked; the housing was checked by hand.
 
 The housing is the box  instrument.housing.size (x1, y1)  x  instrument.housing.z (along the shaft axis z1)  around
-frame {1}; its top face centre is the shaft's housing end (Arm.shaft()[1]). It is represented by points on its
-surface (8 lines along its length: 4 edges + 4 face centre lines, every ~13 mm).
+frame {1}; its top face centre is the shaft's housing end (Arm.shaft()[1]). With instrument.housing.parts (measured
+2026-12-31: a stepped box, the mount part on the flange face and the narrower part the shaft leaves) it is those
+boxes instead, each [x1 lo, x1 hi, y1 lo, y1 hi, z1 lo, z1 hi] in frame {1} (mm). It is represented by points on
+every face (a grid every <= 12 mm; with points 12 mm apart a body is at most 6 mm closer to a face than the nearest
+point, sqrt(d^2 + 6^2) - d over: 1.7 mm at 10 mm).
 
     R = held_R(cfg)[arm]                      world rotation of frame {1} with the task's held tool orientation
     R = frame_R(arm_obj, q)                   the same for any joints (the slow moves do not hold the orientation)
@@ -58,24 +61,60 @@ def frame_R(arm_obj, q):
     return arm_obj.R_yaw @ kin.flange_pose(q)[:3, :3] @ ins.T01(arm_obj.name, arm_obj.geo)[:3, :3]
 
 
-def _dims(cfg):
+STEP = 12.0                     # mm, the surface points' spacing
+
+
+def parts(cfg):
+    """The housing's boxes [x1 lo, x1 hi, y1 lo, y1 hi, z1 lo, z1 hi] in frame {1} (mm): instrument.housing.parts, else
+    the one box size x z centred on the shaft axis."""
     h = cfg["instrument"]["housing"]
-    return float(h["size"][0]) / 2.0, float(h["size"][1]) / 2.0, float(h["z"][1]) - float(h["z"][0])
+    if h.get("parts"):
+        return [np.asarray(p, float) for p in h["parts"]]
+    hx, hy = float(h["size"][0]) / 2.0, float(h["size"][1]) / 2.0
+    return [np.array([-hx, hx, -hy, hy, float(h["z"][0]), float(h["z"][1])])]
+
+
+def _surface(b):
+    """Points on the six faces of box b (frame {1}), a grid every <= STEP mm."""
+    ax = [np.linspace(b[2 * k], b[2 * k + 1], max(2, int(np.ceil((b[2 * k + 1] - b[2 * k]) / STEP)) + 1))
+          for k in range(3)]
+    out = []
+    for k in range(3):
+        i, j = [m for m in range(3) if m != k]
+        A, B = np.meshgrid(ax[i], ax[j], indexing="ij")
+        for v in (b[2 * k], b[2 * k + 1]):
+            P = np.empty((A.size, 3))
+            P[:, k], P[:, i], P[:, j] = v, A.ravel(), B.ravel()
+            out.append(P)
+    return np.unique(np.round(np.vstack(out), 6), axis=0)
+
+
+_SURF = {}
+
+
+def _local(cfg):
+    """Surface points of the housing in frame {1}, origin moved to the shaft's housing end (0, 0, housing.z[1])."""
+    key = json.dumps([p.tolist() for p in parts(cfg)] + [float(cfg["instrument"]["housing"]["z"][1])])
+    if key not in _SURF:
+        P = np.vstack([_surface(b) for b in parts(cfg)])
+        P[:, 2] -= float(cfg["instrument"]["housing"]["z"][1])
+        _SURF[key] = P
+    return _SURF[key]
 
 
 def points(cfg, end, R):
-    hx, hy, L = _dims(cfg)
-    s = np.linspace(0.0, L, N_LEN)
-    lat = [(sx * hx, sy * hy) for sx in (-1, 0, 1) for sy in (-1, 0, 1) if (sx, sy) != (0, 0)]
-    loc = np.array([[x, y, -z] for x, y in lat for z in s])
-    return np.asarray(end, float) + loc @ np.asarray(R, float).T
+    return np.asarray(end, float) + _local(cfg) @ np.asarray(R, float).T
 
 
 def box_distance(cfg, P, end, R):
-    hx, hy, L = _dims(cfg)
-    loc = (np.atleast_2d(P) - np.asarray(end, float)) @ np.asarray(R, float)        # in frame {1}, origin at the top face
-    d = np.maximum(np.abs(loc - [0.0, 0.0, -L / 2.0]) - [hx, hy, L / 2.0], 0.0)
-    return np.linalg.norm(d, axis=1)
+    loc = (np.atleast_2d(P) - np.asarray(end, float)) @ np.asarray(R, float)        # in frame {1}, origin at the end
+    loc[:, 2] += float(cfg["instrument"]["housing"]["z"][1])
+    out = None
+    for b in parts(cfg):
+        lo, hi = b[0::2], b[1::2]
+        d = np.linalg.norm(np.maximum(np.maximum(lo - loc, loc - hi), 0.0), axis=1)
+        out = d if out is None else np.minimum(out, d)
+    return out
 
 
 def _pts_seg(P, a, b):

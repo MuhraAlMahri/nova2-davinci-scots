@@ -85,8 +85,20 @@ class SelfClearance:
     """clearance(arm, q_deg) -> (mm, 'partA-partB'), capped at CAP_MM, for non-adjacent parts of that arm."""
 
     def __init__(self, cfg, scene=None):
+        import copy
         from .mjscene import Scene, description_dir
-        self.scene = scene if scene is not None else Scene(cfg)
+        if scene is None:
+            # joint_limits.self_housing_z: the instrument box along the shaft used HERE (instrument.housing.z, the
+            # other checks' box, is stretched 100 mm toward the flange to match a measured box spacing)
+            hz = (cfg.get("joint_limits") or {}).get("self_housing_z")
+            if cfg.instrument.housing.get("parts"):
+                hz = None                       # (the measured box, instrument.housing.parts, 2026-12-31)
+            c = cfg
+            if hz is not None:
+                c = copy.deepcopy(cfg)
+                c.instrument.housing.z = [float(v) for v in hz]
+            scene = Scene(c)
+        self.scene = scene
         m = self.scene.model
         rng = np.random.default_rng(0)
         meshes = description_dir(cfg) / "meshes"

@@ -159,10 +159,12 @@ class Pivot:
     def pivot_point(self, lateral=(0.0, 0.0)):
         return self.port + lateral[0] * self.e1 + lateral[1] * self.e2
 
-    def ik(self, tip, seed, lateral=(0.0, 0.0)):
-        """Joints with the tip at `tip` (planning frame) and the shaft through port + lateral, or None."""
+    def ik(self, tip, seed, lateral=(0.0, 0.0), R_flange=None):
+        """Joints with the tip at `tip` (planning frame) and the shaft through port + lateral, or None. R_flange: another
+        held orientation (shaft_roll_deg: the turn is reached step by step, see axis_seed)."""
         from .vendor import kinematics as kin
         A = self.arm_model
+        R_held = A.R_flange if R_flange is None else R_flange
         if self.blade_R is not None:                           # held blade: solve for the straight-wrist equivalent
             st = self.straight_tip(tip, lateral)
             if st is None:
@@ -172,11 +174,25 @@ class Pivot:
         n = np.linalg.norm(d)
         if n < 1e-6:
             return None                                        # the tip AT the pivot: no shaft direction
-        R = A.R_yaw.T @ _rot_between(self.d0, d / n) @ A.R_yaw @ A.R_flange     # held orientation, shaft turned d0 -> d
+        R = A.R_yaw.T @ _rot_between(self.d0, d / n) @ A.R_yaw @ R_held        # held orientation, shaft turned d0 -> d
         T_tcp = A.T_straight
         T = np.eye(4)
         T[:3, :3], T[:3, 3] = R @ T_tcp[:3, :3], A.R_yaw.T @ np.asarray(tip, float)
         return kin.ik(T, seed, tcp=T_tcp)
+
+    def axis_seed(self, tip):
+        """IK at `tip` from the start joints; with arms.<arm>.shaft_roll_deg the instrument is turned there in 5 deg
+        steps from the unturned orientation, each solved from the last (the same arm configuration family)."""
+        from .arm import _axis_rotation
+        A = self.arm_model
+        if not A.shaft_roll:
+            return self.ik(tip, A.q_start)
+        q = self.ik(tip, A.q_start, R_flange=A.R_flange_unrolled)
+        for r in np.linspace(0.0, A.shaft_roll, int(np.ceil(abs(A.shaft_roll) / 5.0)) + 1)[1:]:
+            if q is None:
+                return None
+            q = self.ik(tip, q, R_flange=A.R_flange_unrolled @ _axis_rotation(A.T_straight[:3, 2], r))
+        return q
 
     def shaft_line(self, q):
         """(point on the shaft axis, unit direction housing -> tip) of joints q, planning frame (straight wrist)."""
@@ -237,7 +253,7 @@ class Pivot:
         off = np.linalg.norm(v - t[:, None] * self.d0, axis=1)
         queue = deque()
         for i in np.argsort(off + 1e3 * (t < 30.0))[:50]:                     # try the samples nearest the axis as starts
-            q = self.ik(self.port + t[i] * self.d0, A.q_start)
+            q = self.axis_seed(self.port + t[i] * self.d0)
             q = None if q is None else self.ik(pts[i], q)
             if q is not None and A.singularity_ok(q):
                 Q[tuple(grid[i])] = q
@@ -299,7 +315,8 @@ class Pivot:
 
     def _key(self):
         return (self.arm, tuple(np.round(self.port, 4)), tuple(np.round(self.d0, 6)),
-                None if self.blade_R is None else tuple(np.round(self.blade_R, 6).ravel()))
+                None if self.blade_R is None else tuple(np.round(self.blade_R, 6).ravel()),
+                None if self.arm_model is None else tuple(np.round(self.arm_model.R_flange, 6).ravel()))   # (shaft roll)
 
 
 def for_arm(cfg, arm):
@@ -313,8 +330,8 @@ def pivot_for(cfg, A):
     from .geometry import arm_offset
     r = cfg.rcm
     arm = A.name
-    if np.any(np.abs(A.theta_held) > 1e-9):
-        raise ValueError(f"rcm: {arm} wrist must be straight (the tip on the shaft axis)")
+    if np.any(np.abs(A.theta_held[1:]) > 1e-9):          # (a roll alone keeps the tip on the axis: 2026-12-31,
+        raise ValueError(f"rcm: {arm} wrist must be straight (the tip on the shaft axis)")   # arms.<arm>.shaft_roll_deg)
     d0 = A.R_yaw @ A.R_flange @ A.T_straight[:3, 2]                      # tip z = shaft axis with a straight wrist
     d0 /= np.linalg.norm(d0)
     e1 = np.cross(d0, [0.0, 0.0, 1.0])

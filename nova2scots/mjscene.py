@@ -199,9 +199,14 @@ class Scene:
                 f'<body name="{arm}_jaw{n}"><joint name="{arm}_jaw{n}" type="hinge" axis="0 1 0" limited="false"/>'
                 f'<geom type="box" pos="{s * 0.0012:.6f} 0 {e / 2:.6f}" size="0.0011 0.0022 {e / 2:.6f}" '
                 f'rgba="{COLORS["gripper"]}" group="0" contype="0" conaffinity="0"/></body>' for n, s in (("A", -1), ("B", 1)))
+        from .housing import parts as housing_parts
+        housing_geoms = "".join(      # (the measured stepped box, instrument.housing.parts; else the one box)
+            f'<geom name="{arm}_housing{"" if i == 0 else i}" type="box" '
+            f'pos="{_fmt((b[0::2] + b[1::2]) / 2 * MM)}" size="{_fmt((b[1::2] - b[0::2]) / 2 * MM)}" '
+            f'rgba="{COLORS["housing"]}" group="0" contype="0" conaffinity="0"/>' for i, b in enumerate(housing_parts(cfg)))
         return f'''
 <body name="{arm}_inst1" pos="{_fmt(T[:3, 3] * MM)}" quat="{_fmt(_quat(T[:3, :3]))}">
-  <geom name="{arm}_housing" type="box" pos="0 0 {(hz[0] + hz[1]) / 2 * MM:.6f}" size="{hs[0] / 2 * MM:.6f} {hs[1] / 2 * MM:.6f} {(hz[1] - hz[0]) / 2 * MM:.6f}" rgba="{COLORS["housing"]}" group="0" contype="0" conaffinity="0"/>
+  {housing_geoms}
   <body name="{arm}_roll">
     <joint name="{arm}_roll" type="hinge" axis="0 0 1" limited="false"/>
     <geom name="{arm}_shaft" type="cylinder" fromto="0 0 {shaft_start:.6f} 0 0 {g.c * MM:.6f}" size="{r:.6f}" rgba="{COLORS["shaft"]}" group="0" contype="0" conaffinity="0"/>
