@@ -3,7 +3,7 @@ include: [../../task_setups/margin_excision/params_margin_excision.yaml]
 tasks:
   margin_excision:
     tool_tip_error: 1.0   # tools 4 mm apart (user 2026-12-29: "change limit to 4 for all")
-    coop: {pairs: joint, field_strides: [0], block_keepout: true, tube_keepout: false, stuck_sum: true, shaft_keepout: true}
+    coop: {after_where_it_is: true, pairs: joint, field_strides: [0], block_keepout: true, tube_keepout: false, stuck_sum: true, shaft_keepout: true}
 monitors:
   tool_separation_R: 2.0
   shaft_min_distance: 4.0  # as tube_cut (user, option 1)

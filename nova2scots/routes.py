@@ -824,7 +824,7 @@ def excision_routes(cfg, task, start):
         under = [np.asarray(t, float) for t in cut.under]
         rise = np.array([0.0, 0.0, float(g.get("regrasp_up", 10.0))])  # the open jaws straight up off the silicone
         n_side = len(path) - 1
-        last_u = n_side + len(under) - 1
+        last_u = n_side + len(under) - 2
         # the pressing holds: (point, first stroke it supports); grasp.holds (2026-12-31, user: "place the gripper on
         # the square flap at any position that will allow the knife to cut 3 sides ... for the 4th side, you can change
         # the gripper position"): [[x, y, z, stroke], ...]; a next hold on the same stroke = a change in the middle of
@@ -846,9 +846,13 @@ def excision_routes(cfg, task, start):
                      W(Hp, jaw=opn, dwell=CLOSE, contact=True), W(Hp + rise, TRANSFER, straight=True)]
         # (2026-12-31) to the edge the planner's own way (from over it: stuck 8 mm short of E + rise at 88.3 s)
         grip += [W(E, TRANSFER, keep=True), W(E, jaw=0.0, dwell=CLOSE, contact=True),
-                 W(up, TRANSFER, contact=True, hold=n_side, leave=("done", last_u, away.tolist())),
+                 W(up, TRANSFER, contact=True, mark="lifted", hold=n_side, leave=("done", last_u, away.tolist())),
                  W(away, TRANSFER, contact=True), W(away, dwell=hold_n, contact=True)]
-        kn += [W(q, step, straight=True, contact=True, keep=True, stroke=n_side + i) for i, q in enumerate(under)]
+        # (2026-12-31) the knife out of its last side and back to its start while the gripper takes the edge (at the
+        # corner it stood in the way: -2.5 mm, stuck at 87.3 s); back in, from straight above the first row's start,
+        # once the layer is lifted
+        kn += _knife_exit(cfg, cut, path[-1], step) + [W(start[knife], TRANSFER), W(under[0], step, keep=True, after="lifted")]
+        kn += [W(q, step, straight=True, contact=True, keep=True, stroke=n_side + i) for i, q in enumerate(under[1:])]
         end = under[-1]
         targets = [G.tolist(), E.tolist(), up.tolist(), away.tolist()]
     elif bool(cut.get("last_under_traction", False)):
