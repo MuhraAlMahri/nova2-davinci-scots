@@ -16,6 +16,14 @@ Each arm alone (a function of its tip: an avoid set of its OWN reach table, SCOT
 The two arms together (a function of both tips: a filter on the joint pairs): the two chains' surfaces >=
 tools.threshold (the tools' distance, as the relative controller's; there with each chain at its nominal pose, here
 exact).
+
+The instrument HOUSING (2027-01-01, user: "account for [the housing] to not collide with ... the camera pole"; the
+measured stepped box, housing.py) is also a function of the tip: its end is the chain's end and frame {1} is the held
+rotation turned with the shaft (housing.pivot_R, as the pivot IK). `housing_gap` gives its surface's distance to the
+same setup obstacles (camera pole, camera, plate, rods) and its lever: a housing point pivots about the port, so it
+moves up to (its distance to the port / the tip's) times the tip's motion (~2 - 5 x; 1 for a held tool). The planner
+keeps it >= monitors.obstacle_min_distance as the chain (chain_avoid, the move filter) with the lever in the margins.
+Before, it was measured only (the monitors' housing cases).
 """
 
 import numpy as np
@@ -31,7 +39,7 @@ class Chains:
         """arms: {arm: Arm} (nova2scots.arm)."""
         self.cfg = cfg
         self.r = float(cfg.instrument.shaft_radius)
-        self.kind, self.port, self.e, self.L, self.offs = {}, {}, {}, {}, {}
+        self.kind, self.port, self.e, self.L, self.offs, self.c_end = {}, {}, {}, {}, {}, {}
         rc = ((cfg.get("rcm") or {}).get("arms") or {}) if (cfg.get("rcm") or {}).get("enabled") else {}
         for a in ARMS:
             A = arms[a]
@@ -43,6 +51,9 @@ class Chains:
             else:
                 self.kind[a] = "offsets"
                 self.offs[a] = tools.bodies(cfg)[0][a]          # housing end, wrist, yaw joint, tip (from the tip)
+                if A.pivot is not None and a in rc:             # (a held blade: the shaft still pivots about the port,
+                    self.port[a] = np.asarray(rc[a]["port"], float)     # the housing with it: housing_gap)
+            self.c_end[a] = float(A.geo.c) - float(cfg.instrument.housing.z[1])  # wrist point to the housing end
         t = cfg.task.camera_pole
         self.caps = [("pole", np.array([*t.center_xy, t.z[0]], float), np.array([*t.center_xy, t.z[1]], float),
                       float(t.radius))]
@@ -55,6 +66,14 @@ class Chains:
         if st is not None:
             self.work_boxes.append(st)
         self.tool_min = float(tools.threshold(cfg))
+        from . import housing
+        self.h_local = housing._local(cfg)          # (K, 3) housing surface points, frame {1}, origin at its end
+        self.h_R = housing.held_R(cfg)              # {arm: world rotation of frame {1}, the held tool orientation}
+        # (the shaft may pass up to rcm.lateral_max off the port, the specification: the shaft then turns about the
+        # tip by l / |tip - port| and a housing point moves up to l (lever + 1); taken off the housing's gap)
+        # (rcm.housing_allowance, mm: that offset; default the specification's lateral_max)
+        rc_ = cfg.get("rcm") or {}
+        self.h_allow = float(rc_.get("housing_allowance", rc_.get("lateral_max", 0.0))) if rc_.get("enabled") else 0.0
 
     def add_block(self, lo, hi, tube=None, tube_arm=None):
         """tube_cut: the silicone block (both arms) and the tube ((end, end, radius); only for tube_arm, the knife: the
@@ -98,6 +117,48 @@ class Chains:
         # nearest point along it, a capsule surface ~ r^2 / 2 R closer there: small against the shaft's 4 mm radius)
         return setup - self.r, work - self.r
 
+    def housing_gap(self, a, X, chunk=1500):
+        """(setup gap (N,), lever (N,)) of arm a's housing at tips X (N, 3) world mm: its surface's distance to the
+        setup obstacles (mm), and how far a housing point moves per mm of tip motion (its farthest point's distance
+        to the port over the tip's: it pivots about the port; 1 for a held tool, which only translates)."""
+        X = np.atleast_2d(np.asarray(X, float))
+        gap, lever = np.full(len(X), np.inf), np.ones(len(X))
+        Rh = self.h_R[a]
+        for i in range(0, len(X), chunk):
+            x = X[i:i + chunk]
+            pivot = a in self.port
+            if pivot:
+                # the shaft's axis through the port: from the tip (wrist straight) or from the wrist point (a held
+                # blade: the tip is off the axis; the wrist point ~ the tip + its nominal offset, the blade's world
+                # orientation is held)
+                w = x if self.kind[a] == "port" else x + self.offs[a][1]
+                u = self.port[a] - w
+                n = np.maximum(np.linalg.norm(u, axis=1), 1e-9)
+                u = u / n[:, None]
+                end = x + u * self.L[a] if self.kind[a] == "port" else w + u * self.c_end[a]
+                R = _rot_to(Rh[:, 2], -u) @ Rh          # (housing.pivot_R: z1 turned to the shaft, housing -> tip)
+            else:
+                end = x + self.offs[a][0]
+                R = np.broadcast_to(Rh, (len(x), 3, 3))
+            P = end[:, None, :] + np.einsum("nij,kj->nki", R, self.h_local)     # (n, K, 3) surface points
+            g = np.full(len(x), np.inf)
+            for _, c0, c1, rad in self.caps:
+                g = np.minimum(g, _pt_seg(P, c0, c1).min(1) - rad)
+            for b in self.boxes:
+                g = np.minimum(g, b.distance(P).min(1))
+            gap[i:i + chunk] = g
+            if pivot:
+                lever[i:i + chunk] = np.linalg.norm(P - self.port[a], axis=2).max(1) / n
+        return gap, lever
+
+    def housing_margin(self, a, X):
+        """(gap (N,), lever (N,)): arm a's housing gap to the setup at tips X with the port allowance taken off (the
+        worst sideways shaft offset the rcm specification allows), and its lever."""
+        g, lv = self.housing_gap(a, X)
+        if a in self.port:
+            g = g - self.h_allow * (lv + 1.0)
+        return g, lv
+
     def obstacle_ok(self, a, X, more=0.0):
         """Arm a's chain clear of the setup and the work pieces at tips X (more: extra mm on both, the cells)."""
         s, w = self.obstacle_gap(a, X)
@@ -112,6 +173,17 @@ class Chains:
             for B0, B1, _ in SL:
                 out = np.minimum(out, _seg_seg(A0, A1, B0, B1))
         return out - 2.0 * self.r
+
+
+def _rot_to(a, B):
+    """(N, 3, 3) smallest rotations taking unit vector a to each unit row of B (rcm._rot_between, vectorized; B
+    never opposite to a here: the shaft turns a few tens of degrees)."""
+    v = np.cross(a, B)
+    c = B @ a
+    K = np.zeros((len(B), 3, 3))
+    K[:, 0, 1], K[:, 0, 2], K[:, 1, 2] = -v[:, 2], v[:, 1], -v[:, 0]
+    K[:, 1, 0], K[:, 2, 0], K[:, 2, 1] = v[:, 2], -v[:, 1], v[:, 0]
+    return np.eye(3) + K + (K @ K) / (1.0 + c)[:, None, None]
 
 
 def _pt_seg(S, c0, c1):

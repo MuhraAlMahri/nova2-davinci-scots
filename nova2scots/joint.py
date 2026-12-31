@@ -571,6 +571,13 @@ class JointReach:
             if s_[0] < P.chains.setup_min + 5.0 or w_[0] < P.chains.work_min + 5.0:
                 if s_[0] >= P.chains.setup_min and w_[0] >= P.chains.work_min:
                     keep &= P.chains.obstacle_ok(a, nxt) | zero
+            # (2027-01-01) the housing (chains.housing_margin: with the port allowance): a step moves the tip <= 1 mm
+            # (the hardware cap), a housing point <= its lever times that; near the limit, no move that takes it
+            # under the obstacles' distance or closer than it is
+            hg, lv = P.chains.housing_margin(a, p[a])
+            if hg[0] < P.chains.setup_min + 2.0 * lv[0] + 1.0:
+                hn, _ = P.chains.housing_margin(a, nxt)
+                keep &= (hn >= P.chains.setup_min) | (hn >= hg[0]) | zero
         lim = P.trail_limit(a, p)
         if lim is not None:                                                # never ahead of the blade along the cut
             t_ = np.asarray(P.R[a].wp.trail[0], float)

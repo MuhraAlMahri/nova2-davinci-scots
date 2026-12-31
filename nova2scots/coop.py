@@ -536,7 +536,7 @@ class CoopPlanner:
         it moves at most as far as the tip inside the cell between tip and port, twice that out to the housing)."""
         if self.chains is None:
             return None
-        key = (a, "chain%g" % self.chains.work_min)
+        key = (a, "chainh%g" % self.chains.work_min)
         if key not in self.joint.masks:
             G = self.joint.own[a]
             idx = np.stack(np.meshgrid(*[np.arange(n) for n in G.steps], indexing="ij"), axis=-1).reshape(-1, 3)
@@ -546,6 +546,14 @@ class CoopPlanner:
             for i in range(0, len(X), 20000):
                 s, w = self.chains.obstacle_gap(a, X[i:i + 20000])
                 ok[i:i + 20000] = (s >= self.chains.setup_min + 2.0 * half) & (w >= self.chains.work_min + half)
+            # (2027-01-01) the instrument housing too (chains.housing_gap): its gap to the setup with the port
+            # allowance, >= the obstacles' distance + the cell's half diagonal times its lever (it pivots about the
+            # port). Only the cells still free
+            free = np.flatnonzero(ok)
+            for i in range(0, len(free), 20000):
+                j = free[i:i + 20000]
+                hg, lv = self.chains.housing_margin(a, X[j])
+                ok[j] = hg >= self.chains.setup_min + half * lv
             self.joint.masks[key] = ~ok.reshape(tuple(G.steps))
         return key[1], self.joint.masks[key]
 
