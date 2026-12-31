@@ -39,7 +39,10 @@ tasks:
       holds:                        # pressing (closed jaws, 3 mm over the top z 82): [x, y, z, first cut it supports]
         - [318.0, 107.0, 85.0, 0]   # the front, knife and back sides (>= 13.9 mm)
         - [276.0, 75.0, 85.0, 3]    # the far side from the back to y ~88 (>= 14.3 mm)
-        - [318.0, 123.0, 85.0, 3]   # the rest of the far side (>= 14.6 mm); the change mid-side as tube_cut
+        - [330.0, 138.0, 85.0, 3]   # the rest of the far side: on the block just past the square's back far corner
+                                    # (>= 23.7 mm from y 100; the change mid-side as tube_cut). At (318, 123) on the
+                                    # square (>= 14.6 mm from y 88) the knife stood at y 92.5 when it changed and the
+                                    # jaws coming down there were 7.7 mm off it: stuck at 71.1 s
       point: [318.0, 107.0, 85.0]   # (= the first hold)
       edge: [272.0, 99.0, 85.0]     # then the cut layer's edge at the knife's side ...
       lift_to: [312.0, 90.0, 135.0] # ... lifted, folded back over the far side, held while the knife cuts under it
