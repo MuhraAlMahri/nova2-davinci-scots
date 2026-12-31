@@ -19,6 +19,8 @@ tasks:
   wax_layers:
     start_right: [264.0, 181.4, 140.0]
     goal_right: [264.0, 181.4, 140.0]
-    start_left: [365.0, 76.0, 135.0]      # (384, 81.4, 125: outside the nozzle's domain from this port; at (366, 77, 135)
-                                          # it came back to (365, 76.25, 135): 1 mm off, over the 0.5 mm arrival box)
-    goal_left: [365.0, 76.0, 135.0]
+    start_left: [365.0, 74.0, 135.0]      # (384, 81.4, 125: outside the nozzle's domain from this port; at (366, 77, 135)
+                                          # and (365, 76, 135) it came back 0.84 - 1 mm off, over the 0.5 mm arrival box:
+                                          # in that cell its controller certifies 405 of 729 inputs, no straight +x step;
+                                          # here and around all 729)
+    goal_left: [365.0, 74.0, 135.0]
