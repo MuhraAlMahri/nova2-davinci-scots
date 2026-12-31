@@ -1,0 +1,9 @@
+# wax_layers online (joint SCOTS) with the gripper port moved (20, 0, 30) mm: (403.0, 134.3, 188.4) -> (423.0, 134.3, 218.4)
+# (2026-12-31, sim: with +(20, -20, 40) the gripper's last leg of its 3rd pass, to [304, 150, 108], came too close to
+# the knife waiting at [317, 164, 104]; both arms gave way to their starts and came back, again and again, until
+# 900 s. This move: tube_cut and rope_cut pass with it; wax's own parts >= 16.2 mm along the main sim's path, scan5)
+include: [params_wax_layers_joint.yaml]
+rcm:
+  arms:
+    left:
+      port: [423.0, 134.3, 218.4]
