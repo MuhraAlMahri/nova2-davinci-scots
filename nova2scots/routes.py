@@ -844,7 +844,8 @@ def excision_routes(cfg, task, start):
             grip += ([W(Hp, TRANSFER, keep=True)] if j == 0 else [W(Hp + rise, TRANSFER), W(Hp, TRANSFER, straight=True, keep=True)])
             grip += [W(Hp, jaw=0.0, dwell=CLOSE, contact=True, hold=s0, leave=leave),
                      W(Hp, jaw=opn, dwell=CLOSE, contact=True), W(Hp + rise, TRANSFER, straight=True)]
-        grip += [W(E + rise, TRANSFER), W(E, TRANSFER, straight=True, keep=True), W(E, jaw=0.0, dwell=CLOSE, contact=True),
+        # (2026-12-31) to the edge the planner's own way (from over it: stuck 8 mm short of E + rise at 88.3 s)
+        grip += [W(E, TRANSFER, keep=True), W(E, jaw=0.0, dwell=CLOSE, contact=True),
                  W(up, TRANSFER, contact=True, hold=n_side, leave=("done", last_u, away.tolist())),
                  W(away, TRANSFER, contact=True), W(away, dwell=hold_n, contact=True)]
         kn += [W(q, step, straight=True, contact=True, keep=True, stroke=n_side + i) for i, q in enumerate(under)]
