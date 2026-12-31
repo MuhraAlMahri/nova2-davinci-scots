@@ -17,5 +17,5 @@ tasks:
   wax_layers:
     start_right: [264.0, 162.4, 140.0]
     goal_right: [264.0, 162.4, 140.0]
-    start_left: [384.0, 62.4, 125.0]
-    goal_left: [384.0, 62.4, 125.0]
+    start_left: [368.0, 54.0, 135.0]     # (384, 62.4, 125: outside the nozzle's domain from this port)
+    goal_left: [368.0, 54.0, 135.0]
