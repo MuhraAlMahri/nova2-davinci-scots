@@ -616,10 +616,26 @@ def tube_cut_routes(cfg, task, start):
     if g.get("lift_hold") is not None:
         S, g2 = (np.asarray(v, float) for v in (g.point, g.lift_to))
         lifted = S + np.array([0.0, 0.0, float(g.lift_hold)])
+        # cut.under (2026-12-31, user: "after the cut from both sides is done, do something similar to rope_cut, where
+        # you pull and cut, but this time cut below the tube ... and only start pulling after the knife begins cutting
+        # from below the tube so that it is extracted as it gets cut from below"): after the side cuts the knife goes
+        # in at cut.under[0] (in a side cut's slot) and cuts under the tube through the rest (each a supported
+        # stroke). The gripper holds the lifted end until the knife has reached cut.under[grasp.pull_after], then
+        # pulls the tube up a little at a time (grasp.pulls [[x, y, z, k], ...]: held there until the knife has
+        # reached cut.under[k]), never more than the knife has freed; last up to grasp.lift_to
+        under = [np.asarray(t, float) for t in (cut.get("under") or [])]
+        pulls = [(np.asarray(q[:3], float), int(q[3])) for q in (g.get("pulls") or [])] if under else []
+        stroke_at = lambda j: n_cuts + j - 1                       # noqa: E731 (cut.under[j]'s stroke, j >= 1)
+        first = stroke_at(int(g.get("pull_after", len(under) - 1))) if under else n_cuts - 1
+        nxt = pulls[0][0] if pulls else g2
         grip = [W(S, TRANSFER, keep=True), W(S, jaw=0.0, dwell=CLOSE, contact=True),
                 W(lifted, TRANSFER, straight=True, contact=True, mark="lifted"),
-                W(lifted, contact=True, hold=0, leave=("done", n_cuts - 1, g2.tolist())),
-                W(g2, TRANSFER, contact=True), W(g2, dwell=hold_n, contact=True)]
+                W(lifted, contact=True, hold=0, leave=("done", first, nxt.tolist()))]
+        for j, (Pp, kk) in enumerate(pulls):
+            nxt = pulls[j + 1][0] if j + 1 < len(pulls) else g2
+            grip.append(W(Pp, TRANSFER, contact=True, hold=first + 1 if j == 0 else stroke_at(pulls[j - 1][1]) + 1,
+                          leave=("done", stroke_at(kk), nxt.tolist())))
+        grip += [W(g2, TRANSFER, contact=True), W(g2, dwell=hold_n, contact=True)]
         # the knife stays where it starts until the tube is lifted (standing at cut A's start it left the gripper's
         # way down to the start 2.9 mm, 2026-12-29); after its last cut back where it started (standing at the cut's
         # end its shaft lay across the gripper's pull up)
@@ -628,6 +644,9 @@ def tube_cut_routes(cfg, task, start):
             kn += [W(k[2 * i], step, keep=True),
                    W(k[2 * i + 1], step, straight=True, contact=True, keep=True, stroke=i)]
             kn += _knife_exit(cfg, cut, k[2 * i + 1], step)
+        if under:
+            kn += [W(under[0], step, keep=True)]
+            kn += [W(q, step, straight=True, contact=True, keep=True, stroke=n_cuts + j) for j, q in enumerate(under[1:])]
         kn.append(W(start[knife], TRANSFER))
         routes = {arm: (start[arm], grip, opn), knife: (start[knife], kn, 0.0)}
         return routes, {"route": "tube_cut", "arm": arm, "gripper_targets": [S.tolist(), lifted.tolist(), g2.tolist()],

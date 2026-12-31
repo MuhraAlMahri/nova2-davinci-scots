@@ -16,6 +16,9 @@ The model, per frame:
   with closed jaws (held, above the tube), the free part from the start hangs from the gripper's tip to where the tube
   is still attached (or to its far end, resting on the block, once it is free all along): straight when taut, sagging
   when slack; its start sticks out past the jaws.
+- With cut.under (task_setups/tube_cut_free_end, 2026-12-31: the knife cuts under the tube after both side cuts, the
+  gripper pulling it up as it goes): the tube is free only as far as the knife's tip has also been in the block under
+  it (on its centre line).
 """
 
 import numpy as np
@@ -48,6 +51,8 @@ class TubeAnimation:
         xy = self.start[:2] + s[:, None] * self.e[:2]
         on = np.all((xy >= c - h) & (xy <= c + h), axis=1)
         self.edge = float(s[np.argmax(on)]) if on.any() else 0.0
+        self.under = bool(task.cut.get("under"))                     # (cut.under) freed from below too
+        self.u_under = None                                          # how far along the knife has cut under it
 
     def free_to(self):
         """How far from the start the tube is free: its free end off the block (edge), and on from there where both
@@ -55,7 +60,10 @@ class TubeAnimation:
         if any(c is None for c in self.cut):
             return self.edge
         lo, hi = max(c[0] for c in self.cut), min(c[1] for c in self.cut)
-        return float(min(max(hi, self.edge), self.L)) if lo <= self.edge + 3.0 and hi > lo else self.edge
+        free = float(min(max(hi, self.edge), self.L)) if lo <= self.edge + 3.0 and hi > lo else self.edge
+        if self.under:                                               # and only as far as it is cut from below
+            free = min(free, max(self.edge, self.u_under if self.u_under is not None else self.edge))
+        return free
 
     def update(self, grip_tip, knife_tip, held):
         k = np.asarray(knife_tip, float)
@@ -66,6 +74,8 @@ class TubeAnimation:
                     if abs(o - off) < 2.0:
                         c = self.cut[i]
                         self.cut[i] = [s, s] if c is None else [min(c[0], s), max(c[1], s)]
+                if self.under and abs(o) < 2.0 and all(c is not None for c in self.cut):   # under the tube
+                    self.u_under = s if self.u_under is None else max(self.u_under, s)
         g = np.asarray(grip_tip, float)
         sa = self.free_to()
         if not held or g[2] < self.lifted_z or sa <= self.u_hold:

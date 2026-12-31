@@ -57,7 +57,7 @@ tasks:
                                           # its end its shaft lay across the gripper's pull up)
     start_left: [338.0, 130.0, 120.0]     # the gripper beside the tube's back half, on its own side; the knife waits
                                           # at its start until the gripper has lifted the tube's end
-    goal_left: [294.0, 130.0, 155.0]      # = grasp.lift_to
+    goal_left: [294.0, 140.0, 165.0]      # = grasp.lift_to
     mode: coop
     coop: {route: tube_cut, reach: false, pairs: scots, tip_buffer: 0.0, shaft_buffer: 4.5}
                                   # (the runs use the joint SCOTS planner:
@@ -72,10 +72,15 @@ tasks:
                                     # cuts (tools >= 14 mm on the cuts and on the knife's ways into their starts,
                                     # scratch_rcm/joint/overhang_chk2.py; 30 mm before the free end: the knife's ways
                                     # down into the cuts passed it at 13 - 15 mm)
-      lift_to: [294.0, 130.0, 155.0] # target 2: up 70 mm and 80 mm back along the tube: it pulls the free tube up, then
-                                    # holds it. (Higher, toward (294, 115, 180) or (294, 125, 170), its way passed next to
-                                    # a pocket around y 90, z 145 that is not certified: 7 mm off its line there the
-                                    # filter slowed it to 14 mm/s and it fell behind its schedule)
+      # (2026-12-31, user: after both side cuts "cut below the tube ... and only start pulling after the knife begins
+      # cutting from below the tube so that it is extracted as it gets cut from below") the pull up in steps behind
+      # the cut under the tube (cut.under): the lifted end held until the knife is 25 mm in under it, then each pull
+      # with the freed part tilted ~100 deg back over the tube about where the knife is (tools >= 23 mm by geometry)
+      pull_after: 2                 # cut.under[2]: the knife at y 100 under the tube
+      pulls:                        # [x, y, z, k]: held there until the knife has reached cut.under[k]
+        - [294.0, 109.0, 133.0, 3]  # 52 mm freed, for the cut to y 126
+        - [294.0, 140.0, 159.0, 5]  # 78 mm freed, for the rest and the way out to cut B's end
+      lift_to: [294.0, 140.0, 165.0] # then the freed tube lifted up and held
       open_pct: 100.0
       hold_s: 1.0
     cut:
@@ -83,6 +88,13 @@ tasks:
         - [286.0, 77.0, 76.0]       # axis (4 mm from its side), both front to back, from 2 mm inside the block's front
         - [286.0, 152.0, 76.0]      # face to 2 mm past the tube's far end (the knife is certified to y 155: at y 154 it
         - [302.0, 77.0, 76.0]       # stalled). Cut A -x side, cut B +x side
+        - [302.0, 152.0, 76.0]
+      under:                        # then under the tube at the cuts' depth (z 76, 2 mm under its bottom): in at cut
+        - [286.0, 77.0, 76.0]       # A's start (its slot; over the tube's own line the tube is in the way), across
+        - [294.0, 77.0, 76.0]       # under it, along it to its far end, out to cut B's end (its slot: at y 152 on
+        - [294.0, 100.0, 76.0]      # the tube's line the tube's end is 2.8 mm over the knife going up)
+        - [294.0, 126.0, 76.0]
+        - [294.0, 152.0, 76.0]
         - [302.0, 152.0, 76.0]
       step: 0.75                    # mm per 0.1 s (7.5 mm/s since 2026-12-24, plan under the 10 cap; 10 mm/s 2026-12-23, was 30) for the cuts
     goal_tolerance: 10.0
