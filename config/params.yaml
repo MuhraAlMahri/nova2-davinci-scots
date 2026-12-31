@@ -19,17 +19,19 @@ instrument:                     # PDF Table 1 (O. Abdelshafi Mohamed, Nov 2026, 
   shaft_radius: 4.0             # mm (8 mm da Vinci shaft)
   housing:                      # instrument box + sterile adapter around frame {1}; its z1 top ends the exposed shaft
     size: [95.0, 62.0]          # mm, across the shaft: x1 (= flange z) and y1 (the parts' outline; measured 2026-12-31)
-    z: [-35.0, 207.0]           # mm, along the shaft axis z1. Top 207 = c + d + e_knife - 400: ~40 cm exposed shaft below
+    z: [-40.0, 207.0]           # mm, along the shaft axis z1. Top 207 = c + d + e_knife - 400: ~40 cm exposed shaft below
                                 # each box (measured, Nov 2026; gripper 383 mm). The box is 225 mm long (measured
-                                # 2026-12-31): from 207 that is -18, from the design's shaft end 190 (381.5 mm shaft,
-                                # tool calibration report) -35; the box spans both. (Was [-100, 207], 60 x 70: TBD.)
+                                # 2026-12-31) with its top part centred on the flange (user 2026-12-31): z1 -40 .. 185;
+                                # kept down to 207 (the exposed shaft's measure) as well. (Was [-35, 207].)
     parts:                      # the measured stepped box (user, photos 2026-12-31), in frame {1}, mm:
                                 # [x1 lo, x1 hi, y1 lo, y1 hi, z1 lo, z1 hi]; x1 = flange z (out of the flange face; the
-                                # face is at x1 = -b = -31.85), y1 across, z1 along the shaft toward the tip
-      - [-31.85, 63.15, -31.0, 31.0, -35.0, 45.0]   # mount part: 95 mm from the flange face, 62 deep, ~80 tall (photo)
-      - [-6.85, 63.15, -31.0, 31.0, 45.0, 207.0]    # lower part: 70 mm, 25 mm in from the flange side (the step,
-                                                    # photo), 62 deep; the shaft leaves its bottom. Depth 62 taken as
-                                                    # centred on the shaft (TBD: confirm)
+                                # face is at x1 = -b = -31.85), y1 across, z1 along the shaft toward the tip. The flange
+                                # centre is at (x1, y1, z1) = (-31.85, -20.68, 0) (instrument.T01: the shaft is a = 20.68
+                                # off it). User 2026-12-31: the top (9.5 cm) part is centred on the flange: y1 -51.68 ..
+                                # 10.32 (62 deep), z1 -40 .. 40 (~80 tall, photo); the lower part flush with it in y1
+      - [-31.85, 63.15, -51.68, 10.32, -40.0, 40.0]   # top part: 95 mm from the flange face, 62 deep, ~80 tall
+      - [-6.85, 63.15, -51.68, 10.32, 40.0, 207.0]    # lower part: 70 mm, 25 mm in from the flange side (the step,
+                                                      # photo), 62 deep; the shaft (y1 0) leaves its bottom
 
 arms:
   right:
