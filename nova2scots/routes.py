@@ -845,9 +845,19 @@ def excision_routes(cfg, task, start):
             grip += [W(Hp, jaw=0.0, dwell=CLOSE, contact=True, hold=s0, leave=leave),
                      W(Hp, jaw=opn, dwell=CLOSE, contact=True), W(Hp + rise, TRANSFER, straight=True)]
         # (2026-12-31) to the edge the planner's own way (from over it: stuck 8 mm short of E + rise at 88.3 s)
-        grip += [W(E, TRANSFER, keep=True), W(E, jaw=0.0, dwell=CLOSE, contact=True),
-                 W(up, TRANSFER, contact=True, mark="lifted", hold=n_side, leave=("done", last_u, away.tolist())),
-                 W(away, TRANSFER, contact=True), W(away, dwell=hold_n, contact=True)]
+        grip += [W(E, TRANSFER, keep=True), W(E, jaw=0.0, dwell=CLOSE, contact=True)]
+        # the peel (2026-12-31, user: "if you lift from one side, a little bit that you are lifting should be lifted, not
+        # the whole thing"): grasp.lifts [[x, y, z, k], ...]: the edge held at each in turn, a little higher and further
+        # back as the knife frees more of the layer; the gripper moves on once the knife has reached cut.under[k]
+        # (the end of the row it holds for: stroke n_side + k - 1). Without lifts: one lift, grasp.lift_to
+        lifts = [(np.asarray(l[:3], float), int(l[3])) for l in g.lifts] if g.get("lifts") else [(up, len(under) - 1)]
+        for j, (Lp, k) in enumerate(lifts):
+            last_j = j + 1 == len(lifts)
+            nxt = away if last_j else lifts[j + 1][0]
+            grip.append(W(Lp, TRANSFER, contact=True, mark="lifted" if j == 0 else None,
+                          hold=n_side if j == 0 else n_side + lifts[j - 1][1],
+                          leave=("done", last_u if last_j else n_side + k - 1, nxt.tolist())))
+        grip += [W(away, TRANSFER, contact=True), W(away, dwell=hold_n, contact=True)]
         # (2026-12-31) the knife out of its last side and back to its start while the gripper takes the edge (at the
         # corner it stood in the way: -2.5 mm, stuck at 87.3 s); back in, from straight above the first row's start,
         # once the layer is lifted
