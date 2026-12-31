@@ -13,7 +13,9 @@ include: [../rcm/params_rcm.yaml, ../rope/params_rope.yaml]
 rcm:
   arms:
     right:                          # knife: 100 mm back along its held shaft from where it waits (start_right)
-      port: [227.5, 224.6, 243.8]   # PLACEHOLDER
+      port: [212.7, 239.8, 269.7]   # PLACEHOLDER; 2026-12-31 (user: "ideally i would want them all to have the same
+                                    # knife and gripper port"): as tube_cut / margin_excision / scoring (was 227.5, 224.6,
+                                    # 243.8); online 27.9 s, tools >= 30.5 mm, housing >= 65.1 mm
       nominal: [343.8, 121.6, 76.0] # the relative SCOTS controller's chain (coop.pairs: scots): the shaft line through the
                                     # port with the tip here (cut target 1, where the two tools come closest)
     left:                           # gripper: 100 mm back along its held shaft from the rope's gripper-side end (z 106)

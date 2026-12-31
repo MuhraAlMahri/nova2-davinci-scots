@@ -18,7 +18,7 @@ def cfg():
 def test_include_lays_the_setups_in_order(cfg):
     assert cfg.rcm.enabled and cfg.rcm.lateral_max == 5.0                 # from the rcm setup
     assert cfg.task.rope_box.wall == 2.0 and cfg.task.rope_box.rope.inset == 9.0   # from the rope setup
-    assert cfg.rcm.arms.right.port == [227.5, 224.6, 243.8]               # the setup's own values win
+    assert cfg.rcm.arms.right.port == [212.7, 239.8, 269.7]               # the setup's own values win
     assert cfg.task.rope_box.rope.end_above == 50.0
     assert "include" not in cfg
 
