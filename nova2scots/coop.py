@@ -1999,7 +1999,10 @@ class CoopPlanner:
                 else:
                     raise RuntimeError(f"coop: stuck at t {now} s: the {NAMES[roles[0]]} cannot pass and the "
                                        f"{NAMES[roles[1]]} found no way out (knife {p['right'].tolist()}, "
-                                       f"gripper {p['left'].tolist()})")
+                                       f"gripper {p['left'].tolist()}; points { {a: R[a].i for a in ARMS} } of "
+                                       f"{ {a: len(R[a].wps) for a in ARMS} }, targets "
+                                       f"{ {a: np.round(np.asarray(targets[a], float), 1).tolist() for a in ARMS} }, "
+                                       f"waiting {dict(waiting)})")
                 clear_t = None
             both_moving += len(moving) == 2
             if roles is not None:
