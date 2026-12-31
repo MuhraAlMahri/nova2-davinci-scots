@@ -90,7 +90,7 @@ class Params:
 class TargetPoint:
     def __init__(self, p, step=2.0, straight=False, jaw=None, dwell=0, sync=None, contact=False, keep=False,
                  mark=None, after=None, stroke=None, hold=None, leave=None, trail=None, piece=None,
-                 cut=False, pull=False):
+                 cut=False, pull=False, entry=None):
         self.p = np.round(np.asarray(p, float))
         self.cut = bool(cut)                # (coop.block_keepout) a leg through the silicone: in, along the cut, out
         self.step, self.straight, self.jaw, self.dwell = float(step), bool(straight), jaw, int(dwell)
@@ -110,6 +110,10 @@ class TargetPoint:
         # PULL (2026-12-31, tube_cut_free_end, user: "the cutting and pulling can happen together"): a stroke the other
         # arm need not hold for (it pulls the tube meanwhile): a cut for the silicone block's keep-out, no wait for a hold
         self.pull = bool(pull)
+        # ENTRY (coop.block_keepout) on a cut's end point: how the knife gets to the cut's start in the silicone.
+        # None: from straight above (the opening over the start); "back": along the cut's own line from behind its
+        # start (a flat blade under the tube goes in through the block's face, at the cut's depth)
+        self.entry = entry
         # TRAILING (2026-12-22, wax_layers: "no waiting points, SCOTS places the tools"): trail = (t, j, u_entry) on the
         # nozzle's points of piece j: it never gets ahead of the knife's blade along the cut direction t (it can clean
         # only what is cut). Its limit: the knife's tip along t while the knife is on piece j (its points with
@@ -478,7 +482,14 @@ class CoopPlanner:
         free = np.zeros(len(X), bool)
         for n, (frm, to) in B["legs"].items():
             full = self.R[a].done or self.R[a].i > n
-            if not full and self.R[a].i == n - 1:                   # on its way to this cut's start: the opening
+            if not full and self.R[a].i == n - 1 and self.R[a].wps[n].entry == "back":
+                # on its way to this cut's start, along the cut's line from behind it (TargetPoint.entry)
+                e = (to - frm) / max(float(np.linalg.norm(to - frm)), 1e-9)
+                along = (X - frm) @ e
+                off = np.linalg.norm(X - frm - along[:, None] * e, axis=1)
+                free |= (along <= B["r"] + float(shrink)) & (off <= B["entry_r"] + float(shrink))   # (as the opening's
+                #                                                         depth: the slot radius, the half cell)
+            elif not full and self.R[a].i == n - 1:                 # on its way to this cut's start: the opening
                 free |= (np.linalg.norm(X[:, :2] - frm[:2], axis=1) <= B["entry_r"] + float(shrink)) & \
                     (X[:, 2] >= frm[2] - B["r"] - float(shrink))                                        # above it
             if not full and n != on:
@@ -537,7 +548,7 @@ class CoopPlanner:
         it moves at most as far as the tip inside the cell between tip and port, twice that out to the housing)."""
         if self.chains is None:
             return None
-        key = (a, "chain%g" % self.chains.work_min)
+        key = (a, "chain%g" % self.chains.work_min + ("b" if self.chains.blade.get(a) else ""))
         if key not in self.joint.masks:
             G = self.joint.own[a]
             idx = np.stack(np.meshgrid(*[np.arange(n) for n in G.steps], indexing="ij"), axis=-1).reshape(-1, 3)
@@ -546,7 +557,8 @@ class CoopPlanner:
             ok = np.ones(len(X), bool)
             for i in range(0, len(X), 20000):
                 s, w = self.chains.obstacle_gap(a, X[i:i + 20000])
-                ok[i:i + 20000] = (s >= self.chains.setup_min + 2.0 * half) & (w >= self.chains.work_min + half)
+                ok[i:i + 20000] = (s >= self.chains.setup_min + 2.0 * half) & (w >= self.chains.work_min + half) & \
+                    (self.chains.blade_tube_gap(a, X[i:i + 20000]) >= 0.0)      # (a held blade: no cell margin)
             self.joint.masks[key] = ~ok.reshape(tuple(G.steps))
         return key[1], self.joint.masks[key]
 

@@ -837,15 +837,18 @@ def _tube_turn_routes(cfg, task, start, arm, knife, k, step, opn, hold_n):
     """tube_cut_free_end with tasks.<t>.turn (2026-12-31, user: "the knife should be horizontal and below the tube in
     the last section, and the cutting and pulling can happen together. The gripper should only have 2 target points:
     where it grasps and the last lifted point. For the sideways cut, ... it starts the cut from different ends each
-    time"). Two phases on one run (nova2scots/turn.py, task.phase):
-      1  the gripper grasps the tube's free end (grasp.point) and holds it there; the knife (wrist straight) makes the
-         two side cuts, each a supported stroke, cut A from the tube's start, cut B from its far end (cut.targets), out
-         of each slot straight up, then to turn.at, where its wrist turns the blade flat (turn.blade)
-      2  the flat blade goes down in front of the block beside the tube's free end, slides in under it, and cuts under
-         the whole tube through the block (cut.under: down, in, into the block, out of its back; strokes the gripper
-         need not hold for). The gripper holds until the blade is in the block under the tube (mark "under"), then
-         pulls the tube straight to grasp.lift_to at grasp.pull_step mm per step while the blade cuts, and holds it there.
-         The knife rises behind the block (cut.under_up) and goes back to its start."""
+    time"). Two phases on one run (nova2scots/turn.py, task.phase); target points only (user 2026-12-31: "i want
+    target points to be minimal so that scots plans in between"):
+      1  the gripper grasps the tube's free end (grasp.point) and holds it there; the knife (wrist straight) stands
+         where it starts until then (coop.after_where_it_is), makes the two side cuts, each a supported stroke, cut A
+         from the tube's start, cut B from its far end (cut.targets), then goes to turn.at, where its wrist turns the
+         blade flat (turn.blade)
+      2  the flat blade cuts under the whole tube (cut.under: its start 3 mm in the block, its end out of the block's
+         back; a stroke the gripper need not hold for). Its way in is SCOTS's: through the block's front face along
+         the cut's line (TargetPoint.entry "back"), the blade kept off the tube (chains.blade_tube_gap), so under the
+         tube's hanging end. The gripper holds until the blade has reached the cut's start (mark "under"), then pulls
+         the tube straight to grasp.lift_to at grasp.pull_step mm per step while the blade cuts, and holds it there.
+         The knife's last point is the cut's end."""
     g, cut, tr = task.grasp, task.cut, task.turn
     S, g2, T = (np.asarray(v, float) for v in (g.point, g.lift_to, tr.at))
     n_cuts = len(k) // 2
@@ -853,30 +856,25 @@ def _tube_turn_routes(cfg, task, start, arm, knife, k, step, opn, hold_n):
         grip = [W(S, TRANSFER, keep=True),
                 W(S, jaw=0.0, dwell=CLOSE, contact=True, mark="held", hold=0, leave=("done", n_cuts - 1, S.tolist())),
                 W(S, contact=True, after="turned")]
-        kn = [W(start[knife], TRANSFER, after="held")]
+        kn = []                                 # (coop.after_where_it_is: it stands where it starts until "held")
         for i in range(n_cuts):
-            kn += [W(k[2 * i], step, keep=True),
+            kn += [W(k[2 * i], step, keep=True, after="held" if i == 0 else None),
                    W(k[2 * i + 1], step, straight=True, contact=True, keep=True, stroke=i)]
-            kn += _knife_exit(cfg, cut, k[2 * i + 1], step)
         kn.append(W(T, TRANSFER, keep=True, mark="turned"))
         routes = {arm: (start[arm], grip, opn), knife: (start[knife], kn, 0.0)}
         return routes, {"route": "tube_cut", "arm": arm, "phase": 1, "gripper_targets": [S.tolist(), g2.tolist()],
                         "knife_targets": [p.tolist() for p in k] + [T.tolist()]}
     U = [np.asarray(t, float) for t in cut.under]
-    if len(U) != 4:
-        raise ValueError("tube_cut turn: cut.under = [down beside the free end, in under it, into the block, out of its back]")
-    up = np.array([U[3][0], U[3][1], float(cut.get("under_up", U[3][2] + 20.0))])
+    if len(U) != 2:
+        raise ValueError("tube_cut turn: cut.under = [its start in the block, its end out of the block's back]")
     grip = [W(S, contact=True, after="under"),
             W(g2, float(g.get("pull_step", TRANSFER)), straight=True, contact=True),
             W(g2, dwell=hold_n, contact=True)]
-    kn = [W(U[0], TRANSFER, keep=True), W(U[1], step, straight=True, keep=True),
-          W(U[2], step, straight=True, contact=True, keep=True, stroke=0, pull=True, mark="under"),
-          W(U[3], step, straight=True, contact=True, keep=True, stroke=1, pull=True),
-          W(up, step, straight=True, keep=True),
-          W(np.asarray(task[f"goal_{knife}"], float), TRANSFER)]
+    kn = [W(U[0], step, keep=True, mark="under"),
+          W(U[1], step, straight=True, contact=True, keep=True, stroke=0, pull=True, entry="back")]
     routes = {arm: (start[arm], grip, 0.0), knife: (start[knife], kn, 0.0)}
     return routes, {"route": "tube_cut", "arm": arm, "phase": 2, "gripper_targets": [S.tolist(), g2.tolist()],
-                    "knife_targets": [p.tolist() for p in U] + [up.tolist()]}
+                    "knife_targets": [p.tolist() for p in U]}
 
 
 def _knife_exit(cfg, cut, p, step):
