@@ -1,0 +1,21 @@
+# TEST (2026-12-31, user: "what if we have all 5 tasks with the same ports"): wax_layers with the silicone tasks' ports,
+# the wax (and its stand, the chains' nominals and both starts) moved by (-36, -37.6) to where the silicone block sits
+# (centre 294, 99): there both ports pass scratch_rcm/wide_port_scan.py's IK / wrist / continuity check (at the
+# wax's own place the knife failed 60 and the nozzle 10 of its path checks)
+include: [params_wax_layers_joint.yaml]
+rcm:
+  arms:
+    right:
+      port: [212.7, 239.8, 269.7]
+      blade: {nominal: [307.0, 99.0, 102.0]}
+    left:
+      port: [403.0, 134.3, 188.4]
+      nominal: [294.0, 59.0, 106.0]
+task:
+  wax: {center_xy: [294.0, 99.0]}
+tasks:
+  wax_layers:
+    start_right: [264.0, 162.4, 140.0]
+    goal_right: [264.0, 162.4, 140.0]
+    start_left: [384.0, 62.4, 125.0]
+    goal_left: [384.0, 62.4, 125.0]
