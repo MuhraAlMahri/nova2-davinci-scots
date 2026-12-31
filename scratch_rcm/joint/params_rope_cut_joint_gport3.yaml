@@ -6,3 +6,11 @@ rcm:
   arms:
     left:
       port: [423.0, 134.3, 218.4]
+# (2026-12-31, sim: with this port the gripper's lift point [316.8, 121.6, 196.0] sits on the edge of its SCOTS safe
+# area (its own parts' clearance bound reaches the 10 mm minimum there: +x of it is out), its last 1.5 mm had no
+# certified move and the plan stalled at 34.1 s; moved 5.4 mm to +y, 1.5 up, where every cell around it is safe)
+tasks:
+  rope_cut:
+    goal_left: [316.0, 127.0, 197.5]      # = grasp.lift_to
+    grasp:
+      lift_to: [316.0, 127.0, 197.5]
