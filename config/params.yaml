@@ -283,6 +283,9 @@ reach:                          # singularity-safe workspace check (the reach li
   j3_min: 15.0                  # deg, |J3| (elbow) at least this
   j5_min: 10.0                  # deg, J5 at least this far from 0 / 180
   cond_max: 60.0                # Jacobian condition number (m / rad units)
+  shoulder_min_mm: 50.0         # mm, the J5-J6 wrist point at least this far from the plane of the J1 and J2 axes
+                                # (shoulder singularity, Nova user guide V1.5 sec. 4; user 2026-12-31: avoid all three;
+                                # over random poses the condition number's median is 1469 within 5 mm, 99 at 20-50)
 
 joint_limits:                   # user 2026-12-30: IN the SCOTS specification (nova2scots/jointspec.py): the arm's
                                 # safety controller certifies no input that breaks these, anywhere in the cell
@@ -299,6 +302,9 @@ joint_limits:                   # user 2026-12-30: IN the SCOTS specification (n
                                 # velocity; the next differs by one input step per axis at most, ramped over the step's
                                 # 5 commands (in the model), so the per-command joint acceleration is certified too.
                                 # Stops brake through certified inputs (user: 0.4 s / ~2 mm from 10 mm/s is fine)
+  self_clearance_mm: 10.0       # mm, user 2026-12-31 (the REAL tube_cut run: the gripper arm's wrist hit its own upper
+                                # arm): every cell where the arm's own non-neighbouring parts (URDF meshes as convex
+                                # hulls, instrument housing and shaft) can come closer than this is a keep-out
   max_acc_command_deg_s2: 360.0 # deg/s^2, per joint, within every 20 ms command (memory: true; x plan_margin)
                                 # singularity: cells without IK passing reach.j3_min / j5_min / cond_max at every
                                 # corner (and the neighbours') are keep-outs

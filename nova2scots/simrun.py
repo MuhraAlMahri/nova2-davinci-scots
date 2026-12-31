@@ -643,6 +643,18 @@ def evaluate(cfg, plan, result, task_name="swap"):
         "late_ticks": result.late_ticks,
         "no_sponge_setup": bool(getattr(result, "no_sponge_setup", False)),
     }
+    # (user 2026-12-31: the real tube_cut run self-collided) each arm's own parts, every 5th tick (selfcollision.py,
+    # a lower bound of the real distance, capped at its CAP_MM) and the shoulder singularity distance
+    from .selfcollision import CAP_MM, shared, shoulder_distance
+    selfc = shared(cfg)
+    summary["min_self_clearance_mm"], summary["min_shoulder_distance_mm"] = {}, {}
+    for a in ARMS:
+        vals = [selfc.clearance(a, q[a][k]) for k in range(0, n, 5)]
+        k_min = int(np.argmin([v for v, _ in vals]))
+        summary["min_self_clearance_mm"][a] = {"mm": round(float(vals[k_min][0]), 1), "parts": vals[k_min][1],
+                                               "t": round(float(t[5 * k_min]), 2), "cap_mm": CAP_MM}
+        summary["min_shoulder_distance_mm"][a] = round(float(min(shoulder_distance(qq) for qq in q[a][::5])), 1)
+    summary["self_clearance_threshold_mm"] = float((cfg.get("joint_limits") or {}).get("self_clearance_mm", 0.0))
     if any(arms[a].pivot is not None for a in ARMS):        # rcm: the shaft's sideways offset at the pivot, from the joints
         lat = {a: np.array([np.linalg.norm(arms[a].pivot.lateral(qq)) for qq in q[a]]) for a in ARMS}
         series["rcm_lateral"] = lat

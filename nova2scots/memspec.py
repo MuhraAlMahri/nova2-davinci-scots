@@ -251,7 +251,7 @@ def load_or_synthesize(cfg, arm, problem=None, log=print):
         speed = np.max(np.abs(U), axis=1)
         jm = problem.joint_mask if problem.joint_mask is not None else np.ones((problem.n_x, len(U)), bool)
         okv = np.stack([_grid(jm[:, j] & ~(speed[j] > cap + 0.5) & ~avoid, n) for j in range(len(U))])
-        B, _, LB = jointspec.tables(cfg, problem, log)
+        B, _, LB, _ = jointspec.tables(cfg, problem, log)
         budget = acc_change(cfg) - (float(cfg.rcm.lateral.eta_u) * np.asarray(LB, float) if problem.rcm is not None else 0.0)
         ueta = float(problem.ueta[0])
         B = np.asarray(B, float)

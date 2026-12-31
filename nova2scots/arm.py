@@ -104,9 +104,15 @@ class Arm:
         return kin.ik(T, seed, tcp=T_tcp)
 
     def singularity_ok(self, q):
+        """Clear of the Nova user guide's three singularities (V1.5 sec. 4, user 2026-12-31: "make sure the robot avoids
+        them"): elbow (|J3| >= reach.j3_min), wrist (J5 >= reach.j5_min from 0 / 180: J4 and J6 parallel), shoulder (the
+        J5-J6 wrist point >= reach.shoulder_min_mm from the plane of the J1 and J2 axes), and the Jacobian's condition
+        number <= reach.cond_max."""
+        from .selfcollision import shoulder_distance
         s = self.cfg.reach
         j5 = abs((q[4] + 90.0) % 180.0 - 90.0)
-        return abs(q[2]) >= s.j3_min and j5 >= s.j5_min and kin.conditioning(q) <= s.cond_max
+        return (abs(q[2]) >= s.j3_min and j5 >= s.j5_min and kin.conditioning(q) <= s.cond_max
+                and shoulder_distance(q) >= float(s.get("shoulder_min_mm", 0.0)))
 
 
 def check_workspace(cfg, arm, box, step=10.0):

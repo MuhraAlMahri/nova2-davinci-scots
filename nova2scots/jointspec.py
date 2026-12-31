@@ -13,7 +13,12 @@ limits"; no filter after the controller). Per arm, on the controller's own grid 
                   to its u_max per axis) turns the joints too: its worst share (sum over the two lateral axes of
                   u_max |dq_j/dl_k|, over the same block) is taken off each joint's budget first.
     singularity   a cell is a keep-out unless the arm's IK exists at all 8 corners of it and its neighbours, without
-                  a jump (a branch change), and every corner passes Arm.singularity_ok (|J3|, J5, condition number).
+                  a jump (a branch change), and every corner passes Arm.singularity_ok (the user guide's three:
+                  elbow |J3|, wrist J5, shoulder wrist-point distance; and the condition number).
+    self-collision (user 2026-12-31, the real tube_cut run: the gripper arm's wrist hit its own upper arm) a cell is a
+                  keep-out if the arm's own non-neighbouring parts (selfcollision.py) can come closer than
+                  joint_limits.self_clearance_mm anywhere in it: the smallest clearance at its 8 corners minus the
+                  largest change of the clearance per mm (edges of its 3x3x3 block) times half the cell, per axis.
 
 How: IK at every grid node (cell corner, one cell of margin), seeded from the neighbour; dq/dx along each axis from
 the edges between nodes (eta apart); per cell and axis the largest |dq_j/dx_i| over the edges of the 3x3x3 cells
@@ -30,7 +35,7 @@ import numpy as np
 from .config import ROOT
 
 CACHE = ROOT / "results" / "cache" / "jointspec"
-VERSION = 3                         # 3: singular = a corner of the cell itself; 2: + the pivot's sideways correction (rcm.lateral inputs)
+VERSION = 4                         # 4: + self-collision, shoulder singularity; 3: singular = a corner of the cell itself; 2: + the pivot's sideways correction (rcm.lateral inputs)
 LAT_STEP_MM = 0.5                   # mm, finite-difference step of the sideways offset at the pivot
 JUMP_DEG = 12.0                     # a joint change > this over one 2.5 mm edge: another IK branch (as rcm.py)
 
@@ -56,6 +61,9 @@ def _slab(args):
     Q = np.full((nx, ny, 6), np.nan)
     Lq = np.full((nx, ny, 2, 6), np.nan)        # deg per mm of sideways offset at the pivot (rcm), per lateral axis
     sing = np.zeros((nx, ny), bool)
+    clear = np.full((nx, ny), np.nan)              # self-collision clearance (mm, selfcollision.py)
+    from .selfcollision import shared
+    selfc = shared(cfg)
     row_seed = None
     for j, y in enumerate(ys):
         seed = row_seed
@@ -74,6 +82,7 @@ def _slab(args):
             q = cand[0]
             Q[i, j] = q
             sing[i, j] = A.singularity_ok(q)
+            clear[i, j] = selfc.clearance(arm, q)[0]
             if A.pivot is not None:
                 for k in range(2):
                     lat = [0.0, 0.0]
@@ -84,7 +93,7 @@ def _slab(args):
             seed = q
             if i == 0:
                 row_seed = q
-    return Q, sing, Lq
+    return Q, sing, Lq, clear
 
 
 def node_ik(cfg, arm, lb, eta, steps, log=print, workers=None):
@@ -97,8 +106,39 @@ def node_ik(cfg, arm, lb, eta, steps, log=print, workers=None):
     Q = np.stack([o[0] for o in out], axis=2)          # (nx, ny, nz, 6)
     S = np.stack([o[1] for o in out], axis=2)
     L = np.stack([o[2] for o in out], axis=2)          # (nx, ny, nz, 2, 6)
-    log(f"  {arm}: joint spec, IK at {Q.shape[0] * Q.shape[1] * Q.shape[2]} nodes in {time.monotonic() - t0:.0f} s")
-    return Q, S, L
+    C = np.stack([o[3] for o in out], axis=2)          # (nx, ny, nz) self-collision clearance, mm
+    log(f"  {arm}: joint spec, IK + self-clearance at {Q.shape[0] * Q.shape[1] * Q.shape[2]} nodes in "
+        f"{time.monotonic() - t0:.0f} s")
+    return Q, S, L, C
+
+
+def self_bounds(C, eta, steps):
+    """SL[cell] (mm): a lower bound of the self-collision clearance anywhere in the cell: the smallest at its 8
+    corners minus, per axis, the largest |change per mm| over the edges of its 3x3x3 block times half the cell."""
+    n = np.asarray(steps)
+    C = np.where(np.isnan(C), -np.inf, C)
+    low = np.full(tuple(n), np.inf)
+    for k0 in (1, 2):
+        for k1 in (1, 2):
+            for k2 in (1, 2):
+                low = np.minimum(low, C[k0:k0 + n[0], k1:k1 + n[1], k2:k2 + n[2]])
+    slack = np.zeros(tuple(n))
+    for ax in range(3):
+        with np.errstate(invalid="ignore"):
+            g = np.abs(np.diff(C, axis=ax)) / float(eta[ax])
+        g[~np.isfinite(g)] = np.inf
+        size = [4, 4, 4]
+        size[ax] = 3
+        G = np.zeros(tuple(n))
+        for k0 in range(size[0]):
+            for k1 in range(size[1]):
+                for k2 in range(size[2]):
+                    G = np.maximum(G, g[k0:k0 + n[0], k1:k1 + n[1], k2:k2 + n[2]])
+        slack += G * float(eta[ax]) / 2.0
+    with np.errstate(invalid="ignore"):
+        SL = low - slack
+    SL[np.isnan(SL)] = -np.inf
+    return SL.reshape(int(np.prod(n)), order="F")
 
 
 def lateral_bounds(L, steps, pivot):
@@ -155,8 +195,8 @@ def cell_bounds(Q, S, eta, steps):
 
 
 def tables(cfg, problem, log=print):
-    """(B[x, axis, joint] deg/mm, bad[x], LB[x, joint] deg/mm) of a synthesis Problem's grid (cached; the joint table
-    does not depend on the limits' values)."""
+    """(B[x, axis, joint] deg/mm, bad[x], LB[x, joint] deg/mm, SL[x] mm self-clearance lower bound) of a synthesis
+    Problem's grid (cached; the joint table does not depend on the limits' values)."""
     from .controller import config_hash
     base = copy.deepcopy(cfg)
     base.pop("joint_limits", None)
@@ -164,15 +204,16 @@ def tables(cfg, problem, log=print):
     if path.exists():
         with np.load(path) as d:
             if int(d["version"]) == VERSION:
-                return d["B"], d["bad"], d["LB"]
-    Q, S, L = node_ik(cfg, problem.arm, problem.lb.astype(float), problem.eta.astype(float), problem.steps, log)
+                return d["B"], d["bad"], d["LB"], d["SL"]
+    Q, S, L, C = node_ik(cfg, problem.arm, problem.lb.astype(float), problem.eta.astype(float), problem.steps, log)
     B, bad = cell_bounds(Q, S, problem.eta.astype(float), problem.steps)
     LB = lateral_bounds(L, problem.steps, problem.rcm is not None)
     bad |= ~np.all(np.isfinite(LB), axis=1)
     LB[~np.isfinite(LB)] = 1e9
+    SL = self_bounds(C, problem.eta.astype(float), problem.steps).astype(np.float32)
     CACHE.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(path, B=B.astype(np.float32), bad=bad, LB=LB.astype(np.float32), version=VERSION)
-    return B.astype(np.float32), bad, LB.astype(np.float32)
+    np.savez_compressed(path, B=B.astype(np.float32), bad=bad, LB=LB.astype(np.float32), SL=SL, version=VERSION)
+    return B.astype(np.float32), bad, LB.astype(np.float32), SL
 
 
 def masks(cfg, problem, log=print):
@@ -181,8 +222,11 @@ def masks(cfg, problem, log=print):
     # the pivot's sideways correction (rcm.lateral, its own SCOTS controller, any of its inputs, up to u_max per
     # axis) turns the joints too: its worst share is taken off each joint's budget in every cell
     lat_v = float(cfg.rcm.lateral.u_max) if problem.rcm is not None else 0.0
-    B, bad, LB = tables(cfg, problem, log)
-    return _admissible(B, LB, lat_v, problem.inputs().astype(float), v_s), bad, _info(B, bad, v_s, LB, lat_v)
+    B, bad, LB, SL = tables(cfg, problem, log)
+    self_min = float(cfg.joint_limits.get("self_clearance_mm", 0.0))
+    self_bad = SL < self_min
+    info = dict(_info(B, bad, v_s, LB, lat_v), self_clearance_mm=self_min, self_collision_cells=int((self_bad & ~bad).sum()))
+    return _admissible(B, LB, lat_v, problem.inputs().astype(float), v_s), bad | self_bad, info
 
 
 def _admissible(B, LB, lat_v, U, v_s):

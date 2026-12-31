@@ -72,6 +72,11 @@ def pose_metrics(cfg, arms, q, theta):
             m[f"{a} shaft to the {key.split('_')[1]}"] = d
     for name, d in c.get("housing", {}).items():           # 2026-12-12: the instrument housings (limit: as the shafts)
         m[name.replace("-", " to the ") if name != "housing-housing" else name] = d
+    # (user 2026-12-31: the real tube_cut run self-collided) each arm's own parts (selfcollision.py, capped at its CAP_MM)
+    from .selfcollision import shared
+    selfc = shared(cfg)
+    for a in arms:
+        m[f"{a} arm's own parts"] = selfc.clearance(a, q[a])[0]
     return m
 
 
@@ -85,6 +90,8 @@ def limit_of(cfg, name):
         return GOTO_KEEPOUT_MM
     if "above the sponge" in name:
         return GOTO_SPONGE_CLEAR_MM
+    if name.endswith(" arm's own parts"):
+        return float((cfg.get("joint_limits") or {}).get("self_clearance_mm", 10.0))
     if name == "tip-tip":
         return cfg.monitors.tip_separation_R + tip_error(cfg, "right") + tip_error(cfg, "left")
     if name in ("shaft-shaft", "housing-housing") or name.endswith(" shaft"):

@@ -90,7 +90,11 @@ def summary_md(cfg, s, info, out, write=True):
              f"| shaft - camera | {s['min_shaft_camera_mm']} | {ob:g} |",
              f"| instrument housing, nearest ({s.get('min_housing_pair', '')}) | {s.get('min_housing_mm', 'n/a')} | {hb:g} |",
              ] + ([f"| shaft - obstacle (pencil) | {s['min_shaft_obstacle_mm']} | {ob:g} |"]
-                  if "min_shaft_obstacle_mm" in s else []) + ["",
+                  if "min_shaft_obstacle_mm" in s else []) + [
+             f"| {a} arm's own parts ({v['parts'] or 'none close'}, at {v['t']} s; >= {v['cap_mm']:g} shown as {v['cap_mm']:g}) "
+             f"| {v['mm']} | {s.get('self_clearance_threshold_mm', 0):g} |" for a, v in s.get("min_self_clearance_mm", {}).items()
+             ] + [f"| {a} wrist point to the J1-J2 plane (shoulder singularity) | {v} | {cfg.reach.get('shoulder_min_mm', 0):g} |"
+                  for a, v in s.get("min_shoulder_distance_mm", {}).items()] + ["",
              "Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes; obstacles >= "
              f"{cfg.monitors.get('obstacle_min_distance', 0.0):g} mm, the depth limit > 0):", "",
              f"| keep-out | right (knife) tip | left ({'nozzle' if cfg.arms.left.get('instrument') == 'suction' else 'gripper'}) tip |",
