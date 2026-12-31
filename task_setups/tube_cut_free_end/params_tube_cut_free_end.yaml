@@ -108,3 +108,8 @@ tasks:
       lookahead: true
       settle: 3.0
       schedule_pause_dev: 24.0
+
+goto_via:                           # (the real-arm path, --goto-start) as tube_cut (the same knife start and port): the
+  right: [250.0, 115.0, 145.0]      # knife first to 30 mm over its start, then straight down to it (2026-12-31
+                                    # rehearsal: every direct way from home brought the shafts 4.9 mm apart, limit 6,
+                                    # or the knife's tip 7.8 mm from the depth limit, limit 9)
