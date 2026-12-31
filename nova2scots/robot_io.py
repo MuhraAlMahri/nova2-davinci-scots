@@ -208,6 +208,9 @@ class HardwareRobot:
         self.packet = {a: None for a in arms}
         self.q = {a: None for a in arms}
         self.stamp = {a: None for a in arms}
+        # (2026-12-31, joint acceleration test) every valid feedback packet (8 ms): its arrival, the controller's
+        # stamp, the measured joints and speeds and the controller's own joint targets (see feedback_log())
+        self.fb_log = {a: [] for a in arms}
         self.stop_event = threading.Event()
         self.speed_before, self.speed_restored, self.notes = {}, set(), []
         self.motion = {}
@@ -272,6 +275,11 @@ class HardwareRobot:
             time.sleep(0.02)
         return self.packet[arm]
 
+    def feedback_log(self):
+        """{arm: array (n, 32)}: every feedback packet: [0] arrival (monotonic s), [1] controller stamp (ms),
+        [2:8] q_actual, [8:14] qd_actual (deg/s), [14:20] q_target, [20:26] qd_target, [26:32] qdd_target (deg/s^2)."""
+        return {a: np.array(v, float).reshape(-1, 32) for a, v in self.fb_log.items()}
+
     def _dashboard(self, arm, command):
         with socket.create_connection((self.ip[arm], 29999), timeout=3.0) as s:
             s.sendall(command.encode())
@@ -297,10 +305,16 @@ class HardwareRobot:
                 if len(buf) < self.PACKET:
                     continue
                 n = len(buf) // self.PACKET
-                pkt, buf = buf[(n - 1) * self.PACKET:n * self.PACKET], buf[n * self.PACKET:]   # newest packet
+                pkts, buf = buf[:n * self.PACKET], buf[n * self.PACKET:]
+                pkt = pkts[(n - 1) * self.PACKET:]                # newest packet
                 if first:
                     first = False
                     continue
+                now = time.monotonic()
+                for i in range(n):                                # the log keeps every packet, not only the newest
+                    row = self.live.parse_joint_log(pkts[i * self.PACKET:(i + 1) * self.PACKET], self.require_marker)
+                    if row is not None:
+                        self.fb_log[arm].append((now,) + row)
                 pk = self.live.parse_packet(pkt, self.require_marker)
                 if pk is None:
                     continue

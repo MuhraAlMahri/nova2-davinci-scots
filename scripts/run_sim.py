@@ -151,6 +151,8 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation="", onli
     summary, series, traj = simrun.evaluate(cfg, p, result, args.task)
     traj["ref"] = dict(result.ref)
     (out / "servoj_commands.txt").write_text("".join(f"{t:.3f} {a} {cmd}\n" for t, a, cmd in result.sent))
+    if getattr(result, "feedback", None):                # real / fake controllers: every 8 ms feedback packet
+        np.savez_compressed(out / "feedback.npz", **{a: v for a, v in result.feedback.items()})
     print("4/5 video, plot, summary")
     scene = Scene(cfg)
     playback.plot_clearances(cfg, series, summary, out / "clearances.png", faults, traj["mode"])

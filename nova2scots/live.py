@@ -72,6 +72,21 @@ def parse_packet(pkt, require_marker=True):
             "error": error, "brake": brake, "marker_ok": marker_ok}
 
 
+def parse_joint_log(pkt, require_marker=True):
+    """(controller stamp ms, *q_actual, *qd_actual, *q_target, *qd_target, *qdd_target) of one packet, or None.
+    Offsets (Dobot TCP/IP feedback): 192 QTarget, 240 QDTarget, 288 QDDTarget, 432 QActual, 480 QDActual
+    (6 doubles each, deg, deg/s, deg/s^2). 432 is the q_actual used above."""
+    if len(pkt) != PACKET or struct.unpack_from("<H", pkt, 0)[0] != PACKET:
+        return None
+    if require_marker and struct.unpack_from("<Q", pkt, 48)[0] != MARKER:
+        return None
+    vals = (struct.unpack_from("<6d", pkt, 432) + struct.unpack_from("<6d", pkt, 480) + struct.unpack_from("<6d", pkt, 192)
+            + struct.unpack_from("<6d", pkt, 240) + struct.unpack_from("<6d", pkt, 288))
+    if not np.all(np.isfinite(vals[:6])):
+        return None
+    return (float(struct.unpack_from("<Q", pkt, 32)[0]),) + tuple(float(v) for v in vals)
+
+
 class ArmReader:
     """Feedback reader for one arm (port 30004, read only). Keeps the newest valid packet + its arrival time
     (monotonic); reconnects after a break."""
