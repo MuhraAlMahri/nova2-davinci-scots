@@ -6,11 +6,15 @@
 # first the rcm and rope setups (include: the clear silicone block of rope_cut, without its rope), then the values here.
 #
 # A tube lies FRONT TO BACK (along y) on the block's top, half of it sticking out; its start hangs FREE off the block's
-# front (its first 27 mm). The gripper grips that free end, lifts it 15 mm and holds it there (traction) while the
-# knife makes two straight cuts under it along the top, one on each side of the tube, both front to back; the gripper
-# and the knife never swap places (user 2026-12-29: "they should work together in this tight space, this is the
-# essence of surgery"). Then the knife goes back to its start and the gripper pulls the freed tube up (as in
-# rope_cut). SCOTS certifies and chooses both arms' moves; each shaft pivots about its port (|l| <= 5 mm).
+# front (its first 27 mm). 2026-12-31 (user: "the knife should be horizontal and below the tube in the last section,
+# and the cutting and pulling can happen together. The gripper should only have 2 target points: where it grasps and
+# the last lifted point. For the sideways cut ... it starts the cut from different ends each time"; "just allow it to
+# change orientation halfway through the scots run"): the gripper grips that free end and holds it while the knife
+# (wrist straight) makes two straight cuts along the top, one on each side of the tube, cut A from the front, cut B
+# from the back. Then the knife's wrist turns its blade FLAT (tasks.<t>.turn, nova2scots/turn.py: the arm's own
+# held-blade SCOTS controller from there on), the blade slides in under the tube's free end and cuts under the whole
+# tube through the block, and once it is in the block the gripper pulls the tube up as it is cut free. SCOTS
+# certifies and chooses both arms' moves; each shaft pivots about its port (|l| <= 5 mm).
 # (Until 2026-12-29 the gripper held the tube DOWN, at a backup point near the back end and at the start, and went
 # around the knife between the two: with the tube held at its start the knife's cut B ran through the gripper.)
 #
@@ -29,14 +33,16 @@ rcm:
       nominal: [302.0, 90.0, 76.0]  # the relative SCOTS controller's chain: the tip in cut B
     left:                           # gripper: the five tasks' shared port
       port: [403.0, 134.3, 188.4]   # PLACEHOLDER
-      nominal: [294.0, 50.0, 100.0] # the chain with the tip at its lifted hold
+      nominal: [294.0, 50.0, 85.0]  # the chain with the tip at its hold on the tube's free end
 
 task:
   rope_box:
     solid: true                     # the clear silicone block of rope_cut: cut material like the sponge, not a keep-out
     rope: null                      # no rope in it
-    center_xy: [294.0, 116.5]       # PLACEHOLDER: x 276.5 - 311.5, y 75 - 158 (z 41 - 82 as in rope_cut); its front
-    size_xy: [35.0, 83.0]           # at y 75 (was 40, 2026-12-29): the tube's start hangs free off it
+    center_xy: [296.75, 116.5]      # PLACEHOLDER: x 282 - 311.5, y 75 - 158 (z 41 - 82 as in rope_cut); its front
+    size_xy: [29.5, 83.0]           # at y 75 (was 40, 2026-12-29): the tube's start hangs free off it. Its -x face at
+                                    # x 282 (was 276.5, 2026-12-31): the flat blade (26.6 mm) reaches from outside it to
+                                    # cut B (x 302), its wrist 6.6 mm outside the face
   tube:                             # PLACEHOLDER: a soft 8 mm tube lying on the block's top, half sunk (its axis at the
     radius: 4.0                     # top: top of the tube z 86, bottom z 78)
     ends:                           # its start (the gripper's end, front: free up to the block's front at y 75) and
@@ -53,10 +59,10 @@ tasks:
                                           # front, its way in to the cuts' starts brought its housing near the camera;
                                           # at (262, 100, 115) it was within 46 mm of the gripper's pull up, where the
                                           # follower's keep-apart rule pushed the gripper off its line)
-    goal_right: [250.0, 115.0, 115.0]     # = start_right: the knife goes back there after its last cut (standing at
-                                          # its end its shaft lay across the gripper's pull up)
+    goal_right: [262.0, 115.0, 115.0]     # the knife's end, beside the block on its own side, its blade still flat
+                                          # (the flat blade's controller certifies x >= 260 there, not its start)
     start_left: [338.0, 130.0, 120.0]     # the gripper beside the tube's back half, on its own side; the knife waits
-                                          # at its start until the gripper has lifted the tube's end
+                                          # at its start until the gripper is on the tube's end
     goal_left: [294.0, 140.0, 165.0]      # = grasp.lift_to
     mode: coop
     coop: {route: tube_cut, reach: false, pairs: scots, tip_buffer: 0.0, shaft_buffer: 4.5}
@@ -64,38 +70,39 @@ tasks:
                                   # scratch_rcm/joint/params_tube_cut_free_end_joint.yaml, coop.pairs joint, tools 4 mm)
     wrist:
       left: [0.0, 0.0, 0.0]         # straight
+    turn:                           # (nova2scots/turn.py) after the side cuts the knife's wrist turns here, the tip
+      arm: right                    # still, both arms holding: from straight to the flat blade, at most deg_s fast
+      at: [282.0, 70.0, 104.0]      # over the block's front corner, 22 mm over the gripper's jaws: the blade turns
+                                    # above them all
+      blade:                        # held blade, world axes, as wax_layers': flat (its thin axis x4 up), pointing +x
+        x4: [0.0, 0.0, 1.0]         # (its tip at +x, its wrist toward the knife's side), its sharp edge facing +y:
+        z4: [1.0, 0.0, 0.0]         # it cuts moving +y, along the tube
+        nominal: [302.0, 115.0, 76.0]   # the tool-to-tool gap model's chain (tools.bodies): the middle of the cut under
+      deg_s: 15.0                   # deg/s, the instrument wrist's speed (instrument_cmd)
     grasp:
       arm: left
       point: [294.0, 50.0, 85.0]    # target 1, the tube's free START: 2 mm in from its front end, jaw tips 1 mm below
-                                    # its top
-      lift_hold: 15.0               # mm: it lifts the free end straight up to z 100 and holds it there during both
-                                    # cuts (tools >= 14 mm on the cuts and on the knife's ways into their starts,
-                                    # scratch_rcm/joint/overhang_chk2.py; 30 mm before the free end: the knife's ways
-                                    # down into the cuts passed it at 13 - 15 mm)
-      # (2026-12-31, user: after both side cuts "cut below the tube ... and only start pulling after the knife begins
-      # cutting from below the tube so that it is extracted as it gets cut from below") the pull up in steps behind
-      # the cut under the tube (cut.under): the lifted end held until the knife is 25 mm in under it, then each pull
-      # with the freed part tilted ~100 deg back over the tube about where the knife is (tools >= 23 mm by geometry)
-      pull_after: 2                 # cut.under[2]: the knife at y 100 under the tube
-      pulls:                        # [x, y, z, k]: held there until the knife has reached cut.under[k]
-        - [294.0, 109.0, 133.0, 3]  # 52 mm freed, for the cut to y 126
-        - [294.0, 140.0, 159.0, 5]  # 78 mm freed, for the rest and the way out to cut B's end
-      lift_to: [294.0, 140.0, 165.0] # then the freed tube lifted up and held
+                                    # its top; held there through both side cuts
+      lift_to: [294.0, 140.0, 165.0] # target 2: once the blade is in the block under the tube (cut.under[2]), the
+                                    # gripper pulls it straight there while the blade cuts on (the tube is free as far
+                                    # as the blade has cut; 120 mm at pull_step, the cut 84 mm at 7.5 mm/s), then holds
+      pull_step: 1.0                # mm per 0.1 s step (10 mm/s): it ends ~1 s after the blade leaves the block
       open_pct: 100.0
       hold_s: 1.0
     cut:
       targets:                      # two straight cuts at z 76 (2 mm under the tube's bottom), 8 mm to each side of its
-        - [286.0, 77.0, 76.0]       # axis (4 mm from its side), both front to back, from 2 mm inside the block's front
-        - [286.0, 152.0, 76.0]      # face to 2 mm past the tube's far end (the knife is certified to y 155: at y 154 it
-        - [302.0, 77.0, 76.0]       # stalled). Cut A -x side, cut B +x side
-        - [302.0, 152.0, 76.0]
-      under:                        # then under the tube at the cuts' depth (z 76, 2 mm under its bottom): in at cut
-        - [286.0, 77.0, 76.0]       # A's start (its slot; over the tube's own line the tube is in the way), across
-        - [294.0, 77.0, 76.0]       # under it, along it to its far end, out to cut B's end (its slot: at y 152 on
-        - [294.0, 100.0, 76.0]      # the tube's line the tube's end is 2.8 mm over the knife going up)
-        - [294.0, 126.0, 76.0]
-        - [294.0, 152.0, 76.0]
-        - [302.0, 152.0, 76.0]
+        - [286.0, 77.0, 76.0]       # axis (4 mm from its side), from 2 mm inside the block's front face to 2 mm past
+        - [286.0, 152.0, 76.0]      # the tube's far end. Cut A -x side from the front, cut B +x side from the back
+        - [302.0, 152.0, 76.0]      # (as tube_cut: from different ends)
+        - [302.0, 77.0, 76.0]
+      exit_up: 4.0                  # out of each slot straight up, 4 mm over the block
+      under:                        # the flat blade (after the turn), at the cuts' depth z 76 (2 mm under the tube):
+        - [282.0, 70.0, 76.0]       # down in front of the block, its tip 8 mm beside the tube's hanging free end,
+        - [302.0, 70.0, 76.0]       # slid in under the free end (its tip to cut B's line),
+        - [302.0, 78.0, 76.0]       # into the block, 3 mm (the gripper pulls from here),
+        - [302.0, 162.0, 76.0]      # under the whole tube, out of the block's back face (y 158)
+      under_up: 100.0               # then straight up behind the block, and back to its start
+      under_reach: 10.0             # (the video) the blade's tip this far beside the tube's line: the blade is under it
       step: 0.75                    # mm per 0.1 s (7.5 mm/s since 2026-12-24, plan under the 10 cap; 10 mm/s 2026-12-23, was 30) for the cuts
     goal_tolerance: 10.0
     plan: {u_max: 10.0}

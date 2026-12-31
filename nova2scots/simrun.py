@@ -251,6 +251,17 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
 
         rt = Runtime(cfg, controllers, rob, nominal,
                      norm_cap=float(cfg.safety.hardware_speed_cap))   # every robot, sim included (user 2026-12-21)
+        if online is not None and getattr(online, "turn", None) is not None:
+            # (tasks.<t>.turn, nova2scots/turn.py) after the wrist turn: the arm's phase-2 safety controller (held
+            # blade) in the SCOTS filter, its speed zones from the phase-2 setup, deciding at once
+            def _on_phase(k, now, rt=rt):
+                _, _, ctrl2 = online.phases[k - 1]
+                st = rt.arms[online.turn.arm]
+                st.ctrl, st.world = ctrl2[online.turn.arm], online.turn.world2
+                st.next_decision = now
+                if st.hysteresis is not None:
+                    st.hysteresis.reset()
+            online.on_phase = _on_phase
         rt.simulated_time = robot == "sim"
         rt.monitors_off = online is not None and not getattr(online, "monitors", False)
         rt.setup_checks = not no_sponge_setup
@@ -336,6 +347,8 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                         break
                     if dist.state == "hold":
                         extra = int(round((now - dist.t_hold) * hz)) + 1
+                if online is not None and getattr(online, "turn", None) is not None:
+                    online.turn_tick(now)                   # (a mid-run wrist turn: this tick's blade, before the reads)
                 rt.tick(now)
                 if faults:
                     truth.append(base.state())              # the arms' TRUE state (the runtime may see a faulted one)
@@ -409,7 +422,11 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
             wrist.close()
         if fake:
             fake.__exit__(None, None, None)
-    return SimpleNamespace(log=rt.log, transitions=rt.transitions(), sent=getattr(base, "sent", []), scale=scale,
+        if online is not None and getattr(online, "turn", None) is not None:
+            from . import rcm
+            rcm.clear_blade()                              # (the turned wrist: this process's arm models as set up)
+    return SimpleNamespace(turn=(dict(online.turn_log, cfg=online.phases[-1][0])
+                                 if online is not None and getattr(online, "turn", None) is not None else None),log=rt.log, transitions=rt.transitions(), sent=getattr(base, "sent", []), scale=scale,
                            t_plan=t, robot=robot, late_ticks=late, wall_s=time.monotonic() - t_wall,
                            ref={a: plan_used[a] for a in ARMS}, plan_s=np.array(plan_s), faults=faults, error=error,
                            jaw={a: (np.asarray(plan_used[f"{a}_node_t"], float) * scale, np.asarray(plan_used[f"{a}_jaw"], float))
@@ -506,7 +523,7 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
                 cmd.wait_reached(60.0)
                 err = verify_held(wrist, held)
                 log("  instruments: wrists at the held pose (read-back error " + ", ".join(f"{a} {e:.1f}" for a, e in err.items()) + " deg)")
-                if any(base.per_pose.values()):
+                if any(base.per_pose.values()) or any((t or {}).get("turn") for t in (cfg.get("tasks") or {}).values()):
                     # (2026-12-30) the blade held under rcm: its wrist follows every joint target sent (the move to
                     # the start, the task), so the blade keeps its world orientation (the plan's, the controllers')
                     def _follow(arm, q, arms=base.arms):
@@ -602,6 +619,13 @@ def evaluate(cfg, plan, result, task_name="swap"):
             series[key] = np.array(series[key])
     from . import tools                                       # the two instruments' real shapes, surface to surface
     tool_gap = tools.gap_pairs(cfg, tips["right"], tips["left"])
+    tr = getattr(result, "turn", None)
+    if tr and tr.get("t0") is not None:     # (a mid-run wrist turn) the turned tool's shape from the turn on (during
+        k0 = int(np.searchsorted(t, tr["t0"]))                   # it the nearer of the two)
+        g2 = tools.gap_pairs(tr["cfg"], tips["right"][k0:], tips["left"][k0:])
+        k1 = int(np.searchsorted(t, tr.get("t1", t[-1])))
+        g2[:max(0, k1 - k0)] = np.minimum(g2[:max(0, k1 - k0)], tool_gap[k0:k1])
+        tool_gap = np.concatenate([tool_gap[:k0], g2])
     series["tool_gap"] = tool_gap
     tools_th = tools.threshold(cfg)
     for a in ARMS:

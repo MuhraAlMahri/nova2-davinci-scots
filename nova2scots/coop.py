@@ -90,7 +90,7 @@ class Params:
 class TargetPoint:
     def __init__(self, p, step=2.0, straight=False, jaw=None, dwell=0, sync=None, contact=False, keep=False,
                  mark=None, after=None, stroke=None, hold=None, leave=None, trail=None, piece=None,
-                 cut=False):
+                 cut=False, pull=False):
         self.p = np.round(np.asarray(p, float))
         self.cut = bool(cut)                # (coop.block_keepout) a leg through the silicone: in, along the cut, out
         self.step, self.straight, self.jaw, self.dwell = float(step), bool(straight), jaw, int(dwell)
@@ -107,6 +107,9 @@ class TargetPoint:
         # = clear of the rest of stroke c from where the knife is (once it has begun it); "done" = the knife has
         # finished stroke c (its way to the next hold is left to the pair controller).
         self.stroke, self.hold, self.leave = stroke, hold, leave
+        # PULL (2026-12-31, tube_cut_free_end, user: "the cutting and pulling can happen together"): a stroke the other
+        # arm need not hold for (it pulls the tube meanwhile): a cut for the silicone block's keep-out, no wait for a hold
+        self.pull = bool(pull)
         # TRAILING (2026-12-22, wax_layers: "no waiting points, SCOTS places the tools"): trail = (t, j, u_entry) on the
         # nozzle's points of piece j: it never gets ahead of the knife's blade along the cut direction t (it can clean
         # only what is cut). Its limit: the knife's tip along t while the knife is on piece j (its points with
@@ -1720,7 +1723,7 @@ class CoopPlanner:
             at = {a: self.at_wp(a, p) for a in ARMS}
             waiting = {a: R[a].done or at[a] for a in ARMS}         # dwelling, at a rendezvous, or finished
             for a in ARMS:                                          # a supported stroke: only while the other holds
-                if not R[a].done and R[a].wp.stroke is not None and not self.holding(OTHER[a], p):
+                if not R[a].done and R[a].wp.stroke is not None and not R[a].wp.pull and not self.holding(OTHER[a], p):
                     waiting[a] = True
             if getattr(c, "after_where_it_is", False):
                 # (coop.after_where_it_is, user 2026-12-24, wax_layers: "the knife stays at the end of its cut until

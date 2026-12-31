@@ -86,6 +86,22 @@ def _middle(values, limit, keep_below):
 
 REACH_VERSION = 3    # 3: edges walked in sub-steps
 _REACH_MEMO = {}
+_TURNED = {}          # arm -> blade orientation (or None: straight) set by a mid-run wrist turn (set_blade)
+
+
+def set_blade(arm, R):
+    """(2026-12-31, tube_cut_free_end: the knife turns flat mid-run) every pivot of `arm` in this process holds blade
+    orientation R from now on (None: straight wrist); clear_blade() returns each to its own."""
+    _TURNED[arm] = None if R is None else np.asarray(R, float).copy()
+
+
+def clear_blade(arm=None):
+    if arm is None:
+        _TURNED.clear()
+    else:
+        _TURNED.pop(arm, None)
+
+
 _NODES = {}           # (arm, port, d0) -> (points, joints) of the reach sweep, for IK seeds
 MAX_JOINT_STEP_DEG = 12.0    # largest joint change over one sub-step (a quarter of the reach step, 2.5 mm)
 SUBSTEPS = 4
@@ -102,7 +118,13 @@ class Pivot:
     allowance: float
     arm_model: object = field(default=None, repr=False)
     reach_nodes: tuple = field(default=None, repr=False)
-    blade_R: np.ndarray = None   # held tip-frame {4} orientation (planning frame), or None: straight wrist
+    blade_fixed: np.ndarray = None   # held tip-frame {4} orientation (planning frame), or None: straight wrist
+
+    @property
+    def blade_R(self):
+        """The held blade orientation now: this pivot's own (rcm.arms.<arm>.blade), unless the run has turned the wrist
+        (set_blade: a task's mid-run wrist turn, nova2scots/turn.py), then the turned one for every pivot of that arm."""
+        return _TURNED[self.arm] if self.arm in _TURNED else self.blade_fixed
 
     def frame1_R(self, s):
         """Planning-frame rotation of the instrument frame {1} with the shaft along unit direction s (as ik turns it)."""
@@ -287,8 +309,8 @@ class Pivot:
 
     def seed_near(self, p):
         """Joints of the reachable sample nearest p (from the reach sweep of this pivot, in this process), or None."""
-        nodes = self.reach_nodes or _NODES.get(self._key())
-        if nodes is None and self.arm_model is not None:           # not swept in this process yet: load / run it
+        nodes = _NODES.get(self._key()) if self.arm in _TURNED else (self.reach_nodes or _NODES.get(self._key()))
+        if nodes is None and self.arm_model is not None and self.arm not in _TURNED:   # not swept here yet: load / run it
             from .geometry import build_arm_world
             build_arm_world(self.arm_model.cfg, self.arm)
             nodes = _NODES.get(self._key())
@@ -328,7 +350,7 @@ def pivot_for(cfg, A):
             raise ValueError(f"rcm: {arm} blade x4 and z4 must be perpendicular")
         Rb = np.column_stack([x4, np.cross(z4, x4), z4])
     return Pivot(arm, port, d0, e1, np.cross(d0, e1), float(r.lateral_max), float(r.get("allowance", 0.0)), A,
-                 blade_R=Rb)
+                 blade_fixed=Rb)
 
 
 # -------------------------------------------------------------------- the specification: lateral offset at the pivot

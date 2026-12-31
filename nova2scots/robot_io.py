@@ -55,6 +55,23 @@ def clamp_reference(p_ref, p_meas, limit):
     return p_ref if n <= limit else p_meas + gap * (limit / n)
 
 
+class _PerPose:
+    """{arm: the wrist turns with the pose (a blade held under rcm)}, read live from each arm's pivot."""
+
+    def __init__(self, arms):
+        self.arms = arms
+
+    def __getitem__(self, a):
+        A = self.arms[a]
+        return A.pivot is not None and A.pivot.blade_R is not None
+
+    def get(self, a, default=False):
+        return self[a] if a in self.arms else default
+
+    def values(self):
+        return [self[a] for a in self.arms]
+
+
 class SimRobot:
     def __init__(self, cfg, start_tips, tau=None, b=None, w_max=None, seed=0):
         self.cfg = cfg
@@ -199,7 +216,7 @@ class HardwareRobot:
         # (2026-12-30, wax_layers real run: the knife's blade held under rcm needs per-pose wrist angles; the wrist was
         # sent straight once, its tip 34 mm off the plan) the arms whose wrist turns with the pose; wrist_follow(arm, q)
         # (set by simrun._real_path) commands their wrist for every joint target sent
-        self.per_pose = {a: self.arms[a].pivot is not None and self.arms[a].pivot.blade_R is not None for a in arms}
+        self.per_pose = _PerPose(self.arms)        # (live: a mid-run wrist turn, nova2scots/turn.py, changes it)
         self.wrist_follow = None
         self.l_cmd = {a: np.zeros(2) for a in arms}        # rcm: commanded sideways offset of the pivot (streamed)
         self.ip = {a: (cfg.arms[a].ip if hardware else self.FAKE_IPS[a]) for a in arms}
