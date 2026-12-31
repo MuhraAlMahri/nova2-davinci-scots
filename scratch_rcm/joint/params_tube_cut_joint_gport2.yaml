@@ -1,0 +1,8 @@
+# tube_cut online (joint SCOTS) with the gripper port moved (0,20,40) mm: (403.0, 134.3, 188.4) -> (403.0,154.3,228.4)
+# (2026-12-31: with +(20, -20, 40) the gripper's way to its second hold, past the knife waiting mid-cut, stalled in
+# the sim; this move also keeps the gripper arm's own parts >= 10 mm along the main sim's tube_cut path, scan5)
+include: [params_tube_cut_joint.yaml]
+rcm:
+  arms:
+    left:
+      port: [403.0, 154.3, 228.4]

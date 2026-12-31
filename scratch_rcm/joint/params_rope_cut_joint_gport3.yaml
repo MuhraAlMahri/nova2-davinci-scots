@@ -1,0 +1,8 @@
+# rope_cut online (joint SCOTS) with the gripper port moved (20,0,30) mm: (403.0, 134.3, 188.4) -> (423.0,134.3,218.4)
+# (2026-12-31: with +(20, -20, 40) the gripper's way to its second hold, past the knife waiting mid-cut, stalled in
+# the sim; this move also keeps the gripper arm's own parts >= 10 mm along the main sim's rope_cut path (14.4 mm), scan5; rope_cut with +(20, -20, 40) stalled at 27 s)
+include: [params_rope_cut_joint.yaml]
+rcm:
+  arms:
+    left:
+      port: [423.0, 134.3, 218.4]

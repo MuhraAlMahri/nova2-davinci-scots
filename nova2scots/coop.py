@@ -1957,6 +1957,16 @@ class CoopPlanner:
                 # (pairs: scots) stuck = nobody gets closer to its target: two arms each giving way by a cell and
                 # coming back (a 1 mm jitter, 2026-12-19) are stuck too, though both move
                 gain = dwelling
+                hv = getattr(self.joint, "last_here", None) if self.joint is not None else None
+                if hv is not None:
+                    # (2026-12-31) and SCOTS's own progress: the joint step's steps-to-go (its reach tables' value
+                    # where the tips are) lower than ever for these targets. A way around the other arm first leads
+                    # away from the target (tube_cut, the gripper around the waiting knife): by distance alone that
+                    # was "stuck" after flip_after_s
+                    key_j = tuple((R[a].i, tuple(np.round(np.asarray(targets[a], float), 1))) for a in ARMS)
+                    if key_j not in best.get("joint", {}) or hv < best["joint"][key_j]:
+                        best.setdefault("joint", {})[key_j] = hv
+                        gain = True
                 if getattr(c, "stuck_sum", False):
                     # 2026-12-28 (tube_cut, the knife and the gripper swapping ends along the block): progress counts
                     # for both arms together (the sum of their distances to their targets), so one arm closing in

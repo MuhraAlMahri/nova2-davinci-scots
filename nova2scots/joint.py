@@ -330,6 +330,12 @@ class JointReach:
             av = ~ctrl.domain.reshape(tuple(ctrl.steps), order="F")
             self.own[a] = ReachGrid(a, ctrl.lb, float(ctrl.eta[0]), ctrl.steps, vals_d[np.abs(vals_d) <= um + 1e-9],
                                     self.T, avoid=av, **kwo)
+        # (2026-12-31) one arm standing: the moving arm's reach on ITS OWN grid with the standing arm as a fixed body
+        # (its own keep-outs + every cell whose gap to the standing tip is outside the relative domain): one table,
+        # one specification, instead of the gap's and the own table ranked by the larger of the two (tube_cut: they
+        # pointed different ways, around the knife's shaft and straight, and the gripper stood). coop.joint_stand
+        self.stand_on = bool((cfg.get("coop_defaults") or {}).get("joint_stand", True))
+        self.stand = {}
         self.log = log
         self.use_middle = False
         self.masks = {}                 # (coop.wax_avoid: per arm and wax state, the cells in the uncut wax)
@@ -342,11 +348,60 @@ class JointReach:
         """What the tables depend on besides the config: for the startup cache's file name."""
         # ("_m": the file holds the avoid masks too, 2026-12-30; "_m2": and every target x mask of the own tables)
         return f"w{self.w:g}_T{self.T:g}_h{self.half}_g{self.gap_half}_m2" + (
-            "" if self.cap3 is None else f"_c{self.cap3:g}") + (
+            "" if self.cap3 is None else f"_c{self.cap3:g}") + ("_s" if self.stand_on else "") + (
             "" if (self.w_own, self.own_half) == (self.w, self.half) else f"_wo{self.w_own:g}_ho{self.own_half}")
 
     def grids(self):
-        return {"middle": self.mid, "gap": self.gap, "gap1": self.gap1, **{f"own_{a}": g for a, g in self.own.items()}}
+        return {"middle": self.mid, "gap": self.gap, "gap1": self.gap1, **{f"own_{a}": g for a, g in self.own.items()},
+                **{"stand_" + "_".join(str(v) for v in k): g for k, g in self.stand.items()}}
+
+    def stand_grid(self, a, p_stand):
+        """Arm a's reach grid while the other arm stands at p_stand (planning frame): a's own grid, inputs and keep-outs,
+        and every cell whose gap to p_stand (d = p_right - p_left at the cell's centre, on the relative grid) is
+        outside the one-arm-moving relative domain (gap1's avoid). Online (frozen) a
+        standing point the startup run never had uses the nearest one's grid within a cell."""
+        key = (a,) + tuple(int(v) for v in np.round(np.asarray(p_stand, float) * 100))
+        g = self.stand.get(key)
+        if g is not None:
+            return g
+        G0 = self.own[a]
+        if G0.frozen:
+            near = [k for k in self.stand if k[0] == a and max(abs(x - y) for x, y in zip(k[1:], key[1:])) <= 100 * G0.eta]
+            if near:
+                k = min(near, key=lambda k: sum(abs(x - y) for x, y in zip(k[1:], key[1:])))
+                self.stand[key] = self.stand[k]
+                return self.stand[key]
+        rel, e = self.rel, float(G0.eta)
+        er = float(rel.eta[0])
+        sgn = 1.0 if a == "right" else -1.0
+        Rp = np.pad(self.gap1.avoid, 1, constant_values=False)     # (outside the relative grid: the tips far apart)
+        ix = []
+        for i in range(3):
+            pc = G0.lb[i] + np.arange(G0.steps[i]) * e - self.off[a][i]          # a's cell centres, planning frame
+            dc = sgn * (pc - float(p_stand[i]))
+            # (the relative cell of the cell's centre: this table ranks the moves, it does not certify them, so the
+            # cell of the centre as the gap1 table has it; every overlapped cell closed the corridors, tube_cut)
+            n = int(rel.steps[i])
+            ix.append(np.clip(np.floor((dc - rel.lb[i]) / er + 0.5).astype(int), -1, n) + 1)
+        A = Rp[np.ix_(ix[0], ix[1], ix[2])]
+        ch = getattr(self, "chains", None)
+        if ch is not None:
+            # (coop.shaft_keepout) and every cell where the two instruments (exact chains, the standing one at
+            # p_stand) come closer than the tools' distance + half a cell: the planner refuses those moves (tube_cut
+            # 2026-12-31: the gripper's table led it under the knife's shaft, every move toward its target refused)
+            free = np.argwhere(~(G0.avoid | A))
+            if len(free):
+                X = G0.lb + free * e - self.off[a]
+                XS = np.repeat(np.asarray(p_stand, float)[None, :], len(X), axis=0)
+                gap = ch.pair_gap(X, XS) if a == "right" else ch.pair_gap(XS, X)
+                near = free[gap < ch.tool_min + e / 2.0]
+                A = A.copy()
+                A[tuple(near.T)] = True
+        g = ReachGrid(f"{a} (other standing at {np.round(p_stand, 2).tolist()})", G0.lb, e, G0.steps, G0.vals, G0.T,
+                      avoid=G0.avoid | A, keep=G0.keep, half=G0.half, grow=G0.grow, cap3=self.cap3)
+        g.frozen = G0.frozen
+        self.stand[key] = g
+        return g
 
     def reset_stats(self):
         self.stats = {k: 0 for k in self.stats}
@@ -410,10 +465,13 @@ class JointReach:
                 continue
             n, k, *x = key.split("|")
             k = tuple(int(v) for v in k.split("_"))
+            if n not in gs and n.startswith("stand_"):
+                _, a, *c = n.split("_")
+                gs[n] = self.stand_grid(a, np.array([int(v) for v in c], float) / 100.0)
             gs[n].cache[(k, x[0]) if x else k] = d[key]
         return len(d.files)
 
-    def costs(self, goals, p, Ur, Ul, one=False, ex=None, post=False):
+    def costs(self, goals, p, Ur, Ul, one=False, ex=None, post=False, stand=None):
         """(max, sum) of the two steps-to-go for every joint move (Ur[i], Ul[j]): arrays (nR, nL)."""
         cs = (goals["left"] + goals["right"]) / 2.0
         ds = goals["right"] - goals["left"]
@@ -426,7 +484,9 @@ class JointReach:
         # (one arm standing: the slow-escape gap where it has the pair and the target, else the full one: the
         # tube's holds lie at the edge of the relative domain, which the standing arm's pair keeps only with escapes
         # at the cap, the wide pass)
-        if self.gap.frozen and not (self.gap.built(ds) and (not one or self.gap1.built(ds))):
+        if stand is not None:
+            G = None            # (one arm standing: the moving arm's stand grid holds the relative constraint)
+        elif self.gap.frozen and not (self.gap.built(ds) and (not one or self.gap1.built(ds))):
             # (online, 2026-12-29, user: "reuse the controller of one arm for the other ... only the specification is
             # combined; prebuild the tables before the run as normal in SCOTS") a gap target the startup run never
             # had (wax_layers: the knife stopped where the model run never stood, the nozzle given right of way: a
@@ -442,14 +502,15 @@ class JointReach:
               else np.zeros((len(Ur), len(Ul))))
         vc = self.mid.value(cs, c, uC)[iC.ravel()].reshape(len(Ur), len(Ul)) if self.use_middle else None
         ex = ex or {}
-        vr = val(self.own["right"], goals["right"] + self.off["right"], p["right"] + self.off["right"], Ur,
+        own = {a: (stand[1] if stand is not None and stand[0] == a else self.own[a]) for a in ("right", "left")}
+        vr = val(own["right"], goals["right"] + self.off["right"], p["right"] + self.off["right"], Ur,
                  ex.get("right"))[:, None]
-        vl = val(self.own["left"], goals["left"] + self.off["left"], p["left"] + self.off["left"], Ul,
+        vl = val(own["left"], goals["left"] + self.off["left"], p["left"] + self.off["left"], Ul,
                  ex.get("left"))[None, :]
         here = (G.here(ds, d) if G is not None else 0, self.mid.here(cs, c) if self.use_middle else 0,
-                self.own["right"].here(goals["right"] + self.off["right"], p["right"] + self.off["right"],
-                                       ex.get("right")),
-                self.own["left"].here(goals["left"] + self.off["left"], p["left"] + self.off["left"], ex.get("left")))
+                own["right"].here(goals["right"] + self.off["right"], p["right"] + self.off["right"],
+                                  ex.get("right")),
+                own["left"].here(goals["left"] + self.off["left"], p["left"] + self.off["left"], ex.get("left")))
         terms = [vd, vr, vl] + ([vc] if self.use_middle else [])
         mx = np.maximum.reduce([np.broadcast_to(t, vd.shape) for t in terms])
         return mx, sum(np.broadcast_to(t, vd.shape) for t in terms), here
@@ -566,8 +627,15 @@ class JointReach:
             return None
         one = any(waiting[a] for a in ARMS) and not all(waiting[a] for a in ARMS)
         ex = {a: P.solid_avoid(a) for a in ARMS}       # (coop.free_cut: the uncut wax in the arm's own table)
-        here = self.costs(goals, p, np.zeros((1, 3)), np.zeros((1, 3)), one, ex)[2]
+        stand = None
+        if self.stand_on and one:       # (the moving arm's grid with the standing arm at its stand point, stand_grid)
+            self.chains = P.chains
+            am = next(a for a in ARMS if not waiting[a])
+            stand = (am, self.stand_grid(am, goals[next(a for a in ARMS if waiting[a])]))
+        here = self.costs(goals, p, np.zeros((1, 3)), np.zeros((1, 3)), one, ex, stand=stand)[2]
         here = here[:1] + here[2:] + (here[1:2] if self.use_middle else ())
+        if not wide and not post:
+            self.last_here = int(max(here))         # (the planner's progress check, coop: SCOTS's steps-to-go)
         own_here = {"right": here[1], "left": here[2]}
         term = {a: np.zeros(len(U[a])) for a in ARMS}
         for a in ARMS:      # terminal approach: in its own target box (or within 1.5 cells of its point) an arm goes
@@ -586,7 +654,7 @@ class JointReach:
             ok = self.rel.pairs_ok(p["right"] - p["left"], Ur, Ul)
         if not ok.any():
             return None
-        mx, sm, _ = self.costs(goals, p, Ur, Ul, one, ex, post)
+        mx, sm, _ = self.costs(goals, p, Ur, Ul, one, ex, post, stand)
         if max(here) >= int(INF):
             self.stats["not_won"] += 1
         smooth = (np.abs(Ur - P.u_prev["right"]).sum(1)[:, None] + np.abs(Ul - P.u_prev["left"]).sum(1)[None, :])
