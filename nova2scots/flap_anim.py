@@ -107,11 +107,13 @@ class PlugAnimation(_Marks):
     is still attached to the block (the peel line: the knife's farthest row under it, cut.under); cut under all of it,
     it hangs from the jaws. Without grasp.edge: the old plug, lifted at grasp.point, attached on the last side."""
     plug_rgba = (0.70, 0.72, 0.75, 1.0)
+    bed_rgba = (0.62, 0.45, 0.45, 1.0)                            # the cut surface under it
 
     def __init__(self, cfg, task):
         P = np.array([np.asarray(q, float) for q in task.cut.path])
         self.top = float(cfg.task.rope_box.z[1])
         self.lo, self.hi = P[:, :2].min(0), P[:, :2].max(0)
+        self.z_cut = float(P[:, 2].min())                         # the cut's depth: the bed left under the layer
         g = task.grasp
         self.E = np.asarray(g.edge if g.get("edge") is not None else g.point, float)
         self.arm = str(g.get("arm", "left"))
@@ -161,4 +163,10 @@ class PlugAnimation(_Marks):
                 bend = _bezier(a, np.array([h, y, e[2]]), e)
                 pts = np.vstack([[[far, y, z0]], bend]) if abs(far - h) > 0.5 else bend
             out.append((pts, r, self.plug_rgba))
+        if self.held and g[2] >= self.top + 3.5:                  # the bed the knife has cut, where the layer is off
+            h = far if self.free else float(np.clip(self.hinge, self.lo[0], self.hi[0]))
+            near = self.lo[0] if self.dir > 0 else self.hi[0]
+            if abs(h - near) > 1.0:
+                for y in self.ys:
+                    out.append((np.array([[near, y, self.z_cut + 1.0], [h, y, self.z_cut + 1.0]]), 1.9, self.bed_rgba))
         return out + self._mark_tubes()

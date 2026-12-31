@@ -23,7 +23,7 @@ tasks:
     start_right: [250.0, 115.0, 115.0]    # the knife beside the block on its own side (as tube_cut)
     goal_right: [250.0, 115.0, 115.0]
     start_left: [333.0, 125.0, 125.0]     # the gripper on its own side (as tube_cut)
-    goal_left: [300.0, 99.0, 137.0]       # = grasp.away
+    goal_left: [332.0, 71.0, 136.0]       # = grasp.away
     mode: coop
     coop: {route: excision, reach: false, pairs: scots, tip_buffer: 0.0, shaft_buffer: 4.5}
     wrist:
@@ -43,18 +43,23 @@ tasks:
                                     # point clears that side, best 2.7 mm: the shafts cross over it; at (330, 154) out
                                     # of the gripper's reach, it ends at y 146 there: stuck at 48.0 s)
       point: [318.0, 107.0, 85.0]   # (= the first hold)
-      edge: [320.0, 99.0, 85.0]     # then the cut layer's edge at the far side (the gripper's side) ...
-      lifts:                        # ... peeled back a little at a time (user 2026-12-31: "a little bit that you are
-                                    # lifting should be lifted, not the whole thing"): [x, y, z, the under point after
-                                    # which it moves on]; each on the circle of the part already freed about the peel
-                                    # line, ~60 deg up (tools >= 18.6 mm by geometry)
-        - [330.0, 99.0, 96.0, 1]    # the edge pulled up and out (nothing under it cut yet), for the first row (x 310)
-        - [318.0, 99.0, 96.0, 3]    # 12 mm freed, for the second row (x 298)
-        - [312.0, 99.0, 106.0, 5]   # 24 mm freed, for the third (x 286)
-        - [306.0, 99.0, 117.0, 7]   # 36 mm, for the fourth (x 274)
-        - [300.0, 99.0, 127.0, 9]   # 48 mm, for the last (x 269)
-      lift_to: [300.0, 99.0, 127.0] # (= the last lift)
-      away: [300.0, 99.0, 137.0]    # the freed layer lifted away
+      edge: [269.0, 73.0, 85.0]     # then the cut layer's front corner on the knife's side (x 266) ...
+      lifts:                        # ... peeled from the knife's side toward the gripper (user 2026-12-31: "start cutting
+                                    # from the side closer to the knife. First the gripper lifts that side only, and the
+                                    # knife begins dissecting it, then we move back (towards the gripper), and it
+                                    # dissects a bit more while the gripper lifts a bit higher"): [x, y, z, the under
+                                    # point after which it moves on]. The corner (its first lift a 25 mm lip) folded
+                                    # back over the part still attached, never farther from the peel line than what is
+                                    # free. Held at the middle of the edge the first rows were 2.6 / 7.9 mm (the knife's
+                                    # shaft rises back over it); at the front corner >= 13.5 mm by geometry
+        - [262.0, 71.0, 106.0, 1]   # the corner lifted (nothing under it cut yet), for the first row (x 275): 13.5 mm
+        - [294.0, 71.0, 110.0, 3]   # folded back over, for the second (x 285): 20.4 mm
+        - [314.0, 71.0, 114.0, 5]   # third (x 295): 29.8 mm
+        - [332.0, 71.0, 118.0, 7]   # fourth (x 305): 38.6 mm
+        - [332.0, 71.0, 122.0, 9]   # fifth (x 314): 35.4 mm
+        - [332.0, 71.0, 126.0, 11]  # last (x 319): 35.4 mm
+      lift_to: [332.0, 71.0, 126.0] # (= the last lift)
+      away: [332.0, 71.0, 136.0]    # the freed layer lifted away
       regrasp_up: 10.0
       open_pct: 100.0
       hold_s: 1.0
@@ -66,17 +71,19 @@ tasks:
         - [266.0, 127.0, 73.5]
         - [322.0, 127.0, 73.5]
         - [322.0, 71.0, 73.5]
-      under:                        # then (the knife out meanwhile, back in from straight above) under the peeled layer
-        - [310.0, 71.0, 73.5]       # at the same depth, horizontally: rows across it every 12 mm from the lifted edge
-        - [310.0, 127.0, 73.5]      # toward the knife's side (each from one cut side to the other, along the cut
-        - [298.0, 127.0, 73.5]      # sides between)
-        - [298.0, 71.0, 73.5]
-        - [286.0, 71.0, 73.5]
-        - [286.0, 127.0, 73.5]
-        - [274.0, 127.0, 73.5]
-        - [274.0, 71.0, 73.5]
-        - [269.0, 71.0, 73.5]
-        - [269.0, 127.0, 73.5]
+      under:                        # then (the knife out meanwhile, back in from straight above at the back) under
+        - [275.0, 127.0, 73.5]      # the lifted layer at the same depth, horizontally: rows across it, every ~10 mm
+        - [275.0, 71.0, 73.5]       # from the knife's side toward the gripper (each from one cut side to the other,
+        - [285.0, 71.0, 73.5]       # along the cut sides between); the first toward the held corner
+        - [285.0, 127.0, 73.5]
+        - [295.0, 127.0, 73.5]
+        - [295.0, 71.0, 73.5]
+        - [305.0, 71.0, 73.5]
+        - [305.0, 127.0, 73.5]
+        - [314.0, 127.0, 73.5]
+        - [314.0, 71.0, 73.5]
+        - [319.0, 71.0, 73.5]
+        - [319.0, 127.0, 73.5]
       step: 0.75
     goal_tolerance: 10.0
     plan: {u_max: 10.0}
