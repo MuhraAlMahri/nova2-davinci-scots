@@ -825,18 +825,25 @@ def excision_routes(cfg, task, start):
         rise = np.array([0.0, 0.0, float(g.get("regrasp_up", 10.0))])  # the open jaws straight up off the silicone
         n_side = len(path) - 1
         last_u = n_side + len(under) - 1
-        r0 = int(g.get("regrasp_from", n_side))
-        grip = [W(G, TRANSFER, keep=True)]
-        if r0 < n_side:                                     # the backup hold for the sides r0 ...
-            Bk = np.asarray(g.regrasp, float)
-            grip += [W(G, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("done", r0 - 1, Bk.tolist())),
-                     W(G, jaw=opn, dwell=CLOSE, contact=True), W(G + rise, TRANSFER, straight=True),
-                     W(Bk + rise, TRANSFER), W(Bk, TRANSFER, straight=True, keep=True),
-                     W(Bk, jaw=0.0, dwell=CLOSE, contact=True, hold=r0, leave=("done", n_side - 1, E.tolist())),
-                     W(Bk, jaw=opn, dwell=CLOSE, contact=True), W(Bk + rise, TRANSFER, straight=True)]
+        # the pressing holds: (point, first stroke it supports); grasp.holds (2026-12-31, user: "place the gripper on
+        # the square flap at any position that will allow the knife to cut 3 sides ... for the 4th side, you can change
+        # the gripper position"): [[x, y, z, stroke], ...]; a next hold on the same stroke = a change in the middle of
+        # it (as tube_cut: once that hold is clear of the rest of the stroke from where the knife stands)
+        if g.get("holds"):
+            holds = [(np.asarray(h[:3], float), int(h[3])) for h in g.holds]
         else:
-            grip += [W(G, jaw=0.0, dwell=CLOSE, contact=True, hold=0, leave=("done", n_side - 1, E.tolist())),
-                     W(G, jaw=opn, dwell=CLOSE, contact=True), W(G + rise, TRANSFER, straight=True)]
+            r0 = int(g.get("regrasp_from", n_side))
+            holds = [(G, 0)] + ([(np.asarray(g.regrasp, float), r0)] if r0 < n_side else [])
+        grip = []
+        for j, (Hp, s0) in enumerate(holds):
+            if j + 1 < len(holds):
+                nxt, s1 = holds[j + 1]
+                leave = ("rest", s1, nxt.tolist()) if s1 == s0 else ("done", s1 - 1, nxt.tolist())
+            else:
+                leave = ("done", n_side - 1, E.tolist())
+            grip += ([W(Hp, TRANSFER, keep=True)] if j == 0 else [W(Hp + rise, TRANSFER), W(Hp, TRANSFER, straight=True, keep=True)])
+            grip += [W(Hp, jaw=0.0, dwell=CLOSE, contact=True, hold=s0, leave=leave),
+                     W(Hp, jaw=opn, dwell=CLOSE, contact=True), W(Hp + rise, TRANSFER, straight=True)]
         grip += [W(E + rise, TRANSFER), W(E, TRANSFER, straight=True, keep=True), W(E, jaw=0.0, dwell=CLOSE, contact=True),
                  W(up, TRANSFER, contact=True, hold=n_side, leave=("done", last_u, away.tolist())),
                  W(away, TRANSFER, contact=True), W(away, dwell=hold_n, contact=True)]
