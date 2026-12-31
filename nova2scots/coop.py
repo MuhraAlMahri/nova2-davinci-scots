@@ -115,6 +115,8 @@ class TargetPoint:
         self.trail, self.piece = trail, piece
         self.blade = False                  # coop.blade: was a line segment; now only the blade-plane rule applies
         self.support = False                # coop.support: the gripper's supporting hold (it may give it up, see below)
+        self.pass_tol = 0.0                 # (2026-12-31, SCOTS with memory) a point only passed through (rope_cut's
+                                            # grasp.approach_via): arrived within this many mm per axis (online)
 
 
 class Field:
@@ -1443,6 +1445,7 @@ class CoopPlanner:
         if self.tol <= 0:
             return bool(np.allclose(p[a], r.wp.p))
         tol = self.stay_tol if self._arrived.get(a) == r.i else self.tol
+        tol = max(tol, float(getattr(r.wp, "pass_tol", 0.0) or 0.0))
         ok = bool(np.abs(np.asarray(p[a], float) - r.wp.p).max() <= tol + 1e-9)
         if ok:
             self._arrived[a] = r.i

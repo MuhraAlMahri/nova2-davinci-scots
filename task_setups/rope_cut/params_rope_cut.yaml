@@ -54,6 +54,10 @@ tasks:
     grasp:
       arm: left
       point: [347.8, 121.6, 130.0]  # the TOP of the rope's gripper-side end: jaw tips 2 mm below its top (z 132)
+      approach_via: [[347.5, 77.5, 110.0], [350.0, 117.5, 110.0]]   # user 2026-12-31 ("1"): on the way from the start
+                                    # to the grasp point, under the band near a singularity (joint limits: the straight
+                                    # line has no certified move there); every leg inside the safe area of SCOTS with
+                                    # memory, at rest (memspec.py; checked every 0.5 mm)
       lift_to: [316.8, 121.6, 196.0] # target 2: higher and toward the knife, above the rope's other end (66 mm up, 31 mm
                                     # back along the cut): the gripper draws the rope up and back out of the cut while the
                                     # knife cuts. Straight above to z 297 (the rope's 167 mm) is above the workspace (z

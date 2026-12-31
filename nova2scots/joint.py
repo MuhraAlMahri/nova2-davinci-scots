@@ -413,7 +413,18 @@ class JointReach:
         point's speed, the 3D cap, a cut line, the blade plane, no uncut wax, trailing the blade). No ranking."""
         from .coop import OTHER, _seg_point
         c, dt = P.c, P.dt
-        safe = P.ctrl[a].safe_inputs(p[a] + P.off[a])
+        mem = getattr(P, "mem", None)
+        if mem is not None:
+            # SCOTS with memory (joint_limits.memory, online run): only the moves the runtime's filter certifies from
+            # this arm's last move (one input step per axis; nova2scots/memspec.py), so the move is executed as it is
+            from .memspec import brake
+            safe = mem[a].safe_inputs(p[a] + P.off[a], P.u_prev[a])
+            if not len(safe):                       # (outside the certificate: the runtime brakes, so does the plan)
+                safe = brake(P.u_prev[a], mem[a].ueta)[None, :]
+            if hold_only:                           # (to stand: brake, the slowest certified move)
+                return safe[[int(np.argmin(np.linalg.norm(safe, axis=1)))]]
+        else:
+            safe = P.ctrl[a].safe_inputs(p[a] + P.off[a])
         if not len(safe):
             raise RuntimeError(f"joint: the {a} tip {p[a].tolist()} is outside its certified domain")
         zero = np.all(np.abs(safe) < 1e-9, axis=1)

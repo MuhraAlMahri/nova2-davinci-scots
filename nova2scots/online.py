@@ -110,6 +110,9 @@ class OnlineDriver:
             self.planner = CoopPlanner(self.cfg, self.task, self.ctrls, routes, self.log)
         finally:
             CoopPlanner.joint_shared = None
+        from . import memspec
+        if memspec.enabled(self.cfg):               # SCOTS with memory: the run's planner picks only the moves the
+            self.planner.mem = {a: memspec.load_or_synthesize(self.cfg, a, log=self.log) for a in ARMS}   # runtime takes
         self.prepare_s = round(time.monotonic() - t0, 1)
         self.log(f"  online: {src} in {self.prepare_s} s")
         self._fork()

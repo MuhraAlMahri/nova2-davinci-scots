@@ -345,7 +345,12 @@ def rope_cut_routes(cfg, task, start):
     # 2026-12-22 (user): only the target points, and neither arm waits for the other: the knife sets off for its
     # target 1 while the gripper goes to grasp the rope; how each gets to its targets and where it stands is SCOTS's.
     # The gripper starts with its jaws open (it opens them at its start) and closes them at target 1
-    grip = [W(g1, TRANSFER, contact=True),                                          # target 1, the rope's top
+    # (2026-12-31, user: "1", joint limits) target points on the way to target 1, before the rope is held:
+    # grasp.approach_via (the straight start -> target 1 line passes a near-singular band, where SCOTS certifies no move)
+    via = [W(np.asarray(v, float), TRANSFER) for v in (g.get("approach_via") or [])]
+    for w in via:                       # passed through, not stood at: arrived within one cell (grasp.approach_tol)
+        w.pass_tol = float(g.get("approach_tol", 2.5))
+    grip = via + [W(g1, TRANSFER, contact=True),                                    # target 1, the rope's top
             # (jaws closed there) and it pulls only once the knife has started the cut (user 2026-12-23: "the rope
             # begins pulling only after the knife reaches its first target"): the task's order, no point added
             W(g1, jaw=0.0, dwell=CLOSE, contact=True, after="cut_started"),

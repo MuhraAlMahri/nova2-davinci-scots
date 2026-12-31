@@ -30,7 +30,7 @@ import numpy as np
 from .config import ROOT
 
 CACHE = ROOT / "results" / "cache" / "jointspec"
-VERSION = 2                         # 2: + the pivot's sideways correction (rcm.lateral inputs)
+VERSION = 3                         # 3: singular = a corner of the cell itself; 2: + the pivot's sideways correction (rcm.lateral inputs)
 LAT_STEP_MM = 0.5                   # mm, finite-difference step of the sideways offset at the pivot
 JUMP_DEG = 12.0                     # a joint change > this over one 2.5 mm edge: another IK branch (as rcm.py)
 
@@ -140,9 +140,13 @@ def cell_bounds(Q, S, eta, steps):
                 for k2 in range(size[2]):
                     sl = d[k0:k0 + n[0], k1:k1 + n[1], k2:k2 + n[2]]
                     B[..., ax, :] = np.maximum(B[..., ax, :], sl)
-    for k0 in range(4):
-        for k1 in range(4):
-            for k2 in range(4):
+    # singular: a corner of the cell ITSELF (nodes k+1, k+2; version 3, 2026-12-30 - was any node of the 3x3x3 block,
+    # which closed the gripper's way up in rope_cut online). Enough: over a step the tip stays in its cell and its post
+    # box's cells, and SCOTS keeps every one of those out of the bad cells. No IK / a branch jump anywhere in the
+    # block still makes B infinite (below), so the cell bad.
+    for k0 in (1, 2):
+        for k1 in (1, 2):
+            for k2 in (1, 2):
                 bad |= ~ok_node[k0:k0 + n[0], k1:k1 + n[1], k2:k2 + n[2]]
     bad |= ~np.all(np.isfinite(B), axis=(-1, -2))
     B[~np.isfinite(B)] = 1e9
