@@ -394,6 +394,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
         if fake:
             fake.__exit__(None, None, None)
     return SimpleNamespace(log=rt.log, transitions=rt.transitions(), sent=getattr(base, "sent", []), scale=scale,
+                           feedback=base.feedback_log() if hasattr(base, "feedback_log") else None,
                            t_plan=t, robot=robot, late_ticks=late, wall_s=time.monotonic() - t_wall,
                            ref={a: plan_used[a] for a in ARMS}, plan_s=np.array(plan_s), faults=faults, error=error,
                            jaw={a: (np.asarray(plan_used[f"{a}_node_t"], float) * scale, np.asarray(plan_used[f"{a}_jaw"], float))
