@@ -1,21 +1,23 @@
-# TEST (2026-12-31, user: "what if we have all 5 tasks with the same ports"): wax_layers with the silicone tasks' ports,
-# the wax (and its stand, the chains' nominals and both starts) moved by (-36, -37.6) to where the silicone block sits
-# (centre 294, 99): there both ports pass scratch_rcm/wide_port_scan.py's IK / wrist / continuity check (at the
-# wax's own place the knife failed 60 and the nozzle 10 of its path checks)
+# TEST (2026-12-31, user: "what if we have all 5 tasks with the same ports"): wax_layers with the silicone tasks' ports
+# (knife 212.7, 239.8, 269.7; nozzle on the gripper's 403.0, 134.3, 188.4), the wax (and its stand, the chains'
+# nominals and both starts) moved by (-36, -18.6) to (294, 118), over the silicone block's place: there both ports pass
+# scratch_rcm/wide_port_scan.py's IK / wrist / continuity check (at the wax's own place the knife failed 60 and the
+# nozzle 10 of its path checks). At (294, 99) the nozzle's wait in front of the wax (y 33) was off its grid (y >= 44);
+# the knife reaches back to y ~176, the wax's back path needs cy + 46
 include: [params_wax_layers_joint.yaml]
 rcm:
   arms:
     right:
       port: [212.7, 239.8, 269.7]
-      blade: {nominal: [307.0, 99.0, 102.0]}
+      blade: {nominal: [307.0, 118.0, 102.0]}
     left:
       port: [403.0, 134.3, 188.4]
-      nominal: [294.0, 59.0, 106.0]
+      nominal: [294.0, 78.0, 106.0]
 task:
-  wax: {center_xy: [294.0, 99.0]}
+  wax: {center_xy: [294.0, 118.0]}
 tasks:
   wax_layers:
-    start_right: [264.0, 162.4, 140.0]
-    goal_right: [264.0, 162.4, 140.0]
-    start_left: [368.0, 54.0, 135.0]     # (384, 62.4, 125: outside the nozzle's domain from this port)
-    goal_left: [368.0, 54.0, 135.0]
+    start_right: [264.0, 181.4, 140.0]
+    goal_right: [264.0, 181.4, 140.0]
+    start_left: [366.0, 77.0, 135.0]      # (384, 81.4, 125: outside the nozzle's domain from this port)
+    goal_left: [366.0, 77.0, 135.0]
