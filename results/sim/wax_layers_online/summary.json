@@ -1,48 +1,48 @@
 {
  "robot": "fake Nova 2 controllers (dry run, real-time ServoJ stream)",
- "task_time_s": 348.66,
- "plan_duration_s": 348.8,
+ "task_time_s": 351.76,
+ "plan_duration_s": 351.9,
  "time_scale": 1.0,
- "executed_duration_s": 351.8,
+ "executed_duration_s": 354.9,
  "final_error_to_plan_end_mm": {
-  "right": 0.3,
+  "right": 0.4,
   "left": 0.0
  },
  "final_error_to_task_goal_mm": {
-  "right": 0.2,
-  "left": 0.2
+  "right": 0.7,
+  "left": 0.3
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 0.3,
-  "left": 0.2
+  "right": 0.4,
+  "left": 0.3
  },
- "min_tip_tip_mm": 20.6,
+ "min_tip_tip_mm": 20.9,
  "tip_tip_threshold_mm": 12.0,
- "min_tool_gap_mm": 8.8,
+ "min_tool_gap_mm": 6.9,
  "tool_gap_threshold_mm": 4.0,
- "min_shaft_shaft_mm": 10.9,
- "min_shaft_pole_mm": 87.3,
- "min_shaft_camera_mm": 39.1,
- "min_housing_mm": 26.7,
+ "min_shaft_shaft_mm": 6.9,
+ "min_shaft_pole_mm": 118.4,
+ "min_shaft_camera_mm": 43.7,
+ "min_housing_mm": 16.5,
  "min_housing_pair": "right housing-camera",
- "min_shaft_obstacle_mm": 42.7,
+ "min_shaft_obstacle_mm": 42.9,
  "shaft_threshold_mm": 4.0,
  "obstacle_threshold_mm": 10.0,
  "min_keepout_margin_mm": {
   "right": {
-   "camera pole": 134.6,
-   "camera": 223.9,
-   "plate": 46.7,
-   "wax stand": 22.7,
-   "depth limit": 36.7
+   "camera pole": 160.7,
+   "camera": 227.6,
+   "plate": 46.9,
+   "wax stand": 22.9,
+   "depth limit": 36.9
   },
   "left": {
-   "camera pole": 165.9,
-   "camera": 260.6,
-   "plate": 51.2,
-   "wax stand": 27.2,
-   "depth limit": 41.2
+   "camera pole": 184.5,
+   "camera": 266.8,
+   "plate": 51.3,
+   "wax stand": 27.3,
+   "depth limit": 41.3
   }
  },
  "modes": [
@@ -51,10 +51,10 @@
  "supervisor_events": [],
  "monitor_failures": {},
  "filter_modified_fraction": 0.0,
- "servoj_commands_streamed": 35182,
+ "servoj_commands_streamed": 35492,
  "controller_replies": {
-  "right": 17591,
-  "left": 17591
+  "right": 17746,
+  "left": 17746
  },
  "controller_rejections": {
   "right": 0,
@@ -65,159 +65,131 @@
  "rcm": {
   "max_lateral_mm": {
    "right": 0.001,
-   "left": 0.002
+   "left": 0.003
   },
   "limit_mm": 5.0,
   "pivot_world_mm": {
    "right": [
-    240.0,
-    260.0,
-    240.0
+    212.7,
+    239.8,
+    269.7
    ],
    "left": [
-    480.0,
-    140.0,
-    280.0
+    403.0,
+    134.3,
+    188.4
    ]
   }
  },
  "task": "wax_layers",
- "controllers": "right cache (pfaces); left cache (pfaces)",
+ "controllers": "right cache (numpy); left cache (numpy)",
  "plan": "online (joint SCOTS every 0.1 s)",
  "online": {
-  "steps": 3488,
-  "prepare_s": 24.9,
+  "steps": 3519,
+  "prepare_s": 25.3,
   "step_ms": {
-   "median": 0.02,
-   "p99": 0.04,
-   "max": 19.07,
+   "median": 0.03,
+   "p99": 0.05,
+   "max": 20.14,
    "over_delta": 0
   },
   "late_tables": {},
   "reused_tables": {},
   "disturbance_mm_s": {
    "right": {
-    "median": 0.07,
-    "p99": 1.35,
-    "max": 1.82
+    "median": 0.02,
+    "p99": 1.34,
+    "max": 1.5
    },
    "left": {
-    "median": 0.03,
+    "median": 0.1,
     "p99": 1.35,
-    "max": 1.63
+    "max": 3.0
    }
   }
  },
  "coop": {
   "events": [
    {
-    "t": 196.2,
+    "t": 281.4,
     "event": "elect",
     "leader": "left",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 95.5,
-     "left": 0.8
+     "right": 95.3,
+     "left": 3.0
     }
    },
    {
-    "t": 196.3,
+    "t": 281.5,
     "event": "make_way",
     "arm": "right",
     "target": [
-     300.0,
-     200.0,
+     264.0,
+     181.0,
      140.0
     ],
     "how": "back where it waits"
    },
    {
-    "t": 196.5,
+    "t": 282.1,
     "event": "release",
     "leader": "left"
    },
    {
-    "t": 280.0,
+    "t": 313.1,
     "event": "elect",
     "leader": "left",
     "rule": "stuck: closest to its goal",
     "to_goal_mm": {
-     "right": 95.5,
-     "left": 1.8
+     "right": 96.6,
+     "left": 1.5
     }
    },
    {
-    "t": 280.1,
+    "t": 313.2,
     "event": "make_way",
     "arm": "right",
     "target": [
-     300.0,
-     200.0,
+     264.0,
+     181.0,
      140.0
     ],
     "how": "back where it waits"
    },
    {
-    "t": 280.6,
-    "event": "release",
-    "leader": "left"
-   },
-   {
-    "t": 310.3,
-    "event": "elect",
-    "leader": "left",
-    "rule": "stuck: closest to its goal",
-    "to_goal_mm": {
-     "right": 94.7,
-     "left": 0.8
-    }
-   },
-   {
-    "t": 310.4,
-    "event": "make_way",
-    "arm": "right",
-    "target": [
-     300.0,
-     200.0,
-     140.0
-    ],
-    "how": "back where it waits"
-   },
-   {
-    "t": 310.7,
+    "t": 313.5,
     "event": "release",
     "leader": "left"
    }
   ],
-  "steps": 3488,
-  "duration_s": 348.8,
+  "steps": 3519,
+  "duration_s": 351.9,
   "left_tool": "nozzle",
-  "both_moving_s": 334.2,
+  "both_moving_s": 338.4,
   "both_held_s": 0.0,
   "leader_s": {
    "right": 0.0,
-   "left": 1.3
+   "left": 1.1
   },
   "leaders_elected": [
-   "left",
    "left",
    "left"
   ],
   "wax_solid": {
    "steps_in_uncut_wax": {
-    "right": 268,
+    "right": 157,
     "left": 0
    }
   },
   "joint": {
-   "steps": 3488,
+   "steps": 3519,
    "no_joint_move": 0,
-   "reach_moves": 3202,
-   "not_won": 1,
-   "terminal": 769,
+   "reach_moves": 3261,
+   "not_won": 10,
+   "terminal": 737,
    "ik_refused": 0,
    "shaft_refused": 0,
-   "gap_skipped": 20,
    "T": 0.7,
    "gap_syntheses": 0,
    "gap_seconds": 0.0,
@@ -230,7 +202,7 @@
    "pairs_refused": 0,
    "gap_min": 4.0,
    "eta": 2.5,
-   "domain_cells": 2886082,
+   "domain_cells": 2893161,
    "cells": 3093048,
    "backend": "numpy",
    "pfaces_equals_numpy": null
@@ -252,20 +224,20 @@
   ],
   "strips": [
    [
-    290.0,
-    310.0
+    254.0,
+    274.0
    ],
    [
-    310.0,
-    330.0
+    274.0,
+    294.0
    ],
    [
-    330.0,
-    350.0
+    294.0,
+    314.0
    ],
    [
-    350.0,
-    370.0
+    314.0,
+    334.0
    ]
   ],
   "phases": [
@@ -398,49 +370,49 @@
   "joint_late_tables": {},
   "joint_reused_tables": {},
   "checks": {
-   "duration_s": 348.8,
-   "min_tip_separation": 8.766643488086235,
+   "duration_s": 351.90000000000003,
+   "min_tip_separation": 6.868454679069934,
    "tip_separation_threshold": 4.0,
    "ik_failures": 0,
    "rcm_max_lateral_mm": {
-    "right": 0.0004,
-    "left": 0.0012
+    "right": 0.0007,
+    "left": 0.0015
    },
    "rcm_lateral_limit_mm": 5.0,
-   "min_shaft_distance": 10.894493598267438,
+   "min_shaft_distance": 6.868469575506122,
    "shaft_threshold": 4.0,
-   "joint_limit_margin_deg": 31.607076273141587,
-   "peak_joint_speed_deg_s": 7.8319119982591445,
-   "min_keepout_margin": 16.699902071284654,
+   "joint_limit_margin_deg": 39.10148591735377,
+   "peak_joint_speed_deg_s": 31.24643235954281,
+   "min_keepout_margin": 8.074105038386543,
    "uncertified_substeps": 0,
-   "substeps": 6976,
-   "min_obstacle_distance": 22.667184198483792,
+   "substeps": 7038,
+   "min_obstacle_distance": 22.966406366503435,
    "obstacle_threshold": 10.0,
    "ok": true
   },
   "task": "wax_layers",
   "backend": "online joint SCOTS",
   "online": {
-   "steps": 3488,
-   "prepare_s": 24.9,
+   "steps": 3519,
+   "prepare_s": 25.3,
    "step_ms": {
-    "median": 0.02,
-    "p99": 0.04,
-    "max": 19.07,
+    "median": 0.03,
+    "p99": 0.05,
+    "max": 20.14,
     "over_delta": 0
    },
    "late_tables": {},
    "reused_tables": {},
    "disturbance_mm_s": {
     "right": {
-     "median": 0.07,
-     "p99": 1.35,
-     "max": 1.82
+     "median": 0.02,
+     "p99": 1.34,
+     "max": 1.5
     },
     "left": {
-     "median": 0.03,
+     "median": 0.1,
      "p99": 1.35,
-     "max": 1.63
+     "max": 3.0
     }
    }
   }
