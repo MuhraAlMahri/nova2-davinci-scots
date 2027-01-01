@@ -1,12 +1,12 @@
 {
  "robot": "simulated tip plants (dry run)",
- "task_time_s": 75.76,
- "plan_duration_s": 73.7,
+ "task_time_s": 77.02,
+ "plan_duration_s": 77.2,
  "time_scale": 1.0,
- "executed_duration_s": 76.7,
+ "executed_duration_s": 80.2,
  "final_error_to_plan_end_mm": {
   "right": 0.0,
-  "left": 0.5
+  "left": 0.9
  },
  "final_error_to_task_goal_mm": {
   "right": 0.9,
@@ -14,33 +14,33 @@
  },
  "goal_tolerance_mm": 10.0,
  "max_deviation_from_plan_mm": {
-  "right": 0.6,
-  "left": 1.1
+  "right": 0.5,
+  "left": 0.9
  },
- "min_tip_tip_mm": 30.5,
+ "min_tip_tip_mm": 32.6,
  "tip_tip_threshold_mm": 12.0,
- "min_tool_gap_mm": 22.5,
+ "min_tool_gap_mm": 24.6,
  "tool_gap_threshold_mm": 4.0,
- "min_shaft_shaft_mm": 22.5,
- "min_shaft_pole_mm": 148.5,
- "min_shaft_camera_mm": 83.5,
- "min_housing_mm": 59.3,
+ "min_shaft_shaft_mm": 24.6,
+ "min_shaft_pole_mm": 148.6,
+ "min_shaft_camera_mm": 83.7,
+ "min_housing_mm": 59.6,
  "min_housing_pair": "right housing-camera",
- "min_shaft_obstacle_mm": 21.8,
+ "min_shaft_obstacle_mm": 22.1,
  "shaft_threshold_mm": 4.0,
  "obstacle_threshold_mm": 10.0,
  "min_keepout_margin_mm": {
   "right": {
-   "camera pole": 217.8,
-   "camera": 272.7,
-   "plate": 25.8,
-   "depth limit": 14.8
+   "camera pole": 217.9,
+   "camera": 272.8,
+   "plate": 26.1,
+   "depth limit": 15.1
   },
   "left": {
    "camera pole": 205.3,
    "camera": 260.3,
-   "plate": 32.1,
-   "depth limit": 21.1
+   "plate": 32.0,
+   "depth limit": 21.0
   }
  },
  "modes": [
@@ -49,7 +49,7 @@
  "supervisor_events": [],
  "monitor_failures": {},
  "filter_modified_fraction": 0.0,
- "servoj_commands_streamed": 7672,
+ "servoj_commands_streamed": 8022,
  "controller_replies": {},
  "controller_rejections": {},
  "late_ticks": 0,
@@ -69,14 +69,14 @@
   }
  },
  "min_shoulder_distance_mm": {
-  "right": 246.8,
-  "left": 253.4
+  "right": 245.5,
+  "left": 253.9
  },
  "self_clearance_threshold_mm": 10.0,
  "rcm": {
   "max_lateral_mm": {
-   "right": 1.179,
-   "left": 1.104
+   "right": 0.893,
+   "left": 0.923
   },
   "limit_mm": 5.0,
   "pivot_world_mm": {
@@ -96,33 +96,33 @@
  "controllers": "right cache (numpy); left cache (numpy)",
  "plan": "online (joint SCOTS every 0.1 s)",
  "online": {
-  "steps": 737,
-  "prepare_s": 155.4,
+  "steps": 772,
+  "prepare_s": 153.3,
   "step_ms": {
-   "median": 0.03,
-   "p99": 5.58,
-   "max": 17.95,
+   "median": 0.02,
+   "p99": 4.0,
+   "max": 40.38,
    "over_delta": 0
   },
   "late_tables": {},
   "reused_tables": {},
   "disturbance_mm_s": {
    "right": {
-    "median": 2.18,
-    "p99": 5.4,
-    "max": 6.77
+    "median": 2.15,
+    "p99": 5.21,
+    "max": 6.32
    },
    "left": {
-    "median": 0.03,
-    "p99": 4.14,
-    "max": 5.11
+    "median": 0.0,
+    "p99": 3.87,
+    "max": 4.69
    }
   }
  },
  "coop": {
   "events": [],
-  "steps": 737,
-  "duration_s": 73.7,
+  "steps": 772,
+  "duration_s": 77.2,
   "left_tool": "gripper",
   "both_moving_s": 25.6,
   "both_held_s": 0.0,
@@ -133,20 +133,24 @@
   "leaders_elected": [],
   "block_keepout": {
    "steps_in_solid_silicone": {
-    "right": 0,
+    "right": 2,
     "left": 0
    }
   },
   "joint": {
-   "steps": 737,
+   "steps": 772,
    "no_joint_move": 0,
-   "reach_moves": 627,
+   "reach_moves": 656,
    "not_won": 0,
-   "terminal": 292,
+   "terminal": 302,
    "ik_refused": 0,
+   "rate_limited": 119,
+   "rate_ok": 655,
+   "rate_jump": 1,
+   "brake": 4,
    "T": 0.7,
    "gap_syntheses": 3,
-   "gap_seconds": 7.5,
+   "gap_seconds": 6.7,
    "middle_syntheses": 0,
    "middle_seconds": 0.0
   },
@@ -221,60 +225,60 @@
   "joint_late_tables": {},
   "joint_reused_tables": {},
   "checks": {
-   "duration_s": 73.7,
-   "min_tip_separation": 22.775988473293864,
+   "duration_s": 77.2,
+   "min_tip_separation": 24.754704408953742,
    "tip_separation_threshold": 4.0,
    "ik_failures": 0,
    "rcm_max_lateral_mm": {
     "right": 0.0002,
-    "left": 0.0005
+    "left": 0.0006
    },
    "rcm_lateral_limit_mm": 5.0,
-   "min_shaft_distance": 16.012407752190725,
+   "min_shaft_distance": 16.292895478700714,
    "shaft_threshold": 4.0,
-   "joint_limit_margin_deg": 30.4534771923272,
-   "peak_joint_speed_deg_s": 9.86681815014947,
-   "peak_joint_acc_deg_s2": 66.72871038209038,
-   "peak_joint_acc_per_command_deg_s2": 331.25961793221137,
+   "joint_limit_margin_deg": 30.352105980550647,
+   "peak_joint_speed_deg_s": 10.01531927008017,
+   "peak_joint_acc_deg_s2": 61.511790377547015,
+   "peak_joint_acc_per_command_deg_s2": 306.53934242716116,
    "joint_speed_limit_deg_s": 60.0,
    "joint_acc_limit_deg_s2": 1200.0,
    "singular_poses": {
     "right": 0,
     "left": 0
    },
-   "min_abs_j3_deg": 52.54562720804447,
-   "min_j5_from_0_180_deg": 37.37318251191931,
-   "max_condition": 21.760300102390758,
-   "min_keepout_margin": 6.418907801970818,
+   "min_abs_j3_deg": 52.683476952122724,
+   "min_j5_from_0_180_deg": 37.34812856471746,
+   "max_condition": 21.688753062901462,
+   "min_keepout_margin": 6.419153299413608,
    "uncertified_substeps": 0,
-   "substeps": 1474,
-   "min_obstacle_distance": 26.012366431018776,
+   "substeps": 1544,
+   "min_obstacle_distance": 26.29292174463322,
    "obstacle_threshold": 10.0,
    "ok": true
   },
   "task": "scoring",
   "backend": "online joint SCOTS",
   "online": {
-   "steps": 737,
-   "prepare_s": 155.4,
+   "steps": 772,
+   "prepare_s": 153.3,
    "step_ms": {
-    "median": 0.03,
-    "p99": 5.58,
-    "max": 17.95,
+    "median": 0.02,
+    "p99": 4.0,
+    "max": 40.38,
     "over_delta": 0
    },
    "late_tables": {},
    "reused_tables": {},
    "disturbance_mm_s": {
     "right": {
-     "median": 2.18,
-     "p99": 5.4,
-     "max": 6.77
+     "median": 2.15,
+     "p99": 5.21,
+     "max": 6.32
     },
     "left": {
-     "median": 0.03,
-     "p99": 4.14,
-     "max": 5.11
+     "median": 0.0,
+     "p99": 3.87,
+     "max": 4.69
     }
    }
   }
