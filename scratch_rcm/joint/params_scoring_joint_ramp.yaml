@@ -11,3 +11,9 @@ filter:
   smoothing:
     ramp: true                      # each new certified velocity is streamed as a linear ramp over the step's five
                                     # 20 ms commands (runtime.ramp_step), within max_dev 2 of it (0.8 x 2.5 = 2)
+rcm:
+  lateral:
+    gain: 2.5                       # 1/s (was 5): the pivot's correction v = -gain l_hat with l_hat = l + timing.tau v
+                                    # (0.2 s): at 5 the loop is unstable where the arm answers sooner (the sim, ~0 s;
+                                    # the real arms, 0.06 s) and cycled +-0.5 mm at +-5 mm/s every 0.1 s (the gripper's
+                                    # J6 +-2400 deg/s^2 per 20 ms); 2.5 is stable for a delay of 0 - 0.2 s, ramp included

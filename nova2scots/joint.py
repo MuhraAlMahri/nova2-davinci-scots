@@ -597,12 +597,8 @@ class JointReach:
         if lim is not None:                                                # never ahead of the blade along the cut
             t_ = np.asarray(P.R[a].wp.trail[0], float)
             keep &= (nxt @ t_ <= max(float(p[a] @ t_), lim) + 0.5) | zero
-        if du > 0:                          # (as the planner: only while something smooth is left)
-            smooth = np.all(np.abs(safe - P.u_prev[a]) <= du + 1e-9, axis=1)
-            if (keep & smooth).any():
-                keep &= smooth
-            else:
-                self.stats["du_broken"] = self.stats.get("du_broken", 0) + 1
+        # (coop.du_max: not here but in _step, over the PAIRS: 2027-01-01, wax_layers with du_max 2.5: each arm kept
+        # only its smooth moves and none of their pairs was certified, both stood for good)
         out = safe[keep]
         if self.braking[a]:
             out = safe[(keep & ~zero) | zero]
@@ -710,12 +706,21 @@ class JointReach:
         # rules), the pairs the relative controller's, and the exact instrument check below refuses a closer pair)
         key = np.where(ok, (term["right"][:, None] + term["left"][None, :]) * 1e13 + mx.astype(float) * 1e6
                        + sm * 1e3 + direct + smooth * 1e-1 + effort * 1e-3, np.inf)
-        # (2027-01-01) an arm braking to stand (arm_moves): its brake first, standing at once only when no pair with
-        # the brake is certified
+        # (2027-01-01, the 20 ms joint acceleration) an arm braking to stand (arm_moves): its brake first, standing at
+        # once only when no pair with the brake is certified; and the pairs whose moves are both within coop.du_max
+        # per axis of the arm's last move first (the smooth speed changes), the others only when none of them is
+        # certified and passes the instrument and IK checks below
         for a, U_, ax in (("right", Ur, 0), ("left", Ul, 1)):
             if self.braking.get(a):
                 z = np.all(np.abs(U_) < 1e-9, axis=1)
                 key = key + (1e16 * z[:, None] if ax == 0 else 1e16 * z[None, :])
+        du = float(getattr(P.c, "du_max", 0) or 0)
+        rough = None
+        if du > 0:
+            sr = self.braking.get("right") | np.all(np.abs(Ur - P.u_prev["right"]) <= du + 1e-9, axis=1)
+            sl = self.braking.get("left") | np.all(np.abs(Ul - P.u_prev["left"]) <= du + 1e-9, axis=1)
+            rough = ~(sr[:, None] & sl[None, :])
+            key = key + 1e17 * rough
         if P.chains is not None and P.zrel is None:
             # (coop.shaft_keepout) the two instruments' surfaces >= the tools' distance (exact, nova2scots/chains.py),
             # among the best-ranked pairs (the pick's order; a pair closer than now is refused, one already closer
@@ -750,6 +755,8 @@ class JointReach:
             if out is not None:
                 if mx[ir, il] < max(here):
                     self.stats["reach_moves"] += 1
+                if rough is not None and rough[ir, il]:
+                    self.stats["du_broken"] = self.stats.get("du_broken", 0) + 1
                 return out
             self.stats["ik_refused"] += 1
             key[ir, il] = np.inf

@@ -46,7 +46,7 @@ class ArmState:
         self.supervisor = Supervisor(cfg, name)
         self.u = None
         self.u_sent = None                                         # the smoothed velocity last streamed
-        self.r_from, self.r_to, self.r_k = None, None, 0          # filter.smoothing.ramp: the ramp being streamed
+        self.ramp_u, self.ramp_v = Ramp(), Ramp()                 # filter.smoothing.ramp: tip and pivot velocity
         self.v = None                                              # rcm: certified sideways velocity of the pivot
         self.l = np.zeros(2)                                       # rcm: measured shaft offset at the pivot
         self.next_decision = 0.0
@@ -82,29 +82,36 @@ def smooth_step(u, u_prev, dt, time_constant, max_dev):
     return u + np.clip(s - u, -max_dev, max_dev)
 
 
-def ramp_step(a, n, max_dev):
-    """One command of the stream ramp (filter.smoothing.ramp, 2027-01-01, user: joint acceleration <= 360 deg/s^2
-    within every 20 ms command, "yes"): a new certified velocity is reached over the step's n commands, linearly from
-    the velocity last streamed (the k-th command: u_from + k / n (u - u_from)), never more than max_dev per axis away
-    from the certified velocity (the certificate's execution error, as the low-pass). With the planner's moves one
-    input step apart at most (coop.du_max 2.5 mm/s), the ramp is never clipped: 0.8 * 2.5 = 2 = max_dev."""
-    if a.u is None:
-        a.r_to = None
-        return None
-    u = np.asarray(a.u, float)
-    if a.r_to is None or not np.array_equal(u, a.r_to):     # a new certified velocity: ramp from what is streamed
-        a.r_from = a.u_sent.copy() if a.u_sent is not None else np.zeros(3)
-        a.r_to, a.r_k = u.copy(), 0
-    a.r_k += 1
-    s = a.r_from + min(a.r_k, n) / n * (u - a.r_from)
-    return u + np.clip(s - u, -max_dev, max_dev) if max_dev > 0.0 else u.copy()
+class Ramp:
+    """The stream ramp (filter.smoothing.ramp, 2027-01-01, user: joint acceleration <= 360 deg/s^2 within every 20 ms
+    command, "yes"): a new certified velocity is reached over the step's n commands, linearly from the velocity last
+    streamed (the k-th command: from + k / n (u - from)), never more than max_dev per axis away from the certified
+    velocity (the certificate's execution error, as the low-pass). With the certified velocities one input step apart
+    at most (the planner's coop.du_max 2.5 mm/s, the pivot's eta_u 2.5 mm/s), the ramp is never clipped: 0.8 * 2.5 =
+    2 = max_dev. A hold (None) passes through at once."""
+    def __init__(self):
+        self.sent = self.frm = self.to = None
+        self.k = 0
+
+    def __call__(self, u, n, max_dev):
+        if u is None:
+            self.sent = self.to = None
+            return None
+        u = np.asarray(u, float)
+        if self.to is None or not np.array_equal(u, self.to):     # a new certified velocity: from what is streamed
+            self.frm = self.sent.copy() if self.sent is not None else np.zeros_like(u)
+            self.to, self.k = u.copy(), 0
+        self.k += 1
+        s = self.frm + min(self.k, n) / n * (u - self.frm)
+        self.sent = u + np.clip(s - u, -max_dev, max_dev) if max_dev > 0.0 else u.copy()
+        return self.sent
 
 
 class Runtime:
     def smoothed(self, a):
         sm = self.cfg.filter.get("smoothing") or {}
         if sm.get("ramp", False):
-            a.u_sent = ramp_step(a, self.n_cmd, float(sm.get("max_dev", 0.0)))
+            a.u_sent = a.ramp_u(a.u, self.n_cmd, float(sm.get("max_dev", 0.0)))
             return a.u_sent
         a.u_sent = smooth_step(a.u, a.u_sent, self.dt, float(sm.get("time_constant", 0.0)), float(sm.get("max_dev", 0.0)))
         return a.u_sent
@@ -262,8 +269,7 @@ class Runtime:
                 a.v = (cand[int(np.argmin(np.linalg.norm(cand + self.lateral_gain * l_hat, axis=1)))]
                        if len(cand) else None)
             elif l_hat is not None and not self.memory and (decision or changed):  # rcm: the sideways correction, certified, held for delta
-                a.v = (self.lateral.filter(self.lateral_allowed, l_hat, -self.lateral_gain * l_hat)
-                       if a.u is not None else None)
+                a.v = (self.lateral_pick(l_hat, a.v) if a.u is not None else None)
             pending.append((name, a, d, decision, sample, p_meas, p_hat, results))
         if len(self.arms) == 2 and not self.monitors_off:
             # Predictive gate: check the two-arm monitors WITH the commands about to be sent. Without it
@@ -298,7 +304,7 @@ class Runtime:
                 if decision:
                     a.p_pred = p_hat + self.delta * (a.u if a.u is not None else 0.0)
                 if a.arm.pivot is not None:
-                    self.robot.command(name, self.smoothed(a), self.dt, pivot_v=a.v if a.u is not None else None)
+                    self.robot.command(name, self.smoothed(a), self.dt, pivot_v=self.pivot_stream(a))
                 else:
                     self.robot.command(name, self.smoothed(a), self.dt)
                 a.predictor.record(now, a.u if a.u is not None else np.zeros(3), self.dt)
@@ -317,6 +323,29 @@ class Runtime:
         self.robot.advance(self.dt)
         self.last_tick = time.perf_counter() - t_start
         return self.log[-len(self.arms):]
+
+    def lateral_pick(self, l_hat, v_prev):
+        """The certified sideways velocity nearest -gain * l_hat; with filter.smoothing.ramp, among those one input
+        step per axis from the last while there are any (as the planner's coop.du_max for the tip)."""
+        sm = self.cfg.filter.get("smoothing") or {}
+        if not sm.get("ramp", False) or v_prev is None:
+            return self.lateral.filter(self.lateral_allowed, l_hat, -self.lateral_gain * l_hat)
+        c = self.lateral.cell(l_hat)
+        if c is None or not self.lateral_allowed[c].any():
+            return None
+        cand = self.lateral.inputs[self.lateral_allowed[c]]
+        near = np.all(np.abs(cand - v_prev) <= float(self.cfg.rcm.lateral.eta_u) + 1e-9, axis=1)
+        if near.any():
+            cand = cand[near]
+        return cand[int(np.argmin(np.linalg.norm(cand + self.lateral_gain * l_hat, axis=1)))]
+
+    def pivot_stream(self, a):
+        """The pivot's sideways velocity streamed this command (the certified one, ramped with filter.smoothing.ramp)."""
+        v = a.v if a.u is not None else None
+        sm = self.cfg.filter.get("smoothing") or {}
+        if not sm.get("ramp", False):
+            return v
+        return a.ramp_v(v, self.n_cmd, float(sm.get("max_dev", 0.0)))
 
     def memory_step(self, a, p_hat):
         """Memory, at a step boundary: a hold brakes (certified input nearest 0, else one input step per axis toward 0,
