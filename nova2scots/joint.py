@@ -660,15 +660,21 @@ class JointReach:
         jr, jl = idx
         if (jr, jl) == (ir, il):
             return None
-        if not ok[jr, jl]:
+        if not ok[jr, jl] or not self._gap_ok(P, p, Ur[jr], Ul[jl]):
             return None
-        if P.chains is not None and P.zrel is None:
-            gap_now = float(P.chains.pair_gap(p["right"], p["left"])[0])
-            if gap_now < P.chains.tool_min + 10.0:
-                g = float(P.chains.pair_gap((p["right"] + P.dt * Ur[jr])[None], (p["left"] + P.dt * Ul[jl])[None])[0])
-                if g < P.chains.tool_min and g < gap_now - 1e-6:
-                    return None
         return jr, jl
+
+    @staticmethod
+    def _gap_ok(P, p, ur, ul):
+        """The instruments' exact check of the pick (_step): a pair closer than the tools' distance must not shrink the
+        gap."""
+        if P.chains is None or P.zrel is not None:
+            return True
+        gap_now = float(P.chains.pair_gap(p["right"], p["left"])[0])
+        if gap_now >= P.chains.tool_min + 10.0:
+            return True
+        g = float(P.chains.pair_gap((p["right"] + P.dt * ur)[None], (p["left"] + P.dt * ul)[None])[0])
+        return not (g < P.chains.tool_min and g < gap_now - 1e-6)
 
     def step(self, P, p, q, s, targets, waiting):
         """The joint move {arm: (u, p_next, q_next, shaft_next)} of both arms, or None (no certified joint move).
@@ -786,6 +792,11 @@ class JointReach:
                 if bad.all():
                     key[:] = np.inf
         rl = float(getattr(P.c, "rate_limit", 0) or 0)
+        smooth_pairs = None
+        if rl > 0:
+            sr = np.all(np.abs(Ur - P.u_prev["right"]) <= rl + 1e-9, axis=1)
+            sl = np.all(np.abs(Ul - P.u_prev["left"]) <= rl + 1e-9, axis=1)
+            smooth_pairs = sr[:, None] & sl[None, :]
         for _ in range(50):
             i = int(np.argmin(key))
             if not np.isfinite(key.flat[i]):
@@ -796,6 +807,17 @@ class JointReach:
                 lim = self._rate_limited(P, p, Ur, Ul, ir, il, ok, rl)
                 if lim is not None:
                     picks.insert(0, lim)
+                elif smooth_pairs is not None:
+                    # (the pick's limited pair is not certified or too close: the best-ranked pair of moves both
+                    # within rate_limit of the last ones next, the pick's jump only when there is none)
+                    ks = np.where(smooth_pairs, key, np.inf)
+                    for js in np.argsort(ks, axis=None)[:8]:
+                        if not np.isfinite(ks.flat[js]):
+                            break
+                        jr, jl = (int(x) for x in np.unravel_index(js, key.shape))
+                        if self._gap_ok(P, p, Ur[jr], Ul[jl]):
+                            picks.insert(0, (jr, jl))
+                            break
             for jr, jl in picks:
                 out = self._joint_out(P, p, q, Ur[jr], Ul[jl])
                 if out is not None:
