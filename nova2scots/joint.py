@@ -679,7 +679,12 @@ class JointReach:
             direct = (on["right"] * np.linalg.norm(goals["right"] - (p["right"] + dt * Ur), axis=1)[:, None]
                       + on["left"] * np.linalg.norm(goals["left"] - (p["left"] + dt * Ul), axis=1)[None, :])
             direct = (direct - direct[ok].min()) * 1e2
-        key = np.where(ok, (term["right"][:, None] + term["left"][None, :]) * 1e9 + mx.astype(float) * 1e6
+        # (2027-01-01, tube_cut with the knife port moved: the gripper 0.6 mm from its hold circled for good: the
+        # moves toward the point touched the stand grid's ranking-only margin around the standing knife, INF, and an
+        # INF table value (3e10) outranked the terminal term (1e9 per mm). The terminal term now comes first even over
+        # INF: the moves are still the certified ones (arm_moves: the safety controller and the planner's setup
+        # rules), the pairs the relative controller's, and the exact instrument check below refuses a closer pair)
+        key = np.where(ok, (term["right"][:, None] + term["left"][None, :]) * 1e13 + mx.astype(float) * 1e6
                        + sm * 1e3 + direct + smooth * 1e-1 + effort * 1e-3, np.inf)
         if P.chains is not None and P.zrel is None:
             # (coop.shaft_keepout) the two instruments' surfaces >= the tools' distance (exact, nova2scots/chains.py),
