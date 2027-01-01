@@ -46,6 +46,7 @@ class ArmState:
         self.supervisor = Supervisor(cfg, name)
         self.u = None
         self.u_sent = None                                         # the smoothed velocity last streamed
+        self.r_from, self.r_to, self.r_k = None, None, 0          # filter.smoothing.ramp: the ramp being streamed
         self.v = None                                              # rcm: certified sideways velocity of the pivot
         self.l = np.zeros(2)                                       # rcm: measured shaft offset at the pivot
         self.next_decision = 0.0
@@ -81,9 +82,30 @@ def smooth_step(u, u_prev, dt, time_constant, max_dev):
     return u + np.clip(s - u, -max_dev, max_dev)
 
 
+def ramp_step(a, n, max_dev):
+    """One command of the stream ramp (filter.smoothing.ramp, 2027-01-01, user: joint acceleration <= 360 deg/s^2
+    within every 20 ms command, "yes"): a new certified velocity is reached over the step's n commands, linearly from
+    the velocity last streamed (the k-th command: u_from + k / n (u - u_from)), never more than max_dev per axis away
+    from the certified velocity (the certificate's execution error, as the low-pass). With the planner's moves one
+    input step apart at most (coop.du_max 2.5 mm/s), the ramp is never clipped: 0.8 * 2.5 = 2 = max_dev."""
+    if a.u is None:
+        a.r_to = None
+        return None
+    u = np.asarray(a.u, float)
+    if a.r_to is None or not np.array_equal(u, a.r_to):     # a new certified velocity: ramp from what is streamed
+        a.r_from = a.u_sent.copy() if a.u_sent is not None else np.zeros(3)
+        a.r_to, a.r_k = u.copy(), 0
+    a.r_k += 1
+    s = a.r_from + min(a.r_k, n) / n * (u - a.r_from)
+    return u + np.clip(s - u, -max_dev, max_dev) if max_dev > 0.0 else u.copy()
+
+
 class Runtime:
     def smoothed(self, a):
         sm = self.cfg.filter.get("smoothing") or {}
+        if sm.get("ramp", False):
+            a.u_sent = ramp_step(a, self.n_cmd, float(sm.get("max_dev", 0.0)))
+            return a.u_sent
         a.u_sent = smooth_step(a.u, a.u_sent, self.dt, float(sm.get("time_constant", 0.0)), float(sm.get("max_dev", 0.0)))
         return a.u_sent
 
