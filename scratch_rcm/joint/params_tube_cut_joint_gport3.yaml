@@ -4,9 +4,11 @@
 include: [params_tube_cut_joint.yaml]
 rcm:
   arms:
-    right:                          # 2027-01-01 (user: "u can move the insertion points"): the knife port 20 mm
-      port: [192.7, 239.8, 269.7]   # in -x (was 212.7): the housing (top part centred on the flange) keeps
-                                    # >= 10 mm + its margins from the camera with the 5 mm port allowance
-                                    # (kport/scan: >= 14.8 mm to spare in all five tasks; own parts >= 20)
+    right:                          # 2027-01-01 (user: "u can move the insertion points"): the knife port
+      port: [192.7, 249.8, 269.7]   # 20 mm in -x, 10 mm in +y (was [212.7, 239.8, 269.7]): the housing (top part
+                                    # centred on the flange) keeps >= 10 mm + its margins from the camera with the
+                                    # 5 mm port allowance (>= 13 mm to spare in all five tasks; own parts >= 20).
+                                    # -20 x alone tilted the wrist near singular (cond > 60) by the tube / wax
+                                    # cut points: the pivot reach keep-outs covered 1 + 3 of them; +10 y clears all.
     left:
       port: [423.0, 134.3, 218.4]
