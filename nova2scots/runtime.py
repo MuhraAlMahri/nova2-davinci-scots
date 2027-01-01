@@ -230,7 +230,9 @@ class Runtime:
                 if d.mode in (Mode.NOMINAL, Mode.DEGRADED):
                     uN = sample.u if sample else np.zeros(3)
                     if np.all(np.isfinite(uN)) and np.all(np.isfinite(p_hat)):
-                        a.filter = filter_command(a.ctrl, p_hat, uN, d.cap, a.hysteresis, self.norm_cap)
+                        sm = cfg.filter.get("smoothing") or {}
+                        smooth = ((a.u_sent, float(sm.du)) if sm.get("ramp", False) and sm.get("du") else None)
+                        a.filter = filter_command(a.ctrl, p_hat, uN, d.cap, a.hysteresis, self.norm_cap, smooth)
                         a.u = a.filter.u                  # None -> hold; the domain monitor reports it
                     else:
                         a.u = None                        # a NaN command or state: hold (never "the nearest" input)

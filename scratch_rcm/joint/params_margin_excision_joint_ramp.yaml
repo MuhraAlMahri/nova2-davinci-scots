@@ -4,13 +4,19 @@ include: [params_margin_excision_joint_gport.yaml]
 tasks:
   margin_excision:
     coop:
-      du_max: 2.5                   # mm/s per axis per 0.1 s step (one input step; was 10): the planner changes an
-                                    # arm's speed by one step at a time while a smooth move is certified (a standing
-                                    # arm brakes by it), so the joint speeds change little per step
+      rate_limit: 2.5               # mm/s per axis per 0.1 s step (one input step): the planner picks its pair as
+                                    # before, then takes the pair one step per axis from the last moves toward it,
+                                    # when that pair too is certified and passes every check (joint._rate_limited;
+                                    # a standing arm brakes by it); else the pick as it is. (As a hard preference,
+                                    # coop.du_max 2.5, the small first steps from rest looked no better than
+                                    # standing: in wax_layers both arms stood and swapped their targets for good)
 filter:
   smoothing:
     ramp: true                      # each new certified velocity is streamed as a linear ramp over the step's five
-                                    # 20 ms commands (runtime.ramp_step), within max_dev 2 of it (0.8 x 2.5 = 2)
+                                    # 20 ms commands (runtime.Ramp), within max_dev 2 of it (0.8 x 2.5 = 2)
+    du: 2.5                         # mm/s per axis: where the plan's move is not certified at the measured tip, the
+                                    # safety filter takes the certified move nearest it among those within du of the
+                                    # last streamed velocity first (scoring: the nearest was 5 mm/s off, 335 deg/s^2)
 rcm:
   lateral:
     gain: 2.5                       # 1/s (was 5): the pivot's correction v = -gain l_hat with l_hat = l + timing.tau v

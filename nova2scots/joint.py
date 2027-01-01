@@ -538,14 +538,15 @@ class JointReach:
             raise RuntimeError(f"joint: the {a} tip {p[a].tolist()} is outside its certified domain")
         zero = np.all(np.abs(safe) < 1e-9, axis=1)
         du = float(getattr(c, "du_max", 0) or 0)
+        rl = float(getattr(c, "rate_limit", 0) or 0)
         self.braking[a] = False
-        if hold_only:
-            # (2027-01-01, the 20 ms joint acceleration) an arm told to stand brakes at coop.du_max per axis per step
+        if hold_only and rl > 0:
+            # (2027-01-01, the 20 ms joint acceleration) an arm told to stand brakes at coop.rate_limit per axis per step
             # (memspec.brake: each axis one du toward 0) when that move is certified and passes the task's rules
             # below (cut line, blade plane, wax, instrument keep-outs); standing at once stays the fallback (_step
             # ranks it after the brake)
             from .memspec import brake
-            b = brake(P.u_prev[a], du) if du > 0 else np.zeros(3)
+            b = brake(P.u_prev[a], rl)
             hit = np.all(np.abs(safe - b) < 1e-9, axis=1) if np.any(np.abs(b) > 1e-9) else np.zeros(len(safe), bool)
             if not hit.any():
                 if np.any(np.abs(b) > 1e-9):
@@ -553,6 +554,8 @@ class JointReach:
                 return safe[zero] if zero.any() else safe
             safe, zero = safe[hit | zero], zero[hit | zero]
             self.braking[a] = True
+        elif hold_only:
+            return safe[zero] if zero.any() else safe
         cap = float(wp.step / dt if wp is not None else c.u_max)
         v3 = float(c.speed_3d_max)
         if wide:            # (as the planner's _wide: up to the hardware cap where nothing slower is certified)
@@ -597,8 +600,10 @@ class JointReach:
         if lim is not None:                                                # never ahead of the blade along the cut
             t_ = np.asarray(P.R[a].wp.trail[0], float)
             keep &= (nxt @ t_ <= max(float(p[a] @ t_), lim) + 0.5) | zero
-        # (coop.du_max: not here but in _step, over the PAIRS: 2027-01-01, wax_layers with du_max 2.5: each arm kept
-        # only its smooth moves and none of their pairs was certified, both stood for good)
+        if du > 0:                          # (as the planner: only while something smooth is left)
+            smooth = np.all(np.abs(safe - P.u_prev[a]) <= du + 1e-9, axis=1)
+            if (keep & smooth).any():
+                keep &= smooth
         out = safe[keep]
         if self.braking[a]:
             out = safe[(keep & ~zero) | zero]
@@ -611,6 +616,59 @@ class JointReach:
         if not len(out):
             return safe[zero] if zero.any() else safe[:0]
         return out
+
+    @staticmethod
+    def _stop_way(P, U):
+        """(coop.rate_limit) the way (mm, per axis) each move still covers while the arm brakes to rest after it, one
+        rate_limit per axis per step (zeros without a rate limit): the terminal approach ranks a move by where the arm
+        would come to rest, so it slows into its point instead of arriving at full speed (scoring, 2027-01-01: the
+        plan ended at 7.5 mm/s and the ramped stop ran 1.5 mm past its end)."""
+        rl = float(getattr(P.c, "rate_limit", 0) or 0)
+        if rl <= 0:
+            return 0.0
+        v = np.abs(U)
+        k = np.floor((v - 1e-9) / rl).clip(min=0)
+        return np.sign(U) * P.dt * (k * v - rl * k * (k + 1) / 2.0)
+
+    def _joint_out(self, P, p, q, ur, ul):
+        """{arm: (u, p_next, q_next, shaft_next)} of the pair, or None (an IK or singularity refusal)."""
+        out = {}
+        for a, u in (("right", ur), ("left", ul)):
+            pn = np.round(p[a] + P.dt * u, 6)
+            if np.all(np.abs(u) < 1e-9):
+                qn = q[a]
+            else:
+                qn = P.arm[a].ik(pn + P.off[a], q[a])
+                if qn is None or not P.arm[a].singularity_ok(qn):
+                    return None
+            out[a] = (u.copy(), pn, qn, P.shaft(a, qn))
+        return out
+
+    def _rate_limited(self, P, p, Ur, Ul, ir, il, ok, rl):
+        """(2027-01-01, the 20 ms joint acceleration; coop.rate_limit) the picked pair's moves, each axis at most rl
+        from the arm's last move (toward the pick): its indices when both are among the arm's moves (its safety
+        controller's certified moves within the task's rules, arm_moves), the pair is certified (the relative
+        controller) and the instruments keep their distance (as the pick's check); else None (the pick as it is)."""
+        idx = []
+        for U_, i_, a in ((Ur, ir, "right"), (Ul, il, "left")):
+            up = P.u_prev[a]
+            v = up + np.clip(U_[i_] - up, -rl, rl)
+            hit = np.flatnonzero(np.all(np.abs(U_ - v) < 1e-9, axis=1))
+            if not len(hit):
+                return None
+            idx.append(int(hit[0]))
+        jr, jl = idx
+        if (jr, jl) == (ir, il):
+            return None
+        if not ok[jr, jl]:
+            return None
+        if P.chains is not None and P.zrel is None:
+            gap_now = float(P.chains.pair_gap(p["right"], p["left"])[0])
+            if gap_now < P.chains.tool_min + 10.0:
+                g = float(P.chains.pair_gap((p["right"] + P.dt * Ur[jr])[None], (p["left"] + P.dt * Ul[jl])[None])[0])
+                if g < P.chains.tool_min and g < gap_now - 1e-6:
+                    return None
+        return jr, jl
 
     def step(self, P, p, q, s, targets, waiting):
         """The joint move {arm: (u, p_next, q_next, shaft_next)} of both arms, or None (no certified joint move).
@@ -669,7 +727,7 @@ class JointReach:
             err = goals[a] - p[a]       # straight for its exact point (the reach controllers' target is a box)
             if not waiting[a] and (own_here[a] == 0 or np.abs(err).max() <= 1.5 * float(self.rel.eta[0])) \
                     and np.abs(err).max() > 1e-9:
-                e = np.linalg.norm(goals[a] - (p[a] + dt * U[a]), axis=1)    # (L2: with the largest axis error
+                e = np.linalg.norm(goals[a] - (p[a] + dt * U[a] + self._stop_way(P, U[a])), axis=1)  # (L2: with the largest axis error
                 # alone, a move that closes another axis first tied with standing, wax: the knife below its slice start)
                 term[a] = e - e.min()       # (first the certified pairs closest to its point: a hard restriction to
                 self.stats["terminal"] += 1  # the closest moves left none certified, wax: the knife at its slice)
@@ -707,20 +765,11 @@ class JointReach:
         key = np.where(ok, (term["right"][:, None] + term["left"][None, :]) * 1e13 + mx.astype(float) * 1e6
                        + sm * 1e3 + direct + smooth * 1e-1 + effort * 1e-3, np.inf)
         # (2027-01-01, the 20 ms joint acceleration) an arm braking to stand (arm_moves): its brake first, standing at
-        # once only when no pair with the brake is certified; and the pairs whose moves are both within coop.du_max
-        # per axis of the arm's last move first (the smooth speed changes), the others only when none of them is
-        # certified and passes the instrument and IK checks below
+        # once only when no pair with the brake is certified
         for a, U_, ax in (("right", Ur, 0), ("left", Ul, 1)):
             if self.braking.get(a):
                 z = np.all(np.abs(U_) < 1e-9, axis=1)
                 key = key + (1e16 * z[:, None] if ax == 0 else 1e16 * z[None, :])
-        du = float(getattr(P.c, "du_max", 0) or 0)
-        rough = None
-        if du > 0:
-            sr = self.braking.get("right") | np.all(np.abs(Ur - P.u_prev["right"]) <= du + 1e-9, axis=1)
-            sl = self.braking.get("left") | np.all(np.abs(Ul - P.u_prev["left"]) <= du + 1e-9, axis=1)
-            rough = ~(sr[:, None] & sl[None, :])
-            key = key + 1e17 * rough
         if P.chains is not None and P.zrel is None:
             # (coop.shaft_keepout) the two instruments' surfaces >= the tools' distance (exact, nova2scots/chains.py),
             # among the best-ranked pairs (the pick's order; a pair closer than now is refused, one already closer
@@ -736,27 +785,28 @@ class JointReach:
                 self.stats["shaft_refused"] = self.stats.get("shaft_refused", 0) + int(bad.sum())
                 if bad.all():
                     key[:] = np.inf
+        rl = float(getattr(P.c, "rate_limit", 0) or 0)
         for _ in range(50):
             i = int(np.argmin(key))
             if not np.isfinite(key.flat[i]):
                 break
             ir, il = np.unravel_index(i, key.shape)
-            out = {}
-            for a, u in (("right", Ur[ir]), ("left", Ul[il])):
-                pn = np.round(p[a] + dt * u, 6)
-                if np.all(np.abs(u) < 1e-9):
-                    qn = q[a]
-                else:
-                    qn = P.arm[a].ik(pn + P.off[a], q[a])
-                    if qn is None or not P.arm[a].singularity_ok(qn):
-                        out = None
-                        break
-                out[a] = (u.copy(), pn, qn, P.shaft(a, qn))
+            picks = [(ir, il)]
+            if rl > 0:
+                lim = self._rate_limited(P, p, Ur, Ul, ir, il, ok, rl)
+                if lim is not None:
+                    picks.insert(0, lim)
+            for jr, jl in picks:
+                out = self._joint_out(P, p, q, Ur[jr], Ul[jl])
+                if out is not None:
+                    break
             if out is not None:
                 if mx[ir, il] < max(here):
                     self.stats["reach_moves"] += 1
-                if rough is not None and rough[ir, il]:
-                    self.stats["du_broken"] = self.stats.get("du_broken", 0) + 1
+                if rl > 0:
+                    jump = any(np.abs(out[a][0] - P.u_prev[a]).max() > rl + 1e-9 for a in ARMS)
+                    k_ = "rate_jump" if jump else ("rate_limited" if (jr, jl) != (ir, il) else "rate_ok")
+                    self.stats[k_] = self.stats.get(k_, 0) + 1
                 return out
             self.stats["ik_refused"] += 1
             key[ir, il] = np.inf
