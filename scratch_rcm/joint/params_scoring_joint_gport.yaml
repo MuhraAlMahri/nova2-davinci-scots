@@ -5,5 +5,9 @@
 include: [params_scoring_joint.yaml]
 rcm:
   arms:
+    right:                          # 2027-01-01 (user: "u can move the insertion points"): the knife port 20 mm
+      port: [192.7, 239.8, 269.7]   # in -x (was 212.7): the housing (top part centred on the flange) keeps
+                                    # >= 10 mm + its margins from the camera with the 5 mm port allowance
+                                    # (kport/scan: >= 14.8 mm to spare in all five tasks; own parts >= 20)
     left:
       port: [423.0, 114.3, 228.4]
