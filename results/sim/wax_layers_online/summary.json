@@ -99,11 +99,11 @@
  "plan": "online (joint SCOTS every 0.1 s)",
  "online": {
   "steps": 3657,
-  "prepare_s": 121.2,
+  "prepare_s": 116.7,
   "step_ms": {
-   "median": 4.38,
-   "p99": 10.62,
-   "max": 76.25,
+   "median": 5.47,
+   "p99": 13.34,
+   "max": 83.42,
    "over_delta": 0
   },
   "late_tables": {},
@@ -485,11 +485,11 @@
   "backend": "online joint SCOTS",
   "online": {
    "steps": 3657,
-   "prepare_s": 121.2,
+   "prepare_s": 116.7,
    "step_ms": {
-    "median": 4.38,
-    "p99": 10.62,
-    "max": 76.25,
+    "median": 5.47,
+    "p99": 13.34,
+    "max": 83.42,
     "over_delta": 0
    },
    "late_tables": {},

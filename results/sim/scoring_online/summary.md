@@ -1,4 +1,4 @@
-# Simulation: task scoring (2027-01-02 14:13)
+# Simulation: task scoring (2027-01-02 20:01)
 
 - Robot: simulated tip plants (dry run); nothing was sent to a real arm.
 - Controllers: right cache (numpy); left cache (numpy); plan: online (joint SCOTS every 0.1 s).
