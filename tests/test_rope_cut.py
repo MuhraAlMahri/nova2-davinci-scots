@@ -75,6 +75,10 @@ def test_route(cfg):
     k1, k2 = (np.round(np.asarray(t, float)) for t in task.cut.targets)
     g1, g2 = np.round(np.asarray(task.grasp.point, float)), np.round(np.asarray(task.grasp.lift_to, float))
     assert [w.p.tolist() for w in knife] == [k1.tolist(), k2.tolist()] and knife[1].straight
+    # (2026-12-31, user: "1") the gripper's points on the way to target 1 (grasp.approach_via), passed through
+    via = [np.round(np.asarray(v, float)).tolist() for v in (task.grasp.get("approach_via") or [])]
+    assert [w.p.tolist() for w in grip[:len(via)]] == via and all(w.pass_tol > 0 for w in grip[:len(via)])
+    grip = grip[len(via):]
     assert [w.p.tolist() for w in grip] == [g1.tolist()] * 2 + [g2.tolist()] * 2   # targets 1 and 2 (actions there)
     assert grip[1].jaw == 0.0 and grip[1].dwell > 0                      # jaws closed at target 1
     assert r["left"][2] == float(task.grasp.open_pct)                    # open from its start
