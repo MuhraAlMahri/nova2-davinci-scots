@@ -18,6 +18,22 @@ from .vendor import kinematics as kin
 
 STRAIGHT = (0.0, 0.0, 0.0)
 
+# (coop.edge_roll, 2027-01-02, user: "ensure that the blade direction is in the direction of the cut so that the sharp
+# side actually cuts") the knife instrument's roll about its own shaft now, deg, per arm name, in THIS process: the
+# planner sets it as it plans, the run's loop from the planner's messages (online.roll), so every Arm's wrist() (the
+# simulated arms' read-back, the real path's wrist commands per joint target, the monitors) has it. Only with a
+# straight held wrist (pitch = yaw = 0): the roll then turns the blade about the shaft, the tip and the shaft stay.
+ROLL_DEG = {}
+
+
+def set_roll(arm, deg):
+    ROLL_DEG[arm] = float(deg)
+
+
+def roll_ok(theta_held):
+    """A roll leaves the tip where it is: the held wrist is straight in pitch and yaw."""
+    return not np.any(np.abs(np.asarray(theta_held, float)[1:]) > 1e-12)
+
 
 def tilt_rotation(rpy_deg):
     """Rotation (flange frame) applied to the held tool orientation: arms.<arm>.tool_tilt_deg = [rx, ry, rz] (deg, about
@@ -84,7 +100,20 @@ class Arm:
         (rcm.arms.<arm>.blade) the angles that keep the blade's world orientation for this shaft direction."""
         if self.pivot is not None and self.pivot.blade_R is not None:
             return self.pivot.wrist(np.asarray(q, float))
-        return self.theta_held.copy()
+        th = self.theta_held.copy()
+        r = ROLL_DEG.get(self.name)
+        if r and roll_ok(th):           # (coop.edge_roll) the knife's roll now: the blade turned about the shaft
+            th[0] += np.radians(r)
+        return th
+
+    def edge(self, q, roll_deg=0.0):
+        """(world axes) the way the knife blade's SHARP edge faces (-y4; seen on the arm 2026-11-27, mjscene) and the
+        blade axis z4 at joints q with the instrument rolled by roll_deg on the held wrist."""
+        from .vendor import kinematics as kin
+        th = self.theta_held.copy()
+        th[0] += np.radians(roll_deg)
+        R = self.R_yaw @ (kin.flange_pose(np.asarray(q, float)) @ self.T_tcp(th))[:3, :3]
+        return -R[:, 1], R[:, 2]
 
     def tip_base(self, q, theta=None):
         """Tip position in the robot's own base frame (what its controller sees)."""

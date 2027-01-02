@@ -295,6 +295,10 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                         clock_now["t"] = now
                         injected = max(lateness, rt.last_tick)
                 rt.injected_tick_duration = injected
+                if online is not None:                      # (coop.edge_roll) the knife's roll as the planner holds it:
+                    from .arm import set_roll                   # every Arm here (the simulated read-back, the real path's
+                    for a, r_ in online.roll().items():         # wrist per joint target, the monitors) has it
+                        set_roll(a, r_)
                 if instr is not None and online is not None:   # online: the jaws as the planner holds them now
                     for a, j in online.jaw().items():
                         instr.set(a, jaw=j)
@@ -458,6 +462,8 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
         for w in base.gate_warnings:
             log(f"  [rehearsal] on the real arms this would be REFUSED: {w}")
         held = {a: [float(v) for v in (cfg.arms[a].get("held_wrist_deg") or (0.0, 0.0, 0.0))] for a in ARMS}
+        for a in plan.get("roll_arms") or []:     # (coop.edge_roll) the knife's roll turns in the run: its wrist is
+            base.per_pose[a] = True               # commanded per joint target (Arm.wrist has the roll)
         st0 = base.state()
         for a in ARMS:                  # (2026-12-30, wax_layers' knife: the blade's angles at these joints)
             if base.per_pose[a]:

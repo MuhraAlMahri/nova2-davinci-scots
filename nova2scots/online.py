@@ -123,6 +123,9 @@ class OnlineDriver:
         from .coop import Params
         t_max = float(Params(self.cfg, self.task).max_s)
         out = {"t": np.array([0.0, t_max]), "source": "online", "report": {"backend": "online joint SCOTS"}}
+        # (coop.edge_roll) the arms whose instrument rolls during the run (the real path commands their wrist per
+        # joint target, simrun._real_path)
+        out["roll_arms"] = sorted(self._roll_now()) if self.planner is not None else []
         for a in ARMS:
             out[a] = np.array([self.starts[a], self.starts[a]])
             out[f"q_{a}"] = np.array([self.q0[a], self.q0[a]])
@@ -167,6 +170,11 @@ class OnlineDriver:
         P = self.planner
         return {a: float(P.R[a].jaw) for a in ARMS if any(w.jaw is not None for w in P.R[a].wps)}
 
+    def _roll_now(self):
+        """(coop.edge_roll) {arm: the knife instrument's roll, deg} as the planner holds it now."""
+        P = self.planner
+        return {a: float(P.R[a].roll) for a in ARMS if any(w.roll is not None for w in P.R[a].wps)}
+
     def _child(self, conn):
         import os
         blas_one_thread()
@@ -174,7 +182,7 @@ class OnlineDriver:
             if conn.recv() is None:
                 return
             def feedback(t, u):
-                conn.send(("u", {a: np.asarray(u[a], float) for a in ARMS}, self._jaw_now()))
+                conn.send(("u", {a: np.asarray(u[a], float) for a in ARMS}, (self._jaw_now(), self._roll_now())))
                 return conn.recv()
             out = None
             try:
@@ -241,7 +249,7 @@ class OnlineDriver:
             if kind == "end":
                 self.result, self.error = u, extra
             else:
-                self._jaw = extra
+                self._jaw, self._roll = extra
         else:
             kind, u = self._out.get()
         self.wait_s.append(time.monotonic() - t0)
@@ -290,6 +298,14 @@ class OnlineDriver:
                                     else (not self._thread.is_alive() and self._out.qsize())):
             self._take(now)                 # (the planner ended: its "end")
         return self.u
+
+    def roll(self):
+        """(coop.edge_roll) {arm: instrument roll deg} the planner holds now, for the knife (its blade's sharp edge
+        turned into each cut; nova2scots/arm.py ROLL_DEG)."""
+        if getattr(self, "_proc", None) is not None:
+            r = getattr(self, "_roll", None)
+            return dict(r) if r is not None else (self._roll_now() if self.planner is not None else {})
+        return self._roll_now() if self.planner is not None else {}
 
     def jaw(self):
         """{arm: jaw opening %} the planner holds now, for the arms whose route opens / closes jaws (the gripper)."""

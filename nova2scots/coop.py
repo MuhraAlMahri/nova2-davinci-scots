@@ -113,6 +113,8 @@ class TargetPoint:
         # piece = j); before that far enough behind u_entry (the blade's start) for the knife's way in, none once the knife is past piece j. Where it stands
         # meanwhile is the planner's (SCOTS keeps the tools >= 20 mm apart)
         self.trail, self.piece = trail, piece
+        self.roll = None                    # (coop.edge_roll) the knife's instrument roll (deg) for the way to here
+        self.roll_free = False              # (coop.edge_roll) a way in along the blade: it rolls while it moves
         self.blade = False                  # coop.blade: was a line segment; now only the blade-plane rule applies
         self.support = False                # coop.support: the gripper's supporting hold (it may give it up, see below)
         self.pass_tol = 0.0                 # (2026-12-31, SCOTS with memory) a point only passed through (rope_cut's
@@ -199,6 +201,7 @@ class Route:
         self.seg_from = np.round(np.asarray(start, float))
         self.start = self.seg_from.copy()                 # where the arm waits (pairs: scots: it makes way back there)
         self.jaw_prev = self.jaw = float(jaw0)
+        self.roll, self.roll_held = 0.0, 0                # (coop.edge_roll) the instrument roll now, steps held there
 
     @property
     def done(self):
@@ -226,6 +229,9 @@ class CoopPlanner:
         self.arm = {a: Arm(cfg, a) for a in ARMS}
         self.off = {a: arm_offset(cfg, a) for a in ARMS}
         self.R = {a: Route(*routes[a]) for a in ARMS}
+        self.edge_log = {}
+        if getattr(self.c, "edge_roll", False):
+            self._edge_rolls()
         self.tip_th = tools.threshold(cfg)                    # 2026-11-30: the instruments' real shapes (tools.py)
         # coop.pairs = "scots" (user 2026-12-18: "joint safety on relative position. SCOTS certifies and chooses the
         # moves. Only if the robots get stuck, the right of way rule steps in to choose the robot closest to its goal
@@ -1665,6 +1671,112 @@ class CoopPlanner:
                         return False
         return True
 
+    ROLL_LIMIT = 290.0          # deg: the instrument node's roll limit (instrument_cmd.LIMITS, 300) less 10
+
+    def _edge_rolls(self):
+        """(coop.edge_roll, 2027-01-02, user: "ensure that the blade direction is in the direction of the cut so that
+        the sharp side actually cuts"; "roll about shaft"; corners in the material: "roll in place") the knife's
+        instrument roll for every target point: on a cut (a contact point) the roll that faces the blade's sharp edge
+        (Arm.edge, -y4) into the cut's direction, at the pose of the cut's middle (the shaft through its port); on the
+        way to a cut (a point without contact) the next cut's; after the last cut 0 (straight). The blade lies along
+        the shaft (straight wrist), so the edge faces the cut's part across the shaft and the blade moves in its own
+        plane, edge first (a slicing angle where the cut runs along the shaft's lean). The roll turns at coop.roll_rate
+        deg/s; the knife moves onto a cut only with its roll there (plan: it stands while it rolls, at a corner in the
+        material too). Each roll is the one nearest the last within the node's limits."""
+        for a in ARMS:
+            if self.cfg.arms[a].get("instrument") != "knife":
+                continue
+            arm = self.arm[a]
+            if arm.pivot is not None and arm.pivot.blade_R is not None:
+                continue                                    # (a blade held in the world, wax_layers: its own angles)
+            from .arm import roll_ok
+            if not roll_ok(arm.theta_held):
+                raise ValueError(f"coop.edge_roll: the {a} wrist is bent ({np.degrees(arm.theta_held).round(1).tolist()}"
+                                 " deg): a roll would move its tip")
+            r = self.R[a]
+            prev, rolls = r.seg_from.copy(), []
+            for w in r.wps:
+                if not w.contact:
+                    rolls.append(None)
+                else:
+                    d = w.p - prev
+                    q = arm.ik((w.p + prev) / 2.0 + self.off[a], arm.q_start)
+                    if q is None:
+                        q = arm.ik(w.p + self.off[a], arm.q_start)
+                    if q is None or not np.linalg.norm(d) > 1e-9:
+                        rolls.append(None)
+                    else:
+                        e0, z = arm.edge(q, 0.0)
+                        e90, _ = arm.edge(q, 90.0)
+                        dn = d / np.linalg.norm(d)
+                        # (a way in mostly along the blade, tip first: rope_cut's down into the block, |d across| 0.10:
+                        # no edge to face, the next cut's roll; else a roll at its corner in the material)
+                        if np.linalg.norm(dn - (dn @ z) * z) < 0.5:
+                            rolls.append(None)
+                            w.roll_free = True      # (it rolls on the way, toward the next cut's roll)
+                        else:
+                            rolls.append(float(np.degrees(np.arctan2(e90 @ d, e0 @ d))))
+                prev = w.p
+            nxt = 0.0                                       # (after the last cut: straight again)
+            for i in range(len(rolls) - 1, -1, -1):
+                if rolls[i] is None or not r.wps[i].contact:
+                    rolls[i] = nxt if rolls[i] is None else rolls[i]
+                nxt = rolls[i] if r.wps[i].contact else nxt
+            # each roll's turn (x + 360 k within the node's limits) for the least turning in all, from straight and
+            # back (a nearest-one choice turned 281 deg at a corner of margin_excision's square)
+            C = [[x + 360.0 * k for k in range(-2, 3) if abs(x + 360.0 * k) <= self.ROLL_LIMIT] for x in rolls]
+            cost, back = [abs(v) for v in C[0]], []
+            for i in range(1, len(C)):
+                b = [int(np.argmin([cost[j] + abs(v - u) for j, u in enumerate(C[i - 1])])) for v in C[i]]
+                cost = [cost[b[m]] + abs(v - C[i - 1][b[m]]) for m, v in enumerate(C[i])]
+                back.append(b)
+            k = int(np.argmin(cost))
+            pick = [k]
+            for b in reversed(back):
+                k = b[k]
+                pick.append(k)
+            for w, c_, k in zip(r.wps, C, reversed(pick)):
+                w.roll = float(c_[k])
+            self.log(f"  coop: edge roll ({NAMES[a]}): " + ", ".join(f"{w.roll:.0f}" for w in r.wps) + " deg")
+
+    def _roll_step(self, a, waiting):
+        """(coop.edge_roll) the roll toward the arm's target point's; the knife stands while it turns before a cut."""
+        r = self.R[a]
+        tgt = 0.0 if r.done else r.wp.roll
+        if tgt is None:
+            return
+        step = float(getattr(self.c, "roll_rate", 15.0)) * self.dt
+        new = r.roll + float(np.clip(tgt - r.roll, -step, step))
+        r.roll_held = r.roll_held + 1 if abs(new - r.roll) < 1e-9 else 0
+        r.roll = new
+        from .arm import set_roll
+        set_roll(a, r.roll)
+        settle = int(round(float(getattr(self.c, "roll_settle", 0.5)) / self.dt))
+        self._rolling = getattr(self, "_rolling", {})
+        self._rolling[a] = False
+        if not r.done and r.wp.contact and not r.wp.roll_free and (abs(r.roll - tgt) > 1e-6 or r.roll_held < settle):
+            waiting[a] = True
+            self._rolling[a] = True     # (the planner's stall rule counts it as progress, as a dwell)
+
+    def _edge_check(self, a, p, q, u):
+        """(coop.edge_roll) how the sharp edge faces the knife's move on a cut: cos(edge, move), per target point,
+        inside the cut (more than 2 mm from both its ends: there the knife settles into its start and lifts out)."""
+        r = self.R[a]
+        if r.done or not r.wp.contact or r.wp.roll is None or r.wp.roll_free or not np.linalg.norm(u) > 1e-9:
+            return
+        L = float(np.linalg.norm(r.wp.p - r.seg_from))
+        s_ = float((np.asarray(p, float) - r.seg_from) @ (r.wp.p - r.seg_from)) / max(L, 1e-9)
+        if not 2.0 < s_ < L - 2.0:
+            return
+        e, z = self.arm[a].edge(q, r.roll)
+        un = np.asarray(u, float) / np.linalg.norm(u)
+        c_ = self.edge_log.setdefault((a, r.i), [r.seg_from.tolist(), r.wp.p.tolist(), 1.0, 0.0, 0, 1.0])
+        c_[2] = min(c_[2], float(e @ un))
+        c_[3] += float(e @ un)
+        c_[4] += 1
+        x4 = np.cross(z, e)                                 # the flat face's normal (up to sign)
+        c_[5] = min(c_[5], 1.0 - abs(float(x4 @ un)))
+
     def advance(self, p):
         """Arrive, dwell, rendezvous, advance (twice: a tag reached by one arm releases the other at once)."""
         R = self.R
@@ -1712,6 +1824,7 @@ class CoopPlanner:
         self.u_prev = {a: np.zeros(3) for a in ARMS}
         self.u_age = {a: 99 for a in ARMS}
         jaws = {a: [R[a].jaw] for a in ARMS}
+        rolls = {a: [R[a].roll] for a in ARMS}
         us = {a: [] for a in ARMS}
         roles, clear_t, clear_d, stalled_dirs, still = None, None, None, [], 0
         best = {}                                   # (pairs: scots) per arm: (target point, target) -> nearest so far
@@ -1733,6 +1846,10 @@ class CoopPlanner:
             for a in ARMS:                                          # a supported stroke: only while the other holds
                 if not R[a].done and R[a].wp.stroke is not None and not self.holding(OTHER[a], p):
                     waiting[a] = True
+            if getattr(c, "edge_roll", False):                      # the knife's blade turned into its next cut
+                for a in ARMS:
+                    if any(w.roll is not None for w in R[a].wps):
+                        self._roll_step(a, waiting)
             if getattr(c, "after_where_it_is", False):
                 # (coop.after_where_it_is, user 2026-12-24, wax_layers: "the knife stays at the end of its cut until
                 # the nozzle has cleaned that strip") a target point with `after` is not headed for until the other
@@ -1958,7 +2075,8 @@ class CoopPlanner:
                 else:               # 2026-11-27: a hold is NOT certified here for one arm (edge of its domain): the
                     chosen = {"right": widest[1], "left": widest[2]}    # certified pair that keeps the widest margin
             moving = [a for a in ARMS if np.any(np.abs(chosen[a][0]) > 1e-9)]
-            dwelling = any(at[a] and R[a].dwelt < R[a].wp.dwell for a in ARMS)
+            dwelling = any(at[a] and R[a].dwelt < R[a].wp.dwell for a in ARMS) or any(
+                getattr(self, "_rolling", {}).values())        # (coop.edge_roll: the knife rolling before a cut)
             if self.rel is None:
                 still = 0 if (moving or dwelling) else still + 1    # nobody moves (held, or a local minimum)
             else:
@@ -2042,6 +2160,8 @@ class CoopPlanner:
                     rest = float(np.max(np.abs(r.wp.p - pn)))
                     r.jaw = r.jaw_prev + (float(r.wp.jaw) - r.jaw_prev) * float(np.clip(1.0 - rest / tot, 0.0, 1.0))
                 us[a].append(u.copy())
+                if getattr(c, "edge_roll", False):
+                    self._edge_check(a, p[a], q[a], u)
                 self.u_age[a] = self.u_age[a] + 1 if np.allclose(u, self.u_prev[a]) else 1
                 self.u_prev[a] = u.copy()
                 if self.blade_n[a] is not None:              # the plane the blade entered the sponge on
@@ -2056,6 +2176,7 @@ class CoopPlanner:
                     self.blk["inside_steps"][a] += 1
                 nodes[a].append(pn.copy())
                 jaws[a].append(r.jaw)
+                rolls[a].append(r.roll)
             if feedback is not None:
                 meas = feedback(round(now + dt, 2), {a: chosen[a][0].copy() for a in ARMS})
                 if meas is None:
@@ -2078,11 +2199,18 @@ class CoopPlanner:
         for a in ARMS:
             if any(w.jaw is not None for w in R[a].wps):
                 paths[a]["jaw"] = np.asarray(jaws[a], float)
+            if any(w.roll is not None for w in R[a].wps):
+                paths[a]["roll"] = np.asarray(rolls[a], float)
         report = {"events": events, "steps": n, "duration_s": round(n * dt, 1),
                   "left_tool": "nozzle" if self.cfg.arms.left.get("instrument") == "suction" else "gripper",
                   "both_moving_s": round(both_moving * dt, 1), "both_held_s": round(held_steps * dt, 1),
                   "leader_s": {a: round(v * dt, 1) for a, v in leader_steps.items()},
                   "leaders_elected": [e["leader"] for e in events if e["event"] in ("elect", "flip")]}
+        if self.edge_log:   # (coop.edge_roll) per cut: from, to, the worst / mean cos(sharp edge, move), the worst
+            report["edge"] = [{"arm": a, "cut": i, "from": v[0], "to": v[1], "min_cos": round(v[2], 3),   # in-plane
+                               "mean_cos": round(v[3] / max(v[4], 1), 3), "in_plane_min": round(v[5], 3),
+                               "roll_deg": round(float(R[a].wps[i].roll), 1)}
+                              for (a, i), v in sorted(self.edge_log.items())]
         if self.blk is not None:
             report["block_keepout"] = {"steps_in_solid_silicone": dict(self.blk["inside_steps"])}
             self.log(f"  block_keepout: steps inside the solid silicone: {self.blk['inside_steps']}")

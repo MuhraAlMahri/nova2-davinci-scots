@@ -152,6 +152,10 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation="", onli
         print(f"  online: {p['report']['online']}")
         print(f"  online moves checked: {c['duration_s']:.1f} s; tips >= {c['min_tip_separation']:.1f} mm, shafts >= "
               f"{c['min_shaft_distance']:.1f} mm, {c['uncertified_substeps']} of {c['substeps']} sub-steps uncertified")
+        for e in p["report"].get("edge") or []:          # (coop.edge_roll) the knife's sharp edge on each cut
+            print(f"  blade edge, cut to {[round(v) for v in e['to']]} (roll {e['roll_deg']:+.0f} deg): "
+                  f"cos(sharp edge, move) min {e['min_cos']:+.2f} mean {e['mean_cos']:+.2f}; in the blade plane "
+                  f">= {e['in_plane_min']:.2f}")
     summary, series, traj = simrun.evaluate(cfg, p, result, args.task)
     traj["ref"] = dict(result.ref)
     (out / "servoj_commands.txt").write_text("".join(f"{t:.3f} {a} {cmd}\n" for t, a, cmd in result.sent))

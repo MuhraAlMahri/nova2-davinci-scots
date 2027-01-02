@@ -97,11 +97,11 @@
  "plan": "online (joint SCOTS every 0.1 s)",
  "online": {
   "steps": 293,
-  "prepare_s": 140.0,
+  "prepare_s": 146.1,
   "step_ms": {
-   "median": 5.66,
-   "p99": 10.82,
-   "max": 45.81,
+   "median": 3.58,
+   "p99": 11.73,
+   "max": 23.35,
    "over_delta": 0
   },
   "late_tables": {},
@@ -131,6 +131,26 @@
    "left": 0.0
   },
   "leaders_elected": [],
+  "edge": [
+   {
+    "arm": "right",
+    "cut": 1,
+    "from": [
+     344.0,
+     122.0,
+     76.0
+    ],
+    "to": [
+     321.0,
+     122.0,
+     76.0
+    ],
+    "min_cos": 0.667,
+    "mean_cos": 0.806,
+    "in_plane_min": 0.355,
+    "roll_deg": 154.5
+   }
+  ],
   "joint": {
    "steps": 293,
    "no_joint_move": 0,
@@ -146,7 +166,7 @@
    "jump_rules_right": 1,
    "T": 0.7,
    "gap_syntheses": 4,
-   "gap_seconds": 9.0,
+   "gap_seconds": 9.9,
    "middle_syntheses": 0,
    "middle_seconds": 0.0
   },
@@ -226,11 +246,11 @@
   "backend": "online joint SCOTS",
   "online": {
    "steps": 293,
-   "prepare_s": 140.0,
+   "prepare_s": 146.1,
    "step_ms": {
-    "median": 5.66,
-    "p99": 10.82,
-    "max": 45.81,
+    "median": 3.58,
+    "p99": 11.73,
+    "max": 23.35,
     "over_delta": 0
    },
    "late_tables": {},
