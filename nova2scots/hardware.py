@@ -107,10 +107,22 @@ def start_problem(start):
             "or the pose is wrong") if bad else None
 
 
-def check_pose(cfg, arms, q, theta, start=None):
+def check_pose(cfg, arms, q, theta, start=None, per_pose=True):
     """None if the pose is clear, else the reason. Each clearance must meet its limit, or - when the start pose is
     already closer than that limit - at least its own start value (a move may start close to something, never get
-    closer to it)."""
+    closer to it). per_pose: an arm whose blade is held in the world (rcm.arms.<arm>.blade, wax_layers' knife) has the
+    wrist the real path commands at these joints (Arm.wrist), within the instrument node's limits (2027-01-02: the
+    rehearsal's move to the wax start asked for yaw 87.503 > 87.5 deg, and the node refuses it)."""
+    if per_pose:
+        from .instrument_cmd import LIMITS
+        theta = dict(theta)
+        for a, A in arms.items():
+            if a in q and A.pivot is not None and A.pivot.blade_R is not None:
+                th = np.asarray(A.wrist(np.asarray(q[a], float)), float)
+                if np.any(np.abs(np.degrees(th)) > np.asarray(LIMITS)):
+                    return (f"{a} wrist {np.round(np.degrees(th), 1).tolist()} deg beyond the instrument's limits "
+                            f"{list(LIMITS)} (its blade held in the world)")
+                theta[a] = th
     for name, d in pose_metrics(cfg, arms, q, theta).items():
         lim = limit_of(cfg, name)
         base = start.get(name, np.inf) if start is not None else np.inf
@@ -133,7 +145,7 @@ def wrist_turn_problem(cfg, q, theta_from, theta_to, n=12):
     if problem:
         return problem
     for k in range(1, n + 1):
-        why = check_pose(cfg, arms, q, {a: f[a] + (t[a] - f[a]) * k / n for a in q}, start)
+        why = check_pose(cfg, arms, q, {a: f[a] + (t[a] - f[a]) * k / n for a in q}, start, per_pose=False)
         if why:
             return (f"turning the wrists to this task's held pose HERE would bring {why}, {100 * k // n} % of the way "
                     "through the turn. Nothing was moved. Bring the arms to the home pose first, with the wrists as they "

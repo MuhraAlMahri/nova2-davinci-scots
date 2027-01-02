@@ -398,6 +398,7 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
         if fake:
             fake.__exit__(None, None, None)
     return SimpleNamespace(log=rt.log, transitions=rt.transitions(), sent=getattr(base, "sent", []), scale=scale,
+                           wrist_sent=getattr(base, "wrist_sent", []),
                            feedback=base.feedback_log() if hasattr(base, "feedback_log") else None,
                            t_plan=t, robot=robot, late_ticks=late, wall_s=time.monotonic() - t_wall,
                            ref={a: plan_used[a] for a in ARMS}, plan_s=np.array(plan_s), faults=faults, error=error,
@@ -462,13 +463,15 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
         for w in base.gate_warnings:
             log(f"  [rehearsal] on the real arms this would be REFUSED: {w}")
         held = {a: [float(v) for v in (cfg.arms[a].get("held_wrist_deg") or (0.0, 0.0, 0.0))] for a in ARMS}
+        base.wrist_sent = []                      # (monotonic time, arm, [roll, pitch, yaw] deg) per joint target
         for a in plan.get("roll_arms") or []:     # (coop.edge_roll) the knife's roll turns in the run: its wrist is
             base.per_pose[a] = True               # commanded per joint target (Arm.wrist has the roll)
         st0 = base.state()
         for a in ARMS:                  # (2026-12-30, wax_layers' knife: the blade's angles at these joints)
             if base.per_pose[a]:
                 held[a] = [float(v) for v in np.degrees(base.arms[a].wrist(np.asarray(st0[a][1], float)))]
-        if robot == "hardware" or any(any(v) for v in held.values()) or any(f"{a}_jaw" in plan for a in ARMS):
+        if robot == "hardware" or any(any(v) for v in held.values()) or any(f"{a}_jaw" in plan for a in ARMS) or \
+                any(base.per_pose.values()):
             # Every real run commands the instruments (straight for T1 / T1.2 / T2 / T4): with the fork's nodes in
             # wrist_mode full they publish the wrist read-back only while something commands them (2026-11-19)
             # T8: hold the instrument wrists bent for the whole task BEFORE moving (the model, the controllers and the
@@ -498,13 +501,28 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
                     # (2026-12-30) the blade held under rcm: its wrist follows every joint target sent (the move to
                     # the start, the task), so the blade keeps its world orientation (the plan's, the controllers')
                     def _follow(arm, q, arms=base.arms):
-                        cmd.set(arm, wrist_deg=[float(v) for v in np.degrees(arms[arm].wrist(np.asarray(q, float)))])
+                        w = [float(v) for v in np.degrees(arms[arm].wrist(np.asarray(q, float)))]
+                        cmd.set(arm, wrist_deg=w)
+                        base.wrist_sent.append((time.monotonic(), arm, w))
                     base.wrist_follow = _follow
                     log("  instruments: the " + ", ".join(a for a in ARMS if base.per_pose[a]) +
                         " wrist follows the arm's pose (blade held in the world, per joint target)")
             else:
                 log("  [rehearsal] instruments: the fake wrist publishes the held pose; on the real arms the wrists would "
                     "be commanded there and verified first")
+                if any(base.per_pose.values()):
+                    # (2027-01-02) the wrist commands the real path would send per joint target (the knife's roll:
+                    # coop.edge_roll), recorded and held to the instrument node's limits as InstrumentCommander.set
+                    from .instrument_cmd import LIMITS
+
+                    def _follow(arm, q, arms=base.arms):
+                        w = [float(v) for v in np.degrees(arms[arm].wrist(np.asarray(q, float)))]
+                        if any(abs(v) > lim for v, lim in zip(w, LIMITS)):
+                            raise ValueError(f"{arm} wrist {w} beyond the node limits {LIMITS}")
+                        base.wrist_sent.append((time.monotonic(), arm, w))
+                    base.wrist_follow = _follow
+                    log("  [rehearsal] instruments: the " + ", ".join(a for a in ARMS if base.per_pose[a]) +
+                        " wrist commands per joint target are recorded (wrist_commands.txt), not sent")
         q0 = {a: np.asarray(plan[f"q_{a}"][0], float) for a in ARMS}
         off = hardware.distance_to(cfg, base, q0)
         if off > hardware.START_TOL_MM:

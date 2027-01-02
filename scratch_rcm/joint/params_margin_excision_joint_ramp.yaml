@@ -1,6 +1,11 @@
 # margin_excision online (joint SCOTS), the setup of params_margin_excision_joint_gport.yaml with the smooth speed changes (2027-01-01,
 # user: joint acceleration <= 360 deg/s^2 within every 20 ms command, no lower speed: "there is no better alternative?")
 include: [params_margin_excision_joint_gport.yaml]
+goto_via:                           # (the real-arm path, --goto-start; 2027-01-02) the knife first over the block's
+  right: [280.0, 172.5, 160.0]      # back half, 45 mm over its start height: with the gripper's moved port no direct
+                                    # way from the raised home or nova2's teleop start kept the knife tip 9 mm off the
+                                    # depth limit (7.9 mm) or the tools 46 mm apart; this one is checked from both
+                                    # (was tube_cut's [250, 115, 145])
 tasks:
   margin_excision:
     coop:

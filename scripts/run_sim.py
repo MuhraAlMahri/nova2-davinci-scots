@@ -159,6 +159,22 @@ def run_one(cfg, args, p, ctrls, robot, out, info, faults, confirmation="", onli
     summary, series, traj = simrun.evaluate(cfg, p, result, args.task)
     traj["ref"] = dict(result.ref)
     (out / "servoj_commands.txt").write_text("".join(f"{t:.3f} {a} {cmd}\n" for t, a, cmd in result.sent))
+    ws = getattr(result, "wrist_sent", None) or []
+    if ws:                                               # (real path) the wrist per joint target (the knife's roll)
+        (out / "wrist_commands.txt").write_text("".join(f"{t:.3f} {a} " + " ".join(f"{v:.3f}" for v in w) + "\n"
+                                                        for t, a, w in ws))
+        for a in ARMS:
+            W = np.array([w for _, b, w in ws if b == a], float)
+            T = np.array([t for t, b, _ in ws if b == a], float)
+            if not len(W):
+                continue
+            fast = 0.0                                   # the fastest roll over any 1 s
+            for i in range(len(T)):
+                j = int(np.searchsorted(T, T[i] + 1.0))
+                if j < len(T):
+                    fast = max(fast, float(np.abs(W[i:j + 1, 0] - W[i, 0]).max() / max(T[j] - T[i], 1e-9)))
+            print(f"  {a} wrist commands: {len(W)}; roll {W[:, 0].min():+.1f} .. {W[:, 0].max():+.1f} deg, fastest "
+                  f"{fast:.1f} deg/s (1 s); pitch / yaw max {np.abs(W[:, 1:]).max():.2f} deg")
     if getattr(result, "feedback", None):                # real / fake controllers: every 8 ms feedback packet
         np.savez_compressed(out / "feedback.npz", **{a: v for a, v in result.feedback.items()})
     print("4/5 video, plot, summary")
@@ -248,6 +264,23 @@ def read_lab_joints(cfg, timeout=3.0):
             r.close()
 
 
+def rehearsal_start(cfg, args):
+    """--rehearse-from-lab / --rehearse-from-home: where the fake arms of a --rehearse --goto-start begin (else nova2's
+    teleop start, arms.<arm>.start_joints_deg)."""
+    if args.rehearse_from_lab and args.rehearse_from_home:
+        raise SystemExit("--rehearse-from-lab and --rehearse-from-home exclude each other")
+    if (args.rehearse_from_lab or args.rehearse_from_home) and not (args.rehearse and args.goto_start):
+        raise SystemExit("--rehearse-from-lab / --rehearse-from-home need --rehearse --goto-start")
+    if args.rehearse_from_lab:
+        cfg.rehearsal_start = read_lab_joints(cfg)
+        print("  rehearsal starts from the lab arms' current joints: "
+              + "; ".join(f"{a} {np.round(q, 1).tolist()}" for a, q in cfg.rehearsal_start.items()))
+    elif args.rehearse_from_home:
+        from nova2scots import hardware
+        cfg.rehearsal_start = {a: q.tolist() for a, q in hardware.home_joints(cfg, ARMS).items()}
+        print("  rehearsal starts from the raised home (arms.<arm>.home_joints_deg, where --home-after leaves the arms)")
+
+
 def real_arm_run(cfg, args, p, ctrls, info, t_all, online=None):
     """--hardware (the real arms) or --rehearse (the same code path on the fake controllers and a fake wrist).
     online: --online (the joint SCOTS move from the measured tips every 0.1 s, no recorded plan)."""
@@ -269,7 +302,7 @@ def real_arm_run(cfg, args, p, ctrls, info, t_all, online=None):
         os.environ["ROS_DOMAIN_ID"], os.environ["ROS_LOCALHOST_ONLY"] = FAKE_ROS_DOMAIN, "1"
         held = [f"--held={a}:" + ":".join(f"{v:g}" for v in cfg.arms[a].held_wrist_deg) for a in ARMS
                 if cfg.arms[a].get("held_wrist_deg")]
-        procs.append(subprocess.Popen([sys.executable, "-m", "nova2scots.fake_wrist", "--duration", "600", *held],
+        procs.append(subprocess.Popen([sys.executable, "-m", "nova2scots.fake_wrist", "--duration", "7200", *held],
                                       cwd=config.ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT))
         time.sleep(1.0)
     if online is not None:
@@ -362,6 +395,9 @@ def main():
     ap.add_argument("--rehearse-from-lab", action="store_true",
                     help="with --rehearse --goto-start: the fake arms start where the LAB arms are now (read only, "
                          "feedback port 30004), so the goto is rehearsed from the real pose")
+    ap.add_argument("--rehearse-from-home", action="store_true",
+                    help="with --rehearse --goto-start: the fake arms start at the raised home (arms.<arm>.home_joints_deg: "
+                         "where --home-after leaves the lab arms)")
     ap.add_argument("--phrase", help=argparse.SUPPRESS)          # unused (kept so --hardware --phrase is still refused)
     ap.add_argument("--no-sponge-setup", "--no-rig", dest="no_sponge_setup", action="store_true",
                     help="the very first motion, with the sponge setup REMOVED: the setup's sensor checks (load-cell force, "
@@ -409,6 +445,7 @@ def main():
         p = online.start_plan()
         info = {"task": args.task, "controllers": "; ".join(srcs), "plan": "online (joint SCOTS every 0.1 s)"}
         if args.hardware or args.rehearse:
+            rehearsal_start(cfg, args)
             cfg.online_active = True                       # (robot_io.hardware_gates: safety.online.allow_cad_tips)
             return real_arm_run(cfg, args, p, ctrls, info, t_all, online=online)
         robot = args.robot
@@ -537,12 +574,7 @@ def main():
         srcs.append(f"L17 scan decision: {decision['choice']} (b aligned {decision['b_aligned']:.2f})")
 
     robot = args.robot
-    if args.rehearse_from_lab:
-        if not (args.rehearse and args.goto_start):
-            raise SystemExit("--rehearse-from-lab needs --rehearse --goto-start")
-        cfg.rehearsal_start = read_lab_joints(cfg)
-        print("  rehearsal starts from the lab arms' current joints: "
-              + "; ".join(f"{a} {np.round(q, 1).tolist()}" for a, q in cfg.rehearsal_start.items()))
+    rehearsal_start(cfg, args)
     if args.hardware or args.rehearse:
         if args.inject:
             raise SystemExit("fault injection is never run on the real-arm path")
