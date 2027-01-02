@@ -97,11 +97,11 @@
  "plan": "online (joint SCOTS every 0.1 s)",
  "online": {
   "steps": 1121,
-  "prepare_s": 219.3,
+  "prepare_s": 208.6,
   "step_ms": {
-   "median": 1.04,
-   "p99": 12.99,
-   "max": 21.15,
+   "median": 1.14,
+   "p99": 13.61,
+   "max": 50.07,
    "over_delta": 0
   },
   "late_tables": {},
@@ -156,7 +156,7 @@
    "brake_none": 2,
    "T": 0.7,
    "gap_syntheses": 10,
-   "gap_seconds": 59.6,
+   "gap_seconds": 50.5,
    "middle_syntheses": 0,
    "middle_seconds": 0.0
   },
@@ -253,11 +253,11 @@
   "backend": "online joint SCOTS",
   "online": {
    "steps": 1121,
-   "prepare_s": 219.3,
+   "prepare_s": 208.6,
    "step_ms": {
-    "median": 1.04,
-    "p99": 12.99,
-    "max": 21.15,
+    "median": 1.14,
+    "p99": 13.61,
+    "max": 50.07,
     "over_delta": 0
    },
    "late_tables": {},
