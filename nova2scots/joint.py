@@ -341,6 +341,7 @@ class JointReach:
         self.masks = {}                 # (coop.wax_avoid: per arm and wax state, the cells in the uncut wax)
         self.stats = {"steps": 0, "no_joint_move": 0, "reach_moves": 0, "not_won": 0, "terminal": 0, "ik_refused": 0}
         self.braking = {"right": False, "left": False}
+        self._ugrid = {}
         log(f"  joint: middle grid {tuple(steps_c)} ({len(vals_c)} values per axis), gap grid {tuple(rel.steps)} "
             f"({len(vals_d)} values per axis, {int(dom.sum())} cells in the relative safety domain), T {self.T} s, "
             f"disturbance w {self.w:g} mm/s (posts grown {g1:.2f} mm, the gap {g2:.2f} mm), target +-{self.half} cells (gap +-{self.gap_half})")
@@ -504,6 +505,15 @@ class JointReach:
         vc = self.mid.value(cs, c, uC)[iC.ravel()].reshape(len(Ur), len(Ul)) if self.use_middle else None
         ex = ex or {}
         own = {a: (stand[1] if stand is not None and stand[0] == a else self.own[a]) for a in ("right", "left")}
+        for a, g_ in own.items():
+            # (online, 2027-01-02, wax_layers with coop.brake_check: the run's path left the model run's and the
+            # moving arm's stand table for a target was built in the run, a 1.2 s step) as the gap table above: a stand
+            # table the startup run never built is not built in the run; the arm's OWN table (prebuilt, every target
+            # point x mask) ranks its moves, the safety and relative controllers and the exact instrument check still
+            # certify every pair
+            if g_ is not self.own[a] and g_.frozen and not g_.built(goals[a] + self.off[a], ex.get(a)):
+                self.stats["stand_skipped"] = self.stats.get("stand_skipped", 0) + 1
+                own[a] = self.own[a]
         vr = val(own["right"], goals["right"] + self.off["right"], p["right"] + self.off["right"], Ur,
                  ex.get("right"))[:, None]
         vl = val(own["left"], goals["left"] + self.off["left"], p["left"] + self.off["left"], Ul,
@@ -665,6 +675,93 @@ class JointReach:
         return jr, jl
 
     @staticmethod
+    def _box_ok(lb, eta, steps, X, e, test):
+        """Boolean (len(X),): test(flat cell index) holds in every grid cell the box X +- e (per axis, e < eta) meets,
+        and the box is inside the grid."""
+        kc = np.floor((X - lb) / eta + 0.5).astype(int)
+        klo = np.floor((X - e - lb) / eta + 0.5).astype(int)
+        khi = np.floor((X + e - lb) / eta + 0.5).astype(int)
+        res = np.all((klo >= 0) & (khi < steps), axis=1)
+        for o in np.ndindex(3, 3, 3):
+            kk = kc + (np.array(o) - 1)
+            use = np.all((kk >= klo) & (kk <= khi), axis=1) & res
+            if not use.any():
+                continue
+            kk = np.clip(kk[use], 0, steps - 1)
+            res[use] &= test(kk[:, 0] + steps[0] * (kk[:, 1] + steps[1] * kk[:, 2]), use)
+        return res
+
+    def _own_brake_ok(self, P, a, p, U, rl, e):
+        """(coop.brake_check) Boolean (len(U),): arm a's own safety controller certifies every move of its brake to
+        rest after U (each axis one rate_limit toward 0 per step) and standing where it comes to rest, in every cell
+        the tip can be in (the nominal motion +- e mm per axis per step). True where the controller has no cell
+        table (not a SafetyController)."""
+        ctrl = P.ctrl[a]
+        if getattr(ctrl, "allowed", None) is None or getattr(P, "mem", None) is not None:
+            return np.ones(len(U), bool)
+        g = self._ugrid.get(a)
+        if g is None:
+            ulb = ctrl.inputs.min(0)
+            ue = float(np.diff(np.unique(ctrl.inputs[:, 0]))[0])
+            st = np.rint((ctrl.inputs.max(0) - ulb) / ue).astype(int) + 1
+            g = self._ugrid[a] = (ulb, ue, st)
+        ulb, ue, st = g
+        x = np.broadcast_to(np.asarray(p, float) + P.off[a], U.shape).copy()
+        u = np.asarray(U, float).copy()
+        res = np.ones(len(U), bool)
+        cap = 0.99 * float(np.min(ctrl.eta))
+        for k in range(int(np.ceil(np.abs(U).max() / rl - 1e-9)) if len(U) else 0):
+            x = x + P.dt * u
+            u = u - np.clip(u, -rl, rl)
+            j = np.rint((u - ulb) / ue).astype(int)
+            j = j[:, 0] + st[0] * (j[:, 1] + st[1] * j[:, 2])
+            res &= self._box_ok(ctrl.lb, ctrl.eta, ctrl.steps, x, min((k + 1 if self._grow else 1) * e, cap),
+                                lambda c, m, j=j: ctrl.allowed[c, j[m]])
+        return res
+
+    def _brake_ok(self, P, p, Ur, Ul, ok, rl, pick):
+        """(2027-01-01, coop.brake_check; the 20 ms joint acceleration) Boolean (nR, nL), for the certified pairs in
+        pick (the others False): after the pair both arms can brake to rest at coop.rate_limit per axis per step
+        (memspec.brake), every pair of that brake certified by the relative controller and each move by the arm's
+        own safety controller, and standing where they rest, in every cell the tips can be in (the nominal motion
+        +- coop.brake_dev per step, relative; default the model's delta 2 w_max: online the planner reads the
+        MEASURED tips, a nominal brake alone left the jumps, wax_layers). A pair with its brake certified leaves the
+        brake's next pair, a step of at most rate_limit per axis, certified at the next step; the planner keeps to
+        such pairs (wax_layers: the speed jumps were the relative controller certifying no small-step pair, the arms
+        side by side at the edge of its set, where it allows only a fast escape). The arms' task rules (arm_moves)
+        are not in it. A ranking, not a certificate of the 20 ms acceleration."""
+        res = np.zeros(ok.shape, bool)
+        ir, il = np.nonzero(ok & pick)
+        if not len(ir):
+            return res
+        e = float(getattr(P.c, "brake_dev", 0) or 0) or P.dt * 2.0 * float(P.cfg.model.w_max)
+        self._grow = bool(getattr(P.c, "brake_grow", False))   # (true: the box grows by e each brake step; wax_layers
+        # 401 s, 1 spike; false, the box e at every step: 366 s, no spike)
+        own_r = self._own_brake_ok(P, "right", p["right"], Ur, rl, e / 2.0)
+        own_l = self._own_brake_ok(P, "left", p["left"], Ul, rl, e / 2.0)
+        keep = own_r[ir] & own_l[il]
+        ir, il = ir[keep], il[keep]
+        if not len(ir):
+            return res
+        rel = self.rel
+        r = np.ones(len(ir), bool)
+        d = np.broadcast_to(p["right"] - p["left"], (len(ir), 3)).copy()
+        ur, ul = Ur[ir].copy(), Ul[il].copy()
+        cap = 0.99 * float(np.min(rel.eta))
+        K = int(np.ceil(max(np.abs(Ur).max(), np.abs(Ul).max()) / rl - 1e-9))
+        for k in range(K):
+            d = d + P.dt * (ur - ul)
+            ur, ul = ur - np.clip(ur, -rl, rl), ul - np.clip(ul, -rl, rl)
+            j = np.rint((ur - ul - rel.ulb) / rel.ueta).astype(int)
+            r &= np.all((j >= 0) & (j < rel.usteps), axis=1)
+            j = np.clip(j, 0, rel.usteps - 1)
+            j = j[:, 0] + rel.usteps[0] * (j[:, 1] + rel.usteps[1] * j[:, 2])
+            r &= self._box_ok(rel.lb, rel.eta, rel.steps, d, min((k + 1 if self._grow else 1) * e, cap),
+                              lambda c, m, j=j: ((rel.bits[c, j[m] >> 3] >> (7 - (j[m] & 7))) & 1).astype(bool))
+        res[ir, il] = r
+        return res
+
+    @staticmethod
     def _gap_ok(P, p, ur, ul):
         """The instruments' exact check of the pick (_step): a pair closer than the tools' distance must not shrink the
         gap."""
@@ -776,6 +873,24 @@ class JointReach:
             if self.braking.get(a):
                 z = np.all(np.abs(U_) < 1e-9, axis=1)
                 key = key + (1e16 * z[:, None] if ax == 0 else 1e16 * z[None, :])
+        rl = float(getattr(P.c, "rate_limit", 0) or 0)
+        bo = None
+        if rl > 0 and P.zrel is None and getattr(P.c, "brake_check", False):
+            # (coop.brake_check) first the pairs after which both arms can still brake smoothly (_brake_ok); where no
+            # certified pair has one, the ranking as before
+            # (only the 256 best-ranked certified pairs and the small-step ones are checked: the step stays fast)
+            pick = np.zeros(ok.shape, bool)
+            fin = np.flatnonzero(np.isfinite(key.ravel()))
+            pick.flat[fin[np.argsort(key.flat[fin])[:256]]] = True
+            pick |= (np.all(np.abs(Ur - P.u_prev["right"]) <= rl + 1e-9, axis=1)[:, None]
+                     & np.all(np.abs(Ul - P.u_prev["left"]) <= rl + 1e-9, axis=1)[None, :])
+            bo = self._brake_ok(P, p, Ur, Ul, ok, rl, pick)
+            if bo[ok].any():
+                key = key + np.where(bo, 0.0, 1e15)
+                self.stats["brake_ok"] = self.stats.get("brake_ok", 0) + 1
+            else:
+                bo = None
+                self.stats["brake_none"] = self.stats.get("brake_none", 0) + 1
         if P.chains is not None and P.zrel is None:
             # (coop.shaft_keepout) the two instruments' surfaces >= the tools' distance (exact, nova2scots/chains.py),
             # among the best-ranked pairs (the pick's order; a pair closer than now is refused, one already closer
@@ -791,7 +906,6 @@ class JointReach:
                 self.stats["shaft_refused"] = self.stats.get("shaft_refused", 0) + int(bad.sum())
                 if bad.all():
                     key[:] = np.inf
-        rl = float(getattr(P.c, "rate_limit", 0) or 0)
         smooth_pairs = None
         if rl > 0:
             sr = np.all(np.abs(Ur - P.u_prev["right"]) <= rl + 1e-9, axis=1)
@@ -805,6 +919,8 @@ class JointReach:
             picks = [(ir, il)]
             if rl > 0:
                 lim = self._rate_limited(P, p, Ur, Ul, ir, il, ok, rl)
+                if lim is not None and bo is not None and bo[ir, il] and not bo[lim]:
+                    lim = None          # (the limited pair would lose the smooth brake: the best smooth pair next)
                 if lim is not None:
                     picks.insert(0, lim)
                 elif smooth_pairs is not None:
@@ -829,6 +945,16 @@ class JointReach:
                     jump = any(np.abs(out[a][0] - P.u_prev[a]).max() > rl + 1e-9 for a in ARMS)
                     k_ = "rate_jump" if jump else ("rate_limited" if (jr, jl) != (ir, il) else "rate_ok")
                     self.stats[k_] = self.stats.get(k_, 0) + 1
+                    if jump:        # (why: an arm's own controller / its task rules left no small step, the relative
+                        why = None  # controller certified no small-step pair, or the instrument gap / IK refused them)
+                        for a, sa in (("right", sr), ("left", sl)):
+                            if why is None and not sa.any():
+                                sf = P.ctrl[a].safe_inputs(p[a] + P.off[a])
+                                own_ = np.all(np.abs(sf - P.u_prev[a]) <= rl + 1e-9, axis=1).any()
+                                why = f"jump_{'rules' if own_ else 'own'}_{a}"
+                        if why is None:
+                            why = "jump_relative" if not (ok & smooth_pairs).any() else "jump_gap_ik"
+                        self.stats[why] = self.stats.get(why, 0) + 1
                 return out
             self.stats["ik_refused"] += 1
             key[ir, il] = np.inf

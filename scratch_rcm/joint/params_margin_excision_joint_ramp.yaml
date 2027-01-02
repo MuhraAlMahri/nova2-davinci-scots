@@ -10,6 +10,10 @@ tasks:
                                     # a standing arm brakes by it); else the pick as it is. (As a hard preference,
                                     # coop.du_max 2.5, the small first steps from rest looked no better than
                                     # standing: in wax_layers both arms stood and swapped their targets for good)
+      brake_check: true             # (2027-01-01) first the pairs after which both arms can still brake to rest at
+                                    # rate_limit, every brake pair certified (relative + own controllers): the
+                                    # next step then has a certified small step (joint._brake_ok; wax_layers: the
+                                    # jumps were forced escapes at the edge of the relative controller's set)
 filter:
   smoothing:
     ramp: true                      # each new certified velocity is streamed as a linear ramp over the step's five
