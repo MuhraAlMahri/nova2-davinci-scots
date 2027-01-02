@@ -223,6 +223,10 @@ class ReachGrid:
         rope_cut, the ties going to the slowest move)"""
         L = self.levels(goal, extra)
         X = (np.asarray(x, float)[None, :] + self.T * np.asarray(U, float) - self.lb) / self.eta
+        # (2026-12-31, tube_cut_free_end: a post exactly on a cell plane came out at 8.0000003 cells (float noise in
+        # the grid's lb), a 3e-7 weight on the masked cell above it made every upward move INF and the knife stood
+        # 0.75 mm under its under-cut start: snapped to 1e-6 cell)
+        X = np.round(X, 6)
         k0 = np.floor(X).astype(int)
         f = X - k0
         out = np.zeros(len(U))
@@ -596,8 +600,9 @@ class JointReach:
             # the instrument (pivoting about its port) <= ~2.5 times that: with 5 mm to spare no move can, and the
             # check (the slow part of a step: the control loop shares the interpreter) is skipped
             s_, w_ = P.chains.obstacle_gap(a, p[a])
-            if s_[0] < P.chains.setup_min + 5.0 or w_[0] < P.chains.work_min + 5.0:
-                if s_[0] >= P.chains.setup_min and w_[0] >= P.chains.work_min:
+            b_ = P.chains.blade_tube_gap(a, p[a])
+            if s_[0] < P.chains.setup_min + 5.0 or w_[0] < P.chains.work_min + 5.0 or b_[0] < 5.0:
+                if s_[0] >= P.chains.setup_min and w_[0] >= P.chains.work_min and b_[0] >= 0.0:
                     keep &= P.chains.obstacle_ok(a, nxt) | zero
             # (2027-01-01) the housing (chains.housing_margin: with the port allowance): a step moves the tip <= 1 mm
             # (the hardware cap), a housing point <= its lever times that; near the limit, no move that takes it

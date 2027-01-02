@@ -28,6 +28,7 @@ END_DWELL = 1.0          # s, a fault run continues this long after it finished 
 
 
 STUCK_END_S = 20.0         # s: after a stuck detection the run ends once both arms hold, at the latest after this
+WRIST_TURN_TOL_DEG = 2.0   # deg: a wrist this close to its held pose does not turn (the height rule does not apply)
 WRIST_CLEAR_Z = 80.0       # mm: both tips at least this high before the wrists bend to / from a held pose (T8)
 
 
@@ -250,6 +251,17 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
 
         rt = Runtime(cfg, controllers, rob, nominal,
                      norm_cap=float(cfg.safety.hardware_speed_cap))   # every robot, sim included (user 2026-12-21)
+        if online is not None and getattr(online, "turn", None) is not None:
+            # (tasks.<t>.turn, nova2scots/turn.py) after the wrist turn: the arm's phase-2 safety controller (held
+            # blade) in the SCOTS filter, its speed zones from the phase-2 setup, deciding at once
+            def _on_phase(k, now, rt=rt):
+                _, _, ctrl2 = online.phases[k - 1]
+                st = rt.arms[online.turn.arm]
+                st.ctrl, st.world = ctrl2[online.turn.arm], online.turn.world2
+                st.next_decision = now
+                if st.hysteresis is not None:
+                    st.hysteresis.reset()
+            online.on_phase = _on_phase
         rt.simulated_time = robot == "sim"
         rt.monitors_off = online is not None and not getattr(online, "monitors", False)
         rt.setup_checks = not no_sponge_setup
@@ -339,6 +351,8 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                         break
                     if dist.state == "hold":
                         extra = int(round((now - dist.t_hold) * hz)) + 1
+                if online is not None and getattr(online, "turn", None) is not None:
+                    online.turn_tick(now)                   # (a mid-run wrist turn: this tick's blade, before the reads)
                 rt.tick(now)
                 if faults:
                     truth.append(base.state())              # the arms' TRUE state (the runtime may see a faulted one)
@@ -373,10 +387,25 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
                 finished_since = (finished_since if finished_since is not None else now) if finished else None
                 if finished and (not faults or now - finished_since >= END_DWELL):
                     break                                   # (a run that never recovers stops at max_s, holding)
-            if home_after and robot in ("hardware", "rehearsal") and all(op.done for op in ops.values()):
+            # (2026-12-31, rope_cut online on the real arms: the knife stayed at z 76 after the task, so the next task
+            # refused to bend the wrists) online runs have no plan operators driving the arms, ops[a].done stays False:
+            # the online planner's own end decides (and only a planner that ended without an error)
+            task_done = ((online.done and online.error is None) if online is not None
+                         else all(op.done for op in ops.values()))
+            if home_after and robot in ("hardware", "rehearsal") and not task_done:
+                log("  task NOT finished: --home-after skipped, the arms hold where they are (scripts/go_home.py)")
+            if home_after and robot in ("hardware", "rehearsal") and task_done:
                 from . import hardware
                 log("  task finished: back to the home pose (raised above the plate), slow and model-checked")
-                hardware.goto_start(cfg, base, hardware.home_joints(cfg, ARMS), log=log, label="the home pose")
+                try:
+                    hardware.goto_start(cfg, base, hardware.home_joints(cfg, ARMS), log=log, label="the home pose")
+                except RuntimeError as e:
+                    if "refused" not in str(e):
+                        raise
+                    # (2026-12-31, rope_cut on the real arms: no planned way home cleared every limit from the task's end)
+                    log(f"  {str(e).splitlines()[0]}: back the way the run came instead")
+                    hardware.home_by_reverse(cfg, base, instr if robot == "hardware" else None,
+                                             list(online.jaw()) if online is not None else [], log=log)
         except Exception as e:                              # reported in the summary / fault table, never hidden
             error = f"{type(e).__name__}: {e}"
             log(f"  ERROR during streaming: {error}")
@@ -397,7 +426,12 @@ def execute(cfg, plan, controllers, robot="fake", task_name="swap", faults=(), l
             wrist.close()
         if fake:
             fake.__exit__(None, None, None)
-    return SimpleNamespace(log=rt.log, transitions=rt.transitions(), sent=getattr(base, "sent", []), scale=scale,
+        if online is not None and getattr(online, "turn", None) is not None:
+            from . import rcm
+            rcm.clear_blade()                              # (the turned wrist: this process's arm models as set up)
+    return SimpleNamespace(turn=(dict(online.turn_log, cfg=online.phases[-1][0])
+                                 if online is not None and getattr(online, "turn", None) is not None else None),
+                           log=rt.log, transitions=rt.transitions(), sent=getattr(base, "sent", []), scale=scale,
                            wrist_sent=getattr(base, "wrist_sent", []),
                            feedback=base.feedback_log() if hasattr(base, "feedback_log") else None,
                            t_plan=t, robot=robot, late_ticks=late, wall_s=time.monotonic() - t_wall,
@@ -477,15 +511,18 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
             # T8: hold the instrument wrists bent for the whole task BEFORE moving (the model, the controllers and the
             # plan assume it); verified on the read-back
             st = base.state()
-            low = {a: float(st[a][0][2] - arm_offset(cfg, a)[2]) for a in ARMS}
-            if min(low.values()) < WRIST_CLEAR_Z:
-                raise RuntimeError(f"the tips are too low to bend the wrists (z {low} mm < {WRIST_CLEAR_Z:g}: the tip moves up "
-                                   "to ~35 mm): move the arms up first (nova2 Go to start)")
             # 2026-12-12: before the wrists turn, check the turn itself with the arms where they stand (the blade must
             # not swing into the pole / camera / other instrument). Rehearsal: the fake wrist is already at the held
             # pose, so the turn is checked from a straight wrist (as nova2 leaves it)
             th_to = {a: np.radians(held[a]) for a in ARMS}
             th_from = {a: (np.asarray(st[a][3], float) if robot == "hardware" else np.zeros(3)) for a in ARMS}
+            low = {a: float(st[a][0][2] - arm_offset(cfg, a)[2]) for a in ARMS}
+            # (2026-12-31: after rope_cut the knife stood in the silicone at z 76 with its wrist already straight, and
+            # this refused even the move home) only a wrist that has to TURN moves its tip up: the height rule is for those
+            turning = [a for a in ARMS if np.degrees(np.max(np.abs(th_to[a] - th_from[a]))) > WRIST_TURN_TOL_DEG]
+            if any(low[a] < WRIST_CLEAR_Z for a in turning):
+                raise RuntimeError(f"the tips are too low to bend the wrists (z {low} mm < {WRIST_CLEAR_Z:g}: the tip moves up "
+                                   "to ~35 mm): move the arms up first (nova2 Go to start)")
             why = hardware.wrist_turn_problem(cfg, {a: np.asarray(st[a][1], float) for a in ARMS}, th_from, th_to)
             if why:
                 raise RuntimeError(why)
@@ -497,7 +534,7 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
                 cmd.wait_reached(60.0)
                 err = verify_held(wrist, held)
                 log("  instruments: wrists at the held pose (read-back error " + ", ".join(f"{a} {e:.1f}" for a, e in err.items()) + " deg)")
-                if any(base.per_pose.values()):
+                if any(base.per_pose.values()) or any((t or {}).get("turn") for t in (cfg.get("tasks") or {}).values()):
                     # (2026-12-30) the blade held under rcm: its wrist follows every joint target sent (the move to
                     # the start, the task), so the blade keeps its world orientation (the plan's, the controllers')
                     def _follow(arm, q, arms=base.arms):
@@ -523,6 +560,16 @@ def _real_path(cfg, plan, robot, confirmation, goto, log):
                     base.wrist_follow = _follow
                     log("  [rehearsal] instruments: the " + ", ".join(a for a in ARMS if base.per_pose[a]) +
                         " wrist commands per joint target are recorded (wrist_commands.txt), not sent")
+        replay_ticks = cfg.get("replay_ticks")
+        if replay_ticks is not None:
+            # scripts/go_home.py --reverse: first let go (the jaws open), then the run played backwards to its start
+            opener = [a for a in (cfg.get("replay_open") or []) if a in ARMS]
+            if opener and robot == "hardware" and cmd is not None:
+                for a in opener:
+                    cmd.set(a, jaw=100.0)
+                log(f"  instruments: {', '.join(opener)} jaws open (letting go) ...")
+                cmd.wait_reached(10.0)
+            hardware.replay(cfg, base, replay_ticks, log=log)
         q0 = {a: np.asarray(plan[f"q_{a}"][0], float) for a in ARMS}
         off = hardware.distance_to(cfg, base, q0)
         if off > hardware.START_TOL_MM:
@@ -598,6 +645,13 @@ def evaluate(cfg, plan, result, task_name="swap"):
             series[key] = np.array(series[key])
     from . import tools                                       # the two instruments' real shapes, surface to surface
     tool_gap = tools.gap_pairs(cfg, tips["right"], tips["left"])
+    tr = getattr(result, "turn", None)
+    if tr and tr.get("t0") is not None:     # (a mid-run wrist turn) the turned tool's shape from the turn on (during
+        k0 = int(np.searchsorted(t, tr["t0"]))                   # it the nearer of the two)
+        g2 = tools.gap_pairs(tr["cfg"], tips["right"][k0:], tips["left"][k0:])
+        k1 = int(np.searchsorted(t, tr.get("t1", t[-1])))
+        g2[:max(0, k1 - k0)] = np.minimum(g2[:max(0, k1 - k0)], tool_gap[k0:k1])
+        tool_gap = np.concatenate([tool_gap[:k0], g2])
     series["tool_gap"] = tool_gap
     tools_th = tools.threshold(cfg)
     for a in ARMS:

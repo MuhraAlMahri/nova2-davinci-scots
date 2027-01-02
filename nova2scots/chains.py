@@ -40,6 +40,9 @@ class Chains:
         self.cfg = cfg
         self.r = float(cfg.instrument.shaft_radius)
         self.kind, self.port, self.e, self.L, self.offs, self.c_end = {}, {}, {}, {}, {}, {}
+        # (2026-12-31, tube_cut_free_end: the flat blade after the wrist turn) a HELD blade is kept off the tube too
+        # (blade_tube_gap), so SCOTS takes it under the tube's hanging end by itself
+        self.blade = {a: arms[a].pivot is not None and arms[a].pivot.blade_R is not None for a in ARMS}
         rc = ((cfg.get("rcm") or {}).get("arms") or {}) if (cfg.get("rcm") or {}).get("enabled") else {}
         for a in ARMS:
             A = arms[a]
@@ -162,7 +165,26 @@ class Chains:
     def obstacle_ok(self, a, X, more=0.0):
         """Arm a's chain clear of the setup and the work pieces at tips X (more: extra mm on both, the cells)."""
         s, w = self.obstacle_gap(a, X)
-        return (s >= self.setup_min + more) & (w >= self.work_min + more)
+        return (s >= self.setup_min + more) & (w >= self.work_min + more) & (self.blade_tube_gap(a, X) >= 0.0)
+
+    BLADE_HALF = 0.5        # mm, half the blade's thickness (a held flat blade passes 2 mm under the tube)
+
+    def blade_tube_gap(self, a, X, n=10):
+        """A held blade (self.blade) to the tube (tube_cut: the knife's work cap), surface to surface, per tip X, mm;
+        inf for every other tool. The blade cuts under the tube: no cell margin on this one."""
+        X = np.atleast_2d(np.asarray(X, float))
+        out = np.full(len(X), np.inf)
+        if not self.blade.get(a):
+            return out
+        tubes = [(c0, c1, rad) for name, c0, c1, rad, only in self.work_caps if name == "tube" and only in (None, a)]
+        if not tubes:
+            return out
+        P0, P1, _ = self.segments(a, X)[0]                                          # the tool: tip -> yaw joint
+        t = np.linspace(0.0, 1.0, n)
+        S = P0[:, None, :] + (P1 - P0)[:, None, :] * t[None, :, None]
+        for c0, c1, rad in tubes:
+            out = np.minimum(out, _pt_seg(S, c0, c1).min(1) - rad - self.BLADE_HALF)
+        return out
 
     def pair_gap(self, XR, XL):
         """Surface distance between the two chains for each pair (XR[i], XL[i]): (n,) mm."""

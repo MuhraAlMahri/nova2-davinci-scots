@@ -3,80 +3,76 @@
   right: cache (numpy), 178464 certified cells of 392084
   left: cache (numpy), 116580 certified cells of 392084
 2/5 online joint SCOTS: reach tables (built once, then loaded)
+  turn: the right arm's phase-2 safety controller (held blade): cache (numpy), 186664 certified cells
+  turn: the right wrist turns at [282.0, 70.0, 104.0] from straight to [-108.5, 46.3, 75.5] deg (108 deg on its most-moving joint) in 7.3 s
   monitors: ON (backup)
-  online: built 169 tables and masks (nominal run 110.4 s on the model; 94 own tables more: every target point x mask), saved to tube_cut_free_end_f4f8da285849dd5d_w0_T0.7_h1_g2_m2.npz in 136.5 s
+  online: phase 1: loaded 56 tables from tube_cut_free_end_p1_f93ca93a335ce352_w0_T0.7_h1_g2_m2.npz; phase 2: loaded 22 tables from tube_cut_free_end_p2_40c61b3100606c0f_w0_T0.7_h1_g2_m2.npz in 48.4 s
 3/5 online run (fake Nova 2 controllers, dry run)
-  streaming to the fake Nova 2 controllers in real time: plan 243.0 s
-  online: {'steps': 1114, 'prepare_s': 136.5, 'step_ms': {'median': 0.04, 'p99': 0.16, 'max': 10.04, 'over_delta': 0}, 'late_tables': {}, 'reused_tables': {}, 'disturbance_mm_s': {'right': {'median': 0.01, 'p99': 1.35, 'max': 5.0}, 'left': {'median': 0.0, 'p99': 0.87, 'max': 1.5}}}
-  online moves checked: 111.4 s; tips >= 22.9 mm, shafts >= 13.8 mm, 0 of 2228 sub-steps uncertified
+  streaming to the fake Nova 2 controllers in real time: plan 490.3 s
+  t = 59.8 s: the right wrist turned ([-108.5, 46.3, 75.5] deg); phase 2: its held-blade safety controller
+  online: {'steps': 842, 'prepare_s': 48.4, 'step_ms': {'median': 0.05, 'p99': 0.29, 'max': 22.81, 'over_delta': 0}, 'late_tables': [{}, {}], 'reused_tables': [{}, {}], 'disturbance_mm_s': {'right': {'median': 0.04, 'p99': 3.0, 'max': 3.07}, 'left': {'median': 0.0, 'p99': 1.16, 'max': 1.97}}}
+  online moves checked: 84.2 s; tips >= 12.3 mm, shafts >= 12.3 mm, 0 of 1538 sub-steps uncertified
 4/5 video, plot, summary
-    video  10.0 / 114.4 s
-    video  20.0 / 114.4 s
-    video  30.0 / 114.4 s
-    video  40.0 / 114.4 s
-    video  50.0 / 114.4 s
-    video  60.0 / 114.4 s
-    video  70.0 / 114.4 s
-    video  80.0 / 114.4 s
-    video  90.0 / 114.4 s
-    video 100.0 / 114.4 s
-    video 110.0 / 114.4 s
-  video: 2861 frames 1520x720 in 39 s -> /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/tube_cut_free_end_online/video.mp4
+    video  10.0 / 87.2 s
+    video  20.0 / 87.2 s
+    video  30.0 / 87.2 s
+    video  40.0 / 87.2 s
+    video  50.0 / 87.2 s
+    video  60.0 / 87.2 s
+    video  70.0 / 87.2 s
+    video  80.0 / 87.2 s
+  video: 2181 frames 1520x720 in 31 s -> /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/tube_cut_free_end_online/video.mp4
 
-# Simulation: task tube_cut_free_end (2026-12-31 12:01)
+# Simulation: task tube_cut_free_end (2026-12-31 14:40)
 
 - Robot: fake Nova 2 controllers (dry run, real-time ServoJ stream); nothing was sent to a real arm.
 - Controllers: right cache (numpy); left cache (numpy); plan: online (joint SCOTS every 0.1 s).
-- **Task time: 111.26 s** (both tips settled within 1.1 mm of the plan's end); plan 111.4 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
-- Final error to the plan end: right 0.3 mm, left 0.0 mm (to the task goal: right 0.2 / left 0.2 mm; the plan ends inside the 10 mm goal box).
-- Max deviation from the schedule: right 4.3 mm, left 4.3 mm.
+- **Task time: 83.1 s** (both tips settled within 1.1 mm of the plan's end); plan 84.2 s, run x1.0 slower under the 10 mm/s hardware tip-speed cap.
+- Final error to the plan end: right 0.0 mm, left 0.0 mm (to the task goal: right 0.2 / left 0.2 mm; the plan ends inside the 10 mm goal box).
+- Max deviation from the schedule: right 0.5 mm, left 4.0 mm.
 
 - Shaft offset sideways at the pivot (rcm): right 0.001 mm, left 0.002 mm at most (specification <= 5 mm).
 
 ## Collaboration (mode coop: SCOTS chooses both arms' moves together; right of way when stuck or a conflict is predicted)
 
-- Plan 111.4 s, both arms moving 0.8 s; right of way held: knife (right) 0.0 s, gripper (left) 0.0 s.
-- Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 4.0 mm apart; 2.5 mm cells; 2880000 of 3093048 cells certified; numpy, pFaces = numpy: None): 0 pairs certified, 0 refused.
+- Plan 84.2 s, both arms moving 11.4 s; right of way held: knife (right) 0.0 s, gripper (left) 0.0 s.
+- Relative SCOTS controller (state: right tip - left tip; input: u_right - u_left; tools >= 4.0 mm apart; 2.5 mm cells; 2882325 of 3093048 cells certified; numpy, pFaces = numpy: None): 0 pairs certified, 0 refused.
 
 
 ## Clearances (minimum over the run)
 
 | between | min (mm) | threshold (mm) |
 |---|---|---|
-| instruments, nearest surfaces | 22.9 | 4 |
-| tip - tip (centres) | 34.8 | 12 |
-| shaft - shaft (surface) | 22.9 | 4 |
-| shaft - camera pole | 126.9 | 10 |
-| shaft - camera | 57.1 | 10 |
-| instrument housing, nearest (right housing-camera) | 35.7 | 10 |
-| shaft - obstacle (pencil) | 19.7 | 10 |
+| instruments, nearest surfaces | 12.3 | 4 |
+| tip - tip (centres) | 22.7 | 12 |
+| shaft - shaft (surface) | 12.3 | 4 |
+| shaft - camera pole | 120.1 | 10 |
+| shaft - camera | 55.2 | 10 |
+| instrument housing, nearest (right housing-camera) | 18.8 | 10 |
+| shaft - obstacle (pencil) | 18.3 | 10 |
 
 Tip to each keep-out (real geometry; SCOTS keeps the tip out of the INFLATED boxes; obstacles >= 10 mm, the depth limit > 0):
 
 | keep-out | right (knife) tip | left (gripper) tip |
 |---|---|---|
-| camera pole | 180.4 | 194.8 |
-| camera | 273.7 | 217.8 |
-| plate | 23.7 | 32.8 |
-| depth limit | 12.7 | 21.8 |
+| camera pole | 172.5 | 194.9 |
+| camera | 273.7 | 217.6 |
+| plate | 22.3 | 33.2 |
+| depth limit | 11.3 | 22.2 |
 
 ## Monitor and supervisor events
 
 - Modes seen: BACKUP_HOLD, NOMINAL, RECOVERY.
-- Supervisor transitions: 6:
-  - t = 69.36 s, right: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 69.88 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 69.9 s, right: RECOVERY -> NOMINAL (new operator command)
-  - t = 69.36 s, left: NOMINAL -> BACKUP_HOLD (freshness (deadline missed))
-  - t = 69.88 s, left: BACKUP_HOLD -> RECOVERY (monitors clear)
-  - t = 69.9 s, left: RECOVERY -> NOMINAL (new operator command)
-- Monitor failures: 2:
-  - right: freshness: first at t = 69.36 s, 1 ticks
-  - left: freshness: first at t = 69.36 s, 1 ticks
+- Supervisor transitions: 3:
+  - t = 80.74 s, right: NOMINAL -> BACKUP_HOLD (feedback (feedback stale))
+  - t = 81.26 s, right: BACKUP_HOLD -> RECOVERY (monitors clear)
+  - t = 81.28 s, right: RECOVERY -> NOMINAL (new operator command)
+- Monitor failures: 1:
+  - right: feedback: first at t = 80.74 s, 1 ticks
 - SCOTS filter changed 0.0 % of the nominal commands.
-- ServoJ commands streamed: 11388; late control ticks: 0.
-- Controller replies read: {'right': 5694, 'left': 5694}; rejected commands: {'right': 0, 'left': 0}.
+- ServoJ commands streamed: 8695; late control ticks: 0.
+- Controller replies read: {'right': 4334, 'left': 4361}; rejected commands: {'right': 0, 'left': 0}.
 
 Files: `video.mp4`, `clearances.png`, `tracking.png`, `ticks.npz` (every 20 ms tick), `summary.json`, `servoj_commands.txt`.
 
-(total 303 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/tube_cut_free_end_online
+(total 179 s) outputs in /home/roboticslab/DOBOT/nova2-davinci-scots/results/sim/tube_cut_free_end_online

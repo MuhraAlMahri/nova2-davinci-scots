@@ -57,7 +57,14 @@ def main():
     ap.add_argument("--up", type=float, default=0.0, metavar="MM",
                     help="first move BOTH tips straight up this far (checked), then home (when the plain way home "
                          "is refused by a small margin)")
+    ap.add_argument("--reverse", metavar="RUN_DIR",
+                    help="play that real run's own commands (its servoj_commands.txt) backwards to where the arms stood "
+                         "before it, the gripper letting go first, then the checked move home; needs --setup / --task "
+                         "of that run and the arms still where it ended, e.g. "
+                         "results/hardware/rope_cut_online_20261231-120024")
     args = ap.parse_args()
+    if args.reverse and not (args.setup and args.task):
+        ap.error("--reverse needs the run's --setup and --task")
     cfg = config.load_setup(args.setup) if args.setup else config.load()
     if args.task:
         cfg = config.for_task(cfg, args.task)
@@ -76,7 +83,17 @@ def main():
     lab = read_lab_joints(cfg)
     for a in ARMS:
         print(f"  {a}: now {np.round(lab[a], 1).tolist()} -> home {home[a].tolist()}")
-    steps, info = hardware.plan_goto(cfg, lab, home, lift_mm=args.lift)
+    if args.reverse:
+        try:
+            ticks, run_start, rinfo = hardware.plan_reverse(cfg, args.reverse, lab)
+        except RuntimeError as e:
+            raise SystemExit(f"REFUSED (nothing was sent): {e}")
+        print(f"  back the way the run came: {rinfo}")
+        cfg.replay_ticks = ticks
+        grasp = (cfg.tasks[args.task].get("grasp") or {}) if args.task in cfg.tasks else {}
+        cfg.replay_open = [grasp["arm"]] if grasp.get("arm") else []
+        lab_now, lab = lab, run_start                     # the checked move home starts where the reverse ends
+    steps, info = hardware.plan_goto(cfg, lab, home, lift_mm=0.0 if args.reverse else args.lift)
     if steps is None:
         raise SystemExit("REFUSED, no path home is clear in the model (nothing was sent):\n    " + "\n    ".join(info))
     print(f"  path home checked in the model: {info} ({len(steps)} checked poses)")
@@ -94,7 +111,7 @@ def main():
         procs.append(subprocess.Popen([sys.executable, "-m", "nova2scots.fake_wrist", "--duration", "600"],
                                       cwd=config.ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT))
         time.sleep(1.0)
-        cfg.rehearsal_start = {a: [float(v) for v in lab[a]] for a in ARMS}
+        cfg.rehearsal_start = {a: [float(v) for v in (lab_now if args.reverse else lab)[a]] for a in ARMS}
     print("  STOP: hardware e-stop, or Ctrl+C here (the arms stop and hold)")
     phrase = ""
     if args.hardware:

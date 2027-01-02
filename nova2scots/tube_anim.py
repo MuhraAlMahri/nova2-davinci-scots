@@ -53,6 +53,10 @@ class TubeAnimation:
         self.edge = float(s[np.argmax(on)]) if on.any() else 0.0
         self.under = bool(task.cut.get("under"))                     # (cut.under) freed from below too
         self.u_under = None                                          # how far along the knife has cut under it
+        # (2026-12-31, the flat blade under the tube: its tip in cut B's line, the blade across the tube) the tip this
+        # far to either side of the tube's line counts as under it, once both side cuts are complete
+        self.under_reach = float(task.cut.get("under_reach", 2.0))
+        self.span = [sorted(float((tg[i + j] - self.start) @ self.e) for j in (0, 1)) for i in range(0, len(tg), 2)]
 
     def free_to(self):
         """How far from the start the tube is free: its free end off the block (edge), and on from there where both
@@ -65,6 +69,9 @@ class TubeAnimation:
             free = min(free, max(self.edge, self.u_under if self.u_under is not None else self.edge))
         return free
 
+    def sides_done(self):
+        return all(c is not None and c[0] <= sp[0] + 1.0 and c[1] >= sp[1] - 1.0 for c, sp in zip(self.cut, self.span))
+
     def update(self, grip_tip, knife_tip, held):
         k = np.asarray(knife_tip, float)
         if k[2] < self.top:
@@ -74,7 +81,7 @@ class TubeAnimation:
                     if abs(o - off) < 2.0:
                         c = self.cut[i]
                         self.cut[i] = [s, s] if c is None else [min(c[0], s), max(c[1], s)]
-                if self.under and abs(o) < 2.0 and all(c is not None for c in self.cut):   # under the tube
+                if self.under and abs(o) < self.under_reach and self.sides_done():          # under the tube
                     self.u_under = s if self.u_under is None else max(self.u_under, s)
         g = np.asarray(grip_tip, float)
         sa = self.free_to()

@@ -172,6 +172,19 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
             from .mjscene import COLORS                  # not silicon"): the block drawn as wax
             for gid in [g for g in range(scene.model.ngeom) if scene.model.geom(g).name == "silicone_block"]:
                 scene.model.geom_rgba[gid] = [float(v) for v in COLORS["wax"].split()]
+    # tasks.<t>.turn (tube_cut_free_end, 2026-12-31: the knife's blade turned flat under the tube): a close-up from the
+    # front, low, at the tube's bottom where the blade is, the block see-through, while the knife's wrist is turned
+    turn_inset = None
+    tk = cfg.tasks.get(task_name, {}) if task_name else {}
+    if tk.get("turn") and rope is not None:
+        ka = str(tk.turn.get("arm", "right"))
+        th = np.asarray(traj["theta"][ka], float)
+        bent = np.flatnonzero(np.abs(th).max(axis=1) > np.radians(5.0))
+        if len(bent):
+            m = scene.model
+            turn_inset = {"arm": ka, "t0": t[bent[0]], "t1": t[bent[-1]], "r": Renderer(scene, 440, 330),
+                          "sid": [g for g in range(m.ngeom) if (m.geom(g).name or "").startswith("silicone")],
+                          "x": float(np.mean([e[0] for e in cfg.task.tube.ends])), "z": float(cfg.task.tube.z)}
     # task_setups/wax_layers: the wax layers drawn changing (nova2scots/wax_anim.py; a scripted picture, not physics):
     # each layer takes the cut colour once the knife has sliced under it and fades out as the nozzle sweeps it
     from .wax_anim import WaxAnimation
@@ -240,6 +253,18 @@ def write_video(cfg, scene, traj, series, summary, controllers, path, fps=None, 
                         cv2.FONT_HERSHEY_SIMPLEX, 0.45, (20, 20, 20), 1, cv2.LINE_AA)
             cv2.rectangle(wimg, (0, 0), (439, 329), (30, 30, 30), 2)
             img[H - 340:H - 10, 10:450] = wimg
+        if turn_inset is not None and not moved and turn_inset["t0"] <= tt <= turn_inset["t1"]:
+            m, sid = scene.model, turn_inset["sid"]
+            keep = m.geom_rgba[sid].copy()
+            m.geom_rgba[sid, 3] = 0.25
+            kt = np.asarray(scene.tip(turn_inset["arm"]), float)
+            look = ((turn_inset["x"] - 6.0, float(kt[1]) - 10.0, turn_inset["z"] - 4.0), 0.11, 90.0, -12.0)
+            jimg = turn_inset["r"].render(look, tips=False, tubes=tubes)
+            m.geom_rgba[sid] = keep
+            cv2.putText(jimg, "close-up from the front: the knife's blade turned flat, under the tube", (8, 20),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.42, (20, 20, 20), 1, cv2.LINE_AA)
+            cv2.rectangle(jimg, (0, 0), (439, 329), (30, 30, 30), 2)
+            img[H - 340:H - 10, 10:450] = jimg
         if inset is not None and not moved and inset["t0"] <= tt <= inset["t1"]:
             m, sid = scene.model, inset["sid"]
             keep = m.geom_rgba[sid].copy()

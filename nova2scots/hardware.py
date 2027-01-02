@@ -19,6 +19,7 @@ ends; stops (ResetRobot) on stale feedback, an alarm / mode change, a lost conne
 """
 
 import itertools
+import os
 import time
 
 import numpy as np
@@ -141,7 +142,9 @@ def wrist_turn_problem(cfg, q, theta_from, theta_to, n=12):
     f = {a: np.asarray(theta_from[a], float) for a in q}
     t = {a: np.asarray(theta_to[a], float) for a in q}
     start = pose_metrics(cfg, arms, q, f)
-    problem = start_problem(start)
+    # (2026-12-31, after rope_cut: the knife stood 5.8 mm inside the silicone it cut) a tip inside the cut material is
+    # not a contact: check_pose below still keeps it from going any deeper during the turn
+    problem = start_problem({k: v for k, v in start.items() if not k.endswith("above the sponge")})
     if problem:
         return problem
     for k in range(1, n + 1):
@@ -392,6 +395,174 @@ def goto_start(cfg, robot, q_goal, log=print, label="the plan start", lift_mm=0.
     while time.monotonic() < deadline:
         _live_checks(cfg, robot)
         err = distance_to(cfg, robot, q_goal)
+        if err <= START_TOL_MM:
+            log(f"  both arms at {label}")
+            return
+        time.sleep(0.02)
+    robot.stop()
+    raise RuntimeError(f"the arms did not settle at {label} ({err:.1f} mm off)")
+
+
+# ------------------------------------------------------------------ reverse a real run (scripts/go_home.py --reverse)
+# (2026-12-31, rope_cut online on the real arms: --home-after did not run, the knife stayed in the silicone at z 76 and
+# no planned way home cleared every limit; user: "reverse the action i ran") the run's own ServoJ commands, played back
+# from its last to its first: the arms go back through poses they were already driven through, at the speed they were
+# driven, to where they stood before the run.
+REVERSE_AT_END_DEG = 0.5      # each lab joint within this of the run's last command (nothing moved since)
+
+
+def load_run_ticks(run_dir):
+    """The run's ServoJ commands (servoj_commands.txt) as ticks: [(stamp, {arm: q after this tick})], both arms in
+    every tick (an arm not commanded in a tick keeps its last target; before its first command: that command)."""
+    with open(os.path.join(run_dir, "servoj_commands.txt")) as f:
+        return ticks_from_sent([line.split(maxsplit=2) for line in f])
+
+
+def ticks_from_sent(sent):
+    """[(stamp, arm, "ServoJ(q1,...,q6,t=..)")] (HardwareRobot.sent, or the lines of servoj_commands.txt) as ticks."""
+    rows = []
+    for stamp, arm, cmd in sent:
+        if not str(cmd).startswith("ServoJ("):
+            continue
+        q = np.array([float(v) for v in cmd[cmd.index("(") + 1:cmd.index(",t=")].split(",")])
+        rows.append((float(stamp), arm, q))
+    arms = sorted({a for _, a, _ in rows})
+    q = {a: next(r[2] for r in rows if r[1] == a).copy() for a in arms}
+    ticks = []
+    for stamp, arm, qa in rows:
+        if ticks and abs(ticks[-1][0] - stamp) < 0.005 and arm not in ticks[-1][2]:   # one 50 Hz tick
+            ticks[-1][1][arm] = qa.copy()
+            ticks[-1][2].add(arm)
+            q[arm] = qa.copy()
+            continue
+        q[arm] = qa.copy()
+        ticks.append((stamp, {a: v.copy() for a, v in q.items()}, {arm}))
+    return [(t, q) for t, q, _ in ticks]
+
+
+def plan_reverse(cfg, run_dir, q_lab):
+    """(ticks to stream, start pose of the run, info) for playing run_dir back from its end, or raise (nothing sent).
+    Refused unless: the run ended with 0 monitor failures, every lab joint is within REVERSE_AT_END_DEG of the run's
+    last command, and no pose of the path is in contact in the model of this setup."""
+    summary = os.path.join(run_dir, "summary.md")
+    text = open(summary).read() if os.path.exists(summary) else ""
+    if "- Monitor failures: 0" not in text:
+        raise RuntimeError(f"reverse refused: {summary} does not report 0 monitor failures")
+    ticks = load_run_ticks(run_dir)
+    end = ticks[-1][1]
+    rev, n_all = None, len(ticks)
+    for a, qa in q_lab.items():
+        if a not in end:
+            raise RuntimeError(f"reverse refused: the run has no commands for the {a} arm")
+        off = float(np.max(np.abs(np.asarray(qa, float) - end[a])))
+        if off > REVERSE_AT_END_DEG:
+            raise RuntimeError(f"reverse refused: the {a} arm is {off:.2f} deg from the run's last command (> "
+                               f"{REVERSE_AT_END_DEG:g}): it moved since the run")
+    rev, why = reverse_until_home(cfg, [q for _, q in reversed(ticks)])
+    arms = {a: Arm(cfg, a) for a in end}
+    worst = {}
+    for q in rev[::5] + [rev[-1]]:
+        theta = {a: arms[a].wrist(q[a]) for a in arms}
+        for name, d in pose_metrics(cfg, arms, q, theta).items():
+            worst[name] = min(worst.get(name, np.inf), d)
+    # (the knife inside the cut material during the task: "above the sponge" is negative by design; how deep it may go
+    # is the depth-limit entry, kept)
+    contact = {k: v for k, v in worst.items() if not v > 0.0 and not k.endswith("above the sponge")}
+    if contact:
+        raise RuntimeError("reverse refused, a pose of the run is in contact in this setup's model: "
+                           + ", ".join(f"{k} {v:.1f} mm" for k, v in contact.items()))
+    near = sorted(worst.items(), key=lambda kv: kv[1])[:3]
+    info = (f"{len(rev)} of {n_all} ticks of {os.path.basename(run_dir.rstrip('/'))} backwards ({why}); closest in "
+            f"the model: " + ", ".join(f"{k} {v:.1f} mm" for k, v in near))
+    return rev, rev[-1], info
+
+
+REVERSE_TRY_EVERY = 25        # ticks (0.5 s of the run) between two tries of the checked move home
+
+
+def reverse_until_home(cfg, rev):
+    """(2026-12-31, user: "make the reverse much faster ... reverse until u reach a point that nova2 can easily go home
+    from") rev (the run backwards) without the ticks where nothing moved, cut at the first pose (tried every
+    REVERSE_TRY_EVERY ticks) the checked move home is clear from (plan_goto, every limit as usual); the whole of rev
+    when none is. Returns (ticks, how far)."""
+    moving = [rev[0]]
+    for q in rev[1:]:
+        if any(np.max(np.abs(q[a] - moving[-1][a])) > 1e-3 for a in q):
+            moving.append(q)
+    home = home_joints(cfg, list(rev[0]))
+    for i in range(REVERSE_TRY_EVERY, len(moving), REVERSE_TRY_EVERY):
+        steps, info = plan_goto(cfg, moving[i], home)
+        if steps is not None and "staged" not in info:          # a direct way (not the slow joint-group staging)
+            return moving[:i + 1], f"stops {i} moving ticks back, where the checked move home is clear"
+    return moving, "all the way back to the run's start"
+
+
+def home_by_reverse(cfg, robot, instr=None, open_arms=(), log=print):
+    """--home-after when no planned way home is clear from where the task ended (2026-12-31, rope_cut): let go (the
+    open_arms' jaws open), play this run's own commands backwards to where the arms stood before it, then the
+    checked move home from there."""
+    if instr is not None and open_arms:
+        for a in open_arms:
+            instr.set(a, jaw=100.0)
+        log(f"  instruments: {', '.join(open_arms)} jaws open (letting go) ...")
+        instr.wait_reached(10.0)
+    ticks = ticks_from_sent(list(robot.sent))
+    if not ticks:
+        raise RuntimeError("home by reverse: no commands were sent in this run")
+    rev, why = reverse_until_home(cfg, [q for _, q in reversed(ticks)])
+    log(f"  back the way the run came: {why}")
+    replay(cfg, robot, rev, log=log, label="the point the way home starts from")
+    goto_start(cfg, robot, home_joints(cfg, list(ticks[0][1])), log=log, label="the home pose")
+
+
+def replay(cfg, robot, ticks, log=print, label="the run's start"):
+    """Stream ticks ({arm: q}) at timing.stream_hz, each step within the goto speed caps (else split), with the live
+    checks of goto_start every tick."""
+    hz = cfg.timing.stream_hz
+    tip_speed = min(float(cfg.safety.get("goto_tip_speed", cfg.safety.hardware_speed_cap)),
+                    float(cfg.safety.hardware_speed_cap))
+    joint_speed = float(cfg.safety.get("goto_joint_deg_s", GOTO_JOINT_DEG_S))
+    cap_mm, cap_deg = tip_speed / hz, joint_speed / hz
+    arms = list(ticks[0])
+    theta = {a: robot.theta(a) for a in arms}
+    q_cmd = {a: np.array(robot.q[a], float) for a in arms}
+    # at the caps, not the recorded pace: keep a recorded pose once the arms would move about one tick's cap to it (the
+    # straight joint segment between two kept poses is within that of the recorded path), then split as usual
+    kept, last = [], q_cmd
+    for target in ticks:
+        mm = max(float(np.max(np.linalg.norm(_points(robot.arms[a], target[a], theta[a])
+                                             - _points(robot.arms[a], last[a], theta[a]), axis=1))) for a in arms)
+        deg = max(float(np.max(np.abs(target[a] - last[a]))) for a in arms)
+        if mm >= 0.9 * cap_mm or deg >= 0.9 * cap_deg:
+            kept.append(target)
+            last = target
+    if not kept or any(np.max(np.abs(kept[-1][a] - ticks[-1][a])) > 0 for a in arms):
+        kept.append(ticks[-1])
+    ticks = kept
+    log(f"  moving back to {label}: {len(ticks)} recorded poses backwards (<= {joint_speed:g} deg/s per joint, "
+        f"<= {tip_speed:g} mm/s at the tips and shaft ends)")
+    t0, k = time.monotonic(), 0
+    for target in ticks:
+        n = 1
+        for a in arms:
+            arm = robot.arms[a]
+            move = float(np.max(np.linalg.norm(_points(arm, target[a], theta[a]) - _points(arm, q_cmd[a], theta[a]), axis=1)))
+            n = max(n, int(np.ceil(max(move / cap_mm, np.max(np.abs(target[a] - q_cmd[a])) / cap_deg))))
+        q_from = dict(q_cmd)
+        for i in range(1, n + 1):
+            _live_checks(cfg, robot)
+            for a in arms:
+                q_cmd[a] = q_from[a] + (target[a] - q_from[a]) * i / n
+                robot.servo_joints(a, q_cmd[a])
+            k += 1
+            sleep = t0 + k / hz - time.monotonic()
+            if sleep > 0:
+                time.sleep(sleep)
+    deadline = time.monotonic() + 5.0
+    err = np.inf
+    while time.monotonic() < deadline:
+        _live_checks(cfg, robot)
+        err = distance_to(cfg, robot, ticks[-1])
         if err <= START_TOL_MM:
             log(f"  both arms at {label}")
             return
