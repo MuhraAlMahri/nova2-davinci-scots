@@ -56,14 +56,19 @@ def clamp_reference(p_ref, p_meas, limit):
 
 
 class _PerPose:
-    """{arm: the wrist turns with the pose (a blade held under rcm)}, read live from each arm's pivot."""
+    """{arm: the wrist turns with the pose (a blade held under rcm)}, read live from each arm's pivot; or set for the
+    whole run (coop.edge_roll: the knife's roll turns with the run, simrun._real_path)."""
 
     def __init__(self, arms):
         self.arms = arms
+        self.forced = set()
 
     def __getitem__(self, a):
         A = self.arms[a]
-        return A.pivot is not None and A.pivot.blade_R is not None
+        return a in self.forced or (A.pivot is not None and A.pivot.blade_R is not None)
+
+    def __setitem__(self, a, on):
+        (self.forced.add if on else self.forced.discard)(a)
 
     def get(self, a, default=False):
         return self[a] if a in self.arms else default

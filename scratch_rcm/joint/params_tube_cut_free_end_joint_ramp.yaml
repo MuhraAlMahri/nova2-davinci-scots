@@ -1,0 +1,38 @@
+# tube_cut_free_end online (joint SCOTS), the setup of params_tube_cut_free_end_joint.yaml (the other session's,
+# merged 2027-01-02) with the smooth speed changes, the brake check and the knife's edge roll of the five tasks
+# (user 2027-01-02: "make sure the main has all the latest fixes"). The roll turns the blade only for the two side cuts
+# (straight wrist); back to straight before the wrist turn (coop: the plan ends with the blade straight), then the
+# turn's held flat blade cuts under the tube moving +y with its sharp edge facing +y.
+include: [params_tube_cut_free_end_joint.yaml]
+tasks:
+  tube_cut_free_end:
+    coop:
+      rate_limit: 2.5               # mm/s per axis per 0.1 s step (one input step): the planner picks its pair as
+                                    # before, then takes the pair one step per axis from the last moves toward it,
+                                    # when that pair too is certified and passes every check (joint._rate_limited;
+                                    # a standing arm brakes by it); else the pick as it is. (As a hard preference,
+                                    # coop.du_max 2.5, the small first steps from rest looked no better than
+                                    # standing: in wax_layers both arms stood and swapped their targets for good)
+      brake_check: true             # (2027-01-01) first the pairs after which both arms can still brake to rest at
+                                    # rate_limit, every brake pair certified (relative + own controllers): the
+                                    # next step then has a certified small step (joint._brake_ok; wax_layers: the
+                                    # jumps were forced escapes at the edge of the relative controller's set)
+      edge_roll: true               # (2027-01-02, user: "ensure that the blade direction is in the direction of the cut so
+                                    # that the sharp side actually cuts"; "roll about shaft"; corners: "roll in place") the
+                                    # knife's instrument rolls its blade about the shaft so its sharp edge faces each cut
+                                    # (coop._edge_rolls); it stands while it rolls before a cut
+      roll_rate: 15.0               # deg/s, the instrument node's ramp (instrument_cmd)
+      roll_settle: 0.5              # s held at the roll before the cut goes on
+filter:
+  smoothing:
+    ramp: true                      # each new certified velocity is streamed as a linear ramp over the step's five
+                                    # 20 ms commands (runtime.Ramp), within max_dev 2 of it (0.8 x 2.5 = 2)
+    du: 2.5                         # mm/s per axis: where the plan's move is not certified at the measured tip, the
+                                    # safety filter takes the certified move nearest it among those within du of the
+                                    # last streamed velocity first (scoring: the nearest was 5 mm/s off, 335 deg/s^2)
+rcm:
+  lateral:
+    gain: 2.5                       # 1/s (was 5): the pivot's correction v = -gain l_hat with l_hat = l + timing.tau v
+                                    # (0.2 s): at 5 the loop is unstable where the arm answers sooner (the sim, ~0 s;
+                                    # the real arms, 0.06 s) and cycled +-0.5 mm at +-5 mm/s every 0.1 s (the gripper's
+                                    # J6 +-2400 deg/s^2 per 20 ms); 2.5 is stable for a delay of 0 - 0.2 s, ramp included

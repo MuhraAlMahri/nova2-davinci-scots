@@ -1772,6 +1772,8 @@ class CoopPlanner:
         if not r.done and r.wp.contact and not r.wp.roll_free and (abs(r.roll - tgt) > 1e-6 or r.roll_held < settle):
             waiting[a] = True
             self._rolling[a] = True     # (the planner's stall rule counts it as progress, as a dwell)
+        elif r.done and (abs(r.roll) > 1e-6 or r.roll_held == 0):
+            self._rolling[a] = True     # (finished: turning back to straight before the end, see plan)
 
     def _edge_check(self, a, p, q, u):
         """(coop.edge_roll) how the sharp edge faces the knife's move on a cut: cos(edge, move), per target point,
@@ -1854,9 +1856,10 @@ class CoopPlanner:
             if self.sup is not None:
                 self.support_step(p, now, events)
                 self.advance(p)
-            if all(R[a].done for a in ARMS):
-                break
-            at = {a: self.at_wp(a, p) for a in ARMS}
+            if all(R[a].done for a in ARMS) and not (getattr(c, "edge_roll", False) and any(
+                    abs(R[a].roll) > 1e-6 for a in ARMS if any(w.roll is not None for w in R[a].wps))):
+                break       # (coop.edge_roll: both stand until the knife's blade is straight again: tube_cut_free_end's
+            at = {a: self.at_wp(a, p) for a in ARMS}                # wrist turns next, from straight)
             waiting = {a: R[a].done or at[a] for a in ARMS}         # dwelling, at a rendezvous, or finished
             for a in ARMS:                                          # a supported stroke: only while the other holds
                 if not R[a].done and R[a].wp.stroke is not None and not R[a].wp.pull and not self.holding(OTHER[a], p):
